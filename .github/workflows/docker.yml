@@ -72,7 +72,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: lsf-webapp:test
+          tags: camptower:test
           build-args: |
             APP_VERSION=${{ steps.metadata.outputs.version }}
             APP_REVISION=${{ steps.metadata.outputs.revision }}
@@ -89,7 +89,7 @@ jobs:
           context: .
           file: Dockerfile.updater
           load: true
-          tags: lsf-webapp-updater:test
+          tags: camptower-updater:test
           build-args: |
             APP_REVISION=${{ steps.metadata.outputs.revision }}
             APP_BUILD_DATE=${{ steps.metadata.outputs.created }}
@@ -100,10 +100,10 @@ jobs:
         run: >-
           docker run --rm
           -e DJANGO_DEBUG=1
-          lsf-webapp:test python manage.py check
+          camptower:test python manage.py check
 
       - name: Test updater image
-        run: docker run --rm --entrypoint python lsf-webapp-updater:test -m py_compile deployment_agent.py
+        run: docker run --rm --entrypoint python camptower-updater:test -m py_compile deployment_agent.py
 
       - name: Validate deployment example
         run: |
@@ -123,15 +123,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/tested-pr-images
-          test "$(docker image inspect lsf-webapp:test --format '{{.Architecture}}')" = "amd64"
-          test "$(docker image inspect lsf-webapp-updater:test --format '{{.Architecture}}')" = "amd64"
-          docker tag lsf-webapp:test lsf-webapp:test-linux-amd64
-          docker tag lsf-webapp-updater:test lsf-webapp-updater:test-linux-amd64
-          docker save lsf-webapp:test-linux-amd64 -o /tmp/tested-pr-images/app-linux-amd64.tar
-          docker save lsf-webapp-updater:test-linux-amd64 -o /tmp/tested-pr-images/updater-linux-amd64.tar
+          test "$(docker image inspect camptower:test --format '{{.Architecture}}')" = "amd64"
+          test "$(docker image inspect camptower-updater:test --format '{{.Architecture}}')" = "amd64"
+          docker tag camptower:test camptower:test-linux-amd64
+          docker tag camptower-updater:test camptower-updater:test-linux-amd64
+          docker save camptower:test-linux-amd64 -o /tmp/tested-pr-images/app-linux-amd64.tar
+          docker save camptower-updater:test-linux-amd64 -o /tmp/tested-pr-images/updater-linux-amd64.tar
           docker buildx build \
             --platform linux/arm64 \
-            --tag lsf-webapp:test-linux-arm64 \
+            --tag camptower:test-linux-arm64 \
             --output type=docker,dest=/tmp/tested-pr-images/app-linux-arm64.tar \
             --build-arg "APP_VERSION=$APP_VERSION" \
             --build-arg "APP_REVISION=$APP_REVISION" \
@@ -142,7 +142,7 @@ jobs:
             .
           docker buildx build \
             --platform linux/arm64 \
-            --tag lsf-webapp-updater:test-linux-arm64 \
+            --tag camptower-updater:test-linux-arm64 \
             --output type=docker,dest=/tmp/tested-pr-images/updater-linux-arm64.tar \
             --build-arg "APP_REVISION=$APP_REVISION" \
             --build-arg "APP_BUILD_DATE=$APP_BUILD_DATE" \
@@ -242,7 +242,7 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
+          tags: ghcr.io/camptower/camptower:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
           build-args: |
             APP_VERSION=${{ steps.metadata.outputs.version }}
             APP_REVISION=${{ github.event.workflow_run.head_sha }}
@@ -269,7 +269,7 @@ jobs:
           file: Dockerfile.updater
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
+          tags: ghcr.io/camptower/camptower-updater:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
           build-args: |
             APP_REVISION=${{ github.event.workflow_run.head_sha }}
             APP_BUILD_DATE=${{ steps.metadata.outputs.created }}
@@ -284,8 +284,8 @@ jobs:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          APP_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-          UPDATER_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+          APP_REPOSITORY="ghcr.io/camptower/camptower"
+          UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
 
           inspect_digest() {
             local reference="$1" inspect_error inspect_status digest
@@ -338,8 +338,8 @@ jobs:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          APP_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-          UPDATER_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+          APP_REPOSITORY="ghcr.io/camptower/camptower"
+          UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
 
           inspect_digest() {
             local reference="$1" digest inspect_error inspect_status
@@ -469,10 +469,10 @@ jobs:
           docker load -i tested-pr-images/updater-linux-amd64.tar
           docker load -i tested-pr-images/updater-linux-arm64.tar
           for image in \
-            lsf-webapp:test-linux-amd64 \
-            lsf-webapp:test-linux-arm64 \
-            lsf-webapp-updater:test-linux-amd64 \
-            lsf-webapp-updater:test-linux-arm64; do
+            camptower:test-linux-amd64 \
+            camptower:test-linux-arm64 \
+            camptower-updater:test-linux-amd64 \
+            camptower-updater:test-linux-arm64; do
             revision="$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
             test "$revision" = "$TESTED_SHA"
             test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = "linux/${image##*-}"
@@ -492,8 +492,8 @@ jobs:
           TEST_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          APP_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-          UPDATER_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+          APP_REPOSITORY="ghcr.io/camptower/camptower"
+          UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
 
           inspect_digest() {
             local reference="$1" inspect_error inspect_status digest
@@ -535,18 +535,18 @@ jobs:
           }
 
           for architecture in linux-amd64 linux-arm64; do
-            docker tag "lsf-webapp:test-$architecture" "$APP_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
-            docker tag "lsf-webapp-updater:test-$architecture" "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
+            docker tag "camptower:test-$architecture" "$APP_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
+            docker tag "camptower-updater:test-$architecture" "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
             docker push "$APP_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
             docker push "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID-$architecture"
           done
           docker buildx imagetools create \
-            --annotation "index:io.lsf-fliegerlager.test-workflow-run-id=$TEST_RUN_ID" \
+            --annotation "index:io.camptower.test-workflow-run-id=$TEST_RUN_ID" \
             --tag "$APP_REPOSITORY:dev-build-$TEST_RUN_ID" \
             "$APP_REPOSITORY:dev-build-$TEST_RUN_ID-linux-amd64" \
             "$APP_REPOSITORY:dev-build-$TEST_RUN_ID-linux-arm64"
           docker buildx imagetools create \
-            --annotation "index:io.lsf-fliegerlager.test-workflow-run-id=$TEST_RUN_ID" \
+            --annotation "index:io.camptower.test-workflow-run-id=$TEST_RUN_ID" \
             --tag "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID" \
             "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID-linux-amd64" \
             "$UPDATER_REPOSITORY:dev-build-$TEST_RUN_ID-linux-arm64"
@@ -575,8 +575,8 @@ jobs:
           TEST_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          APP_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-          UPDATER_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+          APP_REPOSITORY="ghcr.io/camptower/camptower"
+          UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
           require_equal() {
             local label="$1" expected="$2" actual="$3"
             if [[ "$actual" != "$expected" ]]; then
@@ -626,7 +626,7 @@ jobs:
               printf 'Could not inspect provenance manifest for %s.\n' "$reference" >&2
               return 1
             fi
-            if ! run_id="$(jq -r '.annotations["io.lsf-fliegerlager.test-workflow-run-id"] // empty' <<<"$manifest")"; then
+            if ! run_id="$(jq -r '.annotations["io.camptower.test-workflow-run-id"] // .annotations["io.lsf-fliegerlager.test-workflow-run-id"] // empty' <<<"$manifest")"; then
               printf 'Could not parse workflow-run provenance for %s.\n' "$reference" >&2
               return 1
             fi

@@ -281,10 +281,37 @@ OCI_LABELS = {
     "version": "org.opencontainers.image.version",
     "revision": "org.opencontainers.image.revision",
     "build_date": "org.opencontainers.image.created",
+    "change": "io.camptower.change",
+    "changelog": "io.camptower.changelog",
+    "migrations": "io.camptower.migrations",
+}
+LEGACY_OCI_LABELS = {
     "change": "io.lsf-fliegerlager.change",
     "changelog": "io.lsf-fliegerlager.changelog",
     "migrations": "io.lsf-fliegerlager.migrations",
 }
+
+
+def _read_oci_label(labels: dict[str, Any], key: str, default: Any) -> Any:
+    """Return the CampTower OCI label value, falling back to legacy LSF labels.
+
+    Args:
+        labels: Mapping of OCI label names to raw values.
+        key: Logical metadata key in ``OCI_LABELS``.
+        default: Value returned when neither current nor legacy label is set.
+
+    Returns:
+        The resolved label value or ``default``.
+    """
+    primary_name = OCI_LABELS[key]
+    if primary_name in labels and labels[primary_name] is not None:
+        return labels[primary_name]
+    legacy_name = LEGACY_OCI_LABELS.get(key)
+    if legacy_name is not None and legacy_name in labels and labels[legacy_name] is not None:
+        return labels[legacy_name]
+    return default
+
+
 MANIFEST_ACCEPT = ", ".join(
     [
         "application/vnd.oci.image.index.v1+json",
@@ -2323,7 +2350,7 @@ def image_metadata(image: Any) -> dict[str, Any]:
         labels.get(OCI_LABELS["build_date"], "unknown"),
     )
     image_ref = _validated_metadata_image(image_ref, image_id)
-    change = labels.get(OCI_LABELS["change"], "Unbekannter Change")
+    change = _read_oci_label(labels, "change", "Unbekannter Change")
     if not isinstance(change, str):
         change = str(change)
     metadata = {
@@ -2333,8 +2360,8 @@ def image_metadata(image: Any) -> dict[str, Any]:
         "revision": revision,
         "build_date": build_date,
         "change": change.strip()[:280],
-        "changelog": normalized_changelog_entries(labels.get(OCI_LABELS["changelog"], "[]")),
-        "migrations": normalized_migration_manifest(labels.get(OCI_LABELS["migrations"], "{}")),
+        "changelog": normalized_changelog_entries(_read_oci_label(labels, "changelog", "[]")),
+        "migrations": normalized_migration_manifest(_read_oci_label(labels, "migrations", "{}")),
     }
     if _serialized_size(metadata) > MAX_VERSION_DETAIL_BYTES:
         raise RegistryMetadataError("Versionsdetails ueberschreiten das Groessenlimit.")
@@ -3148,7 +3175,7 @@ def read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
 class RequestHandler(BaseHTTPRequestHandler):
     """HTTP handler for the internal deployment agent API."""
 
-    server_version = "LSFDeploymentAgent/2"
+    server_version = "CampTowerDeploymentAgent/2"
 
     def log_message(self, message: str, *args: Any) -> None:
         logger.info("%s - %s", self.address_string(), message % args)

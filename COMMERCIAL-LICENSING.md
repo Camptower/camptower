@@ -1,6 +1,6 @@
 # Commercial Licensing
 
-The LSF-Fliegerlager-Webapp is source-available under the
+CampTower is source-available under the
 PolyForm Noncommercial License 1.0.0.
 
 Copyright © 2024–2026 Jan Sellerbeck.

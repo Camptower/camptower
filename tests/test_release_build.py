@@ -57,6 +57,7 @@ def test_pull_request_release_publishes_only_tested_same_repo_dev_tags() -> None
     promotion = next(step for step in job["steps"] if step.get("name") == "Promote newest development revision")
     assert promotion["env"]["TEST_RUN_ID"] == "${{ github.event.workflow_run.id }}"
     assert "org.opencontainers.image.created" not in promotion["run"]
+    assert "io.camptower.test-workflow-run-id" in promotion["run"]
     assert "io.lsf-fliegerlager.test-workflow-run-id" in promotion["run"]
     assert "docker buildx imagetools inspect" in promotion["run"]
     assert "^[1-9][0-9]*$" in promotion["run"]
@@ -116,8 +117,8 @@ def test_main_release_builds_staging_sha_and_latest_without_rebuilding_for_lates
 @pytest.mark.parametrize("failure", ["", "second-write", "final-mismatch", "bootstrap", "one-absent", "unauthorized"])
 def test_main_latest_pair_promotion_executes_compensation(tmp_path: Path, failure: str) -> None:
     """Exercise paired latest publication and recovery through fake Docker I/O."""
-    app = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-    updater = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+    app = "ghcr.io/camptower/camptower"
+    updater = "ghcr.io/camptower/camptower-updater"
     old_app, old_updater = "sha256:" + "1" * 64, "sha256:" + "2" * 64
     new_app, new_updater = "sha256:" + "3" * 64, "sha256:" + "4" * 64
     state = {
@@ -237,6 +238,11 @@ def test_prod_workflow_promotes_matching_existing_digests_and_rejects_mixed_revi
     job = workflow["jobs"]["promote-prod"]
     text = str(job)
 
+    assert workflow["env"] == {
+        "REGISTRY": "ghcr.io/camptower",
+        "APP": "camptower",
+        "UPDATER": "camptower-updater",
+    }
     assert "workflow_dispatch" in workflow["on"]
     assert set(workflow["on"]) == {"workflow_dispatch"}
     assert job["environment"] == "production"
@@ -435,8 +441,8 @@ elif args[:1] != ["pull"]:
     ],
 )
 def test_dev_promotion_executes_pair_recovery(tmp_path: Path, failure: str) -> None:
-    app = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-    updater = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+    app = "ghcr.io/camptower/camptower"
+    updater = "ghcr.io/camptower/camptower-updater"
     old_app, old_updater = "sha256:" + "1" * 64, "sha256:" + "2" * 64
     new_app, new_updater = "sha256:" + "3" * 64, "sha256:" + "4" * 64
     old_run = "20" if failure == "newer" else "10"
@@ -484,7 +490,7 @@ if args[:3] == ["buildx", "imagetools", "inspect"]:
         print("404 Not Found", file=sys.stderr); sys.exit(1)
     if "--raw" in args:
         annotation = state["annotations"].get(digest)
-        annotations = {} if annotation is None else {"io.lsf-fliegerlager.test-workflow-run-id": annotation}
+        annotations = {} if annotation is None else {"io.camptower.test-workflow-run-id": annotation}
         print(json.dumps({"annotations": annotations}))
     else:
         if (
@@ -639,8 +645,87 @@ def test_images_expose_shared_revision_build_and_migration_labels(dockerfile: st
 
     assert "ARG APP_REVISION=unknown" in content
     assert "ARG APP_BUILD_DATE=unknown" in content
+    assert 'org.opencontainers.image.source="https://github.com/Camptower/camptower"' in content
     assert 'org.opencontainers.image.revision="${APP_REVISION}"' in content
-    assert 'io.lsf-fliegerlager.migrations="${MIGRATION_MANIFEST}"' in content
+    assert 'io.camptower.migrations="${MIGRATION_MANIFEST}"' in content
+
+
+def test_dev_promotion_accepts_legacy_lsf_provenance_annotation(tmp_path: Path) -> None:
+    app = "ghcr.io/camptower/camptower"
+    updater = "ghcr.io/camptower/camptower-updater"
+    old_app, old_updater = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+    new_app, new_updater = "sha256:" + "3" * 64, "sha256:" + "4" * 64
+    state = {
+        "tags": {
+            f"{app}:dev": old_app,
+            f"{updater}:dev": old_updater,
+            f"{app}:dev-618-{'a' * 40}": new_app,
+            f"{updater}:dev-618-{'a' * 40}": new_updater,
+        },
+        "writes": [],
+    }
+    state_path = tmp_path / "registry.json"
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    docker = tmp_path / "docker"
+    docker.write_text(
+        f"#!{sys.executable}\n"
+        + f"""
+import json, sys
+from pathlib import Path
+path = Path({str(state_path)!r})
+state = json.loads(path.read_text())
+args = sys.argv[1:]
+if args[:3] == ["buildx", "imagetools", "inspect"]:
+    ref = args[3]
+    digest = ref.split("@", 1)[1] if "@" in ref else state["tags"][ref]
+    if "--raw" in args:
+        if digest in {{{old_app!r}, {old_updater!r}}}:
+            print(json.dumps({{"annotations": {{"io.lsf-fliegerlager.test-workflow-run-id": "5"}}}}))
+        else:
+            print(json.dumps({{"annotations": {{"io.camptower.test-workflow-run-id": "10"}}}}))
+    else:
+        print(digest)
+elif args[:3] == ["buildx", "imagetools", "create"]:
+    tag = args[args.index("--tag") + 1]
+    digest = args[-1].split("@", 1)[1]
+    state["tags"][tag] = digest
+    state["writes"].append([tag, digest])
+    path.write_text(json.dumps(state))
+else:
+    sys.exit(2)
+""",
+        encoding="utf-8",
+    )
+    docker.chmod(0o755)
+    gh = tmp_path / "gh"
+    gh.write_text(
+        f"#!{sys.executable}\n"
+        + 'import json, os; print(json.dumps({"state": "open", "head": {"sha": os.environ["REVISION"]}}))\n',
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    steps = _docker_workflow()["jobs"]["docker-publish-dev"]["steps"]
+    script = next(step["run"] for step in steps if step.get("name") == "Promote newest development revision")
+    result = subprocess.run(
+        ["bash"],
+        input=script,
+        text=True,
+        capture_output=True,
+        timeout=10,
+        env={
+            **os.environ,
+            "TEST_RUN_ID": "10",
+            "PR_NUMBER": "618",
+            "REVISION": "a" * 40,
+            "GITHUB_REPOSITORY": "Camptower/camptower",
+            "GH_TOKEN": "test-token",
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        },
+    )
+    final = json.loads(state_path.read_text(encoding="utf-8"))
+    assert result.returncode == 0, result.stderr
+    assert final["tags"][f"{app}:dev"] == new_app
+    assert final["tags"][f"{updater}:dev"] == new_updater
 
 
 def test_migration_manifest_is_deterministic_and_contains_required_contract() -> None:

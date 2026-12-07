@@ -2,7 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-fliegerlager}
 
 services:
   storage-migrate:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     user: "0:0"
     restart: "no"
     entrypoint: ["python", "-m", "config.persistence_migration"]
@@ -18,7 +18,7 @@ services:
       - ${BACKUP_DIR:-./backups}:/legacy/backups:ro
 
   app:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
     environment:
       AUTHELIA_SSO_EMAIL_HEADER: ${AUTHELIA_SSO_EMAIL_HEADER:-Remote-Email}
@@ -57,7 +57,7 @@ services:
       db:
         condition: service_healthy
     labels:
-      io.lsf-fliegerlager.update-target: "true"
+      io.camptower.update-target: "true"
     volumes:
       - ${PERSISTENCE_DIR:-./data}/media:/app/src/media
       - ${PERSISTENCE_DIR:-./data}/backups:/backups
@@ -86,7 +86,7 @@ services:
     networks: [backend]
 
   updater:
-    image: ${UPDATER_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater:prod}
+    image: ${UPDATER_IMAGE:-ghcr.io/camptower/camptower-updater:prod}
     restart: unless-stopped
     environment:
       UPDATE_AGENT_TOKEN: ${UPDATE_AGENT_TOKEN:?UPDATE_AGENT_TOKEN must be set in .env}
@@ -128,7 +128,7 @@ services:
     networks: [frontend, backend]
 
   daily-settlement-backup:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
@@ -154,7 +154,7 @@ services:
     networks: [backend]
 
   push-worker:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
@@ -182,7 +182,7 @@ services:
     networks: [frontend, backend]
 
   email-worker:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
@@ -201,7 +201,7 @@ services:
     networks: [frontend, backend]
 
   account-recovery-worker:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
