@@ -7,7 +7,7 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DJANGO_ALLOWED_HOSTS = "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}"
-APP_IMAGE_EXPRESSION = "${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}"
+APP_IMAGE_EXPRESSION = "${APP_IMAGE:-ghcr.io/camptower/camptower:prod}"
 
 FORBIDDEN_NON_UPDATER_ENVIRONMENT_KEYS = {
     "PORTAINER_URL",
@@ -109,17 +109,24 @@ def test_updater_configuration_is_independent_from_app_image(compose_path: str) 
     updater = services["updater"]
 
     assert "APP_IMAGE" not in updater["environment"]
-    assert updater["image"] == "${UPDATER_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater:prod}"
+    assert updater["image"] == "${UPDATER_IMAGE:-ghcr.io/camptower/camptower-updater:prod}"
     assert updater["environment"]["UPDATE_ENVIRONMENT"] == "${UPDATE_ENVIRONMENT:-prod}"
 
     def resolved_hash(service: dict, app_image: str) -> str:
         serialized = json.dumps(service, sort_keys=True).replace(APP_IMAGE_EXPRESSION, app_image)
         return hashlib.sha256(serialized.encode()).hexdigest()
 
-    old_image = "ghcr.io/lsf/app@sha256:" + ("a" * 64)
-    new_image = "ghcr.io/lsf/app@sha256:" + ("b" * 64)
+    old_image = "ghcr.io/camptower/camptower@sha256:" + ("a" * 64)
+    new_image = "ghcr.io/camptower/camptower@sha256:" + ("b" * 64)
     assert resolved_hash(updater, old_image) == resolved_hash(updater, new_image)
     assert resolved_hash(services["app"], old_image) != resolved_hash(services["app"], new_image)
+
+
+@pytest.mark.parametrize("compose_path", ["docker-compose.yml", "deploy/docker-compose.example.yml"])
+def test_app_service_declares_camptower_update_target_label(compose_path: str) -> None:
+    configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
+
+    assert configuration["services"]["app"]["labels"] == {"io.camptower.update-target": "true"}
 
 
 @pytest.mark.parametrize("compose_path", ["docker-compose.yml", "deploy/docker-compose.example.yml"])

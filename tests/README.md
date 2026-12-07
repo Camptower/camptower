@@ -38,7 +38,7 @@ npm run test:e2e
 Die gemeinsame lokale Beispieldatenbank wird mit der festgelegten SQLite-URL und diesen Befehlen erzeugt:
 
 ```bash
-export DATABASE_URL=sqlite:////Users/jansellerbeck/git/LSF-Fliegerlager-Webapp/src/db.sqlite3
+export DATABASE_URL=sqlite:////path/to/camptower/src/db.sqlite3
 .venv/bin/python src/manage.py migrate --noinput
 .venv/bin/python src/manage.py seed_local_test_db
 ```

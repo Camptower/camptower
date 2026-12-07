@@ -17,7 +17,7 @@ os.environ.setdefault("UPDATE_AGENT_TOKEN", "test-agent-token")
 
 import deployment_agent  # noqa: E402
 
-TEST_TARGET_IMAGE = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest"
+TEST_TARGET_IMAGE = "ghcr.io/camptower/camptower:latest"
 TEST_CANDIDATE_ID = "checked-candidate-token"
 TEST_CANDIDATE_CONTRACT = deployment_agent.CANDIDATE_CONTRACT_VERSION
 VALID_STACK_FILE = """services:
@@ -123,20 +123,20 @@ def interrupted_update_state(
     ("image", "expected"),
     [
         (
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:" + ("1" * 40),
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest",
+            "ghcr.io/camptower/camptower:" + ("1" * 40),
+            "ghcr.io/camptower/camptower:latest",
         ),
         (
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:stable",
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest",
+            "ghcr.io/camptower/camptower:stable",
+            "ghcr.io/camptower/camptower:latest",
         ),
         (
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp@" + image_digest("a"),
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest",
+            "ghcr.io/camptower/camptower@" + image_digest("a"),
+            "ghcr.io/camptower/camptower:latest",
         ),
         (
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest",
-            "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest",
+            "ghcr.io/camptower/camptower:latest",
+            "ghcr.io/camptower/camptower:latest",
         ),
         (
             "registry.example:5443/team/platform/fliegerlager:release-2026",
@@ -690,8 +690,8 @@ def test_image_metadata_reads_oci_and_change_labels():
             "org.opencontainers.image.version": "123",
             "org.opencontainers.image.revision": "a" * 40,
             "org.opencontainers.image.created": "2026-06-09T12:00:00Z",
-            "io.lsf-fliegerlager.change": "feat: deployment updates",
-            "io.lsf-fliegerlager.changelog": json.dumps(
+            "io.camptower.change": "feat: deployment updates",
+            "io.camptower.changelog": json.dumps(
                 [{"revision": "a" * 40, "title": "Deployment updates", "body": "Updater hardening"}]
             ),
         },
@@ -717,12 +717,109 @@ def test_image_metadata_ignores_invalid_changelog_labels():
             "org.opencontainers.image.version": "123",
             "org.opencontainers.image.revision": "a" * 40,
             "org.opencontainers.image.created": "2026-06-09T12:00:00Z",
-            "io.lsf-fliegerlager.change": "feat: deployment updates",
-            "io.lsf-fliegerlager.changelog": '{"not":"a-list"}',
+            "io.camptower.change": "feat: deployment updates",
+            "io.camptower.changelog": '{"not":"a-list"}',
         },
     }
 
     assert deployment_agent.image_metadata(image)["changelog"] == []
+
+
+def test_image_metadata_falls_back_to_legacy_lsf_labels():
+    migration_manifest = {
+        "version": 1,
+        "files": [{"path": "billing/migrations/0001_initial.py", "sha256": "a" * 64}],
+        "migrations": [
+            {
+                "identifier": "billing.0001_initial",
+                "dependencies": [],
+                "reversible": True,
+                "sha256": "a" * 64,
+            }
+        ],
+    }
+    image = {
+        "id": image_digest("1"),
+        "image": TEST_TARGET_IMAGE,
+        "labels": {
+            "org.opencontainers.image.version": "123",
+            "org.opencontainers.image.revision": "a" * 40,
+            "org.opencontainers.image.created": "2026-06-09T12:00:00Z",
+            "io.lsf-fliegerlager.change": "feat: legacy image",
+            "io.lsf-fliegerlager.changelog": json.dumps(
+                [{"revision": "a" * 40, "title": "Legacy image", "body": "Before rebrand"}]
+            ),
+            "io.lsf-fliegerlager.migrations": json.dumps(migration_manifest),
+        },
+    }
+
+    assert deployment_agent.image_metadata(image) == {
+        "id": image_digest("1"),
+        "image": TEST_TARGET_IMAGE,
+        "version": "123",
+        "revision": "a" * 40,
+        "build_date": "2026-06-09T12:00:00Z",
+        "change": "feat: legacy image",
+        "changelog": [{"revision": "a" * 40, "title": "Legacy image", "body": "Before rebrand", "path": ""}],
+        "migrations": migration_manifest,
+    }
+
+
+def test_image_metadata_prefers_camptower_labels_over_legacy_labels():
+    camptower_manifest = {
+        "version": 1,
+        "files": [{"path": "billing/migrations/0002_second.py", "sha256": "b" * 64}],
+        "migrations": [
+            {
+                "identifier": "billing.0002_second",
+                "dependencies": [],
+                "reversible": True,
+                "sha256": "b" * 64,
+            }
+        ],
+    }
+    legacy_manifest = {
+        "version": 1,
+        "files": [{"path": "billing/migrations/0001_initial.py", "sha256": "a" * 64}],
+        "migrations": [
+            {
+                "identifier": "billing.0001_initial",
+                "dependencies": [],
+                "reversible": True,
+                "sha256": "a" * 64,
+            }
+        ],
+    }
+    image = {
+        "id": image_digest("1"),
+        "image": TEST_TARGET_IMAGE,
+        "labels": {
+            "org.opencontainers.image.version": "124",
+            "org.opencontainers.image.revision": "b" * 40,
+            "org.opencontainers.image.created": "2026-12-07T12:00:00Z",
+            "io.camptower.change": "chore(infra): rebrand to CampTower",
+            "io.camptower.changelog": json.dumps(
+                [{"revision": "b" * 40, "title": "CampTower", "body": "Current label"}]
+            ),
+            "io.camptower.migrations": json.dumps(camptower_manifest),
+            "io.lsf-fliegerlager.change": "feat: legacy image",
+            "io.lsf-fliegerlager.changelog": json.dumps(
+                [{"revision": "a" * 40, "title": "Legacy image", "body": "Legacy label"}]
+            ),
+            "io.lsf-fliegerlager.migrations": json.dumps(legacy_manifest),
+        },
+    }
+
+    assert deployment_agent.image_metadata(image) == {
+        "id": image_digest("1"),
+        "image": TEST_TARGET_IMAGE,
+        "version": "124",
+        "revision": "b" * 40,
+        "build_date": "2026-12-07T12:00:00Z",
+        "change": "chore(infra): rebrand to CampTower",
+        "changelog": [{"revision": "b" * 40, "title": "CampTower", "body": "Current label", "path": ""}],
+        "migrations": camptower_manifest,
+    }
 
 
 @pytest.mark.parametrize(
@@ -3313,7 +3410,7 @@ def test_catalog_cache_uses_fresh_compact_summaries_without_registry(monkeypatch
     digest = image_digest("a")
     cache = {
         "fetched_at": 100.0,
-        "repository": "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp",
+        "repository": "ghcr.io/camptower/camptower",
         "environment": "staging",
         "versions": [
             {
@@ -4863,7 +4960,7 @@ def test_backup_route_returns_conflict_when_backup_is_running(monkeypatch):
 def test_check_update_persists_validated_immutable_digest(monkeypatch):
     states = []
     digest = "sha256:" + ("a" * 64)
-    repository = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
+    repository = "ghcr.io/camptower/camptower"
     pinned_image = repository + ":" + ("1" * 40)
     discovery_image = repository + ":prod"
     client = Mock()
@@ -5417,8 +5514,8 @@ def test_check_update_rejects_metadata_without_a_valid_digest(monkeypatch):
 def test_perform_update_uses_checked_digest_when_the_tag_changes(monkeypatch):
     digest = "sha256:" + ("b" * 64)
     old_digest = "sha256:" + ("c" * 64)
-    approved_image = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp@" + digest
-    old_image = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp@" + old_digest
+    approved_image = "ghcr.io/camptower/camptower@" + digest
+    old_image = "ghcr.io/camptower/camptower@" + old_digest
     state = {
         "candidate_id": TEST_CANDIDATE_ID,
         "latest": {"id": digest, "image": TEST_TARGET_IMAGE},
@@ -5461,7 +5558,7 @@ def test_perform_update_rolls_back_when_running_digest_does_not_match(monkeypatc
     approved_digest = "sha256:" + ("d" * 64)
     old_digest = "sha256:" + ("e" * 64)
     wrong_digest = "sha256:" + ("f" * 64)
-    repository = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
+    repository = "ghcr.io/camptower/camptower"
     approved_image = f"{repository}@{approved_digest}"
     old_image = f"{repository}@{old_digest}"
     wrong_image = f"{repository}@{wrong_digest}"

@@ -1,7 +1,7 @@
 # Contributor License Agreement
 
 This Contributor License Agreement ("Agreement") applies to
-contributions submitted to the LSF-Fliegerlager-Webapp project.
+contributions submitted to the CampTower project.
 
 The project is maintained and licensed by Jan Sellerbeck
 ("Project Owner").

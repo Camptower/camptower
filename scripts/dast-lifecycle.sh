@@ -2,11 +2,11 @@
 set -Eeuo pipefail
 
 state_file="${DAST_STATE_FILE:-${RUNNER_TEMP:-/tmp}/dast-container-name}"
-container_name="${DAST_CONTAINER_NAME:-lsf-webapp}"
+container_name="${DAST_CONTAINER_NAME:-camptower}"
 health_url="${DAST_HEALTH_URL:-http://127.0.0.1:8000/healthz/}"
 health_timeout_seconds="${DAST_HEALTH_TIMEOUT_SECONDS:-60}"
 health_poll_seconds="${DAST_HEALTH_POLL_SECONDS:-2}"
-image="${DAST_IMAGE:-lsf-webapp:test}"
+image="${DAST_IMAGE:-camptower:test}"
 
 case "$container_name" in
   ''|*[!a-zA-Z0-9_.-]*)

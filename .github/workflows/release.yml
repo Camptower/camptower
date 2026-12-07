@@ -11,9 +11,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: ghcr.io/lsf-wesel-rheinhausen
-  APP: lsf-fliegerlager-webapp
-  UPDATER: lsf-fliegerlager-webapp-updater
+  REGISTRY: ghcr.io/camptower
+  APP: camptower
+  UPDATER: camptower-updater
 
 jobs:
   promote-prod:

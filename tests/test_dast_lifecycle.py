@@ -62,7 +62,7 @@ test "$count" -ge 2
 
 
 def test_lifecycle_health_timeout_is_nonzero(tmp_path: Path) -> None:
-    (tmp_path / "state").write_text("lsf-webapp\n", encoding="utf-8")
+    (tmp_path / "state").write_text("camptower\n", encoding="utf-8")
     result = _run_lifecycle(tmp_path, "wait", "printf 'true\\n'", "exit 1")
 
     assert result.returncode != 0
@@ -70,7 +70,7 @@ def test_lifecycle_health_timeout_is_nonzero(tmp_path: Path) -> None:
 
 
 def test_lifecycle_stopped_container_is_reported_before_health_timeout(tmp_path: Path) -> None:
-    (tmp_path / "state").write_text("lsf-webapp\n", encoding="utf-8")
+    (tmp_path / "state").write_text("camptower\n", encoding="utf-8")
     docker = """
 case "$1" in
   inspect)
@@ -103,12 +103,15 @@ def test_lifecycle_start_provides_the_canonical_recovery_origin(tmp_path: Path) 
         os.environ.pop("DAST_LOG", None)
 
     assert result.returncode == 0
-    assert "ACCOUNT_RECOVERY_PUBLIC_ORIGIN=http://localhost" in log.read_text(encoding="utf-8")
+    arguments = log.read_text(encoding="utf-8")
+    assert "ACCOUNT_RECOVERY_PUBLIC_ORIGIN=http://localhost" in arguments
+    assert "--name camptower " in arguments
+    assert arguments.strip().endswith("camptower:test")
 
 
 def test_lifecycle_cleanup_failure_is_nonzero(tmp_path: Path) -> None:
     state = tmp_path / "state"
-    state.write_text("lsf-webapp\n", encoding="utf-8")
+    state.write_text("camptower\n", encoding="utf-8")
     result = _run_lifecycle(tmp_path, "cleanup", 'if [ "$1" = inspect ]; then exit 0; fi; exit 42')
 
     assert result.returncode != 0

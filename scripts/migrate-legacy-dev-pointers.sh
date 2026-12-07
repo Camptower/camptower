@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly APP_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-readonly UPDATER_REPOSITORY="ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+readonly APP_REPOSITORY="ghcr.io/camptower/camptower"
+readonly UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
 readonly EXPECTED_APP_LEGACY="sha256:81278d20e8dff6632a41ffd47513a0281e18daa4dbbbc0d068e0c0fd9ef1ce86"
 readonly EXPECTED_UPDATER_LEGACY="sha256:6d44ebe288f85954c36e3df08c7049302ff3a0c1181b2ce91188ebcd9e95de1a"
-# GET /repos/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/ci.yml
+# GET /repos/Camptower/camptower/actions/workflows/ci.yml
 # returned this ID and path during implementation; update both if that workflow is recreated.
 readonly TESTS_WORKFLOW_ID="281374633"
 readonly TESTS_WORKFLOW_PATH=".github/workflows/ci.yml"
-readonly PROVENANCE_KEY="io.lsf-fliegerlager.test-workflow-run-id"
+readonly PROVENANCE_KEY="io.camptower.test-workflow-run-id"
 
 fail() {
   printf 'Legacy development pointer migration: %s\n' "$*" >&2
@@ -25,7 +25,7 @@ require_equal() {
 }
 
 [[ "${GITHUB_REF:-}" == "refs/heads/main" ]] || fail 'dispatch must target refs/heads/main.'
-[[ "${GITHUB_REPOSITORY:-}" == "LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp" ]] || fail 'unexpected repository.'
+[[ "${GITHUB_REPOSITORY:-}" == "Camptower/camptower" ]] || fail 'unexpected repository.'
 [[ "${PR_NUMBER:-}" =~ ^[1-9][0-9]*$ ]] || fail 'PR_NUMBER must be a positive integer.'
 [[ "${TEST_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] || fail 'TEST_RUN_ID must be a positive integer.'
 [[ "${EXPECTED_LEGACY_APP_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'expected legacy app digest is malformed.'

@@ -33,7 +33,7 @@ jobs:
 
       - name: Build and Start Application
         run: |
-          docker build -t lsf-webapp:test .
+          docker build -t camptower:test .
 
       - name: Start DAST application
         run: scripts/dast-lifecycle.sh start
@@ -68,7 +68,7 @@ jobs:
 
       - name: Build and Start Application
         run: |
-          docker build -t lsf-webapp:test .
+          docker build -t camptower:test .
 
       - name: Start DAST application
         run: scripts/dast-lifecycle.sh start

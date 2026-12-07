@@ -1,6 +1,6 @@
 # Projektdokumentation
 
-Diese Dokumentation fasst die Fliegerlager-Webapp zusammen und verweist auf die Detaildokumente im Repository.
+Diese Dokumentation fasst CampTower zusammen und verweist auf die Detaildokumente im Repository.
 
 ## Überblick
 

@@ -64,7 +64,7 @@ python src/manage.py runserver</code></pre>
         <pre><code>cp .env.example .env
 docker compose pull
 docker compose up -d</code></pre>
-        <p>Danach läuft die App standardmäßig unter <code>http://127.0.0.1:8000</code>. Compose zieht das veröffentlichte Image <code>ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest</code>; ein lokaler Build ist nicht erforderlich. Der Container-Start führt Migrationen, <code>bootstrap_roles</code>, <code>collectstatic</code> und anschließend Gunicorn aus.</p>
+        <p>Danach läuft die App standardmäßig unter <code>http://127.0.0.1:8000</code>. Compose zieht das veröffentlichte Image <code>ghcr.io/camptower/camptower:prod</code>; ein lokaler Build ist nicht erforderlich. Der Container-Start führt Migrationen, <code>bootstrap_roles</code>, <code>collectstatic</code> und anschließend Gunicorn aus.</p>
         <p>PostgreSQL und Django besitzen Compose-Healthchecks. <code>docker compose ps</code> zeigt den Zustand; <code>curl http://localhost:8000/healthz/</code> prüft die Bereitschaft ohne fachliche Daten offenzulegen.</p>
         <p>Superuser können über den Menüpunkt <strong>Updates</strong> das neueste Image und dessen letzten Change prüfen. Der interne Update-Agent erstellt vor der Installation ein Datenbank-Backup, startet nur den App-Container neu und rollt bei fehlgeschlagenem Healthcheck auf das vorherige Image zurück. Der Agent-Port wird nicht veröffentlicht.</p>
       </section>

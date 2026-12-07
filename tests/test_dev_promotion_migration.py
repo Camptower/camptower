@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[1]
-APP = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-UPDATER = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+APP = "ghcr.io/camptower/camptower"
+UPDATER = "ghcr.io/camptower/camptower-updater"
 OLD_APP = "sha256:81278d20e8dff6632a41ffd47513a0281e18daa4dbbbc0d068e0c0fd9ef1ce86"
 OLD_UPDATER = "sha256:6d44ebe288f85954c36e3df08c7049302ff3a0c1181b2ce91188ebcd9e95de1a"
 NEW_APP = "sha256:" + "3" * 64
@@ -65,8 +65,8 @@ from pathlib import Path
 path = Path(os.environ["FAKE_REGISTRY"])
 state = json.loads(path.read_text(encoding="utf-8"))
 args = sys.argv[1:]
-app = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp"
-updater = "ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp-updater"
+app = "ghcr.io/camptower/camptower"
+updater = "ghcr.io/camptower/camptower-updater"
 new_app, new_updater = "sha256:" + "3" * 64, "sha256:" + "4" * 64
 failure = os.environ["FAILURE"]
 def save(): path.write_text(json.dumps(state), encoding="utf-8")
@@ -94,7 +94,7 @@ if args[:3] == ["buildx", "imagetools", "inspect"]:
                     {"platform":{"os":"linux","architecture":"amd64"},"digest":"sha256:"+"1"*64},
                     {"platform":{"os":"linux","architecture":"arm64"},"digest":"sha256:"+"2"*64},
                 ]
-            print(json.dumps({"annotations":{"io.lsf-fliegerlager.test-workflow-run-id":state["source_runs"].get(digest)},"manifests":manifests}))
+            print(json.dumps({"annotations":{"io.camptower.test-workflow-run-id":state["source_runs"].get(digest)},"manifests":manifests}))
         else:
             print(json.dumps({"annotations":{},"manifests":[]}))
     elif "--format" in args:
@@ -146,7 +146,7 @@ run = {
     "conclusion": "success",
     "event": "pull_request",
     "run_attempt": 1,
-    "head_repository": {"full_name": "LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp"},
+    "head_repository": {"full_name": "Camptower/camptower"},
     "head_sha": os.environ["REVISION"],
     "pull_requests": [{"number": 659}],
 }
@@ -160,7 +160,7 @@ if "/actions/runs/" in path:
     print(json.dumps(run))
 else:
     sha = "b" * 40 if failure == "pr-moved" else os.environ["REVISION"]
-    print(json.dumps({"state":"open","head":{"repo":{"full_name":"LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp"},"sha":sha}}))
+    print(json.dumps({"state":"open","head":{"repo":{"full_name":"Camptower/camptower"},"sha":sha}}))
 """,
         encoding="utf-8",
     )
@@ -174,7 +174,7 @@ else:
         timeout=10,
         env={
             **os.environ,
-            "GITHUB_REPOSITORY": "LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp",
+            "GITHUB_REPOSITORY": "Camptower/camptower",
             "GITHUB_REF": "refs/heads/main",
             "GH_TOKEN": "test-token",
             "PR_NUMBER": "659",

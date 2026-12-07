@@ -1,13 +1,13 @@
-# Fliegerlager-Abrechnung
+# CampTower
 
-[![Tests](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/ci.yml/badge.svg)](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/ci.yml)
+[![Tests](https://github.com/Camptower/camptower/actions/workflows/ci.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/ci.yml)
 [![Pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](#tests)
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2EAD33?logo=playwright&logoColor=white)](#tests)
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Django 5.2](https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
-[![Docker](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/docker.yml/badge.svg)](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/docker.yml)
-[![Security Scan](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/security.yml/badge.svg)](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/security.yml)
-[![PR Title Check](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/pr-title.yml/badge.svg)](https://github.com/LSF-Wesel-Rheinhausen/LSF-Fliegerlager-Webapp/actions/workflows/pr-title.yml)
+[![Docker](https://github.com/Camptower/camptower/actions/workflows/docker.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/docker.yml)
+[![Security Scan](https://github.com/Camptower/camptower/actions/workflows/security.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/security.yml)
+[![PR Title Check](https://github.com/Camptower/camptower/actions/workflows/pr-title.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/pr-title.yml)
 
 
 Web-App zur Verwaltung und Abrechnung eines Vereins-Fliegerlagers. Die Anwendung ist als Docker-basierte Django-App mit PostgreSQL vorbereitet und kann lokal auch mit SQLite laufen.
@@ -66,7 +66,7 @@ docker compose up -d
 ```
 
 Danach läuft die App standardmäßig unter `http://127.0.0.1:8000`. Compose verwendet direkt das aktuelle Image
-`ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:latest`; ein Checkout und lokaler Image-Build sind auf dem
+`ghcr.io/camptower/camptower:prod`; ein Checkout und lokaler Image-Build sind auf dem
 Deployment-Host nicht erforderlich. Eine eigenständige Beispielkonfiguration liegt unter [`deploy/`](deploy/README.md).
 
 Superuser können unter **Updates** das neueste Image samt letztem Change prüfen und nach Bestätigung installieren.
@@ -195,7 +195,7 @@ Beitrags- und Agentenregeln stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md) und [
 
 Copyright © 2024–2026 Jan Sellerbeck.
 
-Die LSF-Fliegerlager-Webapp ist unter der
+Die Nutzung von CampTower ist unter der
 [PolyForm Noncommercial License 1.0.0](LICENSE.md) source-available.
 
 Nichtkommerzielle Nutzung ist im Rahmen dieser Lizenz gestattet.
