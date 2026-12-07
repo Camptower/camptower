@@ -54,7 +54,7 @@ python src/manage.py runserver</code></pre>
           <li><code>DJANGO_HSTS_SECONDS</code>: HSTS erst nach verifiziertem HTTPS-Betrieb schrittweise aktivieren.</li>
           <li><code>DATABASE_URL</code>: Datenbank-URL; Docker nutzt PostgreSQL, E2E nutzt SQLite.</li>
           <li><code>UPDATE_AGENT_TOKEN</code>: separates langes Secret für die interne Update-API.</li>
-          <li><code>APP_IMAGE</code>: freigegebenes GHCR-App-Image, standardmäßig <code>latest</code>.</li>
+          <li><code>APP_IMAGE</code>: freigegebenes GHCR-App-Image, standardmäßig <code>prod</code> (<code>ghcr.io/camptower/camptower:prod</code>).</li>
         </ul>
         <p>Für eine gerätegetrennte Lager-PIN-Drosselung muss der kontrollierte Reverse Proxy jeden eingehenden <code>X-Forwarded-For</code>-Header entfernen und ihn mit genau einer Client-IP ersetzen; seine im App-Container sichtbare Quell-IP wird explizit über <code>KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES</code> freigegeben. Bei aktiviertem Authelia-SSO darf Port 8000 nicht direkt erreichbar sein. Der Proxy muss außerdem jeden clientseitigen Identitätsheader entfernen und <code>Remote-Email</code> ausschließlich aus Authelias Forward-Auth-Antwort setzen. Django erstellt keine Konten und übernimmt keine Authelia-Gruppen; die bestehenden Rollen bleiben maßgeblich.</p>
       </section>

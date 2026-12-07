@@ -92,7 +92,7 @@ abgeleitet werden.
 
 Optionale Variablen mit Defaults:
 
-- `UPDATER_IMAGE`: Updater-Container-Image; Default ist das veröffentlichte GHCR-Updater-Image.
+- `UPDATER_IMAGE`: Updater-Container-Image; Default ist `ghcr.io/camptower/camptower-updater:prod`.
 - `UPDATE_HEALTH_TIMEOUT`: maximale Wartezeit auf `APP_HEALTH_URL` in Sekunden; Default `180`.
 - `DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS`: Prüfintervall des Scheduler-Containers; Default `300`.
 - `WEB_PUSH_WORKER_INTERVAL_SECONDS`: Prüfintervall des Push-Workers; Default `60`.
@@ -305,6 +305,10 @@ laufenden Produktionsfehler zeigen, die Diagnose mit Zeitpunkt, Stack-Revision, 
 Outbox-Counts an den Deployment-Verantwortlichen geben; daraus allein keine Produktionsbehebung ableiten.
 
 ## Updates
+
+### Umstellung der Container-Registry auf CampTower
+
+Bestehende Portainer-Stacks, die noch auf `ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp` zeigen, müssen nach dem ersten CampTower-Release die Stack-Variablen `APP_IMAGE` und `UPDATER_IMAGE` auf `ghcr.io/camptower/camptower:prod` bzw. `ghcr.io/camptower/camptower-updater:prod` (oder den gewünschten Kanal `latest` / `dev`) umstellen. Die bisherigen Laufzeit-Defaults (`COMPOSE_PROJECT_NAME`, `POSTGRES_DB`, `POSTGRES_USER`, `PERSISTENCE_DIR`) bleiben unverändert, und der Update-Agent liest ältere `io.lsf-fliegerlager.*`-OCI-Labels weiterhin als Fallback.
 
 ### First Upgrade auf den entkoppelten Updater
 

@@ -4,17 +4,17 @@
 [![Pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](#tests)
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2EAD33?logo=playwright&logoColor=white)](#tests)
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Django 5.2](https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
+[![Django 6.1](https://img.shields.io/badge/Django-6.1-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
 [![Docker](https://github.com/Camptower/camptower/actions/workflows/docker.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/docker.yml)
 [![Security Scan](https://github.com/Camptower/camptower/actions/workflows/security.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/security.yml)
 [![PR Title Check](https://github.com/Camptower/camptower/actions/workflows/pr-title.yml/badge.svg)](https://github.com/Camptower/camptower/actions/workflows/pr-title.yml)
 
 
-Web-App zur Verwaltung und Abrechnung eines Vereins-Fliegerlagers. Die Anwendung ist als Docker-basierte Django-App mit PostgreSQL vorbereitet und kann lokal auch mit SQLite laufen.
+Web-App zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfreizeiten und Fliegerlagern. Die Anwendung ist als Docker-basierte Django-App mit PostgreSQL vorbereitet und kann lokal auch mit SQLite laufen.
 
-## Funktionen in V1
+## Funktionen
 
-- Lager/Jahre mit Preisen und Abrechnungsregeln verwalten
+- Lager/Jahre mit Preisen, Abrechnungsregeln und lagerbezogenen Funktionsschaltern je Lager verwalten
 - Vereinsnutzer mit E-Mail-/Passwort-Login, optionalen Passkeys, Authelia-SSO, Nutzerverwaltung, Passwort-Reset durch Admins und Rollen `Admin` und `Bearbeiter`
 - Teilnehmer, Zahlungen, Kostenpositionen und vorgestreckte Beträge pflegen
 - Teilnehmer bearbeiten, ohne Datenverlust archivieren und wiederherstellen; im Kiosk ist ausschließlich das aktive Lager sichtbar
@@ -31,6 +31,7 @@ Web-App zur Verwaltung und Abrechnung eines Vereins-Fliegerlagers. Die Anwendung
 - Admin-Bearbeitung, Löschung und Wiederherstellung von Buchungen mit Änderungsprotokoll der abrechnungsrelevanten Felder
 - CSV-/Excel-Import mit Vorschau und Validierung
 - CSV-, Excel- und PDF-Export für Lager- und Einzelabrechnungen sowie Getränkeauswertungen; Einzel-PDFs öffnen als Vorschau im Browser
+- Verwaltbare Rechtsseiten (Impressum, Datenschutz) mit globalem Editor und Footer-Integration
 
 ## Einblicke in das Tool
 
@@ -150,7 +151,7 @@ Pflichtvariablen für Container-Updates:
 
 - `UPDATE_AGENT_TOKEN`: separates langes Secret für die interne Update-API.
 - `UPDATE_AGENT_URL`: interne Agent-Adresse; im Beispiel-Compose `http://updater:8080`.
-- `APP_IMAGE`: zu installierendes App-Image, standardmäßig das veröffentlichte `latest`-Image.
+- `APP_IMAGE`: zu installierendes App-Image, standardmäßig das veröffentlichte `prod`-Image (`ghcr.io/camptower/camptower:prod`).
 - `DATABASE_URL`: PostgreSQL-Verbindung, die der Update-Agent für Backups nutzt.
 - `PORTAINER_URL`, `PORTAINER_API_KEY`, `PORTAINER_ENDPOINT_ID`, `PORTAINER_STACK_ID`: Portainer-Zielstack für Updates.
 
@@ -195,7 +196,7 @@ Beitrags- und Agentenregeln stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md) und [
 
 Copyright © 2024–2026 Jan Sellerbeck.
 
-Die Nutzung von CampTower ist unter der
+CampTower ist unter der
 [PolyForm Noncommercial License 1.0.0](LICENSE.md) source-available.
 
 Nichtkommerzielle Nutzung ist im Rahmen dieser Lizenz gestattet.

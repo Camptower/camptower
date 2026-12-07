@@ -4,7 +4,7 @@ Diese Dokumentation fasst CampTower zusammen und verweist auf die Detaildokument
 
 ## Überblick
 
-Die Anwendung ist eine Django-Webapp zur Verwaltung und Abrechnung eines Vereins-Fliegerlagers. Sie unterstützt Lager, Nutzer und Teilnehmer, Preisregeln, Förderlogik, Zahlungen, Auslagen, Import/Export, Dienstplanung und einen Kiosk-Modus für Teilnehmer.
+CampTower ist eine Django-Webapp zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfreizeiten und Fliegerlagern. Sie unterstützt Lager, Nutzer und Teilnehmer, Preisregeln, Förderlogik, Zahlungen, Auslagen, Import/Export, Dienstplanung und einen Kiosk-Modus für Teilnehmer.
 
 Der typische Ablauf:
 
