@@ -1,5 +1,5 @@
 {
-  "name": "fliegerlager-abrechnung",
+  "name": "camptower",
   "private": true,
   "scripts": {
     "start:e2e": "bash scripts/start-e2e.sh",

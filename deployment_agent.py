@@ -3175,7 +3175,7 @@ def read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
 class RequestHandler(BaseHTTPRequestHandler):
     """HTTP handler for the internal deployment agent API."""
 
-    server_version = "LSFDeploymentAgent/2"
+    server_version = "CampTowerDeploymentAgent/2"
 
     def log_message(self, message: str, *args: Any) -> None:
         logger.info("%s - %s", self.address_string(), message % args)
