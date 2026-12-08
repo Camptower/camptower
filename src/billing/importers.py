@@ -1,4 +1,5 @@
 import csv
+import datetime
 import zlib
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -7,10 +8,11 @@ from zipfile import BadZipFile, ZipFile
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from .models import Participant
+from .models import Gender, KjfpRole, Participant
 
 XLSX_MAGIC = b"PK\x03\x04"
 MAX_IMPORT_ROWS = 5000
@@ -25,6 +27,10 @@ PARTICIPANT_COLUMNS = [
     "last_name",
     "email",
     "phone",
+    "birth_date",
+    "postal_code",
+    "gender",
+    "kjfp_role",
     "status",
     "is_child",
     "is_youth_group",
@@ -40,10 +46,13 @@ PARTICIPANT_COLUMNS = [
 
 
 def parse_date(value, field_name, errors):
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
     if not value or not str(value).strip():
         return None
     val_str = str(value).strip()
-    import datetime
 
     # Try different date formats
     for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"):
@@ -95,6 +104,7 @@ def parse_decimal(value, field_name, errors, default="1"):
 
 
 def normalize_row(raw, row_number):
+    """Normalize and validate one raw CSV or XLSX participant import row."""
     errors = []
 
     mapping = {
@@ -112,6 +122,16 @@ def normalize_row(raw, row_number):
         "e-mail": "email",
         "telefon": "phone",
         "phone": "phone",
+        "geburtsdatum": "birth_date",
+        "birth_date": "birth_date",
+        "plz": "postal_code",
+        "postleitzahl": "postal_code",
+        "postal_code": "postal_code",
+        "geschlecht": "gender",
+        "gender": "gender",
+        "kjfp_rolle": "kjfp_role",
+        "kjfp-rolle": "kjfp_role",
+        "kjfp_role": "kjfp_role",
         "status": "status",
         "kind": "is_child",
         "is_child": "is_child",
@@ -161,6 +181,59 @@ def normalize_row(raw, row_number):
     data["arrival_date"] = parse_date(data.get("arrival_date"), "Anreise", errors)
     data["departure_date"] = parse_date(data.get("departure_date"), "Abreise", errors)
 
+    birth_date = parse_date(data.get("birth_date"), "Geburtsdatum", errors)
+    if birth_date is not None and birth_date > timezone.localdate():
+        errors.append("Geburtsdatum: darf nicht in der Zukunft liegen")
+    data["birth_date"] = birth_date
+
+    postal_code = str(data.get("postal_code", "")).strip()
+    if len(postal_code) > 20:
+        errors.append("PLZ: darf höchstens 20 Zeichen lang sein")
+    data["postal_code"] = postal_code
+
+    gender_map = {
+        "": "",
+        "m": Gender.MALE.value,
+        "männlich": Gender.MALE.value,
+        "maennlich": Gender.MALE.value,
+        "w": Gender.FEMALE.value,
+        "weiblich": Gender.FEMALE.value,
+        "d": Gender.DIVERSE.value,
+        "divers": Gender.DIVERSE.value,
+    }
+    raw_gender = str(data.get("gender", "")).strip()
+    normalized_gender = gender_map.get(raw_gender.lower())
+    if normalized_gender is None:
+        errors.append(f"Geschlecht: Ungültiger Wert '{raw_gender}' (erlaubt: m, w, d oder leer)")
+    else:
+        data["gender"] = normalized_gender
+
+    kjfp_role_map = {
+        "": "",
+        "tn": "",
+        "teilnehmer": "",
+        "teilnehmerin": "",
+        "teilnehmer/in": "",
+        "l": KjfpRole.LEADER.value,
+        "leiter": KjfpRole.LEADER.value,
+        "leiterin": KjfpRole.LEADER.value,
+        "leiter/in": KjfpRole.LEADER.value,
+        "m": KjfpRole.STAFF.value,
+        "mitarbeiter": KjfpRole.STAFF.value,
+        "mitarbeiterin": KjfpRole.STAFF.value,
+        "mitarbeiter/in": KjfpRole.STAFF.value,
+        "h": KjfpRole.INTERN.value,
+        "hospitant": KjfpRole.INTERN.value,
+        "hospitantin": KjfpRole.INTERN.value,
+        "hospitant/in": KjfpRole.INTERN.value,
+    }
+    raw_kjfp_role = str(data.get("kjfp_role", "")).strip()
+    normalized_kjfp_role = kjfp_role_map.get(raw_kjfp_role.lower())
+    if normalized_kjfp_role is None:
+        errors.append(f"KJFP-Rolle: Ungültiger Wert '{raw_kjfp_role}' (erlaubt: L, M, H oder leer)")
+    else:
+        data["kjfp_role"] = normalized_kjfp_role
+
     for column in ["booked_nights", "actual_nights"]:
         data[column] = parse_int(data.get(column), column, errors)
 
@@ -175,8 +248,6 @@ def normalize_row(raw, row_number):
 
     raw_status = str(data.get("status", "")).strip()
     if raw_status:
-        from .models import Participant
-
         valid_choices = Participant.Status.choices
         matched_status = next(
             (c[0] for c in valid_choices if c[0] == raw_status or str(c[1]).lower() == raw_status.lower()),
@@ -312,13 +383,12 @@ def rows_to_payload(rows):
 
 
 def rows_from_payload(payload):
-    import datetime
-
+    """Restore typed date and Decimal values from a signed JSON import payload."""
     rows = []
     for row in payload:
         data = row["data"]
         # Deserialize date strings back to date objects
-        for field_name in ["arrival_date", "departure_date"]:
+        for field_name in ["arrival_date", "departure_date", "birth_date"]:
             if data.get(field_name) and isinstance(data[field_name], str):
                 try:
                     data[field_name] = datetime.date.fromisoformat(data[field_name])

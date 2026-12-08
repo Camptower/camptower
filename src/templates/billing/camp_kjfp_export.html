@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% load billing_format %}
+{% block title %}KJFP-Export &amp; Vorab-Prüfung · {{ camp.name }} ({{ camp.year }}){% endblock %}
+{% block content %}
+  <div class="camp-overview">
+    <header class="toolbar">
+      <div>
+        <h1>KJFP-Export &amp; Vorab-Prüfung</h1>
+        <p>
+          {{ camp }}{% if camp.starts_on and camp.ends_on %} · {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% endif %}
+          ({{ report.measure_days }} Veranstaltungstage · {{ report.measure_kind_label }})
+        </p>
+      </div>
+      <div class="actions">
+        <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Übersicht</a>
+        <a class="button button-secondary" href="{% url 'camp-kjfp-workbook' camp.pk %}">Excel-Arbeitsmappe (.xlsx)</a>
+        <a class="button" href="{% url 'camp-kjfp-bundle' camp.pk %}">KJFP-Paket herunterladen (.zip)</a>
+      </div>
+    </header>
+
+    <dl class="metrics" aria-label="KJFP-Kennzahlen">
+      <div class="metric">
+        <dt>Förderfähige TN (6–20 J.)</dt>
+        <dd><strong>{{ report.eligible_participant_count }} <span>von {{ report.total_people_count }}</span></strong></dd>
+      </div>
+      <div class="metric">
+        <dt>Teilnehmertage</dt>
+        <dd><strong>{{ report.total_eligible_participant_days }} <span>von {{ report.max_possible_participant_days }} max.</span></strong></dd>
+      </div>
+      <div class="metric">
+        <dt>Förderfähige Ausgaben</dt>
+        <dd><strong>{{ report.total_eligible_expenses|money_eur }}</strong></dd>
+      </div>
+      <div class="metric">
+        <dt>Rechnerischer Höchstzuschuss</dt>
+        <dd><strong>{{ report.estimated_max_kjfp_subsidy|money_eur }}</strong></dd>
+      </div>
+    </dl>
+
+    <section id="kjfp-checks" class="panel stack" aria-labelledby="kjfp-checks-title">
+      <div class="toolbar compact-toolbar">
+        <div>
+          <h2 id="kjfp-checks-title">Vorab-Prüfung (Plausibilität)</h2>
+          <p>Automatische Prüfung der formalen und rechnerischen Angaben nach KJFP NRW Pos. 1.1.3.</p>
+        </div>
+      </div>
+
+      {% if not camp.starts_on or not camp.ends_on or camp.starts_on >= camp.ends_on %}
+        <section class="panel notice notice-warning" role="status" aria-labelledby="kjfp-date-warning-title">
+          <h3 id="kjfp-date-warning-title">Lagerzeitraum fehlt oder ist ungültig</h3>
+          <p>
+            Für die Berechnung der Veranstaltungstage und Altersgrenzen müssen ein gültiger Beginn und ein gültiges Ende des Lagers hinterlegt sein.
+            <a href="{% url 'camp-edit' camp.pk %}">Lagerdaten bearbeiten</a>
+          </p>
+        </section>
+      {% endif %}
+
+      <div class="kiosk-stack">
+        {% for check in report.checks %}
+          <div class="kiosk-list-row">
+            <div class="kiosk-list-row__content">
+              <strong>{{ check.title }}</strong>
+              <span>{{ check.detail }}</span>
+            </div>
+            <div class="kiosk-list-row__actions">
+              <span class="status-badge status-badge--{{ check.level }}">
+                {% if check.level == "ok" %}OK{% elif check.level == "warning" %}Prüfen{% else %}Hinweis{% endif %}
+              </span>
+            </div>
+          </div>
+        {% empty %}
+          <p class="hint">Keine Prüfpunkte vorhanden.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section id="kjfp-costs" class="panel stack" aria-labelledby="kjfp-costs-title">
+      <div class="toolbar compact-toolbar">
+        <div>
+          <h2 id="kjfp-costs-title">Kostennachweis &amp; Finanzierung</h2>
+          <p>Genehmigte Kostenstellen-Ausgaben nach KJFP-Kategorien sowie Eigenanteil, Tagessatzdeckel und Zuschussgrenzen.</p>
+        </div>
+      </div>
+
+      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="KJFP-Ausgabenkategorien">
+        <table class="responsive-record-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Kategorie</th>
+              <th scope="col" role="columnheader" class="number">Ausgaben</th>
+              <th scope="col" role="columnheader" class="number">Belege vorhanden</th>
+              <th scope="col" role="columnheader" class="number">Betrag</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {% for category in report.category_summaries %}
+              <tr role="row">
+                <td role="cell" data-label="Kategorie"><span class="responsive-record-table__label" aria-hidden="true">Kategorie</span>{{ category.label }}</td>
+                <td role="cell" data-label="Ausgaben" class="number"><span class="responsive-record-table__label" aria-hidden="true">Ausgaben</span>{{ category.expense_count }}</td>
+                <td role="cell" data-label="Belege vorhanden" class="number"><span class="responsive-record-table__label" aria-hidden="true">Belege vorhanden</span>{{ category.receipt_count }}</td>
+                <td role="cell" data-label="Betrag" class="number"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ category.amount|money_eur }}</td>
+              </tr>
+            {% endfor %}
+            <tr role="row">
+              <td role="cell" data-label="Kategorie"><span class="responsive-record-table__label" aria-hidden="true">Kategorie</span><strong>Summe förderfähige Ausgaben</strong></td>
+              <td role="cell" data-label="Ausgaben" class="number"><span class="responsive-record-table__label" aria-hidden="true">Ausgaben</span><strong>{{ report.expenses|length }}</strong></td>
+              <td role="cell" data-label="Belege vorhanden" class="number"><span class="responsive-record-table__label" aria-hidden="true">Belege vorhanden</span><strong>{{ report.receipt_available_count }}</strong></td>
+              <td role="cell" data-label="Betrag" class="number"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span><strong>{{ report.total_eligible_expenses|money_eur }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Finanzierungs- und Zuschussberechnung">
+        <table class="responsive-record-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Position</th>
+              <th scope="col" role="columnheader" class="number">Wert</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>Förderfähige Gesamtausgaben</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.total_eligible_expenses|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>10 % Eigenanteil (mindestens)</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.own_contribution_10pct|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>90-%-Grenze (max. Zuschuss aus Kosten)</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.max_subsidy_90pct|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>Tagessatzdeckel (15,00 € × {{ report.total_eligible_participant_days }} Teilnehmertage)</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.max_subsidy_daily_cap|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>Feste TN-Gebühren förderfähiger TN (Ø {{ report.average_fee_per_eligible_participant|money_eur }} / TN)</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.eligible_fixed_fees_due|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>Spenden</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.donations_total|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span>Ungedeckter Bedarf (Ausgaben − anrechenbare Einnahmen)</td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span>{{ report.uncovered_need|money_eur }}</td>
+            </tr>
+            <tr role="row">
+              <td role="cell" data-label="Position"><span class="responsive-record-table__label" aria-hidden="true">Position</span><strong>Rechnerischer Höchstzuschuss</strong></td>
+              <td role="cell" data-label="Wert" class="number"><span class="responsive-record-table__label" aria-hidden="true">Wert</span><strong>{{ report.estimated_max_kjfp_subsidy|money_eur }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="info-callout info-callout--compact">
+        <strong>Nachrichtlich:</strong>
+        Feste Teilnahmegebühren aller Personen (inkl. Leitung/Begleitung/nicht förderfähiger Altersgruppen): {{ report.all_fixed_fees_due|money_eur }} ·
+        Getränke (nicht in der Teilnahmegebühr enthalten): {{ report.drinks_total_info|money_eur }}.
+        Weitere öffentliche Mittel (Kommune/Land) können im Blatt <em>Übersicht &amp; Nachweis</em> der Excel-Arbeitsmappe direkt eingetragen werden.
+      </div>
+    </section>
+
+    <section id="kjfp-receipts" class="panel stack" aria-labelledby="kjfp-receipts-title">
+      <div class="toolbar compact-toolbar">
+        <div>
+          <h2 id="kjfp-receipts-title">Belegliste</h2>
+          <p>
+            Nummerierte, genehmigte KJFP-Ausgaben ({{ report.receipt_available_count }} mit Beleg, {{ report.receipt_missing_count }} ohne Beleg).
+          </p>
+        </div>
+      </div>
+
+      {% if report.pending_expense_count %}
+        <div class="info-callout info-callout--compact">
+          <strong>Hinweis:</strong> {{ report.pending_expense_count }} noch nicht genehmigte Auslage(n) sind im Kostennachweis noch nicht berücksichtigt.
+        </div>
+      {% endif %}
+
+      <p id="kjfp-receipts-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
+      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Belegliste" aria-describedby="kjfp-receipts-scroll-hint" data-scroll-viewport data-scroll-hint-id="kjfp-receipts-scroll-hint">
+        <table class="responsive-record-table" role="table" data-sortable data-filterable>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Beleg-Nr.</th>
+              <th scope="col" role="columnheader" data-sort-type="date">Datum</th>
+              <th scope="col" role="columnheader">KJFP-Kategorie</th>
+              <th scope="col" role="columnheader">Beschreibung</th>
+              <th scope="col" role="columnheader">Antragsteller</th>
+              <th scope="col" role="columnheader" class="number" data-sort-type="number">Betrag</th>
+              <th scope="col" role="columnheader" data-sort="none">Beleg</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {% for expense in report.expenses %}
+              <tr role="row">
+                <td role="cell" data-label="Beleg-Nr."><span class="responsive-record-table__label" aria-hidden="true">Beleg-Nr.</span>{{ expense.receipt_number }}</td>
+                <td role="cell" data-label="Datum" data-sort-value="{{ expense.paid_date|date:'Ymd' }}"><span class="responsive-record-table__label" aria-hidden="true">Datum</span>{{ expense.paid_date|date:"d.m.Y" }}</td>
+                <td role="cell" data-label="KJFP-Kategorie"><span class="responsive-record-table__label" aria-hidden="true">KJFP-Kategorie</span>{{ expense.kjfp_category_label }}</td>
+                <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description|default:"-" }}</td>
+                <td role="cell" data-label="Antragsteller"><span class="responsive-record-table__label" aria-hidden="true">Antragsteller</span>{{ expense.applicant_name|default:"-" }}</td>
+                <td role="cell" data-label="Betrag" class="number"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
+                <td role="cell" data-label="Beleg" class="responsive-record-table__actions">
+                  <span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
+                  {% if expense.receipt_available %}
+                    <a class="button button-small button-secondary" href="{% url 'expense-receipt' expense.expense_id %}" target="_blank" rel="noopener">Beleg öffnen</a>
+                  {% else %}
+                    <div>
+                      <span class="status-badge status-badge--warning">Beleg fehlt</span>
+                      {% if expense.has_receipt %}
+                        <div class="invoice-line-meta">Datei nicht im Speicher</div>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr role="row"><td role="cell" colspan="7">Keine genehmigten Ausgaben auf KJFP-Kostenstellen vorhanden.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if report.excluded_approved_expenses %}
+        <h3 id="kjfp-excluded-receipts-title">Nachrichtlich: Genehmigte Ausgaben außerhalb von KJFP-Kostenstellen</h3>
+        <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-labelledby="kjfp-excluded-receipts-title">
+          <table class="responsive-record-table" role="table" data-sortable>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader" data-sort-type="date">Datum</th>
+                <th scope="col" role="columnheader">Umlageart</th>
+                <th scope="col" role="columnheader">Kostenstelle</th>
+                <th scope="col" role="columnheader">Beschreibung</th>
+                <th scope="col" role="columnheader">Antragsteller</th>
+                <th scope="col" role="columnheader" class="number" data-sort-type="number">Betrag</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {% for expense in report.excluded_approved_expenses %}
+                <tr role="row">
+                  <td role="cell" data-label="Datum" data-sort-value="{{ expense.paid_date|date:'Ymd' }}"><span class="responsive-record-table__label" aria-hidden="true">Datum</span>{{ expense.paid_date|date:"d.m.Y" }}</td>
+                  <td role="cell" data-label="Umlageart"><span class="responsive-record-table__label" aria-hidden="true">Umlageart</span>{{ expense.allocation_label }}</td>
+                  <td role="cell" data-label="Kostenstelle"><span class="responsive-record-table__label" aria-hidden="true">Kostenstelle</span>{{ expense.cost_center_label|default:"-" }}</td>
+                  <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description|default:"-" }}</td>
+                  <td role="cell" data-label="Antragsteller"><span class="responsive-record-table__label" aria-hidden="true">Antragsteller</span>{{ expense.applicant_name|default:"-" }}</td>
+                  <td role="cell" data-label="Betrag" class="number"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+
+    <section id="kjfp-participants" class="panel stack" aria-labelledby="kjfp-participants-title">
+      <div class="toolbar compact-toolbar">
+        <div>
+          <h2 id="kjfp-participants-title">Teilnahmeliste (Vorschau)</h2>
+          <p>
+            Aktive Teilnehmer und Familienmitglieder ({{ report.eligible_participant_count }} förderfähig, {{ report.leader_count }} Leitung, {{ report.staff_count }} Mitarbeit, {{ report.intern_count }} Hospitation).
+          </p>
+        </div>
+      </div>
+
+      <p id="kjfp-participants-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
+      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnahmeliste (Vorschau)" aria-describedby="kjfp-participants-scroll-hint" data-scroll-viewport data-scroll-hint-id="kjfp-participants-scroll-hint">
+        <table class="responsive-record-table" role="table" data-sortable data-filterable>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader" class="number" data-sort-type="number">Nr.</th>
+              <th scope="col" role="columnheader">Name</th>
+              <th scope="col" role="columnheader" class="number" data-sort-type="number">Alter</th>
+              <th scope="col" role="columnheader">PLZ</th>
+              <th scope="col" role="columnheader">m/w/d</th>
+              <th scope="col" role="columnheader" class="number" data-sort-type="number">KJFP-Tage</th>
+              <th scope="col" role="columnheader">Status</th>
+              <th scope="col" role="columnheader" data-sort="none">Aktion</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {% for row in report.people %}
+              <tr role="row">
+                <td role="cell" data-label="Nr." class="number"><span class="responsive-record-table__label" aria-hidden="true">Nr.</span>{{ row.index }}</td>
+                <td role="cell" data-label="Name / Rolle">
+                  <span class="responsive-record-table__label" aria-hidden="true">Name / Rolle</span>
+                  <div>
+                    <strong>{{ row.full_name }}</strong>
+                    <div class="invoice-line-meta">{{ row.role_display|default:"Teilnehmer/in" }}</div>
+                  </div>
+                </td>
+                <td role="cell" data-label="Alter" class="number"{% if row.age_at_start is not None %} data-sort-value="{{ row.age_at_start }}"{% endif %}>
+                  <span class="responsive-record-table__label" aria-hidden="true">Alter</span>
+                  {% if row.age_at_start is not None %}
+                    {{ row.age_at_start }}
+                  {% else %}
+                    <span class="status-badge status-badge--warning">Fehlt</span>
+                  {% endif %}
+                </td>
+                <td role="cell" data-label="PLZ">
+                  <span class="responsive-record-table__label" aria-hidden="true">PLZ</span>
+                  {% if row.postal_code %}
+                    {{ row.postal_code }}
+                  {% else %}
+                    <span class="status-badge status-badge--warning">Fehlt</span>
+                  {% endif %}
+                </td>
+                <td role="cell" data-label="m/w/d"><span class="responsive-record-table__label" aria-hidden="true">m/w/d</span>{{ row.gender|default:"-" }}</td>
+                <td role="cell" data-label="KJFP-Tage / Anwesenheit" class="number" data-sort-value="{{ row.eligible_days }}">
+                  <span class="responsive-record-table__label" aria-hidden="true">KJFP-Tage / Anwesenheit</span>
+                  <div>
+                    {{ row.eligible_days }}
+                    <div class="invoice-line-meta">{{ row.attendance_summary }}</div>
+                  </div>
+                </td>
+                <td role="cell" data-label="Status">
+                  <span class="responsive-record-table__label" aria-hidden="true">Status</span>
+                  <div>
+                    {% if row.is_eligible %}
+                      <span class="status-badge status-badge--ok">Förderfähig</span>
+                    {% else %}
+                      <span class="status-badge status-badge--muted">Nicht förderfähig</span>
+                      {% if row.ineligible_reason %}
+                        <div class="invoice-line-meta">{{ row.ineligible_reason }}</div>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </td>
+                <td role="cell" data-label="Aktion" class="responsive-record-table__actions">
+                  <span class="responsive-record-table__label" aria-hidden="true">Aktion</span>
+                  {% if row.family_member_id %}
+                    <a href="{% url 'participant-family-member-edit' row.participant_id row.family_member_id %}">Bearbeiten</a>
+                  {% else %}
+                    <a href="{% url 'participant-edit' row.participant_id %}">Bearbeiten</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr role="row"><td role="cell" colspan="8">Keine aktiven Personen in diesem Lager vorhanden.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}
