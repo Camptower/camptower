@@ -345,14 +345,14 @@
       </div>
     </div>
     <table class="responsive-record-table" data-sortable data-filterable>
-      <thead><tr><th>Name</th><th>Rolle</th><th>KJFP-Rolle</th>{% if can_view_profile_pii %}<th>E-Mail</th><th>Telefon</th><th data-sort-type="date">Geburtsdatum</th><th data-sort-type="number">Alter bei Lagerbeginn</th><th>PLZ</th><th>Geschlecht</th>{% endif %}<th>Jugendgruppe</th><th data-sort-type="date">Anreise</th><th data-sort-type="date">Abreise</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Rolle</th>{% if can_view_profile_pii %}<th>KJFP-Rolle</th><th>E-Mail</th><th>Telefon</th><th data-sort-type="date">Geburtsdatum</th><th data-sort-type="number">Alter bei Lagerbeginn</th><th>PLZ</th><th>Geschlecht</th>{% endif %}<th>Jugendgruppe</th><th data-sort-type="date">Anreise</th><th data-sort-type="date">Abreise</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for member in family_members %}
           <tr>
             <td data-label="Name">{{ member.full_name }}</td>
             <td data-label="Rolle">{{ member.get_role_display }}</td>
-            <td data-label="KJFP-Rolle">{{ member.get_kjfp_role_display|default:"Teilnehmer/in" }}</td>
             {% if can_view_profile_pii %}
+              <td data-label="KJFP-Rolle">{{ member.get_kjfp_role_display|default:"Teilnehmer/in" }}</td>
               <td data-label="E-Mail">{{ member.email|default:"-" }}</td>
               <td data-label="Telefon">{{ member.phone|default:"-" }}</td>
               <td data-label="Geburtsdatum">{{ member.birth_date|date:"d.m.Y"|default:"-" }}</td>
@@ -367,7 +367,7 @@
             <td data-label="Aktionen">{% if user|can_manage_users %}<a href="{% url 'participant-family-member-edit' participant.pk member.pk %}">Bearbeiten</a>{% else %}-{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="{% if can_view_profile_pii %}14{% else %}8{% endif %}">Keine Familienmitglieder vorhanden.</td></tr>
+          <tr><td colspan="{% if can_view_profile_pii %}14{% else %}7{% endif %}">Keine Familienmitglieder vorhanden.</td></tr>
         {% endfor %}
       </tbody>
     </table>

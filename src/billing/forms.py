@@ -528,12 +528,26 @@ class MealCutoffForm(forms.ModelForm):
 
 
 class ParticipantForm(forms.ModelForm):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    ADMIN_ONLY_FIELDS: tuple[str, ...] = (
+        "email",
+        "phone",
+        "birth_date",
+        "postal_code",
+        "gender",
+        "kjfp_role",
+    )
+
+    def __init__(self, *args: Any, include_admin_fields: bool = True, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        gender_field = cast(forms.ChoiceField, self.fields["gender"])
-        gender_field.choices = [("", "Keine Angabe"), *Gender.choices]
-        kjfp_role_field = cast(forms.ChoiceField, self.fields["kjfp_role"])
-        kjfp_role_field.choices = [("", "Teilnehmer/in (Standard)"), *KjfpRole.choices]
+        if not include_admin_fields:
+            for field_name in self.ADMIN_ONLY_FIELDS:
+                self.fields.pop(field_name, None)
+        if "gender" in self.fields:
+            gender_field = cast(forms.ChoiceField, self.fields["gender"])
+            gender_field.choices = [("", "Keine Angabe"), *Gender.choices]
+        if "kjfp_role" in self.fields:
+            kjfp_role_field = cast(forms.ChoiceField, self.fields["kjfp_role"])
+            kjfp_role_field.choices = [("", "Teilnehmer/in (Standard)"), *KjfpRole.choices]
 
     class Meta:
         model = Participant
@@ -598,7 +612,8 @@ class ParticipantForm(forms.ModelForm):
     def clean(self) -> dict[str, Any]:
         """Normalize postal code and validate that the departure date is after the arrival date."""
         cleaned_data = super().clean() or {}
-        cleaned_data["postal_code"] = (cleaned_data.get("postal_code") or "").strip()
+        if "postal_code" in self.fields:
+            cleaned_data["postal_code"] = (cleaned_data.get("postal_code") or "").strip()
         arrival_date = cleaned_data.get("arrival_date")
         departure_date = cleaned_data.get("departure_date")
         if arrival_date and departure_date and departure_date <= arrival_date:

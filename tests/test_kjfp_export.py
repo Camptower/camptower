@@ -1197,7 +1197,7 @@ def test_participant_detail_pii_gate_and_profile_form_whitelist(client):
     assert "46483" not in editor_html
     assert "Weiblich (w)" not in editor_html
     assert "Männlich (m)" not in editor_html
-    assert "Hospitant/in" in editor_html
+    assert "Hospitant/in" not in editor_html
 
     client.force_login(SuperUserFactory(username="admin-pii"))
     admin_html = client.get(reverse("participant-detail", args=[participant.pk])).content.decode("utf-8")
@@ -1379,3 +1379,759 @@ def test_kjfp_report_query_count_is_bounded_regardless_of_population(django_asse
 
     assert report.total_people_count == 40
     assert len(report.expenses) == 20
+
+
+def test_participant_create_and_edit_restrict_admin_pii_and_kjfp_role_from_editors(client):
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 5))
+    participant = ParticipantFactory(
+        camp=camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        email="secret@example.test",
+        phone="+491234567",
+        birth_date=date(2012, 5, 1),
+        postal_code="46483",
+        gender=Gender.FEMALE,
+        kjfp_role=KjfpRole.LEADER,
+        status=Participant.Status.REGISTERED,
+        hilfssatz=Decimal("1.0000"),
+        berufssatz=Decimal("1.0000"),
+        booked_nights=4,
+        actual_nights=4,
+    )
+
+    editor = UserFactory(username="editor-form-gate")
+    editor.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(editor)
+
+    edit_get = client.get(reverse("participant-edit", args=[participant.pk]))
+    assert edit_get.status_code == 200
+    edit_html = edit_get.content.decode("utf-8")
+    for forbidden in (
+        "secret@example.test",
+        "+491234567",
+        "2012-05-01",
+        "46483",
+        'name="email"',
+        'name="phone"',
+        'name="birth_date"',
+        'name="postal_code"',
+        'name="gender"',
+        'name="kjfp_role"',
+    ):
+        assert forbidden not in edit_html
+
+    # Forged PII / kjfp_role keys submitted by an editor must be ignored and must not wipe saved values.
+    edit_post = client.post(
+        reverse("participant-edit", args=[participant.pk]),
+        {
+            "first_name": "Mia-Bearbeitet",
+            "last_name": "Beispiel",
+            "status": Participant.Status.REGISTERED,
+            "hilfssatz": "1.0000",
+            "berufssatz": "1.0000",
+            "booked_nights": "4",
+            "actual_nights": "4",
+            "email": "attacker@example.test",
+            "phone": "0000",
+            "birth_date": "1999-01-01",
+            "postal_code": "99999",
+            "gender": Gender.MALE,
+            "kjfp_role": "",
+        },
+    )
+    assert edit_post.status_code == 302
+    participant.refresh_from_db()
+    assert participant.first_name == "Mia-Bearbeitet"
+    assert (
+        participant.email,
+        participant.phone,
+        participant.birth_date,
+        participant.postal_code,
+        participant.gender,
+        participant.kjfp_role,
+    ) == (
+        "secret@example.test",
+        "+491234567",
+        date(2012, 5, 1),
+        "46483",
+        Gender.FEMALE,
+        KjfpRole.LEADER,
+    )
+
+    create_get = client.get(reverse("participant-create", args=[camp.pk]))
+    assert create_get.status_code == 200
+    create_html = create_get.content.decode("utf-8")
+    assert 'name="postal_code"' not in create_html
+    assert 'name="kjfp_role"' not in create_html
+    assert 'name="birth_date"' not in create_html
+
+    create_post = client.post(
+        reverse("participant-create", args=[camp.pk]),
+        {
+            "first_name": "Lukas",
+            "last_name": "Neu",
+            "status": Participant.Status.REGISTERED,
+            "hilfssatz": "1.0000",
+            "berufssatz": "1.0000",
+            "booked_nights": "4",
+            "actual_nights": "4",
+            "postal_code": "99999",
+            "kjfp_role": KjfpRole.LEADER,
+            "email": "ignored@example.test",
+        },
+    )
+    assert create_post.status_code == 302
+    created = Participant.objects.get(camp=camp, first_name="Lukas", last_name="Neu")
+    assert (created.email, created.postal_code, created.kjfp_role) == ("", "", "")
+
+    # Admin users retain full access to PII fields and kjfp_role.
+    admin_user = UserFactory(username="admin-form-gate")
+    admin_user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    client.force_login(admin_user)
+    admin_edit_get = client.get(reverse("participant-edit", args=[participant.pk]))
+    assert 'name="postal_code"' in admin_edit_get.content.decode("utf-8")
+    assert 'name="kjfp_role"' in admin_edit_get.content.decode("utf-8")
+
+    admin_edit_post = client.post(
+        reverse("participant-edit", args=[participant.pk]),
+        {
+            "first_name": "Mia-Bearbeitet",
+            "last_name": "Beispiel",
+            "status": Participant.Status.REGISTERED,
+            "hilfssatz": "1.0000",
+            "berufssatz": "1.0000",
+            "booked_nights": "4",
+            "actual_nights": "4",
+            "email": "admin-updated@example.test",
+            "phone": "+49555",
+            "birth_date": "2012-05-01",
+            "postal_code": "54321",
+            "gender": Gender.FEMALE,
+            "kjfp_role": KjfpRole.STAFF,
+        },
+    )
+    assert admin_edit_post.status_code == 302
+    participant.refresh_from_db()
+    assert participant.postal_code == "54321"
+    assert participant.kjfp_role == KjfpRole.STAFF
+
+
+def test_kjfp_workbook_strips_xml_control_chars_and_keeps_formula_escaping():
+    import re
+
+    camp = CampFactory(
+        name="\x0b=CampCtrl\x1f",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 4),
+    )
+    participant = ParticipantFactory(
+        camp=camp,
+        first_name="\x0b=1+1",
+        last_name="Steuer\x0cTest",
+        birth_date=date(2012, 5, 1),
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 4),
+        postal_code="\x07@9999",
+        gender=Gender.FEMALE,
+        attendance_tracking_enabled=True,
+    )
+    _mark_attendance(
+        person=participant,
+        day=date(2026, 7, 1),
+        is_present=True,
+        comment="\x0b=HYPERLINK()\x1f",
+    )
+    _create_approved_cost_center_expense(
+        camp=camp,
+        participant=participant,
+        cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("40.00"),
+        description="Beleg\x08\x0bTest",
+        paid_on=date(2026, 7, 2),
+    )
+
+    wb_bytes = kjfp_workbook_bytes(build_kjfp_report(camp))
+    workbook = load_workbook(BytesIO(wb_bytes), data_only=False)
+    assert len(workbook.sheetnames) == 5
+
+    control_re = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+    for sheet in workbook.worksheets:
+        for row in sheet.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str):
+                    assert not control_re.search(cell.value)
+
+    assert workbook["Übersicht & Nachweis"]["B4"].value == "'=CampCtrl"
+    tn_strings = [
+        cell.value for row in workbook["Teilnahmeliste"].iter_rows() for cell in row if isinstance(cell.value, str)
+    ]
+    assert "'@9999" in tn_strings
+    assert "'=HYPERLINK()" in tn_strings
+    beleg_strings = [
+        cell.value for row in workbook["Belegliste"].iter_rows() for cell in row if isinstance(cell.value, str)
+    ]
+    assert "BelegTest" in beleg_strings
+
+
+def test_kjfp_report_excludes_archived_cancelled_and_pending_participants_from_donations_and_drinks():
+    camp = CampFactory(
+        name="Filter-Test",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    active = ParticipantFactory(
+        camp=camp,
+        first_name="Aktiv",
+        last_name="Teilnehmer",
+        status=Participant.Status.ACTIVE,
+        birth_date=date(2012, 5, 1),
+    )
+    archived = ParticipantFactory(
+        camp=camp,
+        first_name="Archiv",
+        last_name="Teilnehmer",
+        status=Participant.Status.ACTIVE,
+        archived_at=timezone.now(),
+        birth_date=date(2012, 5, 1),
+    )
+    cancelled = ParticipantFactory(
+        camp=camp,
+        first_name="Storniert",
+        last_name="Teilnehmer",
+        status=Participant.Status.CANCELLED,
+        birth_date=date(2012, 5, 1),
+    )
+    pending = ParticipantFactory(
+        camp=camp,
+        first_name="Wartend",
+        last_name="Teilnehmer",
+        status=Participant.Status.PENDING_APPROVAL,
+        birth_date=date(2012, 5, 1),
+    )
+
+    ChargeFactory(participant=active, kind=Charge.Kind.DONATION, quantity=Decimal("1.00"), unit_price=Decimal("50.00"))
+    ChargeFactory(participant=active, kind=Charge.Kind.DRINK, quantity=Decimal("1.00"), unit_price=Decimal("3.00"))
+    DrinkEntryFactory(participant=active, quantity=1, unit_price=Decimal("2.00"))
+
+    for excluded_person in (archived, cancelled, pending):
+        ChargeFactory(
+            participant=excluded_person,
+            kind=Charge.Kind.DONATION,
+            quantity=Decimal("1.00"),
+            unit_price=Decimal("100.00"),
+        )
+        ChargeFactory(
+            participant=excluded_person,
+            kind=Charge.Kind.DRINK,
+            quantity=Decimal("1.00"),
+            unit_price=Decimal("10.00"),
+        )
+        DrinkEntryFactory(participant=excluded_person, quantity=2, unit_price=Decimal("2.50"))
+
+    report = build_kjfp_report(camp)
+    assert report.donations_total == Decimal("50.00")
+    assert report.drinks_total_info == Decimal("5.00")
+
+
+def test_importer_legacy_reimport_preserves_existing_kjfp_fields_and_normalizes_float_plz():
+    camp = CampFactory(year=2026)
+    initial_csv = (
+        b"Vorname,Nachname,Anreise,Abreise,Hilfssatz,Berufssatz,Geburtsdatum,PLZ,Geschlecht,KJFP-Rolle\n"
+        b"Mia,Beispiel,01.08.2026,05.08.2026,1.0,1.0,15.06.2011,46483,w,H\n"
+    )
+    initial_rows = rows_from_payload(rows_to_payload(preview_participants(BytesIO(initial_csv), "initial.csv")))
+    save_participants(camp, initial_rows)
+
+    # Legacy CSV omits KJFP columns -> existing KJFP profile values must stay intact on update
+    legacy_reimport = (
+        b"Vorname,Nachname,Anreise,Abreise,Hilfssatz,Berufssatz\nMia,Beispiel,01.08.2026,07.08.2026,0.5,1.0\n"
+    )
+    reimport_rows = rows_from_payload(rows_to_payload(preview_participants(BytesIO(legacy_reimport), "legacy.csv")))
+    save_participants(camp, reimport_rows)
+
+    mia = Participant.objects.get(camp=camp, first_name="Mia", last_name="Beispiel")
+    assert mia.departure_date == date(2026, 8, 7)
+    assert mia.hilfssatz == Decimal("0.5000")
+    assert (mia.birth_date, mia.postal_code, mia.gender, mia.kjfp_role) == (
+        date(2011, 6, 15),
+        "46483",
+        Gender.FEMALE,
+        KjfpRole.INTERN,
+    )
+
+    # Explicit PLZ column with empty value still updates/clears postal_code
+    explicit_clear_csv = (
+        b"Vorname,Nachname,Anreise,Abreise,Hilfssatz,Berufssatz,PLZ\nMia,Beispiel,01.08.2026,07.08.2026,0.5,1.0,\n"
+    )
+    clear_rows = rows_from_payload(rows_to_payload(preview_participants(BytesIO(explicit_clear_csv), "clear.csv")))
+    save_participants(camp, clear_rows)
+    mia.refresh_from_db()
+    assert mia.postal_code == ""
+    assert (mia.birth_date, mia.gender, mia.kjfp_role) == (date(2011, 6, 15), Gender.FEMALE, KjfpRole.INTERN)
+
+    # Float numeric postal code (48143.0 in Excel) normalizes to "48143"
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Vorname", "Nachname", "Anreise", "Abreise", "Hilfssatz", "Berufssatz", "PLZ"])
+    ws.append(["Max", "Nummerisch", "01.08.2026", "05.08.2026", 1.0, 1.0, 48143.0])
+    xlsx_buf = BytesIO()
+    wb.save(xlsx_buf)
+    xlsx_rows = preview_participants(BytesIO(xlsx_buf.getvalue()), "float_plz.xlsx")
+    assert xlsx_rows[0].valid is True
+    assert xlsx_rows[0].data["postal_code"] == "48143"
+
+
+def test_kjfp_bundle_reconciles_unreadable_receipts_streams_response_and_normalizes_paths(
+    client, settings, tmp_path, monkeypatch
+):
+    from django.core.files.storage import FileSystemStorage
+    from django.http import FileResponse
+
+    from billing.kjfp import _find_available_receipts
+
+    settings.MEDIA_ROOT = tmp_path
+    camp = CampFactory(
+        name="Stream-Paket",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    participant = ParticipantFactory(
+        camp=camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        birth_date=date(2012, 5, 1),
+        arrival_date=camp.starts_on,
+        departure_date=camp.ends_on,
+    )
+    pdf_bytes = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+    expense = _create_approved_cost_center_expense(
+        camp=camp,
+        participant=participant,
+        cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("1300.00"),
+        description="Materialpaket",
+        paid_on=date(2026, 7, 2),
+        receipt_name="beleg.pdf",
+        receipt_bytes=pdf_bytes,
+    )
+
+    # Normalized storage path lookup + OSError fallback on listdir
+    saved_name = expense.receipt.name
+    Expense.objects.filter(pk=expense.pk).update(receipt=f"./{saved_name.replace('/', '//')}")
+    expense.refresh_from_db()
+    assert expense.receipt.name in _find_available_receipts([expense])
+
+    monkeypatch.setattr(FileSystemStorage, "listdir", lambda self, path: (_ for _ in ()).throw(OSError("no listdir")))
+    assert expense.receipt.name in _find_available_receipts([expense])
+    monkeypatch.undo()
+
+    # Restore canonical receipt name and test TOCTOU failure during ZIP streaming
+    Expense.objects.filter(pk=expense.pk).update(receipt=saved_name)
+    report = build_kjfp_report(camp)
+    assert report.expenses[0].receipt_available is True
+
+    monkeypatch.setattr(FileSystemStorage, "open", lambda self, *args, **kwargs: (_ for _ in ()).throw(OSError("I/O")))
+    bundle_bytes = kjfp_bundle_bytes(report)
+    monkeypatch.undo()
+
+    with zipfile.ZipFile(BytesIO(bundle_bytes), "r") as zf:
+        names = set(zf.namelist())
+        assert "kjfp-daten-2026.xlsx" in names
+        assert not any(name.startswith("belege/") for name in names)
+        readme = zf.read("README.txt").decode("utf-8")
+        assert "Belege unter belege/: 0 von 1" in readme
+        assert "1.300,00 EUR" in readme
+        assert "B001: beleg.pdf (Datei nicht lesbar)" in readme
+
+        wb = load_workbook(BytesIO(zf.read("kjfp-daten-2026.xlsx")), data_only=False)
+        receipts_sheet = wb["Belegliste"]
+        assert receipts_sheet["H2"].value == "Fehlt (Datei nicht gefunden)"
+        assert receipts_sheet["I2"].value in ("", None)
+        checks_sheet = wb["Prüfprotokoll"]
+        assert any(
+            row[1] == "Fehlende oder nicht verfügbare Belege" for row in checks_sheet.iter_rows(values_only=True)
+        )
+
+    # Normal admin download returns streaming FileResponse with intact ZIP contents
+    client.force_login(SuperUserFactory(username="kjfp-stream-admin"))
+    resp = client.get(reverse("camp-kjfp-bundle", args=[camp.pk]))
+    assert resp.status_code == 200
+    assert isinstance(resp, FileResponse)
+    assert "private" in resp["Cache-Control"]
+    assert "no-store" in resp["Cache-Control"]
+    streamed = b"".join(resp.streaming_content)
+    with zipfile.ZipFile(BytesIO(streamed), "r") as zf:
+        assert zf.read(report.expenses[0].archive_filename) == pdf_bytes
+        assert "kjfp-daten-2026.xlsx" in zf.namelist()
+
+
+def test_kjfp_attendance_comments_exclude_out_of_camp_and_untracked_records():
+    camp = CampFactory(
+        name="Kommentar-Abgrenzung",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    tracked = ParticipantFactory(
+        camp=camp,
+        first_name="Aktiv",
+        last_name="Tracked",
+        birth_date=date(2012, 5, 1),
+        arrival_date=date(2026, 6, 30),
+        departure_date=date(2026, 7, 6),
+        attendance_tracking_enabled=True,
+    )
+    _mark_attendance(person=tracked, day=date(2026, 6, 30), is_present=True, comment="Aufbautag intern")
+    _mark_attendance(person=tracked, day=date(2026, 7, 1), is_present=True, comment="Vor Anreise")
+    _mark_attendance(person=tracked, day=date(2026, 7, 2), is_present=True, comment="Im Lagerzeitraum")
+    _mark_attendance(person=tracked, day=date(2026, 7, 5), is_present=False, comment="Nach Abreise")
+    tracked.arrival_date = date(2026, 7, 2)
+    tracked.departure_date = date(2026, 7, 4)
+    tracked.save()
+
+    untracked = ParticipantFactory(
+        camp=camp,
+        first_name="Ohne",
+        last_name="Tracking",
+        birth_date=date(2012, 5, 1),
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 5),
+        attendance_tracking_enabled=False,
+    )
+    _mark_attendance(person=untracked, day=date(2026, 7, 2), is_present=True, comment="Altkommentar")
+
+    partial_family = ParticipantFamilyMemberFactory(
+        guardian=untracked,
+        first_name="Kind",
+        last_name="Familie",
+        role=ParticipantFamilyMember.Role.CHILD,
+        birth_date=date(2014, 5, 1),
+        arrival_date=None,
+        departure_date=date(2026, 7, 3),
+    )
+
+    report = build_kjfp_report(camp)
+    by_key = {row.person_key: row for row in report.people}
+    assert by_key[f"participant:{tracked.pk}"].attendance_comments == ("Im Lagerzeitraum",)
+    assert by_key[f"participant:{untracked.pk}"].attendance_comments == ()
+    assert by_key[f"family:{partial_family.pk}"].eligible_days == 5
+
+
+def test_kjfp_negative_eligible_expense_total_clamps_subsidy_to_zero():
+    camp = CampFactory(
+        name="Gutschrift-Lager",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    ParticipantFactory(
+        camp=camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        birth_date=date(2012, 5, 1),
+        arrival_date=camp.starts_on,
+        departure_date=camp.ends_on,
+    )
+    _create_approved_cost_center_expense(
+        camp=camp,
+        participant=None,
+        cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("-50.00"),
+        description="Rückerstattung",
+        paid_on=date(2026, 7, 2),
+    )
+
+    report = build_kjfp_report(camp)
+    assert report.total_eligible_expenses == Decimal("-50.00")
+    assert report.own_contribution_10pct == Decimal("0.00")
+    assert report.max_subsidy_90pct == Decimal("0.00")
+    assert report.uncovered_need == Decimal("0.00")
+    assert report.estimated_max_kjfp_subsidy == Decimal("0.00")
+
+
+def test_kjfp_overview_dynamic_formulas_and_german_formatting():
+    camp = CampFactory(
+        name="Formel-Check",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    for idx in range(7):
+        person = ParticipantFactory(
+            camp=camp,
+            first_name=f"TN{idx}",
+            last_name="Muster",
+            birth_date=date(2012, 5, 1),
+            arrival_date=camp.starts_on,
+            departure_date=camp.ends_on,
+        )
+        ChargeFactory(
+            participant=person,
+            kind=Charge.Kind.CAMP_FLAT,
+            description="Teilnahmebeitrag",
+            quantity=Decimal("1.00"),
+            unit_price=Decimal("43.75"),
+        )
+    _create_approved_cost_center_expense(
+        camp=camp,
+        participant=None,
+        cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("1300.00"),
+        description="Zeltmaterial",
+        paid_on=date(2026, 7, 2),
+    )
+
+    report = build_kjfp_report(camp)
+    workbook = load_workbook(BytesIO(kjfp_workbook_bytes(report)), data_only=False)
+    overview = workbook["Übersicht & Nachweis"]
+
+    assert str(overview["B11"].value).startswith("=IF(")
+    assert "ROUND(" in str(overview["B11"].value)
+    for row_idx in range(15, 20):
+        assert str(overview[f"D{row_idx}"].value).startswith("=COUNTIFS(")
+    assert "MAX(0," in str(overview["B24"].value)
+    assert "MAX(0," in str(overview["B25"].value)
+    assert str(overview["B31"].value) == "=MAX(0,MAX(0,B20)-B30)"
+
+    funding_check = next(check for check in report.checks if check.code == "funding_balance")
+    assert "1.170,00 €" in funding_check.detail
+    assert "1170.00" not in funding_check.detail
+
+
+def test_kjfp_bundle_response_closes_spool_on_error(monkeypatch):
+    import tempfile
+
+    from billing.kjfp_export import kjfp_bundle_response
+
+    camp = CampFactory(
+        name="Spool-Cleanup",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    created_spools = []
+    real_spooled_temp_file = tempfile.SpooledTemporaryFile
+
+    def _capture_spool(*args, **kwargs):
+        spool = real_spooled_temp_file(*args, **kwargs)
+        created_spools.append(spool)
+        return spool
+
+    monkeypatch.setattr("billing.kjfp_export.tempfile.SpooledTemporaryFile", _capture_spool)
+    monkeypatch.setattr(
+        "billing.kjfp_export._write_kjfp_bundle",
+        lambda report, target: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
+
+    with pytest.raises(RuntimeError, match="boom"):
+        kjfp_bundle_response(camp)
+
+    assert len(created_spools) == 1
+    assert created_spools[0].closed is True
+
+
+def test_participant_import_gates_admin_pii_and_kjfp_role_from_editors(client):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    csv_payload = (
+        b"Vorname,Nachname,Anreise,Abreise,Hilfssatz,Berufssatz,Email,Telefon,Geburtsdatum,PLZ,Geschlecht,KJFP-Rolle\n"
+        b"Mia,Beispiel,01.08.2026,08.08.2026,0.5,1.0,forged@example.test,0000,01.01.2000,99999,m,L\n"
+        b"Lena,Wipe,01.08.2026,08.08.2026,0.5,1.0,,,,,,\n"
+        b"Lukas,Neu,01.08.2026,06.08.2026,0.75,1.0,lukas@example.test,+49777,15.05.2012,54321,m,M\n"
+    )
+
+    # 1. Editor preview + confirm keeps existing admin fields intact and omits them on create
+    editor_camp = CampFactory(name="Editor-Import-Gate", year=2026)
+    mia_editor = ParticipantFactory(
+        camp=editor_camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        email="mia@example.test",
+        phone="+49111",
+        birth_date=date(2011, 6, 15),
+        postal_code="46483",
+        gender=Gender.FEMALE,
+        kjfp_role=KjfpRole.INTERN,
+        arrival_date=date(2026, 8, 1),
+        departure_date=date(2026, 8, 5),
+        hilfssatz=Decimal("1.0000"),
+        berufssatz=Decimal("1.0000"),
+    )
+    lena_editor = ParticipantFactory(
+        camp=editor_camp,
+        first_name="Lena",
+        last_name="Wipe",
+        email="lena@example.test",
+        phone="+49222",
+        birth_date=date(2010, 4, 20),
+        postal_code="48143",
+        gender=Gender.FEMALE,
+        kjfp_role=KjfpRole.STAFF,
+        arrival_date=date(2026, 8, 1),
+        departure_date=date(2026, 8, 5),
+        hilfssatz=Decimal("1.0000"),
+        berufssatz=Decimal("1.0000"),
+    )
+
+    editor = UserFactory(username="editor-import-gate")
+    editor.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(editor)
+
+    import_url = reverse("participant-import", args=[editor_camp.pk])
+    preview_resp = client.post(
+        import_url,
+        {"file": SimpleUploadedFile("teilnehmer.csv", csv_payload, content_type="text/csv")},
+    )
+    assert preview_resp.status_code == 200
+    confirm_resp = client.post(
+        import_url,
+        {"confirm": "1", "rows": preview_resp.context["signed_rows"]},
+    )
+    assert confirm_resp.status_code == 302
+
+    mia_editor.refresh_from_db()
+    assert mia_editor.departure_date == date(2026, 8, 8)
+    assert mia_editor.hilfssatz == Decimal("0.5000")
+    assert (
+        mia_editor.email,
+        mia_editor.phone,
+        mia_editor.birth_date,
+        mia_editor.postal_code,
+        mia_editor.gender,
+        mia_editor.kjfp_role,
+    ) == (
+        "mia@example.test",
+        "+49111",
+        date(2011, 6, 15),
+        "46483",
+        Gender.FEMALE,
+        KjfpRole.INTERN,
+    )
+
+    lena_editor.refresh_from_db()
+    assert lena_editor.departure_date == date(2026, 8, 8)
+    assert lena_editor.hilfssatz == Decimal("0.5000")
+    assert (
+        lena_editor.email,
+        lena_editor.phone,
+        lena_editor.birth_date,
+        lena_editor.postal_code,
+        lena_editor.gender,
+        lena_editor.kjfp_role,
+    ) == (
+        "lena@example.test",
+        "+49222",
+        date(2010, 4, 20),
+        "48143",
+        Gender.FEMALE,
+        KjfpRole.STAFF,
+    )
+
+    lukas_editor = Participant.objects.get(camp=editor_camp, first_name="Lukas", last_name="Neu")
+    assert lukas_editor.departure_date == date(2026, 8, 6)
+    assert lukas_editor.hilfssatz == Decimal("0.7500")
+    assert (
+        lukas_editor.email,
+        lukas_editor.phone,
+        lukas_editor.birth_date,
+        lukas_editor.postal_code,
+        lukas_editor.gender,
+        lukas_editor.kjfp_role,
+    ) == ("", "", None, "", "", "")
+
+    # 2. Admin preview + confirm persists all admin fields on create and update
+    admin_camp = CampFactory(name="Admin-Import-Gate", year=2026)
+    mia_admin = ParticipantFactory(
+        camp=admin_camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        email="mia@example.test",
+        phone="+49111",
+        birth_date=date(2011, 6, 15),
+        postal_code="46483",
+        gender=Gender.FEMALE,
+        kjfp_role=KjfpRole.INTERN,
+        arrival_date=date(2026, 8, 1),
+        departure_date=date(2026, 8, 5),
+        hilfssatz=Decimal("1.0000"),
+        berufssatz=Decimal("1.0000"),
+    )
+    lena_admin = ParticipantFactory(
+        camp=admin_camp,
+        first_name="Lena",
+        last_name="Wipe",
+        email="lena@example.test",
+        phone="+49222",
+        birth_date=date(2010, 4, 20),
+        postal_code="48143",
+        gender=Gender.FEMALE,
+        kjfp_role=KjfpRole.STAFF,
+        arrival_date=date(2026, 8, 1),
+        departure_date=date(2026, 8, 5),
+        hilfssatz=Decimal("1.0000"),
+        berufssatz=Decimal("1.0000"),
+    )
+
+    admin_user = UserFactory(username="admin-import-gate")
+    admin_user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    client.force_login(admin_user)
+
+    admin_import_url = reverse("participant-import", args=[admin_camp.pk])
+    admin_preview = client.post(
+        admin_import_url,
+        {"file": SimpleUploadedFile("teilnehmer.csv", csv_payload, content_type="text/csv")},
+    )
+    assert admin_preview.status_code == 200
+    admin_confirm = client.post(
+        admin_import_url,
+        {"confirm": "1", "rows": admin_preview.context["signed_rows"]},
+    )
+    assert admin_confirm.status_code == 302
+
+    mia_admin.refresh_from_db()
+    assert (
+        mia_admin.email,
+        mia_admin.phone,
+        mia_admin.birth_date,
+        mia_admin.postal_code,
+        mia_admin.gender,
+        mia_admin.kjfp_role,
+    ) == (
+        "forged@example.test",
+        "0000",
+        date(2000, 1, 1),
+        "99999",
+        Gender.MALE,
+        KjfpRole.LEADER,
+    )
+
+    lena_admin.refresh_from_db()
+    assert (
+        lena_admin.email,
+        lena_admin.phone,
+        lena_admin.birth_date,
+        lena_admin.postal_code,
+        lena_admin.gender,
+        lena_admin.kjfp_role,
+    ) == ("", "", None, "", "", "")
+
+    lukas_admin = Participant.objects.get(camp=admin_camp, first_name="Lukas", last_name="Neu")
+    assert (
+        lukas_admin.email,
+        lukas_admin.phone,
+        lukas_admin.birth_date,
+        lukas_admin.postal_code,
+        lukas_admin.gender,
+        lukas_admin.kjfp_role,
+    ) == (
+        "lukas@example.test",
+        "+49777",
+        date(2012, 5, 15),
+        "54321",
+        Gender.MALE,
+        KjfpRole.STAFF,
+    )

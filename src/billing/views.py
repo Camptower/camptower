@@ -1262,7 +1262,7 @@ def reject_participant_registration(request, camp_id, participant_id):
 @editor_required
 def participant_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    form = ParticipantForm(request.POST or None)
+    form = ParticipantForm(request.POST or None, include_admin_fields=is_admin(request.user))
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             participant = form.save(commit=False)
@@ -1276,7 +1276,7 @@ def participant_create(request, camp_id):
 @editor_required
 def participant_edit(request, participant_id):
     participant = get_object_or_404(Participant.objects.select_related("camp"), pk=participant_id)
-    form = ParticipantForm(request.POST or None, instance=participant)
+    form = ParticipantForm(request.POST or None, instance=participant, include_admin_fields=is_admin(request.user))
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Teilnehmer wurde gespeichert.")
@@ -2400,7 +2400,7 @@ def participant_import(request, camp_id):
             return redirect("participant-import", camp_id=camp.pk)
         valid_rows = [row for row in rows if row.valid]
         try:
-            save_participants(camp, valid_rows)
+            save_participants(camp, valid_rows, allow_admin_fields=is_admin(request.user))
         except ValidationError as error:
             messages.error(request, "; ".join(error.messages))
             return redirect("participant-import", camp_id=camp.pk)
