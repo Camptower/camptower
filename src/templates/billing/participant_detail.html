@@ -64,6 +64,9 @@
         <dt>Telefon</dt><dd>{{ participant.phone|default:"-" }}</dd>
         <dt>Geburtsdatum</dt><dd>{{ participant.birth_date|date:"d.m.Y"|default:"-" }}</dd>
         <dt>Alter bei Lagerbeginn</dt><dd>{{ participant_age|default_if_none:"-" }}</dd>
+        <dt>PLZ</dt><dd>{{ participant.postal_code|default:"-" }}</dd>
+        <dt>Geschlecht</dt><dd>{{ participant.get_gender_display|default:"-" }}</dd>
+        <dt>KJFP-Rolle</dt><dd>{{ participant.get_kjfp_role_display|default:"Teilnehmer/in" }}</dd>
         <dt>Anreise</dt><dd>{{ participant.arrival_date|date:"d.m.Y"|default:"-" }}</dd>
         <dt>Abreise</dt><dd>{{ participant.departure_date|date:"d.m.Y"|default:"-" }}</dd>
       </dl>
@@ -342,17 +345,20 @@
       </div>
     </div>
     <table class="responsive-record-table" data-sortable data-filterable>
-      <thead><tr><th>Name</th><th>Rolle</th>{% if can_view_profile_pii %}<th>E-Mail</th><th>Telefon</th><th data-sort-type="date">Geburtsdatum</th><th data-sort-type="number">Alter bei Lagerbeginn</th>{% endif %}<th>Jugendgruppe</th><th data-sort-type="date">Anreise</th><th data-sort-type="date">Abreise</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Rolle</th>{% if can_view_profile_pii %}<th>KJFP-Rolle</th><th>E-Mail</th><th>Telefon</th><th data-sort-type="date">Geburtsdatum</th><th data-sort-type="number">Alter bei Lagerbeginn</th><th>PLZ</th><th>Geschlecht</th>{% endif %}<th>Jugendgruppe</th><th data-sort-type="date">Anreise</th><th data-sort-type="date">Abreise</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for member in family_members %}
           <tr>
             <td data-label="Name">{{ member.full_name }}</td>
             <td data-label="Rolle">{{ member.get_role_display }}</td>
             {% if can_view_profile_pii %}
+              <td data-label="KJFP-Rolle">{{ member.get_kjfp_role_display|default:"Teilnehmer/in" }}</td>
               <td data-label="E-Mail">{{ member.email|default:"-" }}</td>
               <td data-label="Telefon">{{ member.phone|default:"-" }}</td>
               <td data-label="Geburtsdatum">{{ member.birth_date|date:"d.m.Y"|default:"-" }}</td>
               <td data-label="Alter bei Lagerbeginn">{{ member.age_at_camp_start|default_if_none:"-" }}</td>
+              <td data-label="PLZ">{{ member.postal_code|default:"-" }}</td>
+              <td data-label="Geschlecht">{{ member.get_gender_display|default:"-" }}</td>
             {% endif %}
             <td data-label="Jugendgruppe">{% if member.is_youth_group %}Ja{% else %}Nein{% endif %}</td>
             <td data-label="Anreise" data-sort-value="{{ member.arrival_date|date:'Ymd' }}">{{ member.arrival_date|default:"-" }}</td>
@@ -361,7 +367,7 @@
             <td data-label="Aktionen">{% if user|can_manage_users %}<a href="{% url 'participant-family-member-edit' participant.pk member.pk %}">Bearbeiten</a>{% else %}-{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="{% if can_view_profile_pii %}11{% else %}7{% endif %}">Keine Familienmitglieder vorhanden.</td></tr>
+          <tr><td colspan="{% if can_view_profile_pii %}14{% else %}7{% endif %}">Keine Familienmitglieder vorhanden.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -140,9 +140,12 @@ def test_family_member_admin_preserves_list_usability():
         "first_name",
         "guardian",
         "role",
+        "kjfp_role",
         "email",
         "phone",
         "birth_date",
+        "postal_code",
+        "gender",
         "is_active",
     )
     assert model_admin.list_filter == ("role", "is_active", "guardian__camp")

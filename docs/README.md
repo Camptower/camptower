@@ -75,6 +75,7 @@ Boolesche Werte akzeptieren unter anderem `1`, `true`, `ja`, `yes` und `x`. Dezi
 - Excel-Arbeitsmappe: Blatt `Abrechnung` plus Blatt `Teilnehmer`.
 - Einzelabrechnung als PDF: Positionen und Summen für einen Teilnehmer, als Browser-Vorschau mit Downloadmöglichkeit im PDF-Viewer.
 - Gespeicherte Lagerläufe: versionsgebundene CSV- und Excel-Dateien sowie PDF-Snapshots je Teilnehmer als Browser-Vorschau.
+- KJFP-Export (nur Admins): Vorab-Prüfung zu Teilnehmerzahl, Alter, Stammdaten und Belegen sowie Download als 5-Blatt-Excel-Arbeitsmappe (`kjfp-daten-<jahr>.xlsx`) oder vollständiges ZIP-Paket (`kjfp-paket-<jahr>.zip`) mit nummerierten Belegkopien und `README.txt`.
 
 ## Lokaler Start
 
