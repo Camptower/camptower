@@ -247,6 +247,13 @@ def _measure_duration(camp: Camp) -> tuple[int, int, str]:
     return camp_nights, measure_days, kind_label
 
 
+def _format_eur(amount: Decimal) -> str:
+    """Format a monetary Decimal with German thousands and comma separators."""
+    quantized = money(amount)
+    formatted = format(quantized, ",.2f").replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{formatted} €"
+
+
 def _format_sort_name(last_name: str, first_name: str) -> str:
     """Format a person's name as ``Nachname, Vorname`` without stray separators."""
     last = last_name.strip()
@@ -267,11 +274,11 @@ def _safe_age_on(person: Participant | ParticipantFamilyMember, reference_date: 
 
 
 def _resolve_stay_dates(person: Participant | ParticipantFamilyMember) -> tuple[date | None, date | None]:
-    """Resolve arrival and departure dates, falling back to guardian for family members."""
+    """Resolve arrival and departure dates, matching ``target_stay_for`` guardian fallback."""
     if isinstance(person, ParticipantFamilyMember):
-        arrival = person.arrival_date if person.arrival_date is not None else person.guardian.arrival_date
-        departure = person.departure_date if person.departure_date is not None else person.guardian.departure_date
-        return arrival, departure
+        if person.arrival_date is not None and person.departure_date is not None:
+            return person.arrival_date, person.departure_date
+        return person.guardian.arrival_date, person.guardian.departure_date
     return person.arrival_date, person.departure_date
 
 
@@ -283,31 +290,29 @@ def _calculate_attendance_days(
     records: list[AttendanceDay],
 ) -> tuple[int, int, str, tuple[str, ...]]:
     """Compute ``(present_nights, eligible_days, summary, comments)`` clamped to camp dates."""
-    comments = tuple(comment for record in records if (comment := (record.comment or "").strip()))
     if measure_days == 0 or camp.starts_on is None or camp.ends_on is None:
-        return 0, 0, "Lagerzeitraum fehlt", comments
+        return 0, 0, "Lagerzeitraum fehlt", ()
 
     if person.attendance_tracking_enabled:
         stay = target_stay_for(person, camp)
         if stay is not None:
-            present_night_dates = {
-                record.date
+            in_scope_records = [
+                record
                 for record in records
-                if record.is_present
-                and camp.starts_on <= record.date < camp.ends_on
-                and stay[0] <= record.date < stay[1]
-            }
+                if camp.starts_on <= record.date < camp.ends_on and stay[0] <= record.date < stay[1]
+            ]
+            present_night_dates = {record.date for record in in_scope_records if record.is_present}
+            comments = tuple(comment for record in in_scope_records if (comment := (record.comment or "").strip()))
         else:
             arrival, departure = _resolve_stay_dates(person)
             if arrival is not None and departure is not None:
                 # Stay dates exist but fell outside the camp window or were inverted.
                 present_night_dates = set()
+                comments = ()
             else:
-                present_night_dates = {
-                    record.date
-                    for record in records
-                    if record.is_present and camp.starts_on <= record.date < camp.ends_on
-                }
+                in_scope_records = [record for record in records if camp.starts_on <= record.date < camp.ends_on]
+                present_night_dates = {record.date for record in in_scope_records if record.is_present}
+                comments = tuple(comment for record in in_scope_records if (comment := (record.comment or "").strip()))
         calendar_days = {
             day
             for night in present_night_dates
@@ -317,6 +322,7 @@ def _calculate_attendance_days(
         present_nights = len(present_night_dates)
         eligible_days = len(calendar_days)
     else:
+        comments = ()
         arrival, departure = _resolve_stay_dates(person)
         if arrival is not None and departure is not None:
             start_day = max(arrival, camp.starts_on)
@@ -411,38 +417,51 @@ def _build_archive_filename(
     return f"belege/{receipt_number}_{paid_date:%Y-%m-%d}_{slug}{ext}"
 
 
+def _normalize_storage_path(raw_name: str) -> str:
+    """Normalize storage-relative paths while preserving explicit traversal segments."""
+    normalized = raw_name.replace("\\", "/")
+    if ".." in PurePosixPath(normalized).parts:
+        return normalized
+    return PurePosixPath(normalized).as_posix().lstrip("/")
+
+
 def _find_available_receipts(expenses: list[Expense]) -> set[str]:
     """Batch-check receipt file presence using ``storage.listdir`` with safe fallbacks."""
-    receipt_locations: dict[tuple[int, str], tuple[Storage, set[str]]] = {}
+    receipt_locations: dict[tuple[int, str], tuple[Storage, set[tuple[str, str]]]] = {}
     for expense in expenses:
         receipt_name = (expense.receipt.name or "") if expense.receipt else ""
         if not receipt_name:
             continue
-        parent = Path(receipt_name.replace("\\", "/")).parent.as_posix()
+        normalized_name = _normalize_storage_path(receipt_name)
+        parent = PurePosixPath(normalized_name).parent.as_posix()
         storage = expense.receipt.storage
         bucket_key = (id(storage), parent)
         entry = receipt_locations.get(bucket_key)
+        candidate = (receipt_name, normalized_name)
         if entry is None:
-            receipt_locations[bucket_key] = (storage, {receipt_name})
+            receipt_locations[bucket_key] = (storage, {candidate})
         else:
-            entry[1].add(receipt_name)
+            entry[1].add(candidate)
 
     available_receipts: set[str] = set()
-    for (_storage_id, receipt_location), (storage, candidate_names) in receipt_locations.items():
+    for (_storage_id, receipt_location), (storage, candidates) in receipt_locations.items():
         try:
             _, filenames = storage.listdir(receipt_location)
-        except NotImplementedError:
-            for candidate in candidate_names:
+        except SuspiciousOperation:
+            continue
+        except (NotImplementedError, OSError):
+            for original_name, _normalized_name in candidates:
                 try:
-                    if storage.exists(candidate):
-                        available_receipts.add(candidate)
+                    if storage.exists(original_name):
+                        available_receipts.add(original_name)
                 except (OSError, SuspiciousOperation):
                     continue
-        except (OSError, SuspiciousOperation):
-            continue
         else:
             prefix = "" if receipt_location == "." else f"{receipt_location}/"
-            available_receipts.update(f"{prefix}{filename}" for filename in filenames)
+            listed_paths = {_normalize_storage_path(f"{prefix}{filename}") for filename in filenames}
+            for original_name, normalized_name in candidates:
+                if normalized_name in listed_paths:
+                    available_receipts.add(original_name)
     return available_receipts
 
 
@@ -734,9 +753,10 @@ def _build_checks(
                 code="funding_balance",
                 title="Höchstzuschuss unter 90-%-Grenze gekappt",
                 detail=(
-                    f"Rechnerischer Höchstzuschuss {estimated_max_kjfp_subsidy:.2f} € liegt unter der "
-                    f"90-%-Grenze ({max_subsidy_90pct:.2f} €; Tagessatzdeckel: {max_subsidy_daily_cap:.2f} €, "
-                    f"ungedeckter Bedarf: {uncovered_need:.2f} €)."
+                    f"Rechnerischer Höchstzuschuss {_format_eur(estimated_max_kjfp_subsidy)} liegt unter der "
+                    f"90-%-Grenze ({_format_eur(max_subsidy_90pct)}; "
+                    f"Tagessatzdeckel: {_format_eur(max_subsidy_daily_cap)}, "
+                    f"ungedeckter Bedarf: {_format_eur(uncovered_need)})."
                 ),
             )
         )
@@ -747,8 +767,9 @@ def _build_checks(
                 code="funding_balance",
                 title="Finanzierungsrahmen plausibel",
                 detail=(
-                    f"Ungedeckter Bedarf ({uncovered_need:.2f} €) und Tagessatzdeckel "
-                    f"({max_subsidy_daily_cap:.2f} €) tragen die 90-%-Grenze ({max_subsidy_90pct:.2f} €)."
+                    f"Ungedeckter Bedarf ({_format_eur(uncovered_need)}) und Tagessatzdeckel "
+                    f"({_format_eur(max_subsidy_daily_cap)}) tragen die "
+                    f"90-%-Grenze ({_format_eur(max_subsidy_90pct)})."
                 ),
             )
         )
@@ -825,7 +846,12 @@ def build_kjfp_report(camp: Camp) -> KjfpReport:
                 _add_fee(("family_member", member.pk), line.gross_total, line.subsidy_amount, line.total)
 
     charges = list(
-        Charge.objects.filter(participant__camp=camp, deleted_at__isnull=True)
+        Charge.objects.filter(
+            participant__camp=camp,
+            participant__archived_at__isnull=True,
+            participant__status__in=_ACTIVE_PARTICIPANT_STATUSES,
+            deleted_at__isnull=True,
+        )
         .select_related("participant", "family_member")
         .order_by("created_at", "pk")
     )
@@ -867,7 +893,13 @@ def build_kjfp_report(camp: Camp) -> KjfpReport:
                 )
             _add_fee(target_key, line.gross_total, line.subsidy_amount, line.total)
 
-    drink_entries = list(DrinkEntry.objects.filter(participant__camp=camp).only("id", "quantity", "unit_price"))
+    drink_entries = list(
+        DrinkEntry.objects.filter(
+            participant__camp=camp,
+            participant__archived_at__isnull=True,
+            participant__status__in=_ACTIVE_PARTICIPANT_STATUSES,
+        ).only("id", "quantity", "unit_price")
+    )
     drinks_legacy_total = sum((money(entry.total) for entry in drink_entries), ZERO)
     drinks_total_info = money(drinks_legacy_total + drinks_charge_total)
     donations_total = money(donations_total)
@@ -1072,12 +1104,13 @@ def build_kjfp_report(camp: Camp) -> KjfpReport:
     receipt_available_count = sum(1 for row in expense_rows if row.receipt_available)
     receipt_missing_count = sum(1 for row in expense_rows if not row.receipt_available)
 
-    own_contribution_10pct = money(total_eligible_expenses * KJFP_OWN_CONTRIBUTION_RATE)
-    max_subsidy_90pct = money(total_eligible_expenses - own_contribution_10pct)
+    effective_expenses = max(ZERO, total_eligible_expenses)
+    own_contribution_10pct = money(effective_expenses * KJFP_OWN_CONTRIBUTION_RATE)
+    max_subsidy_90pct = money(effective_expenses - own_contribution_10pct)
     max_subsidy_daily_cap = money(Decimal(total_eligible_participant_days) * KJFP_MAX_DAILY_SUBSIDY_EUR)
     total_relevant_income = money(eligible_fixed_fees_due + donations_total)
-    uncovered_need = max(Decimal("0.00"), money(total_eligible_expenses - total_relevant_income))
-    estimated_max_kjfp_subsidy = min(max_subsidy_90pct, max_subsidy_daily_cap, uncovered_need)
+    uncovered_need = max(ZERO, money(effective_expenses - total_relevant_income))
+    estimated_max_kjfp_subsidy = max(ZERO, min(max_subsidy_90pct, max_subsidy_daily_cap, uncovered_need))
 
     unreadable_receipts_tuple = tuple(unreadable_receipts)
     checks = _build_checks(

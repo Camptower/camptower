@@ -1,6 +1,7 @@
 """Administrative views for KJFP export overview, workbook, and receipt bundle downloads."""
 
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest
+from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, render
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.cache import never_cache
@@ -12,7 +13,7 @@ from .models import Camp
 from .permissions import admin_required
 
 
-def _private_response(response: HttpResponse) -> HttpResponse:
+def _private_response(response: HttpResponseBase) -> HttpResponseBase:
     """Prevent sensitive KJFP participant data from entering shared caches."""
     patch_cache_control(response, private=True, no_store=True)
     patch_vary_headers(response, ("Cookie",))
@@ -22,7 +23,7 @@ def _private_response(response: HttpResponse) -> HttpResponse:
 @never_cache
 @admin_required
 @require_GET
-def camp_kjfp_export_overview(request: HttpRequest, camp_id: int) -> HttpResponse:
+def camp_kjfp_export_overview(request: HttpRequest, camp_id: int) -> HttpResponseBase:
     """Render the administrator-only KJFP pre-check and export preview for one camp."""
     camp = get_object_or_404(Camp, pk=camp_id)
     report = build_kjfp_report(camp)
@@ -40,7 +41,7 @@ def camp_kjfp_export_overview(request: HttpRequest, camp_id: int) -> HttpRespons
 @never_cache
 @admin_required
 @require_GET
-def camp_kjfp_export_workbook(request: HttpRequest, camp_id: int) -> HttpResponse:
+def camp_kjfp_export_workbook(request: HttpRequest, camp_id: int) -> HttpResponseBase:
     """Download the administrator-only KJFP Excel workbook for one camp."""
     camp = get_object_or_404(Camp, pk=camp_id)
     return _private_response(kjfp_workbook_response(camp))
@@ -49,7 +50,7 @@ def camp_kjfp_export_workbook(request: HttpRequest, camp_id: int) -> HttpRespons
 @never_cache
 @admin_required
 @require_GET
-def camp_kjfp_export_bundle(request: HttpRequest, camp_id: int) -> HttpResponse:
+def camp_kjfp_export_bundle(request: HttpRequest, camp_id: int) -> HttpResponseBase:
     """Download the administrator-only KJFP ZIP archive with workbook and receipts."""
     camp = get_object_or_404(Camp, pk=camp_id)
     return _private_response(kjfp_bundle_response(camp))

@@ -69,6 +69,7 @@ class ImportRow:
     row_number: int
     data: dict
     errors: list[str] = field(default_factory=list)
+    provided_fields: list[str] = field(default_factory=list)
 
     @property
     def valid(self):
@@ -149,6 +150,7 @@ def normalize_row(raw, row_number):
 
     data = {}
     extra_notes = []
+    provided_fields: set[str] = set()
 
     for k, v in raw.items():
         if k is None:
@@ -158,7 +160,9 @@ def normalize_row(raw, row_number):
         if v is None:
             v = ""
         if k_lower in mapping:
-            data[mapping[k_lower]] = v
+            mapped_field = mapping[k_lower]
+            provided_fields.add(mapped_field)
+            data[mapped_field] = v
         else:
             if str(v).strip():
                 extra_notes.append(f"{k}: {v}")
@@ -186,7 +190,13 @@ def normalize_row(raw, row_number):
         errors.append("Geburtsdatum: darf nicht in der Zukunft liegen")
     data["birth_date"] = birth_date
 
-    postal_code = str(data.get("postal_code", "")).strip()
+    raw_postal = data.get("postal_code", "")
+    if isinstance(raw_postal, float) and raw_postal.is_integer():
+        postal_code = str(int(raw_postal))
+    elif isinstance(raw_postal, int) and not isinstance(raw_postal, bool):
+        postal_code = str(raw_postal)
+    else:
+        postal_code = str(raw_postal).strip()
     if len(postal_code) > 20:
         errors.append("PLZ: darf höchstens 20 Zeichen lang sein")
     data["postal_code"] = postal_code
@@ -264,7 +274,12 @@ def normalize_row(raw, row_number):
         else:
             data["notes"] = "\n".join(extra_notes)
 
-    return ImportRow(row_number=row_number, data=data, errors=errors)
+    return ImportRow(
+        row_number=row_number,
+        data=data,
+        errors=errors,
+        provided_fields=sorted(provided_fields),
+    )
 
 
 def read_csv(file_obj):
@@ -401,11 +416,25 @@ def rows_from_payload(payload):
             if field_name in data and data[field_name] is not None:
                 data[field_name] = Decimal(str(data[field_name]))
 
-        rows.append(ImportRow(row_number=row["row_number"], data=data, errors=row.get("errors", [])))
+        rows.append(
+            ImportRow(
+                row_number=row["row_number"],
+                data=data,
+                errors=row.get("errors", []),
+                provided_fields=list(row.get("provided_fields", [])),
+            )
+        )
     return rows
 
 
-def save_participants(camp, rows):
+ADMIN_ONLY_IMPORT_FIELDS: frozenset[str] = frozenset(
+    {"email", "phone", "birth_date", "postal_code", "gender", "kjfp_role"}
+)
+_PRESERVED_IF_OMITTED_ON_UPDATE: frozenset[str] = frozenset({"birth_date", "postal_code", "gender", "kjfp_role"})
+
+
+def save_participants(camp, rows, *, allow_admin_fields: bool = True):
+    """Persist valid participant import rows, gating admin-only PII fields when disallowed."""
     created = []
     with transaction.atomic():
         for row in rows:
@@ -422,13 +451,35 @@ def save_participants(camp, rows):
                     f"{row.data['first_name']} {row.data['last_name']} ist archiviert "
                     "und muss zuerst wiederhergestellt werden."
                 )
-            participant, _ = Participant.objects.update_or_create(
+            existing = Participant.objects.filter(
                 camp=camp,
                 first_name=row.data["first_name"],
                 last_name=row.data["last_name"],
-                defaults={
-                    field: row.data[field] for field in PARTICIPANT_COLUMNS if field not in {"first_name", "last_name"}
-                },
-            )
+            ).first()
+            if existing is None:
+                create_kwargs = {
+                    field: row.data[field]
+                    for field in PARTICIPANT_COLUMNS
+                    if allow_admin_fields or field not in ADMIN_ONLY_IMPORT_FIELDS
+                }
+                participant = Participant.objects.create(
+                    camp=camp,
+                    **create_kwargs,
+                )
+            else:
+                provided = set(row.provided_fields)
+                update_fields: list[str] = []
+                for field_name in PARTICIPANT_COLUMNS:
+                    if field_name in {"first_name", "last_name"}:
+                        continue
+                    if not allow_admin_fields and field_name in ADMIN_ONLY_IMPORT_FIELDS:
+                        continue
+                    if provided and field_name in _PRESERVED_IF_OMITTED_ON_UPDATE and field_name not in provided:
+                        continue
+                    setattr(existing, field_name, row.data[field_name])
+                    update_fields.append(field_name)
+                if update_fields:
+                    existing.save(update_fields=[*update_fields, "updated_at"])
+                participant = existing
             created.append(participant)
     return created

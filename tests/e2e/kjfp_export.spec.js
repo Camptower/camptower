@@ -115,6 +115,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.getByLabel("Jahr").fill("2026");
   await page.getByLabel("Beginn").fill("2026-07-01");
   await page.getByLabel(/^Ende:?$/).fill("2026-07-05");
+  await page.locator("#id_is_active").uncheck();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(/\/camps\/(\d+)\/$/);
   const campId = page.url().match(/\/camps\/(\d+)\//)[1];

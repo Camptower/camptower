@@ -3,19 +3,28 @@
 from __future__ import annotations
 
 import logging
+import re
+import shutil
+import tempfile
+from dataclasses import replace
 from datetime import date
 from io import BytesIO
-from typing import Any
+from typing import IO, Any
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.core.exceptions import SuspiciousOperation
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from .kjfp import KjfpReport, build_kjfp_report
+from .kjfp import (
+    KjfpReport,
+    _build_checks,
+    _format_eur,
+    build_kjfp_report,
+)
 from .models import Camp, Expense
 
 logger = logging.getLogger(__name__)
@@ -24,6 +33,7 @@ XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml
 ZIP_CONTENT_TYPE = "application/zip"
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@")
+_ILLEGAL_XLSX_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _MONEY_FORMAT = "#,##0.00"
 _DATE_FORMAT = "DD.MM.YYYY"
 
@@ -43,9 +53,12 @@ _CHECK_STATUS_LABELS: dict[str, tuple[str, str, str]] = {
 
 
 def _safe_cell_value(value: Any) -> Any:
-    """Return a value that spreadsheets cannot interpret as a formula."""
-    if isinstance(value, str) and value.lstrip().startswith(_FORMULA_PREFIXES):
-        return "'" + value
+    """Return a value without illegal XML control chars that spreadsheets cannot run as a formula."""
+    if isinstance(value, str):
+        sanitized = _ILLEGAL_XLSX_CHARS_RE.sub("", value)
+        if sanitized.lstrip().startswith(_FORMULA_PREFIXES):
+            return "'" + sanitized
+        return sanitized
     return value
 
 
@@ -102,10 +115,10 @@ def _write_participants_sheet(workbook: Workbook, report: KjfpReport) -> int:
                 [
                     row.index,
                     _safe_cell_value(row.sort_name),
-                    row.kjfp_role,
+                    _safe_cell_value(row.kjfp_role),
                     row.age_at_start,
                     _safe_cell_value(row.postal_code),
-                    row.gender,
+                    _safe_cell_value(row.gender),
                     _safe_cell_value("; ".join(row.attendance_comments)),
                     row.present_nights,
                     row.eligible_days,
@@ -311,7 +324,7 @@ def _write_income_sheet(workbook: Workbook, report: KjfpReport) -> tuple[int, in
                 [
                     _safe_cell_value(row.sort_name),
                     "Familienmitglied" if row.person_kind == "family_member" else "Hauptkonto",
-                    row.role_display,
+                    _safe_cell_value(row.role_display),
                     "Ja" if row.is_eligible else "Nein",
                     float(row.fixed_fee_gross),
                     float(row.fixed_fee_subsidy),
@@ -494,6 +507,7 @@ def _write_overview_sheet(
             "",
         ]
     )
+    eligible_count_row = sheet.max_row
     sheet.append(
         [
             "Förderfähige Teilnehmertage",
@@ -507,12 +521,13 @@ def _write_overview_sheet(
     sheet.append(
         [
             "Durchschnittlicher TN-Beitrag (EUR)",
-            float(report.average_fee_per_eligible_participant),
+            None,
             "Feste Gebühren (Soll) je förderfähigem TN",
             "",
         ]
     )
-    sheet.cell(sheet.max_row, 2).number_format = _MONEY_FORMAT
+    avg_fee_row = sheet.max_row
+    sheet.cell(avg_fee_row, 2).number_format = _MONEY_FORMAT
 
     sheet.append([])
     sheet.append(["2. Förderfähige Ausgaben nach KJFP-Kostenarten", "", "", ""])
@@ -534,7 +549,7 @@ def _write_overview_sheet(
                 summary.label,
                 f"=SUMIF(Belegliste!C$2:C${expense_end_row},A{row_idx},Belegliste!G$2:G${expense_end_row})",
                 f"=COUNTIF(Belegliste!C$2:C${expense_end_row},A{row_idx})",
-                summary.receipt_count,
+                f'=COUNTIFS(Belegliste!C$2:C${expense_end_row},A{row_idx},Belegliste!H$2:H${expense_end_row},"Ja")',
             ]
         )
         sheet.cell(row_idx, 2).number_format = _MONEY_FORMAT
@@ -571,7 +586,7 @@ def _write_overview_sheet(
     sheet.append(
         [
             "Eigenanteil (10 % der Gesamtausgaben)",
-            f"=ROUND(B{total_exp_row}*0.1,2)",
+            f"=ROUND(MAX(0,B{total_exp_row})*0.1,2)",
             "Mindesteigenanteil gemäß KJFP NRW Pos. 1.1.3",
         ]
     )
@@ -581,7 +596,7 @@ def _write_overview_sheet(
     sheet.append(
         [
             "Maximalzuschuss 90-%-Grenze",
-            f"=B{total_exp_row}-B{own_row}",
+            f"=MAX(0,B{total_exp_row})-B{own_row}",
             "Förderfähige Gesamtausgaben abzüglich 10 % Eigenanteil",
         ]
     )
@@ -607,6 +622,7 @@ def _write_overview_sheet(
     )
     fees_row = sheet.max_row
     sheet.cell(fees_row, 2).number_format = _MONEY_FORMAT
+    sheet.cell(avg_fee_row, 2).value = f"=IF(B{eligible_count_row}>0,ROUND(B{fees_row}/B{eligible_count_row},2),0)"
 
     sheet.append(
         [
@@ -644,7 +660,7 @@ def _write_overview_sheet(
     sheet.append(
         [
             "Ungedeckter Bedarf",
-            f"=MAX(0,B{total_exp_row}-B{income_row})",
+            f"=MAX(0,MAX(0,B{total_exp_row})-B{income_row})",
             "Gesamtausgaben abzüglich berücksichtigter Einnahmen (mind. 0,00 EUR)",
         ]
     )
@@ -733,6 +749,8 @@ def _build_bundle_readme(
     missing_entries: list[str],
 ) -> str:
     """Render UTF-8 ``README.txt`` summarizing the KJFP ZIP archive contents."""
+    total_expenses_eur = _format_eur(report.total_eligible_expenses).replace("€", "EUR")
+    max_subsidy_eur = _format_eur(report.estimated_max_kjfp_subsidy).replace("€", "EUR")
     lines = [
         f"KJFP-Exportpaket: {report.camp.name} ({report.camp.year})",
         f"Erstellt am: {created_on:%d.%m.%Y}",
@@ -749,8 +767,8 @@ def _build_bundle_readme(
         f"- Maßnahmeart: {report.measure_kind_label} ({report.measure_days} Tage)",
         f"- Förderfähige Teilnehmende (6–20 J.): {report.eligible_participant_count}",
         f"- Förderfähige Teilnehmertage: {report.total_eligible_participant_days}",
-        f"- Förderfähige Ausgaben: {report.total_eligible_expenses:.2f} EUR",
-        f"- Rechnerischer Höchstzuschuss: {report.estimated_max_kjfp_subsidy:.2f} EUR",
+        f"- Förderfähige Ausgaben: {total_expenses_eur}",
+        f"- Rechnerischer Höchstzuschuss: {max_subsidy_eur}",
         "",
         "Enthaltene Belegdateien:",
     ]
@@ -768,21 +786,75 @@ def _build_bundle_readme(
     return "\n".join(lines) + "\n"
 
 
-def kjfp_bundle_bytes(report: KjfpReport) -> bytes:
-    """Build the ZIP archive containing the KJFP workbook, receipts, and ``README.txt``."""
-    workbook_filename = f"kjfp-daten-{report.camp.year}.xlsx"
-    workbook_data = kjfp_workbook_bytes(report)
+def _reconcile_report_unreadable_receipts(report: KjfpReport, failed_expense_ids: set[int]) -> KjfpReport:
+    """Update report metadata and plausibility checks when receipts fail to stream into the ZIP."""
+    updated_expenses = tuple(
+        replace(row, receipt_available=False) if row.expense_id in failed_expense_ids else row
+        for row in report.expenses
+    )
+    updated_categories = tuple(
+        replace(
+            summary,
+            receipt_count=sum(
+                1 for row in updated_expenses if row.kjfp_category_key == summary.key and row.receipt_available
+            ),
+        )
+        for summary in report.category_summaries
+    )
+    receipt_available_count = sum(1 for row in updated_expenses if row.receipt_available)
+    receipt_missing_count = sum(1 for row in updated_expenses if not row.receipt_available)
+    unreadable_receipts = tuple(
+        f"{row.receipt_number}: {row.receipt_filename}"
+        for row in updated_expenses
+        if row.has_receipt and not row.receipt_available
+    )
+    checks = _build_checks(
+        camp=report.camp,
+        camp_nights=report.camp_nights,
+        measure_days=report.measure_days,
+        measure_kind_label=report.measure_kind_label,
+        eligible_participant_count=report.eligible_participant_count,
+        leader_count=report.leader_count,
+        missing_birth_date_count=report.missing_birth_date_count,
+        missing_postal_code_count=report.missing_postal_code_count,
+        missing_gender_count=report.missing_gender_count,
+        eligible_expense_count=len(updated_expenses),
+        receipt_missing_count=receipt_missing_count,
+        unreadable_receipts=unreadable_receipts,
+        pending_expense_count=report.pending_expense_count,
+        excluded_expense_count=len(report.excluded_approved_expenses),
+        total_eligible_expenses=report.total_eligible_expenses,
+        max_subsidy_90pct=report.max_subsidy_90pct,
+        max_subsidy_daily_cap=report.max_subsidy_daily_cap,
+        uncovered_need=report.uncovered_need,
+        estimated_max_kjfp_subsidy=report.estimated_max_kjfp_subsidy,
+    )
+    return replace(
+        report,
+        expenses=updated_expenses,
+        category_summaries=updated_categories,
+        receipt_available_count=receipt_available_count,
+        receipt_missing_count=receipt_missing_count,
+        unreadable_receipts=unreadable_receipts,
+        checks=checks,
+    )
 
+
+def _write_kjfp_bundle(report: KjfpReport, target_file: IO[bytes]) -> None:
+    """Stream workbook, receipts, and ``README.txt`` into ``target_file`` with TOCTOU reconciliation."""
+    workbook_filename = f"kjfp-daten-{report.camp.year}.xlsx"
     available_expense_ids = [row.expense_id for row in report.expenses if row.has_receipt and row.receipt_available]
-    expenses_by_id: dict[int, Expense] = Expense.objects.in_bulk(available_expense_ids) if available_expense_ids else {}
+    expenses_by_id: dict[int, Expense] = (
+        Expense.objects.filter(camp=report.camp, pk__in=available_expense_ids).in_bulk()
+        if available_expense_ids
+        else {}
+    )
 
     included_files: list[str] = []
     missing_entries: list[str] = []
+    failed_expense_ids: set[int] = set()
 
-    buffer = BytesIO()
-    with ZipFile(buffer, mode="w", compression=ZIP_DEFLATED) as archive:
-        archive.writestr(workbook_filename, workbook_data)
-
+    with ZipFile(target_file, mode="w", compression=ZIP_DEFLATED) as archive:
         for row in report.expenses:
             if not row.has_receipt:
                 missing_entries.append(f"{row.receipt_number}: Kein Beleg hochgeladen")
@@ -795,6 +867,7 @@ def kjfp_bundle_bytes(report: KjfpReport) -> bytes:
 
             expense = expenses_by_id.get(row.expense_id)
             if expense is None or not expense.receipt or not expense.receipt.name:
+                failed_expense_ids.add(row.expense_id)
                 missing_entries.append(
                     f"{row.receipt_number}: {row.receipt_filename or 'Beleg'} (Datensatz/Beleg nicht verfügbar)"
                 )
@@ -802,19 +875,27 @@ def kjfp_bundle_bytes(report: KjfpReport) -> bytes:
 
             try:
                 with expense.receipt.storage.open(expense.receipt.name, "rb") as receipt_file:
-                    receipt_bytes = receipt_file.read()
+                    first_chunk = receipt_file.read(65536)
+                    with archive.open(row.archive_filename, "w") as zip_entry:
+                        if first_chunk:
+                            zip_entry.write(first_chunk)
+                        shutil.copyfileobj(receipt_file, zip_entry, length=65536)
             except (OSError, FileNotFoundError, SuspiciousOperation):
+                failed_expense_ids.add(row.expense_id)
                 logger.warning(
                     "kjfp_bundle_receipt_read_failed",
                     extra={"expense_id": row.expense_id},
                 )
                 missing_entries.append(f"{row.receipt_number}: {row.receipt_filename or 'Beleg'} (Datei nicht lesbar)")
             else:
-                archive.writestr(row.archive_filename, receipt_bytes)
                 included_files.append(row.archive_filename)
 
+        effective_report = (
+            _reconcile_report_unreadable_receipts(report, failed_expense_ids) if failed_expense_ids else report
+        )
+        archive.writestr(workbook_filename, kjfp_workbook_bytes(effective_report))
         readme_text = _build_bundle_readme(
-            report,
+            effective_report,
             workbook_filename=workbook_filename,
             created_on=timezone.localdate(),
             included_files=included_files,
@@ -822,12 +903,27 @@ def kjfp_bundle_bytes(report: KjfpReport) -> bytes:
         )
         archive.writestr("README.txt", readme_text.encode("utf-8"))
 
+
+def kjfp_bundle_bytes(report: KjfpReport) -> bytes:
+    """Build the ZIP archive containing the KJFP workbook, receipts, and ``README.txt``."""
+    buffer = BytesIO()
+    _write_kjfp_bundle(report, buffer)
     return buffer.getvalue()
 
 
-def kjfp_bundle_response(camp: Camp) -> HttpResponse:
-    """Build an attachment HTTP response containing ``kjfp-paket-<year>.zip``."""
+def kjfp_bundle_response(camp: Camp) -> FileResponse:
+    """Stream an attachment HTTP response containing ``kjfp-paket-<year>.zip``."""
     report = build_kjfp_report(camp)
-    response = HttpResponse(kjfp_bundle_bytes(report), content_type=ZIP_CONTENT_TYPE)
-    response["Content-Disposition"] = f'attachment; filename="kjfp-paket-{camp.year}.zip"'
-    return response
+    spool = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
+    try:
+        _write_kjfp_bundle(report, spool)
+        spool.seek(0)
+    except Exception:
+        spool.close()
+        raise
+    return FileResponse(
+        spool,
+        as_attachment=True,
+        filename=f"kjfp-paket-{camp.year}.zip",
+        content_type=ZIP_CONTENT_TYPE,
+    )
