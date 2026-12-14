@@ -20,7 +20,7 @@
 - `src/billing/management/commands/cleanup_sensitive_records.py`
 - `src/billing/management/commands/anonymize_archived_participants.py`
 - `tests/test_data_retention_gdpr.py`
-- `changelog/feat-data-retention-gdpr-anonymization.md`
+- `changelog/pr-729-data-retention-gdpr-anonymization.md`
 
 ## Tests
 
