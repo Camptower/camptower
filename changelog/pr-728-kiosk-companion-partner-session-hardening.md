@@ -14,7 +14,7 @@
 - `src/templates/billing/kiosk_home.html`
 - `tests/test_kiosk.py`
 - `tests/test_kiosk_companion_session_hardening.py`
-- `changelog/fix-kiosk-companion-partner-session-hardening.md`
+- `changelog/pr-728-kiosk-companion-partner-session-hardening.md`
 
 ## Tests
 
