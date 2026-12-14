@@ -40,6 +40,7 @@ async function setupFirstAdmin(page) {
     await page.locator("#id_password").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect(page).toHaveURL(/\/camps\/?$/);
+    await page.waitForLoadState("load");
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
@@ -49,6 +50,7 @@ async function setupFirstAdmin(page) {
   await page.locator("#id_password2").fill("strong-test-pass-123");
   await page.getByRole("button", { name: "Admin anlegen" }).click();
   await expect(page).toHaveURL(/\/camps\/?$/);
+  await page.waitForLoadState("load");
 }
 
 async function createParticipant(page, campId, data) {
@@ -69,6 +71,7 @@ async function createParticipant(page, campId, data) {
   await page.locator("#id_departure_date").fill(data.departureDate);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: `${data.firstName} ${data.lastName}` })).toBeVisible();
+  await page.waitForLoadState("load");
   return page.url().match(/\/participants\/(\d+)\//)[1];
 }
 
@@ -87,13 +90,16 @@ async function createAndApproveExpense(page, campId, { category, description, am
   }
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await page.waitForLoadState("load");
 
   const approveRow = page.locator("tr", { hasText: description });
   await approveRow.getByRole("link", { name: "Genehmigen & Umlegen" }).click();
+  await page.waitForLoadState("load");
   await page.locator("#id_allocation_method").selectOption("cost_center");
   await page.locator("#id_cost_center").selectOption(costCenter);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await page.waitForLoadState("load");
 }
 
 async function setTheme(page, targetTheme) {
@@ -110,6 +116,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await setupFirstAdmin(page);
 
   await page.getByRole("link", { name: "Lager anlegen" }).click();
+  await page.waitForLoadState("load");
   const campName = `Sommerlager Beispielhausen ${Date.now()}`;
   await page.getByLabel("Name").fill(campName);
   await page.getByLabel("Jahr").fill("2026");
@@ -118,6 +125,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.locator("#id_is_active").uncheck();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(/\/camps\/(\d+)\/$/);
+  await page.waitForLoadState("load");
   const campId = page.url().match(/\/camps\/(\d+)\//)[1];
 
   await createParticipant(page, campId, {
@@ -159,7 +167,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   });
 
   // Add eligible child family member via Django Admin
-  await page.goto("/admin/billing/participantfamilymember/add/");
+  await page.goto("/admin/billing/participantfamilymember/add/", { waitUntil: "networkidle" });
   await page.locator("#id_guardian").selectOption(guardianId);
   await page.locator("#id_first_name").fill("Lukas");
   await page.locator("#id_last_name").fill("Beispiel");
@@ -169,6 +177,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.locator("#id_gender").selectOption("m");
   await page.locator('input[name="_save"]').click();
   await expect(page).toHaveURL(/\/admin\/billing\/participantfamilymember\/$/);
+  await page.waitForLoadState("networkidle");
 
   await createAndApproveExpense(page, campId, {
     category: "Miete/sonstiges",
@@ -200,6 +209,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await expect(kjfpLink).toBeVisible();
   await kjfpLink.click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/export/kjfp/$`));
+  await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { name: "KJFP-Export & Vorab-Prüfung" })).toBeVisible();
 
   const viewports = [
