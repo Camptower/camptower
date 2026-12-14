@@ -18,7 +18,7 @@
 - `tests/test_view_permissions.py`
 - `tests/test_email_delivery.py`
 - `tests/test_notifications.py`
-- `changelog/fix-role-pii-isolation.md`
+- `changelog/pr-727-role-pii-isolation.md`
 
 ## Tests
 
