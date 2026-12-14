@@ -1,3 +1,4 @@
+import json
 import smtplib
 
 from django.contrib import messages
@@ -5,6 +6,7 @@ from django.core import signing
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_POST
 
 from .email_credentials import EmailCredentialError
@@ -22,10 +24,17 @@ from .email_delivery import (
 from .email_forms import CampAnnouncementForm, EmailConfigurationForm, InformationEmailForm, SettlementEmailForm
 from .models import Camp, CampAnnouncement, EmailBatch, EmailConfiguration, EmailDelivery, EmailTestLog, SettlementRun
 from .notifications import queue_information_push_batch
-from .permissions import admin_required, editor_required, is_huebers, meal_manager_required
+from .permissions import admin_required, editor_required, is_admin, is_huebers, meal_manager_required
 
 EMAIL_PREVIEW_SIGNING_SALT = "billing.manual-email-preview.v1"
+EMAIL_PREVIEW_RECIPIENT_HMAC_SALT = "billing.manual-email-preview.recipient-mapping.v1"
 EMAIL_PREVIEW_MAX_AGE_SECONDS = 60 * 60
+
+
+def _recipient_mapping_digest(recipient_mapping: list[dict[str, object]]) -> str:
+    """Return a keyed SHA-256 digest of the recipient mapping without exposing PII in tokens."""
+    serialized = json.dumps(recipient_mapping, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return salted_hmac(EMAIL_PREVIEW_RECIPIENT_HMAC_SALT, serialized, algorithm="sha256").hexdigest()
 
 
 def _preview_payload(
@@ -38,7 +47,7 @@ def _preview_payload(
     selected_ids: list[str],
     recipient_mapping: list[dict[str, object]],
 ) -> dict[str, object]:
-    """Return the normalized state an administrator explicitly previewed."""
+    """Return the normalized state a sender explicitly previewed."""
     return {
         "kind": kind,
         "scope_id": scope_id,
@@ -46,7 +55,7 @@ def _preview_payload(
         "subject": subject,
         "body": body,
         "selected_ids": sorted(int(selected_id) for selected_id in selected_ids),
-        "recipient_mapping": recipient_mapping,
+        "recipient_mapping_digest": _recipient_mapping_digest(recipient_mapping),
     }
 
 
@@ -130,6 +139,7 @@ def email_settings(request):
 def information_email_compose(request, camp_id):
     """Preview and manually confirm one informational notification batch (E-Mail, Push, Kiosk)."""
     camp = get_object_or_404(Camp, pk=camp_id)
+    can_view_profile_pii = is_admin(request.user)
     configuration = EmailConfiguration.load()
     participants = list(camp.participants.filter(archived_at__isnull=True).order_by("last_name", "first_name", "pk"))
     initial = {
@@ -141,6 +151,7 @@ def information_email_compose(request, camp_id):
     form = InformationEmailForm(
         request.POST or None,
         camp=camp,
+        include_email_addresses=can_view_profile_pii,
         initial=initial,
     )
     preview = None
@@ -222,6 +233,9 @@ def information_email_compose(request, camp_id):
     missing_participants = [
         participant for participant in participants if not has_valid_recipient_email(participant.email)
     ]
+    preview_context = (
+        preview if can_view_profile_pii or preview is None else [{"names": recipient.names} for recipient in preview]
+    )
     return render(
         request,
         "billing/information_email_compose.html",
@@ -230,9 +244,10 @@ def information_email_compose(request, camp_id):
             "configuration": configuration,
             "form": form,
             "missing_participants": missing_participants,
-            "preview": preview,
+            "preview": preview_context,
             "preview_token": preview_token,
             "announcements": camp.announcements.all().order_by("-created_at"),
+            "can_view_profile_pii": can_view_profile_pii,
         },
     )
 

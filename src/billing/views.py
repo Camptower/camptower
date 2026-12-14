@@ -1189,6 +1189,7 @@ def camp_detail(request, camp_id):
             "approved_expenses": approved_expenses,
             "pending_registration_rows": pending_registration_rows,
             "cost_centers": cost_centers,
+            "can_view_profile_pii": is_admin(request.user),
         },
     )
 
@@ -2440,7 +2441,10 @@ def export_drinks_csv(request, camp_id):
 
 @editor_required
 def export_workbook(request, camp_id):
-    return camp_workbook_response(get_object_or_404(Camp, pk=camp_id))
+    return camp_workbook_response(
+        get_object_or_404(Camp, pk=camp_id),
+        include_contact_pii=is_admin(request.user),
+    )
 
 
 @editor_required

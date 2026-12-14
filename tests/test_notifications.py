@@ -2767,7 +2767,7 @@ def test_information_compose_marks_announcement_table_as_mobile_cards(client):
 
 @pytest.mark.django_db
 def test_information_compose_includes_participants_without_email_and_allows_editor(client):
-    from billing.permissions import EDITOR_GROUP
+    from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
     from tests.factories import GroupFactory, UserFactory
 
     editor = UserFactory(username="editor")
@@ -2791,8 +2791,20 @@ def test_information_compose_includes_participants_without_email_and_allows_edit
 
     form = response.context["form"]
     choice_labels = [label for _, label in form.fields["participants"].choices]
-    assert any("anna@example.test" in label for label in choice_labels)
+    assert any("Anna" in label and "(E-Mail hinterlegt)" in label for label in choice_labels)
+    assert all("anna@example.test" not in label for label in choice_labels)
     assert any("Bodo" in label and "(Keine E-Mail)" in label for label in choice_labels)
+
+    # Admins still see the full recipient email addresses
+    admin = UserFactory(username="info-admin")
+    admin.groups.add(GroupFactory(name=ADMIN_GROUP))
+    client.force_login(admin)
+    admin_response = client.get(url)
+    assert admin_response.status_code == 200
+    admin_labels = [label for _, label in admin_response.context["form"].fields["participants"].choices]
+    assert any("anna@example.test" in label for label in admin_labels)
+
+    client.force_login(editor)
 
     # Confirm sending Push to participant without email
     res_preview = client.post(
