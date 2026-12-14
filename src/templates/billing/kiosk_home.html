@@ -94,7 +94,7 @@
         </div>
       {% endif %}
 
-      {% if participant.camp.show_kiosk_invoices %}
+      {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}
       {% if latest_settlement %}
         <div style="margin-bottom: 1.25rem;">
           <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
@@ -130,7 +130,7 @@
     </section>
   {% endif %}
 
-  {% if participant.camp.show_kiosk_invoices and not is_pre_camp and not is_post_camp %}
+  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
     <section class="panel kiosk-card">
       <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">📄 Meine Rechnungen & Dokumente</h2>
       <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
@@ -601,7 +601,7 @@
                   <div>
                     <dt>Beleg</dt>
                     <dd>
-                      {% if expense.receipt %}
+                      {% if expense.receipt and not kiosk_actor_is_family_member %}
                         <a
                           href="{% url 'expense-receipt' expense.pk %}"
                           target="_blank"

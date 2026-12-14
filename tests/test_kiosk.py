@@ -4379,7 +4379,8 @@ def test_companion_pin_change_revokes_participant_only_kiosk_routes(kiosk_client
         {"participant": f"family-{companion.pk}", "pin": "2468"},
     )
     assert login_response.status_code == 302
-    assert kiosk_client.get(reverse("kiosk-current-settlement-pdf")).status_code == 200
+    assert kiosk_client.get(reverse("kiosk-current-settlement-pdf")).status_code == 403
+    assert kiosk_client.get(reverse("kiosk-home")).status_code == 200
     assert kiosk_client.get(reverse("kiosk-shared-expense-request")).status_code == 200
 
     companion.pin.set_pin("8642")
@@ -4388,10 +4389,14 @@ def test_companion_pin_change_revokes_participant_only_kiosk_routes(kiosk_client
     settlement_response = kiosk_client.get(reverse("kiosk-current-settlement-pdf"))
     assert settlement_response.status_code == 302
     assert settlement_response.url == reverse("kiosk-login")
+    home_response = kiosk_client.get(reverse("kiosk-home"))
+    assert home_response.status_code == 302
+    assert home_response.url == reverse("kiosk-login")
     post_response = kiosk_client.post(
         reverse("kiosk-shared-expense-request"),
         {"category": "Verbrauchsmaterial", "description": "Schrauben", "amount": "12.50", "paid_on": "2026-07-01"},
     )
+    assert post_response.status_code == 302
     assert post_response.url == reverse("kiosk-login")
 
 
