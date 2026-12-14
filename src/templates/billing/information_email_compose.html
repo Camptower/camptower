@@ -103,10 +103,26 @@
         <h2 id="email-preview-heading">Versandvorschau</h2>
         <p>Vorschau der gewählten Empfänger und Kanäle.</p>
         <table data-sortable data-filterable>
-          <thead><tr><th>Adresse</th><th>Ausgewählte Teilnehmer</th></tr></thead>
+          <thead>
+            <tr>
+              {% if can_view_profile_pii %}
+                <th>Adresse</th>
+              {% else %}
+                <th>Empfängerstatus</th>
+              {% endif %}
+              <th>Ausgewählte Teilnehmer</th>
+            </tr>
+          </thead>
           <tbody>
             {% for recipient in preview %}
-              <tr><td>{{ recipient.email }}</td><td>{{ recipient.names|join:", " }}</td></tr>
+              <tr>
+                {% if can_view_profile_pii %}
+                  <td>{{ recipient.email }}</td>
+                {% else %}
+                  <td>E-Mail-Adresse geschützt</td>
+                {% endif %}
+                <td>{{ recipient.names|join:", " }}</td>
+              </tr>
             {% endfor %}
           </tbody>
         </table>

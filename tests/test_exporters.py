@@ -11,7 +11,7 @@ from reportlab.lib.pagesizes import A4
 
 from billing.exporters import camp_workbook_response, participant_pdf_response, settlement_snapshot_pdf_bytes
 from billing.models import Charge, Expense, MealSignup, PriceRule
-from billing.permissions import EDITOR_GROUP
+from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
 from billing.services import create_settlement_run
 from tests.factories import (
     CampFactory,
@@ -322,6 +322,105 @@ def test_workbook_export_contains_settlement_and_participant_sheets(client, expo
     assert participants_sheet["C2"].value == "ada@example.test"
     assert participants_sheet["D2"].value == "01234"
     assert participants_sheet["H2"].value == 5
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("user_kind", ["superuser", "admin_group", "editor"])
+def test_workbook_export_isolates_participant_contact_pii_by_role(client, export_dataset, user_kind):
+    camp, _participant = export_dataset
+    second_participant = ParticipantFactory(
+        camp=camp,
+        first_name="Grace",
+        last_name="Hopper",
+        email="grace@example.test",
+        phone="+491705550199",
+        actual_nights=3,
+    )
+    if user_kind == "superuser":
+        user = SuperUserFactory(username="workbook-superuser")
+    elif user_kind == "admin_group":
+        user = UserFactory(username="workbook-admin-group")
+        user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    else:
+        user = UserFactory(username="workbook-editor")
+        user.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(user)
+
+    response = client.get(reverse("export-workbook", args=[camp.pk]))
+
+    assert response.status_code == 200
+    workbook = load_workbook(BytesIO(response.content), data_only=True)
+    participants_sheet = workbook["Teilnehmer"]
+    headers = [cell.value for cell in participants_sheet[1]]
+    rows = list(participants_sheet.iter_rows(min_row=2, values_only=True))
+
+    if user_kind in {"superuser", "admin_group"}:
+        assert headers == ["Nachname", "Vorname", "E-Mail", "Telefon", "Status", "Hilfssatz", "Berufssatz", "Nächte"]
+        assert ("Lovelace", "Ada", "ada@example.test", "01234", "Angemeldet", 0, 0, 5) in rows
+        assert ("Hopper", "Grace", "grace@example.test", "'+491705550199", "Angemeldet", 0, 0, 3) in rows
+    else:
+        assert headers == ["Nachname", "Vorname", "Status", "Hilfssatz", "Berufssatz", "Nächte"]
+        assert "E-Mail" not in headers
+        assert "Telefon" not in headers
+        assert ("Lovelace", "Ada", "Angemeldet", 0, 0, 5) in rows
+        assert ("Hopper", "Grace", "Angemeldet", 0, 0, 3) in rows
+        all_cells = "\n".join(
+            str(value)
+            for sheet in workbook.worksheets
+            for row in sheet.iter_rows(values_only=True)
+            for value in row
+            if value is not None
+        )
+        for sensitive_value in (
+            "ada@example.test",
+            "01234",
+            second_participant.email,
+            second_participant.phone,
+            "491705550199",
+        ):
+            assert sensitive_value not in all_cells
+
+
+@pytest.mark.django_db
+def test_camp_workbook_response_respects_include_contact_pii_flag(export_dataset):
+    camp, _participant = export_dataset
+
+    default_workbook = load_workbook(BytesIO(camp_workbook_response(camp).content), data_only=True)
+    redacted_workbook = load_workbook(
+        BytesIO(camp_workbook_response(camp, include_contact_pii=False).content),
+        data_only=True,
+    )
+
+    assert [cell.value for cell in default_workbook["Teilnehmer"][1]] == [
+        "Nachname",
+        "Vorname",
+        "E-Mail",
+        "Telefon",
+        "Status",
+        "Hilfssatz",
+        "Berufssatz",
+        "Nächte",
+    ]
+    assert default_workbook["Teilnehmer"]["C2"].value == "ada@example.test"
+    assert default_workbook["Teilnehmer"]["D2"].value == "01234"
+
+    assert [cell.value for cell in redacted_workbook["Teilnehmer"][1]] == [
+        "Nachname",
+        "Vorname",
+        "Status",
+        "Hilfssatz",
+        "Berufssatz",
+        "Nächte",
+    ]
+    redacted_cells = "\n".join(
+        str(value)
+        for sheet in redacted_workbook.worksheets
+        for row in sheet.iter_rows(values_only=True)
+        for value in row
+        if value is not None
+    )
+    assert "ada@example.test" not in redacted_cells
+    assert "01234" not in redacted_cells
 
 
 @pytest.mark.django_db

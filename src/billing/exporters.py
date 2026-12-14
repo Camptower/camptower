@@ -11,7 +11,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
-from .models import Charge, DrinkEntry, Participant, Settlement, SettlementRun
+from .models import Camp, Charge, DrinkEntry, Participant, Settlement, SettlementRun
 from .services import calculate_camp_settlements, calculate_participant_settlement, get_cost_center_evaluation, money
 
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
@@ -418,7 +418,7 @@ def drink_entries_csv(camp):
     )
 
 
-def camp_workbook_response(camp):
+def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> HttpResponse:
     workbook = Workbook()
     summary = workbook.active
     summary.title = "Abrechnung"
@@ -457,24 +457,27 @@ def camp_workbook_response(camp):
         )
 
     participants = workbook.create_sheet("Teilnehmer")
-    participants.append(
-        safe_csv_row(["Nachname", "Vorname", "E-Mail", "Telefon", "Status", "Hilfssatz", "Berufssatz", "Nächte"])
-    )
+    participant_headers = ["Nachname", "Vorname"]
+    if include_contact_pii:
+        participant_headers.extend(["E-Mail", "Telefon"])
+    participant_headers.extend(["Status", "Hilfssatz", "Berufssatz", "Nächte"])
+    participants.append(safe_csv_row(participant_headers))
     for participant in Participant.objects.filter(camp=camp):
-        participants.append(
-            safe_csv_row(
-                [
-                    participant.last_name,
-                    participant.first_name,
-                    participant.email,
-                    participant.phone,
-                    participant.get_status_display(),
-                    participant.hilfssatz,
-                    participant.berufssatz,
-                    participant.actual_nights,
-                ]
-            )
+        participant_row: list[Any] = [
+            participant.last_name,
+            participant.first_name,
+        ]
+        if include_contact_pii:
+            participant_row.extend([participant.email, participant.phone])
+        participant_row.extend(
+            [
+                participant.get_status_display(),
+                participant.hilfssatz,
+                participant.berufssatz,
+                participant.actual_nights,
+            ]
         )
+        participants.append(safe_csv_row(participant_row))
 
     cost_centers_sheet = workbook.create_sheet("Kostenstellen")
     cost_centers = get_cost_center_evaluation(camp)
