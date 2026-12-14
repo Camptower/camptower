@@ -129,6 +129,7 @@ from .models import (
     Payment,
     PaymentAuditLog,
     PriceRule,
+    PushSubscription,
     Settlement,
     SettlementRun,
     Shift,
@@ -1291,10 +1292,16 @@ def participant_edit(request, participant_id):
 @admin_required
 @require_POST
 def participant_archive(request, participant_id):
-    participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    participant.archived_at = timezone.now()
-    participant.archived_by = request.user
-    participant.save(update_fields=["archived_at", "archived_by", "updated_at"])
+    with transaction.atomic():
+        participant = get_object_or_404(
+            Participant.objects.select_for_update(),
+            pk=participant_id,
+            archived_at__isnull=True,
+        )
+        participant.archived_at = timezone.now()
+        participant.archived_by = request.user
+        participant.save(update_fields=["archived_at", "archived_by", "updated_at"])
+        PushSubscription.objects.filter(Q(participant=participant) | Q(family_member__guardian=participant)).delete()
     messages.success(request, "Teilnehmer wurde archiviert.")
     return redirect("camp-detail", camp_id=participant.camp_id)
 

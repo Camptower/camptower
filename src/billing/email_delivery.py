@@ -545,12 +545,14 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                 delivery.status = EmailDelivery.Status.FAILED
                 delivery.processing_started_at = None
                 delivery.last_error_code = "recovery_unavailable"
+                delivery.attachment_content = None
                 delivery.save(
                     update_fields=[
                         "attempts",
                         "status",
                         "processing_started_at",
                         "last_error_code",
+                        "attachment_content",
                         "updated_at",
                     ]
                 )
@@ -579,16 +581,18 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                     retried += 1
                 delivery.processing_started_at = None
                 delivery.last_error_code = str(smtp_code or "delivery_error")[:40]
-                delivery.save(
-                    update_fields=[
-                        "attempts",
-                        "status",
-                        "next_attempt_at",
-                        "processing_started_at",
-                        "last_error_code",
-                        "updated_at",
-                    ]
-                )
+                update_fields = [
+                    "attempts",
+                    "status",
+                    "next_attempt_at",
+                    "processing_started_at",
+                    "last_error_code",
+                    "updated_at",
+                ]
+                if delivery.status == EmailDelivery.Status.FAILED:
+                    delivery.attachment_content = None
+                    update_fields.append("attachment_content")
+                delivery.save(update_fields=update_fields)
                 logger.warning(
                     "Email delivery failed",
                     extra={
@@ -605,6 +609,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
             delivery.processing_started_at = None
             delivery.last_error_code = ""
             delivery.attachment_sha256 = attachment_sha256
+            delivery.attachment_content = None
             delivery.save(
                 update_fields=[
                     "status",
@@ -613,6 +618,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                     "processing_started_at",
                     "last_error_code",
                     "attachment_sha256",
+                    "attachment_content",
                     "updated_at",
                 ]
             )

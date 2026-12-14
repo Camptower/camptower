@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from .models import (
+    AccountRecoveryDeliveryRequest,
     AccountRecoveryToken,
     EmailBatch,
     EmailDelivery,
@@ -34,8 +35,9 @@ RECOVERY_ARTIFACT_RETENTION = timedelta(days=30)
 
 @transaction.atomic
 def cleanup_account_recovery_artifacts(*, now: Any | None = None, batch_size: int = 100) -> int:
-    """Delete terminal recovery capabilities and their private delivery metadata."""
+    """Delete terminal recovery capabilities, stale requests, and their private delivery metadata."""
     cleanup_time = now or timezone.now()
+    bounded_batch_size = max(1, batch_size)
     active_statuses = [EmailDelivery.Status.PENDING, EmailDelivery.Status.PROCESSING]
     candidates = (
         AccountRecoveryToken.objects.annotate(
@@ -64,11 +66,20 @@ def cleanup_account_recovery_artifacts(*, now: Any | None = None, batch_size: in
         )
         .order_by("pk")
     )
-    recovery_ids = list(candidates.select_for_update().values_list("pk", flat=True)[: max(1, batch_size)])
+    recovery_ids = list(candidates.select_for_update().values_list("pk", flat=True)[:bounded_batch_size])
     if recovery_ids:
         AccountRecoveryToken.objects.filter(pk__in=recovery_ids).delete()
+    request_ttl = timedelta(hours=max(1, int(getattr(settings, "ACCOUNT_RECOVERY_REQUEST_TTL_HOURS", 24))))
+    stale_request_ids = list(
+        AccountRecoveryDeliveryRequest.objects.select_for_update()
+        .filter(created_at__lte=cleanup_time - request_ttl)
+        .order_by("pk")
+        .values_list("pk", flat=True)[:bounded_batch_size]
+    )
+    if stale_request_ids:
+        AccountRecoveryDeliveryRequest.objects.filter(pk__in=stale_request_ids).delete()
     EmailBatch.objects.filter(kind=EmailBatch.Kind.ACCOUNT_RECOVERY, deliveries__isnull=True).delete()
-    return len(recovery_ids)
+    return len(recovery_ids) + len(stale_request_ids)
 
 
 def recovery_token_digest(raw_token: str) -> str:
