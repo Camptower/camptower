@@ -323,22 +323,27 @@ def _calculate_attendance_days(
         eligible_days = len(calendar_days)
     else:
         comments = ()
+        if isinstance(person, Participant):
+            recorded_actual_nights: int = person.actual_nights
+        elif person.arrival_date is not None and person.departure_date is not None:
+            recorded_actual_nights = 0
+        else:
+            recorded_actual_nights = person.guardian.actual_nights
         arrival, departure = _resolve_stay_dates(person)
         if arrival is not None and departure is not None:
             start_day = max(arrival, camp.starts_on)
             end_day = min(departure, camp.ends_on)
-            if start_day < end_day:
-                present_nights = (end_day - start_day).days
-                eligible_days = present_nights + 1
-            else:
+            window_nights = max((end_day - start_day).days, 0)
+            if window_nights <= 0:
                 present_nights = 0
                 eligible_days = 0
+            else:
+                present_nights = (
+                    min(recorded_actual_nights, window_nights) if recorded_actual_nights > 0 else window_nights
+                )
+                eligible_days = present_nights + 1 if present_nights > 0 else 0
         else:
-            fallback_nights = (
-                person.actual_nights or person.booked_nights
-                if isinstance(person, Participant)
-                else person.guardian.actual_nights or person.booked_nights
-            )
+            fallback_nights = recorded_actual_nights or person.booked_nights
             present_nights = min(max(fallback_nights, 0), camp_nights)
             eligible_days = present_nights + 1 if present_nights > 0 else 0
 

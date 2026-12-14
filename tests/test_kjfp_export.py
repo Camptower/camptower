@@ -437,6 +437,137 @@ def test_kjfp_day_calculation_legacy_tracked_and_clamping():
     assert report.total_eligible_participant_days == 4 + 2 + 4 + 2 + 3 + 4 + 4 + 2
 
 
+def test_kjfp_untracked_participant_actual_nights_with_stay_dates():
+    camp = CampFactory(
+        name="Kurzaufenthalt Beispielhausen",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 11),
+    )
+    ParticipantFactory(
+        camp=camp,
+        first_name="Kurz",
+        last_name="Beispiel",
+        birth_date=date(2012, 5, 1),
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 11),
+        actual_nights=2,
+        attendance_tracking_enabled=False,
+        postal_code="12345",
+        gender=Gender.FEMALE,
+    )
+
+    report = build_kjfp_report(camp)
+    assert report.camp_nights == 10
+    assert report.measure_days == 11
+    assert len(report.people) == 1
+
+    row = report.people[0]
+    assert row.present_nights == 2
+    assert row.eligible_days == 3
+    assert row.attendance_summary == "Teilweise (3/11 Tage)"
+    assert row.attendance_summary != "Durchgängig"
+    assert row.is_eligible is True
+    assert report.eligible_participant_count == 1
+    assert report.total_eligible_participant_days == 3
+    assert report.max_subsidy_daily_cap == Decimal("45.00")
+
+
+def test_kjfp_untracked_actual_nights_clamping_outside_window_and_family_members():
+    camp = CampFactory(
+        name="Fenster-Pruefung Beispielhausen",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 11),
+    )
+    birth_child = date(2013, 5, 1)
+
+    ParticipantFactory(
+        camp=camp,
+        first_name="Ueberhang",
+        last_name="Beispiel",
+        birth_date=birth_child,
+        arrival_date=date(2026, 6, 29),
+        departure_date=date(2026, 7, 4),
+        actual_nights=5,
+        attendance_tracking_enabled=False,
+        postal_code="12345",
+        gender=Gender.MALE,
+    )
+    ParticipantFactory(
+        camp=camp,
+        first_name="Ausserhalb",
+        last_name="Beispiel",
+        birth_date=birth_child,
+        arrival_date=date(2026, 6, 20),
+        departure_date=date(2026, 6, 25),
+        actual_nights=5,
+        attendance_tracking_enabled=False,
+        postal_code="12345",
+        gender=Gender.FEMALE,
+    )
+    guardian = ParticipantFactory(
+        camp=camp,
+        first_name="Sabine",
+        last_name="Familie",
+        birth_date=date(1985, 5, 1),
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 11),
+        actual_nights=2,
+        attendance_tracking_enabled=False,
+    )
+    ParticipantFamilyMemberFactory(
+        guardian=guardian,
+        first_name="Geerbt",
+        last_name="Familie",
+        role=ParticipantFamilyMember.Role.CHILD,
+        birth_date=birth_child,
+        arrival_date=None,
+        departure_date=None,
+        attendance_tracking_enabled=False,
+        postal_code="12345",
+        gender=Gender.FEMALE,
+    )
+    ParticipantFamilyMemberFactory(
+        guardian=guardian,
+        first_name="Eigen",
+        last_name="Familie",
+        role=ParticipantFamilyMember.Role.CHILD,
+        birth_date=birth_child,
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 5),
+        attendance_tracking_enabled=False,
+        postal_code="12345",
+        gender=Gender.MALE,
+    )
+
+    report = build_kjfp_report(camp)
+    by_first = {row.first_name: row for row in report.people}
+
+    assert report.camp_nights == 10
+    assert report.measure_days == 11
+
+    assert (by_first["Ueberhang"].present_nights, by_first["Ueberhang"].eligible_days) == (3, 4)
+    assert by_first["Ueberhang"].attendance_summary == "Teilweise (4/11 Tage)"
+    assert by_first["Ueberhang"].is_eligible is True
+
+    assert (by_first["Ausserhalb"].present_nights, by_first["Ausserhalb"].eligible_days) == (0, 0)
+    assert by_first["Ausserhalb"].attendance_summary == "Abwesend"
+    assert by_first["Ausserhalb"].is_eligible is False
+
+    assert (by_first["Geerbt"].present_nights, by_first["Geerbt"].eligible_days) == (2, 3)
+    assert by_first["Geerbt"].attendance_summary == "Teilweise (3/11 Tage)"
+    assert by_first["Geerbt"].is_eligible is True
+
+    assert (by_first["Eigen"].present_nights, by_first["Eigen"].eligible_days) == (4, 5)
+    assert by_first["Eigen"].attendance_summary == "Teilweise (5/11 Tage)"
+    assert by_first["Eigen"].is_eligible is True
+
+    assert report.eligible_participant_count == 3
+    assert report.total_eligible_participant_days == 4 + 3 + 5
+    assert report.max_subsidy_daily_cap == Decimal("180.00")
+
+
 def test_kjfp_measure_duration_edge_cases():
     invalid_camp = CampFactory(name="Ohne Datum", year=2026, starts_on=None, ends_on=None)
     invalid_report = build_kjfp_report(invalid_camp)
@@ -1767,6 +1898,93 @@ def test_kjfp_bundle_reconciles_unreadable_receipts_streams_response_and_normali
     with zipfile.ZipFile(BytesIO(streamed), "r") as zf:
         assert zf.read(report.expenses[0].archive_filename) == pdf_bytes
         assert "kjfp-daten-2026.xlsx" in zf.namelist()
+
+
+def test_kjfp_bundle_reconciles_midstream_receipt_read_failure_over_64kib(settings, tmp_path, monkeypatch):
+    from django.core.files.storage import FileSystemStorage
+
+    settings.MEDIA_ROOT = tmp_path
+    camp = CampFactory(
+        name="Midstream-Fehler",
+        year=2026,
+        starts_on=date(2026, 7, 1),
+        ends_on=date(2026, 7, 5),
+    )
+    participant = ParticipantFactory(
+        camp=camp,
+        first_name="Mia",
+        last_name="Beispiel",
+        birth_date=date(2012, 5, 1),
+        arrival_date=camp.starts_on,
+        departure_date=camp.ends_on,
+    )
+    large_pdf = b"%PDF-1.4\n" + b"A" * 70_000
+    expense = _create_approved_cost_center_expense(
+        camp=camp,
+        participant=participant,
+        cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("250.00"),
+        description="Grosser Beleg",
+        paid_on=date(2026, 7, 2),
+        receipt_name="beleg.pdf",
+        receipt_bytes=large_pdf,
+    )
+    saved_name = expense.receipt.name
+
+    report = build_kjfp_report(camp)
+    assert len(report.expenses) == 1
+    assert report.expenses[0].receipt_available is True
+
+    class _MidStreamFailingReceipt:
+        def __init__(self, payload: bytes) -> None:
+            self._payload = payload
+            self.read_calls = 0
+
+        def __enter__(self) -> _MidStreamFailingReceipt:
+            return self
+
+        def __exit__(self, exc_type, exc, tb) -> bool:
+            return False
+
+        def read(self, size: int = -1) -> bytes:
+            self.read_calls += 1
+            if self.read_calls == 1:
+                limit = 65536 if size < 0 else min(size, 65536)
+                return self._payload[:limit]
+            raise OSError("mid-stream I/O error")
+
+    opened_files: list[tuple[str, _MidStreamFailingReceipt]] = []
+
+    def _fake_open(self, name: str, mode: str = "rb") -> _MidStreamFailingReceipt:
+        handle = _MidStreamFailingReceipt(large_pdf)
+        opened_files.append((name, handle))
+        return handle
+
+    monkeypatch.setattr(FileSystemStorage, "open", _fake_open)
+    bundle_bytes = kjfp_bundle_bytes(report)
+    monkeypatch.undo()
+
+    assert len(opened_files) == 1
+    assert opened_files[0][0] == saved_name
+    assert opened_files[0][1].read_calls == 2
+
+    with zipfile.ZipFile(BytesIO(bundle_bytes), "r") as zf:
+        names = zf.namelist()
+        assert "kjfp-daten-2026.xlsx" in names
+        assert not any(name.startswith("belege/") for name in names)
+
+        readme = zf.read("README.txt").decode("utf-8")
+        assert "Belege unter belege/: 0 von 1" in readme
+        assert f"B001: {Path(saved_name).name} (Datei nicht lesbar)" in readme
+
+        wb = load_workbook(BytesIO(zf.read("kjfp-daten-2026.xlsx")), data_only=False)
+        receipts_sheet = wb["Belegliste"]
+        assert receipts_sheet["H2"].value == "Fehlt (Datei nicht gefunden)"
+        assert receipts_sheet["I2"].value in ("", None)
+        checks_sheet = wb["Prüfprotokoll"]
+        assert any(
+            row[1] == "Fehlende oder nicht verfügbare Belege" for row in checks_sheet.iter_rows(values_only=True)
+        )
 
 
 def test_kjfp_attendance_comments_exclude_out_of_camp_and_untracked_records():

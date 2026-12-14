@@ -873,21 +873,23 @@ def _write_kjfp_bundle(report: KjfpReport, target_file: IO[bytes]) -> None:
                 )
                 continue
 
-            try:
-                with expense.receipt.storage.open(expense.receipt.name, "rb") as receipt_file:
-                    first_chunk = receipt_file.read(65536)
-                    with archive.open(row.archive_filename, "w") as zip_entry:
-                        if first_chunk:
-                            zip_entry.write(first_chunk)
-                        shutil.copyfileobj(receipt_file, zip_entry, length=65536)
-            except (OSError, FileNotFoundError, SuspiciousOperation):
-                failed_expense_ids.add(row.expense_id)
-                logger.warning(
-                    "kjfp_bundle_receipt_read_failed",
-                    extra={"expense_id": row.expense_id},
-                )
-                missing_entries.append(f"{row.receipt_number}: {row.receipt_filename or 'Beleg'} (Datei nicht lesbar)")
-            else:
+            with tempfile.SpooledTemporaryFile(max_size=2 * 1024 * 1024) as staged_receipt:
+                try:
+                    with expense.receipt.storage.open(expense.receipt.name, "rb") as receipt_file:
+                        shutil.copyfileobj(receipt_file, staged_receipt, length=65536)
+                except (OSError, FileNotFoundError, SuspiciousOperation):
+                    failed_expense_ids.add(row.expense_id)
+                    logger.warning(
+                        "kjfp_bundle_receipt_read_failed",
+                        extra={"expense_id": row.expense_id},
+                    )
+                    missing_entries.append(
+                        f"{row.receipt_number}: {row.receipt_filename or 'Beleg'} (Datei nicht lesbar)"
+                    )
+                    continue
+                staged_receipt.seek(0)
+                with archive.open(row.archive_filename, "w") as zip_entry:
+                    shutil.copyfileobj(staged_receipt, zip_entry, length=65536)
                 included_files.append(row.archive_filename)
 
         effective_report = (
