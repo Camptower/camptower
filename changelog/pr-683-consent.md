@@ -143,3 +143,7 @@
 - Participants can upload a signed document for an applicable guardian-role declaration in the private or central kiosk. A uniquely matching, previously verified guardian contact is required. The signed document remains pending until leadership approves it.
 - The upload records the participant as uploader and the named verified contact as signer. It does not bind that contact as an email recipient. Approval rechecks the signer's authority and the current version. The attachment uses the existing private storage, size limits and revision history.
 - Stitch project `10047472687122415544`, participant screens `node_2609972016635947890` and `node_3897917649478894206`. Screenshots use synthetic data.
+
+## Required camp rules
+
+- Current required camp rules participate in the same gate and leadership overview as required declarations. The kiosk opens after approval of the current rule. A newer published version requires a fresh approval, including for active family members.

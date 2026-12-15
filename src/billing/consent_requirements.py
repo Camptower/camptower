@@ -32,10 +32,9 @@ class ConsentRequirement:
 def get_consent_requirements(
     subject: Participant | ParticipantFamilyMember,
 ) -> list[ConsentRequirement]:
-    """Return current published declaration requirements for a participant identity.
+    """Return current published rule and declaration requirements for one identity.
 
-    Guardian requirements remain pending until a separately verified guardian
-    submission flow exists. Historical kiosk submissions are always self-submissions.
+    Guardian declarations are fulfilled only by a matching, currently verified guardian submission.
     """
     return get_consent_requirements_for_subjects([subject])[0]
 
@@ -65,10 +64,11 @@ def get_consent_requirements_for_subjects(
             .order_by("key", "-version")
         ):
             latest_by_key.setdefault(definition.key, definition)
-        declarations = [
+        definitions = [
             definition
             for definition in latest_by_key.values()
-            if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION
+            if definition.kind
+            in {CampConsentDefinitionVersion.Kind.RULE, CampConsentDefinitionVersion.Kind.DECLARATION}
         ]
         participant_ids = [subject.pk for _, subject in indexed_subjects if isinstance(subject, Participant)]
         family_member_ids = [
@@ -90,7 +90,7 @@ def get_consent_requirements_for_subjects(
                     profiles_by_owner[("family_member", loaded_profile.family_member_id)] = loaded_profile
 
         profile_ids = [profile.pk for profile in profiles_by_owner.values()]
-        definition_ids = [definition.pk for definition in declarations]
+        definition_ids = [definition.pk for definition in definitions]
         latest_any: dict[tuple[int, int], ConsentSubmission] = {}
         latest_verified_guardian: dict[tuple[int, int], ConsentSubmission] = {}
         if profile_ids and definition_ids:
@@ -137,7 +137,7 @@ def get_consent_requirements_for_subjects(
             except ValidationError:
                 age = None
             requirements: list[ConsentRequirement] = []
-            for definition in declarations:
+            for definition in definitions:
                 pair = (subject_profile.pk, definition.pk) if subject_profile is not None else None
                 if not definition.required:
                     matched_submission = (

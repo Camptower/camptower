@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from billing.consent_requirements import get_consent_requirements
 from billing.models import CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
-from tests.factories import CampFactory, ParticipantFactory
+from tests.factories import CampFactory, ParticipantFactory, ParticipantFamilyMemberFactory
 
 
 @pytest.mark.django_db
@@ -101,20 +101,43 @@ def test_self_requirement_uses_only_latest_published_version_and_latest_revision
 
 
 @pytest.mark.django_db
+def test_required_camp_rule_applies_to_active_family_identity():
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    guardian = ParticipantFactory(camp=camp)
+    family_member = ParticipantFamilyMemberFactory(guardian=guardian, is_active=True)
+    rule = make_definition(camp, key="camp-rule", kind=CampConsentDefinitionVersion.Kind.RULE)
+
+    requirement = get_consent_requirements(family_member)[0]
+
+    assert requirement.definition == rule
+    assert requirement.role == CampConsentDefinitionVersion.DeclarantRole.SELF
+    assert requirement.status == "missing"
+
+
+@pytest.mark.django_db
 def test_requirement_status_queries_do_not_select_attachment_blob():
     camp = CampFactory(starts_on=date(2026, 8, 1))
     participant = ParticipantFactory(camp=camp, birth_date=date(2000, 1, 1))
     profile = ConsentProfile.objects.create(participant=participant)
     definition = make_definition(camp)
+    rule = make_definition(camp, key="required-rule", kind=CampConsentDefinitionVersion.Kind.RULE)
     ConsentSubmission.objects.create(profile=profile, definition=definition, answers={"ack": True})
 
     with CaptureQueriesContext(connection) as queries:
         requirements = get_consent_requirements(participant)
 
-    assert requirements[0].status == "submitted"
+    assert {item.definition.pk: item.status for item in requirements} == {
+        definition.pk: "submitted",
+        rule.pk: "missing",
+    }
     submission_queries = [
         query["sql"].lower() for query in queries if '"billing_consentsubmission"' in query["sql"].lower()
     ]
+    definition_queries = [
+        query["sql"].lower() for query in queries if '"billing_campconsentdefinitionversion"' in query["sql"].lower()
+    ]
+    assert len(definition_queries) == 1
+    assert len(submission_queries) == 1
     assert submission_queries
     assert all("attachment_data" not in query for query in submission_queries)
 

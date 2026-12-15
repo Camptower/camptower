@@ -127,6 +127,63 @@ def test_approved_current_submission_allows_kiosk_home(kiosk_client):
     assert kiosk_client.get(reverse("kiosk-home")).status_code == 200
 
 
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_client, client, prefix):
+    participant = MakeParticipant()
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    rule = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.RULE,
+        key="camp-rules",
+        version=1,
+        title="Verbindliche Lagerregel",
+        text="Synthetischer Regeltext.",
+        required=True,
+    )
+    rule.publish()
+    mode = "central" if prefix == "central-kiosk" else "private"
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+    home_url = reverse(f"{prefix}-home")
+    consent_url = reverse(f"{prefix}-consent")
+
+    assert kiosk_client.get(home_url).status_code == 302
+    assert kiosk_client.get(home_url)["Location"] == consent_url
+
+    kiosk_response = kiosk_client.post(
+        consent_url,
+        {"version": str(rule.pk), "previous": "0", "accept": "yes"},
+    )
+    assert kiosk_response.status_code == 302
+    submission = ConsentSubmission.objects.get(profile__participant=participant, definition=rule)
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert kiosk_client.get(home_url).status_code == 302
+    assert kiosk_client.post(home_url, {"action": "quick"}).status_code == 403
+
+    client.force_login(SuperUserFactory())
+    approval = client.post(
+        reverse("consent-review", args=[participant.camp_id, submission.pk]), {"decision": "approved"}
+    )
+    assert approval.status_code == 302
+    assert kiosk_client.get(home_url).status_code == 200
+
+    newer_rule = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.RULE,
+        key="camp-rules",
+        version=2,
+        title="Verbindliche Lagerregel aktualisiert",
+        text="Neuer synthetischer Regeltext.",
+    )
+    newer_rule.publish()
+    assert kiosk_client.get(home_url).status_code == 302
+    overview = client.get(reverse("consent-overview", args=[participant.camp_id]))
+    assert overview.status_code == 200
+    assert "Verbindliche Lagerregel aktualisiert" in overview.content.decode()
+
+
 def test_disabled_consent_feature_does_not_change_existing_kiosk_access(kiosk_client):
     participant = MakeParticipant()
     CampConsentDefinitionVersion.objects.create(
