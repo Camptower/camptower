@@ -185,7 +185,12 @@ def _ticket_is_deliverable(ticket_id: UUID, recipient_email: str) -> bool:
             "contact__profile__family_member__guardian",
             "definition__camp",
         )
-        .filter(pk=ticket_id, consumed_at__isnull=True, revoked_at__isnull=True)
+        .filter(
+            pk=ticket_id,
+            consumed_at__isnull=True,
+            revoked_at__isnull=True,
+            invalidated_at__isnull=True,
+        )
         .first()
     )
     if ticket is None or ticket.expires_at <= timezone.now():
@@ -255,6 +260,7 @@ def _send_invitation(
             definition__key=definition.key,
             consumed_at__isnull=True,
             revoked_at__isnull=True,
+            invalidated_at__isnull=True,
             expires_at__gt=current,
         ).exists()
         if active and not allow_active:
@@ -341,7 +347,7 @@ def renew_guardian_invitation(
 
 
 def revoke_guardian_invitation(*, actor, camp_id: int, ticket_id: UUID, now: datetime | None = None) -> bool:
-    """Revoke one ticket immediately; revocation remains available if the feature is off."""
+    """Invalidate an unused or consumed ticket grant; available if the feature is off."""
     _require_admin(actor)
     current = now or timezone.now()
     with transaction.atomic():
@@ -349,17 +355,36 @@ def revoke_guardian_invitation(*, actor, camp_id: int, ticket_id: UUID, now: dat
             camp = Camp.objects.select_for_update().get(pk=camp_id)
         except Camp.DoesNotExist as error:
             raise PermissionDenied from error
-        ticket = (
-            ConsentGuardianInvite.objects.select_for_update(of=("self",))
-            .filter(pk=ticket_id)
+        camp_scope = Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
+        initial = (
+            ConsentGuardianInvite.objects.filter(pk=ticket_id)
             .filter(
                 Q(contact__profile__participant__camp=camp) | Q(contact__profile__family_member__guardian__camp=camp)
             )
+            .values("contact_id")
             .first()
+        )
+        if initial is None:
+            raise PermissionDenied
+        contact = (
+            ConsentGuardianContact.objects.select_for_update(of=("self",))
+            .filter(pk=initial["contact_id"])
+            .filter(camp_scope)
+            .first()
+        )
+        if contact is None:
+            raise PermissionDenied
+        ticket = (
+            ConsentGuardianInvite.objects.select_for_update(of=("self",)).filter(pk=ticket_id, contact=contact).first()
         )
         if ticket is None:
             raise PermissionDenied
-        active = ticket.consumed_at is None and ticket.revoked_at is None
+        active = ticket.invalidated_at is None
         if active:
-            revoke_guardian_access(ticket.pk, now=current)
+            ticket.invalidated_at = current
+            update_fields = ["invalidated_at"]
+            if ticket.consumed_at is None and ticket.revoked_at is None:
+                ticket.revoked_at = current
+                update_fields.append("revoked_at")
+            ticket.save(update_fields=update_fields)
     return active

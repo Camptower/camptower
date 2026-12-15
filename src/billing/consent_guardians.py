@@ -137,6 +137,33 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
             scoped = ConsentGuardianContact.objects.filter(
                 Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
             )
+            if action == "revoke":
+                with transaction.atomic():
+                    Camp.objects.select_for_update().get(pk=camp.pk)
+                    contact = get_object_or_404(scoped.select_for_update(of=("self",)), pk=int(value))
+                    tickets = list(
+                        ConsentGuardianInvite.objects.select_for_update(of=("self",))
+                        .filter(contact=contact)
+                        .order_by("pk")
+                    )
+                    revoked_at = timezone.now()
+                    for ticket in tickets:
+                        fields = []
+                        if ticket.invalidated_at is None:
+                            ticket.invalidated_at = revoked_at
+                            fields.append("invalidated_at")
+                        if ticket.consumed_at is None and ticket.revoked_at is None:
+                            ticket.revoked_at = revoked_at
+                            fields.append("revoked_at")
+                        if fields:
+                            ticket.save(update_fields=fields)
+                    if contact.status != ConsentGuardianContact.Status.REVOKED:
+                        contact.status = ConsentGuardianContact.Status.REVOKED
+                        contact.verification_basis = contact.verification_basis or "Zuordnung widerrufen"
+                        contact.verified_by = contact.verified_by or cast(Any, request.user)
+                        contact.verified_at = contact.verified_at or revoked_at
+                        contact.save(update_fields=["status", "verification_basis", "verified_by", "verified_at"])
+                return redirect("consent-guardian-contacts", camp_id=camp.pk)
             with transaction.atomic():
                 Camp.objects.select_for_update().get(pk=camp.pk)
                 contact = get_object_or_404(
@@ -153,11 +180,6 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
                 contact.verification_basis = basis
                 contact.verified_by = cast(Any, request.user)
                 contact.verified_at = timezone.now()
-            else:
-                contact.status = ConsentGuardianContact.Status.REVOKED
-                contact.verification_basis = contact.verification_basis or "Zuordnung widerrufen"
-                contact.verified_by = contact.verified_by or cast(Any, request.user)
-                contact.verified_at = contact.verified_at or timezone.now()
             try:
                 contact.save(update_fields=["status", "verification_basis", "verified_by", "verified_at"])
             except ValidationError as error:
@@ -188,19 +210,27 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
         guardian_actions = []
         for requirement in guardian_requirements:
             definition = requirement.definition
-            ticket = ConsentGuardianInvite.objects.filter(contact=contact, definition=definition).first()
+            invitation_ticket = ConsentGuardianInvite.objects.filter(contact=contact, definition=definition).first()
             ticket_state = ""
             active_ticket = None
-            if ticket is not None:
-                if ticket.consumed_at is not None:
-                    ticket_state = "Einmalzugang eingelöst; dies bestätigt noch keine Erklärung."
-                elif ticket.revoked_at is not None:
+            if invitation_ticket is not None:
+                if invitation_ticket.invalidated_at is not None:
                     ticket_state = "Einmalzugang widerrufen."
-                elif ticket.expires_at <= timezone.now():
+                elif invitation_ticket.consumed_at is not None:
+                    ticket_state = "Einmalzugang eingelöst; dies bestätigt noch keine Erklärung."
+                elif invitation_ticket.revoked_at is not None:
+                    ticket_state = "Einmalzugang widerrufen."
+                elif invitation_ticket.expires_at <= timezone.now():
                     ticket_state = "Einmalzugang abgelaufen."
                 else:
                     ticket_state = "Einladung aktiv."
-                    active_ticket = ticket
+                    active_ticket = invitation_ticket
+            can_revoke_ticket = bool(
+                invitation_ticket is not None
+                and invitation_ticket.invalidated_at is None
+                and invitation_ticket.revoked_at is None
+                and invitation_ticket.expires_at > timezone.now()
+            )
             eligible = (
                 consent_active
                 and contact.status == ConsentGuardianContact.Status.VERIFIED
@@ -213,6 +243,8 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
                     "reason": requirement.reason,
                     "ticket_state": ticket_state,
                     "active_ticket": active_ticket,
+                    "ticket_to_revoke": invitation_ticket if can_revoke_ticket else None,
+                    "can_revoke_ticket": can_revoke_ticket,
                     "eligible": eligible,
                     "can_send": eligible and active_ticket is None,
                     "can_renew": eligible and active_ticket is not None,

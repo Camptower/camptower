@@ -16,6 +16,7 @@ from billing.models import (
     CampConsentDefinitionVersion,
     CampFeatureOverride,
     ConsentGuardianContact,
+    ConsentGuardianInvite,
     ConsentProfile,
     ConsentSubmission,
     Participant,
@@ -435,3 +436,85 @@ def test_guardian_portal_shows_status_but_not_another_contact_answers():
     assert "different-guardian@example.test" not in body
     assert "Gespeicherte Angaben" not in body
     assert "Einreichung senden" not in body
+
+
+@pytest.mark.django_db
+def test_contact_revoke_permanently_invalidates_old_portal_grant_after_reverification():
+    from django.test import Client
+
+    camp, _participant, _profile, contact, definition = _guardian_setup(
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}]
+    )
+    portal, old_invite = _portal_client(contact, definition)
+    old_grant = dict(portal.session["consent_guardian_grant"])
+    unused_invite = issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(hours=1))
+
+    admin = Client()
+    admin.force_login(SuperUserFactory())
+    revoke = admin.post(
+        f"/camps/{camp.pk}/consent/guardians/",
+        {"action": "revoke", "contact_id": str(contact.pk)},
+    )
+    assert revoke.status_code == 302
+
+    # A later verification must not revive credentials created before revocation.
+    ConsentGuardianContact.objects.filter(pk=contact.pk).update(
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Neue synthetische Prüfung",
+        verified_by_id=admin.session["_auth_user_id"],
+        verified_at=timezone.now(),
+    )
+    get_response = portal.get("/guardian/portal/")
+    portal.session["consent_guardian_grant"] = old_grant
+    portal.session.save()
+    post_response = portal.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_contact_name": "Synthetische Altberechtigung",
+        },
+    )
+    assert get_response.status_code == 302
+    assert get_response["Location"] == "/guardian/access/code/"
+    assert post_response.status_code == 302
+    assert post_response["Location"] == "/guardian/access/code/"
+    assert not ConsentSubmission.objects.filter(guardian_contact=contact).exists()
+    invalidated_old_invite = ConsentGuardianInvite.objects.get(pk=old_invite.ticket_id)
+    assert invalidated_old_invite.consumed_at is not None
+    assert invalidated_old_invite.invalidated_at is not None
+    invalidated_unused_invite = ConsentGuardianInvite.objects.get(pk=unused_invite.ticket_id)
+    assert invalidated_unused_invite.consumed_at is None
+    assert invalidated_unused_invite.revoked_at is not None
+    assert invalidated_unused_invite.invalidated_at is not None
+
+    fresh_portal, fresh_invite = _portal_client(contact, definition)
+    assert fresh_invite.ticket_id != old_invite.ticket_id
+    assert fresh_portal.get("/guardian/portal/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_admin_ticket_revoke_invalidates_a_consumed_portal_grant():
+    from django.test import Client
+
+    camp, _participant, _profile, _contact, _definition = _guardian_setup()
+    portal, invite = _portal_client(_contact, _definition)
+    admin = Client()
+    admin.force_login(SuperUserFactory())
+    admin_page = admin.get(f"/camps/{camp.pk}/consent/guardians/")
+    assert admin_page.status_code == 200
+    assert "Zugang widerrufen" in admin_page.content.decode()
+
+    response = admin.post(
+        f"/camps/{camp.pk}/consent/guardians/",
+        {"action": "revoke_invitation", "ticket_id": str(invite.ticket_id)},
+    )
+
+    assert response.status_code == 302
+    invalidated_invite = ConsentGuardianInvite.objects.get(pk=invite.ticket_id)
+    assert invalidated_invite.consumed_at is not None
+    assert invalidated_invite.invalidated_at is not None
+    portal_response = portal.get("/guardian/portal/")
+    assert portal_response.status_code == 302
+    assert portal_response["Location"] == "/guardian/access/code/"

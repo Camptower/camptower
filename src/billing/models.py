@@ -3078,6 +3078,7 @@ class ConsentGuardianInvite(models.Model):
     failed_attempts = models.PositiveSmallIntegerField(default=0)
     consumed_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    invalidated_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -3085,7 +3086,11 @@ class ConsentGuardianInvite(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["contact", "definition"],
-                condition=models.Q(consumed_at__isnull=True, revoked_at__isnull=True),
+                condition=models.Q(
+                    consumed_at__isnull=True,
+                    revoked_at__isnull=True,
+                    invalidated_at__isnull=True,
+                ),
                 name="consent_guardian_invite_active_scope",
             ),
             models.CheckConstraint(

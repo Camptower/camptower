@@ -197,6 +197,7 @@ def issue_guardian_access(
             definition__key=locked_definition.key,
             consumed_at__isnull=True,
             revoked_at__isnull=True,
+            invalidated_at__isnull=True,
         ).update(revoked_at=current)
 
         ticket = ConsentGuardianInvite(contact=locked_contact, definition=locked_definition, expires_at=expires_at)
@@ -256,7 +257,7 @@ def consume_guardian_access(
     try:
         with transaction.atomic():
             camp, contact, definition, ticket = _load_locked_ticket(ticket_id)
-            if ticket.consumed_at is not None or ticket.revoked_at is not None:
+            if ticket.consumed_at is not None or ticket.revoked_at is not None or ticket.invalidated_at is not None:
                 failure = True
             elif ticket.failed_attempts >= ConsentGuardianInvite.MAX_FAILED_ATTEMPTS:
                 ticket.revoked_at = current
@@ -307,13 +308,17 @@ def consume_guardian_access(
 
 
 def revoke_guardian_access(ticket_id: UUID, *, now: datetime | None = None) -> None:
-    """Revoke an unused ticket; consumed tickets remain an immutable terminal state."""
+    """Invalidate a ticket and any portal grant, including already consumed grants."""
     current = _aware_now(now)
     try:
         with transaction.atomic():
             _camp, _contact, _definition, ticket = _load_locked_ticket(ticket_id)
-            if ticket.consumed_at is None and ticket.revoked_at is None:
-                ticket.revoked_at = current
-                ticket.save(update_fields=["revoked_at"])
+            if ticket.invalidated_at is None:
+                ticket.invalidated_at = current
+                update_fields = ["invalidated_at"]
+                if ticket.consumed_at is None and ticket.revoked_at is None:
+                    ticket.revoked_at = current
+                    update_fields.append("revoked_at")
+                ticket.save(update_fields=update_fields)
     except InvalidGuardianAccess:
         return

@@ -38,3 +38,8 @@
 
 - Participant kiosk pages no longer render or serve attachments submitted by guardian contacts. Participant-owned attachment downloads and camp-admin review downloads remain available.
 - Regression coverage exercises both private and central kiosk download routes, the rendered participant page, and the camp-admin download.
+
+## Guardian access revocation
+
+- Contact revocation now changes the status and permanently invalidates all associated unused and consumed access tickets in one Camp → contact → ticket transaction. Reverification cannot restore prior portal grants.
+- Camp admins can invalidate a consumed ticket's active portal session; a separately issued ticket remains a new access grant and does not change submission history.

@@ -128,7 +128,12 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
             ConsentGuardianInvite.objects.select_related(
                 "contact__profile__participant", "contact__profile__family_member__guardian", "definition"
             )
-            .filter(pk=ticket_id, consumed_at__isnull=False, revoked_at__isnull=True)
+            .filter(
+                pk=ticket_id,
+                consumed_at__isnull=False,
+                revoked_at__isnull=True,
+                invalidated_at__isnull=True,
+            )
             .first()
         )
         if ticket is None:
@@ -291,6 +296,7 @@ def _guardian_submission_context(
         or ticket.definition_id != definition.pk
         or ticket.consumed_at is None
         or ticket.revoked_at is not None
+        or ticket.invalidated_at is not None
         or ticket.expires_at <= timezone.now()
         or session_expires_at <= timezone.now()
         or contact.profile_id != profile_id
