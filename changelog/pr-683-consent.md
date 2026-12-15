@@ -83,3 +83,7 @@
 ## Bounded consent review history
 
 - The camp review queue now uses stable pages of 50 latest submissions. Previous revisions are fetched only when requested and shown 20 at a time; camp scope and status filters are preserved, and all revisions remain reachable.
+
+## Batched guardian contact status
+
+- The contact administration view resolves each camp's current requirements and latest submission metadata in batches, then fetches the latest invite state for exact contact/version pairs in one scoped query. Status meanings and invitation actions are shared with the single-subject requirement service.

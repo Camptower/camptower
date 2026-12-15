@@ -1,5 +1,9 @@
+from datetime import date
+
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from tests.factories import ParticipantFactory, SuperUserFactory
@@ -273,3 +277,46 @@ def test_contact_page_offers_only_latest_current_guardian_definition(client):
     assert f'name="definition_id" value="{newer.pk}"' in html
     assert f'name="definition_id" value="{first.pk}"' not in html
     assert contact.email in html
+
+
+@pytest.mark.django_db
+def test_contact_page_requirement_and_invite_queries_do_not_scale_per_contact(client):
+    from billing.models import CampConsentDefinitionVersion, ConsentGuardianContact, ConsentProfile
+    from tests.factories import CampFactory
+
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-permission",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetische Vertretungserklärung",
+        text="Nur Testinhalt.",
+        target_group=CampConsentDefinitionVersion.TargetGroup.MINORS,
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    for index in range(4):
+        participant = ParticipantFactory(camp=camp, birth_date=date(2010, 1, index + 1))
+        profile = ConsentProfile.objects.create(participant=participant)
+        ConsentGuardianContact.objects.create(
+            profile=profile,
+            name=f"Kontakt {index}",
+            email=f"guardian{index}@example.test",
+            status="verified",
+            verification_basis="Synthetische Grundlage",
+            verified_by=SuperUserFactory(),
+            verified_at=timezone.now(),
+        )
+    client.force_login(SuperUserFactory())
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(f"/camps/{camp.pk}/consent/guardians/")
+
+    assert response.status_code == 200
+    assert len(response.context["contacts"]) == 4
+    assert all(contact.guardian_actions[0]["status"] == "pending" for contact in response.context["contacts"])
+    sql = [query["sql"].lower() for query in queries]
+    assert sum('"billing_campconsentdefinitionversion"' in query for query in sql) <= 2
+    assert sum('"billing_consentsubmission"' in query for query in sql) <= 2
+    assert sum('"billing_consentguardianinvite"' in query for query in sql) <= 2

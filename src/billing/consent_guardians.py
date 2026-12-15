@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .consent_requirements import get_consent_requirements
+from .consent_requirements import get_consent_requirements_for_subjects
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -198,9 +198,53 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
     )
     contact_list = list(participant_contacts) + list(family_contacts)
     consent_active = feature_enabled(camp, "consent")
+    subjects_by_contact = {
+        contact.pk: subject
+        for contact in contact_list
+        if (subject := (contact.profile.participant or contact.profile.family_member)) is not None
+    }
+    contact_ids = list(subjects_by_contact)
+    batched_requirements = get_consent_requirements_for_subjects(list(subjects_by_contact.values()))
+    requirements_by_contact = dict(zip(contact_ids, batched_requirements, strict=True))
+    relevant_pairs = {
+        (contact.pk, requirement.definition.pk)
+        for contact in contact_list
+        for requirement in requirements_by_contact.get(contact.pk, [])
+        if requirement.role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+        and requirement.status in {"pending", "unresolved"}
+    }
+    latest_invite_by_pair: dict[tuple[int, int], ConsentGuardianInvite] = {}
+    if relevant_pairs:
+        contact_ids_by_definition: dict[int, set[int]] = {}
+        for contact_id, definition_id in relevant_pairs:
+            contact_ids_by_definition.setdefault(definition_id, set()).add(contact_id)
+        invite_scope = Q()
+        for definition_id, pair_contact_ids in contact_ids_by_definition.items():
+            invite_scope |= Q(definition_id=definition_id, contact_id__in=pair_contact_ids)
+        invites = (
+            ConsentGuardianInvite.objects.filter(
+                invite_scope,
+                definition__camp_id=camp.pk,
+            )
+            .only(
+                "id",
+                "contact_id",
+                "definition_id",
+                "invalidated_at",
+                "consumed_at",
+                "revoked_at",
+                "expires_at",
+                "created_at",
+            )
+            .order_by("contact_id", "definition_id", "-created_at", "id")
+        )
+        for loaded_ticket in invites:
+            pair = (loaded_ticket.contact_id, loaded_ticket.definition_id)
+            if pair in relevant_pairs:
+                latest_invite_by_pair.setdefault(pair, loaded_ticket)
+
     for contact in contact_list:
-        subject = contact.profile.participant or contact.profile.family_member
-        requirements = get_consent_requirements(subject) if subject is not None else []
+        requirements = requirements_by_contact.get(contact.pk, [])
         guardian_requirements = [
             requirement
             for requirement in requirements
@@ -210,7 +254,7 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
         guardian_actions = []
         for requirement in guardian_requirements:
             definition = requirement.definition
-            invitation_ticket = ConsentGuardianInvite.objects.filter(contact=contact, definition=definition).first()
+            invitation_ticket = latest_invite_by_pair.get((contact.pk, definition.pk))
             ticket_state = ""
             active_ticket = None
             if invitation_ticket is not None:
