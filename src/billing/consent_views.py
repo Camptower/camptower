@@ -248,14 +248,18 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     ):
         requirement = requirement_by_id.get(item.pk)
         status = requirement.status if requirement else item.submission_status
+        guardian_only = (
+            item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
+            and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+        )
         available = item.kind != CampConsentDefinitionVersion.Kind.DECLARATION or (
             requirement is not None
             and requirement.role == "self"
             and requirement.status in ("missing", "rejected", "not_required")
             and item.input_mode in ("online", "either", "upload")
         )
-        can_submit = available and status in (None, "missing", "rejected", "not_required")
-        previous_answers = item.submission_answers or {}
+        can_submit = not guardian_only and available and status in (None, "missing", "rejected", "not_required")
+        previous_answers = {} if guardian_only else item.submission_answers or {}
         is_invalid_post = item.pk == submitted_definition_id
         answer_fields = []
         for field in item.form_schema:
@@ -270,12 +274,18 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         rows.append(
             {
                 "definition": item,
-                "submitted_at": item.submission_time,
+                "submitted_at": None if guardian_only else item.submission_time,
                 "status": status,
                 "previous": (
                     requirement.submission.pk if requirement and requirement.submission else item.submission_id or 0
                 ),
-                "reason": requirement.reason if requirement and requirement.reason else item.rejection,
+                "reason": (
+                    ""
+                    if guardian_only
+                    else requirement.reason
+                    if requirement and requirement.reason
+                    else item.rejection
+                ),
                 "form_errors": form_field_errors.get("__all__", []) if is_invalid_post else [],
                 "upload_error": upload_error if is_invalid_post else None,
                 "can_submit": can_submit,
@@ -284,10 +294,13 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 and item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
                 and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
                 and item.input_mode in ("upload", "either"),
-                "has_submission_attachment": bool(item.submission_attachment_type)
+                "has_submission_attachment": not guardian_only
+                and bool(item.submission_attachment_type)
                 and item.submission_guardian_contact_id is None,
-                "submission_id": item.submission_id,
-                "attachment_extension": {
+                "submission_id": None if guardian_only else item.submission_id,
+                "attachment_extension": ""
+                if guardian_only
+                else {
                     "application/pdf": "pdf",
                     "image/jpeg": "jpg",
                     "image/png": "png",

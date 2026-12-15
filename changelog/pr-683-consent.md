@@ -55,3 +55,7 @@
 ## Consent upload transaction boundaries
 
 - Kiosk and guardian uploads are structurally validated before camp/ticket locks. The short submission transactions recheck the active identity or ticket, camp feature, current published version, and previous revision before writing; stale-version payloads are discarded.
+
+## Guardian kiosk status privacy
+
+- Participant kiosk cards show the guardian submission status only. Guardian answers, review reasons, submission identifiers/timestamps, attachment types, and prefilled values are withheld, and guardian declarations never expose a participant submission form.

@@ -2,15 +2,17 @@
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from billing.models import (
     CampConsentDefinitionVersion,
     CampFeatureOverride,
+    ConsentGuardianContact,
     ConsentProfile,
     ConsentSubmission,
     ParticipantFamilyMemberPin,
 )
-from tests.factories import CampFactory, ParticipantFactory, ParticipantFamilyMemberFactory
+from tests.factories import CampFactory, ParticipantFactory, ParticipantFamilyMemberFactory, SuperUserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
 
 pytestmark = pytest.mark.django_db
@@ -142,8 +144,72 @@ def test_guardian_requirement_is_visible_open_and_has_no_self_submission_control
     assert response.context["open_count"] >= 1
     assert any(row["definition"] == item and row["status"] == "pending" for row in response.context["rows"])
     assert all(not row["can_submit"] for row in response.context["rows"] if row["definition"] == item)
-    reason = "Vertretungsprüfung und gesonderte Einreichung sind noch nicht verfügbar."
-    assert response.content.decode().count(reason) == 1
+    assert "Vertretungsnachweis ausstehend" in response.content.decode()
+    assert "Vertretungsprüfung und gesonderte Einreichung sind noch nicht verfügbar." not in response.content.decode()
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_guardian_submission_shows_status_only_without_private_values(kiosk_client, prefix):
+    actor = ParticipantFactory(birth_date="2010-01-01")
+    actor.camp.starts_on = "2026-08-01"
+    actor.camp.save(update_fields=["starts_on"])
+    sign_in(kiosk_client, actor)
+    CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
+    item = CampConsentDefinitionVersion.objects.create(
+        camp=actor.camp,
+        kind="declaration",
+        key="guardian_private",
+        version=1,
+        title="Elternhinweis",
+        text="Öffentlicher Erklärungstext.",
+        target_group="minors",
+        declarant_role="guardian",
+        form_schema=[{"key": "health_note", "type": "text", "label": "Private Angabe", "required": True}],
+        input_mode="either",
+    )
+    item.publish()
+    admin = SuperUserFactory()
+    profile = ConsentProfile.objects.create(participant=actor)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetische Vertretung",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetischer Test",
+        verified_by=admin,
+        verified_at=timezone.now(),
+    )
+    ConsentSubmission.objects.create(
+        profile=profile,
+        guardian_contact=contact,
+        definition=item,
+        answers={"health_note": "PRIVATE-ANSWER-683"},
+        attachment_data=b"synthetic-private-upload",
+        attachment_content_type="image/png",
+        status=ConsentSubmission.Status.REJECTED,
+        reviewed_at=timezone.now(),
+        reviewed_by=admin,
+        rejection_reason="PRIVATE-REASON-683",
+    )
+
+    response = kiosk_client.get(reverse(f"{prefix}-consent"))
+
+    assert response.status_code == 200
+    row = next(row for row in response.context["rows"] if row["definition"] == item)
+    assert row["status"] == "rejected"
+    assert not row["can_submit"]
+    assert not row["can_sign"]
+    assert not row["can_upload"]
+    assert row["answer_fields"][0]["value"] == ""
+    assert row["reason"] == ""
+    assert not row["has_submission_attachment"]
+    assert row["attachment_extension"] == ""
+    assert row["submission_id"] is None
+    body = response.content.decode()
+    for private_value in ("PRIVATE-ANSWER-683", "PRIVATE-REASON-683", "PNG", "Meine eingereichte Unterlage"):
+        assert private_value not in body
+    assert "Korrektur erforderlich" in body
+    assert "kiosk-consent-accept-form" not in body
 
 
 @pytest.mark.parametrize("missing", ["birth_date", "starts_on"])
