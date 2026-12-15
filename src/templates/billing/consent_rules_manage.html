@@ -32,6 +32,7 @@
 {% if item.answer_fields %}<section aria-label="Online-Antworten"><h4>Antworten · Version {{ item.definition.version }}</h4>
 {% for answer in item.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
 </section>{% endif %}
+{% if item.has_attachment %}<p><a href="{% url 'consent-submission-attachment' camp.pk item.pk %}">Eingereichte Unterlage · Version {{ item.definition.version }} · Revision {{ item.revision }} herunterladen</a></p>{% endif %}
 {% if item.has_pdf %}<p><a href="{% url 'consent-rules-pdf' item.definition.pk %}">PDF der Fassung {{ item.definition.version }} lesen</a></p>{% endif %}
 {% include "billing/includes/consent_signature_preview.html" with attempt=item %}
 {% if item.status == "submitted" and item.is_current %}
@@ -55,6 +56,7 @@
 {% if attempt.answer_fields %}<section aria-label="Frühere Online-Antworten"><h5>Antworten · Version {{ item.definition.version }}</h5>
 {% for answer in attempt.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
 </section>{% endif %}
+{% if attempt.has_attachment %}<p><a href="{% url 'consent-submission-attachment' camp.pk attempt.pk %}">Eingereichte Unterlage · Revision {{ attempt.revision }} herunterladen</a></p>{% endif %}
 {% include "billing/includes/consent_signature_preview.html" %}
 </section>{% endfor %}</details>{% endif %}
 </article>

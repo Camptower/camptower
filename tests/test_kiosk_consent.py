@@ -109,7 +109,10 @@ def test_guardian_upload_and_old_checkbox_cannot_submit_unfilled_structured_decl
     url = reverse("kiosk-consent")
 
     row = next(row for row in kiosk_client.get(url).context["rows"] if row["definition"] == item)
-    assert row["can_submit"] is ("form_schema" in overrides)
+    assert row["can_submit"] is ("form_schema" in overrides or overrides == {"input_mode": "upload"})
+    if overrides == {"input_mode": "upload"}:
+        assert row["can_upload"]
+        assert not row["can_sign"]
     response = kiosk_client.post(url, {"version": item.pk, "accept": "yes"})
 
     assert response.status_code == 400

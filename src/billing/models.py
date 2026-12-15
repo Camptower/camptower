@@ -2878,6 +2878,8 @@ class ConsentSubmission(models.Model):
     definition = models.ForeignKey(CampConsentDefinitionVersion, on_delete=models.PROTECT)
     signature_strokes = models.JSONField(default=list, blank=True)
     answers = models.JSONField(default=dict, blank=True)
+    attachment_data = models.BinaryField(null=True, blank=True)
+    attachment_content_type = models.CharField(max_length=32, blank=True)
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "In Prüfung"
@@ -2909,9 +2911,24 @@ class ConsentSubmission(models.Model):
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        """Keep answer data fixed while allowing the review status lifecycle."""
+        """Keep submitted answers and file bytes fixed during the review lifecycle."""
         if not self._state.adding:
-            previous = type(self).objects.filter(pk=self.pk).values("answers").first()
-            if previous is not None and previous["answers"] != self.answers:
-                raise ValidationError({"answers": "Antworten einer Einreichung können nicht geändert werden."})
+            previous = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values("answers", "attachment_data", "attachment_content_type")
+                .first()
+            )
+            if previous is not None:
+                if previous["answers"] != self.answers:
+                    raise ValidationError({"answers": "Antworten einer Einreichung können nicht geändert werden."})
+                old_attachment = bytes(previous["attachment_data"]) if previous["attachment_data"] is not None else None
+                new_attachment = bytes(self.attachment_data) if self.attachment_data is not None else None
+                if (
+                    old_attachment != new_attachment
+                    or previous["attachment_content_type"] != self.attachment_content_type
+                ):
+                    raise ValidationError(
+                        {"attachment_data": "Eine eingereichte Unterlage kann nicht geändert werden."}
+                    )
         super().save(*args, **kwargs)

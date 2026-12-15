@@ -312,7 +312,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
     submissions = (
         ConsentSubmission.objects.filter(definition__camp=camp, pk=Subquery(latest_submission))
         .select_related("profile__participant", "profile__family_member", "definition", "reviewed_by")
-        .defer("definition__pdf_data")
+        .defer("definition__pdf_data", "attachment_data")
         .annotate(
             is_current=~Exists(newer_version),
             has_pdf=ExpressionWrapper(Q(definition__pdf_data__isnull=False), output_field=BooleanField()),
@@ -331,12 +331,14 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             definition_id__in=[item.definition_id for item in rows],
         )
         .select_related("reviewed_by", "definition")
+        .defer("attachment_data", "definition__pdf_data")
         .order_by("-revision")
     )
     for attempt in history:
         history_by_pair.setdefault((attempt.profile_id, attempt.definition_id), []).append(attempt)
     for item in rows:
         item.answer_fields = _submission_answer_fields(item)  # type: ignore[attr-defined]
+        item.has_attachment = bool(item.attachment_content_type)  # type: ignore[attr-defined]
         item.history = [  # type: ignore[attr-defined]
             attempt
             for attempt in history_by_pair.get((item.profile_id, item.definition_id), [])
@@ -344,6 +346,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         ]
         for attempt in item.history:  # type: ignore[attr-defined]
             attempt.answer_fields = _submission_answer_fields(attempt)
+            attempt.has_attachment = bool(attempt.attachment_content_type)
     return render(
         request,
         "billing/consent_rules_manage.html",

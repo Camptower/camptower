@@ -1,0 +1,332 @@
+"""Private revision-scoped uploads for consent declarations."""
+
+from io import BytesIO
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from PIL import Image
+from reportlab.pdfgen.canvas import Canvas
+
+from billing.models import CampConsentDefinitionVersion, CampFeatureOverride, ConsentSubmission
+from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
+from tests.kiosk_helpers import authenticate_kiosk_session
+
+pytestmark = pytest.mark.django_db
+
+
+def authenticate(client, participant):
+    session = client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+
+def valid_pdf() -> bytes:
+    output = BytesIO()
+    canvas = Canvas(output)
+    canvas.drawString(40, 100, "Synthetische Unterlage")
+    canvas.save()
+    return output.getvalue()
+
+
+def valid_image(image_format: str) -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (40, 30), color="navy").save(output, format=image_format)
+    return output.getvalue()
+
+
+def published_definition(participant, *, mode="upload", key="travel_document", schema=None):
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key=key,
+        version=1,
+        title="Synthetische Unterlage",
+        text="Nur Testinhalt.",
+        input_mode=mode,
+        form_schema=schema or [],
+    )
+    definition.publish()
+    return definition
+
+
+def upload(
+    client, prefix, definition, payload, *, filename="private-original.pdf", content_type="application/pdf", **extra
+):
+    return client.post(
+        reverse(f"{prefix}-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": str(extra.pop("previous", 0)),
+            "accept": "yes",
+            **extra,
+            "attachment": SimpleUploadedFile(filename, payload, content_type),
+        },
+    )
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_participant_uploads_valid_pdf_to_current_upload_declaration(kiosk_client, prefix):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key="travel_document",
+        version=1,
+        title="Synthetische Unterlage",
+        text="Nur Testinhalt.",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    payload = valid_pdf()
+
+    response = kiosk_client.post(
+        reverse(f"{prefix}-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "attachment": SimpleUploadedFile("private-original.pdf", payload, "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(profile__participant=participant, definition=definition)
+    assert bytes(submission.attachment_data) == payload
+    assert submission.attachment_content_type == "application/pdf"
+    assert "private-original.pdf" not in str(submission.__dict__)
+
+
+@pytest.mark.parametrize(
+    "filename,content_type,payload",
+    [
+        ("proof.exe", "application/pdf", b"%PDF-1.7"),
+        ("proof.pdf", "text/plain", b"%PDF-1.7"),
+        ("proof.pdf", "application/pdf", b"%PDF-not-a-valid-document"),
+        ("proof.pdf", "application/pdf", b"x" * (10 * 1024 * 1024 + 1)),
+    ],
+)
+def test_invalid_or_oversized_upload_renders_error_without_creating_submission(
+    kiosk_client, filename, content_type, payload
+):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+
+    response = upload(kiosk_client, "kiosk", definition, payload, filename=filename, content_type=content_type)
+
+    assert response.status_code == 400
+    assert 'role="alert"' in response.content.decode()
+    assert "Unterlage" in response.content.decode()
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_upload_mode_requires_a_file_and_online_mode_rejects_one(kiosk_client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    upload_definition = published_definition(participant)
+    online_definition = published_definition(participant, mode="online", key="online_only")
+
+    missing = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {"version": upload_definition.pk, "previous": 0, "accept": "yes"},
+    )
+    forbidden = upload(kiosk_client, "kiosk", online_definition, valid_pdf())
+
+    assert missing.status_code == 400 and b"Unterlage" in missing.content
+    assert forbidden.status_code == 400
+    assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "filename,content_type,image_format",
+    [
+        ("proof.jpg", "image/jpeg", "JPEG"),
+        ("proof.png", "image/png", "PNG"),
+    ],
+)
+def test_upload_mode_accepts_decoded_jpeg_and_png(kiosk_client, filename, content_type, image_format):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    payload = valid_image(image_format)
+
+    response = upload(kiosk_client, "kiosk", definition, payload, filename=filename, content_type=content_type)
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(definition=definition)
+    assert bytes(submission.attachment_data) == payload
+    assert submission.attachment_content_type == content_type
+
+
+def test_either_mode_accepts_upload_alternative_with_required_online_schema(kiosk_client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(
+        participant,
+        mode="either",
+        schema=[{"key": "answer", "type": "text", "label": "Antwort", "required": True}],
+    )
+
+    payload = valid_pdf()
+    response = upload(kiosk_client, "kiosk", definition, payload)
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(definition=definition)
+    assert bytes(submission.attachment_data) == payload
+    assert submission.answers == {}
+
+
+def test_either_mode_still_accepts_explicit_online_confirmation_for_optional_fields(kiosk_client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(
+        participant,
+        mode="either",
+        schema=[{"key": "notes", "type": "textarea", "label": "Hinweis", "required": False}],
+    )
+
+    response = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {"version": definition.pk, "previous": 0, "accept": "yes", "answer_notes": ""},
+    )
+
+    assert response.status_code == 302
+    assert ConsentSubmission.objects.get(definition=definition).answers == {"notes": ""}
+
+
+def test_either_mode_rejects_mixing_answer_values_with_an_uploaded_file(kiosk_client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(
+        participant,
+        mode="either",
+        schema=[{"key": "answer", "type": "text", "label": "Antwort", "required": True}],
+    )
+
+    response = upload(kiosk_client, "kiosk", definition, valid_pdf(), answer_answer="Teilantwort")
+
+    assert response.status_code == 400
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_guardian_upload_cannot_be_submitted_as_the_participant(kiosk_client):
+    participant = ParticipantFactory(birth_date="2010-01-01")
+    participant.camp.starts_on = "2026-08-01"
+    participant.camp.save(update_fields=["starts_on"])
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key="guardian_document",
+        version=1,
+        title="Elternunterlage",
+        text="Nur Testinhalt.",
+        target_group="minors",
+        declarant_role="guardian",
+        input_mode="upload",
+    )
+    definition.publish()
+
+    response = upload(kiosk_client, "kiosk", definition, valid_pdf())
+
+    assert response.status_code == 400
+    assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_submission_attachment_is_private_camp_scoped_and_has_safe_headers(kiosk_client, client, prefix):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    assert upload(kiosk_client, prefix, definition, valid_pdf()).status_code == 302
+    submission = ConsentSubmission.objects.get(definition=definition)
+    private_url = reverse(f"{prefix}-consent-submission-attachment", args=[submission.pk])
+
+    response = kiosk_client.get(private_url)
+    assert response.status_code == 200
+    assert response.content == bytes(submission.attachment_data)
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"] == 'attachment; filename="unterlage-v1-r1.pdf"'
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert "private" in response["Cache-Control"] and "no-store" in response["Cache-Control"]
+    assert response["Content-Security-Policy"] == "sandbox; default-src 'none'"
+
+    other = ParticipantFactory(camp=participant.camp)
+    authenticate(kiosk_client, other)
+    assert kiosk_client.get(private_url).status_code == 404
+
+    admin = SuperUserFactory()
+    client.force_login(admin)
+    admin_url = reverse("consent-submission-attachment", args=[participant.camp_id, submission.pk])
+    assert client.get(admin_url).content == bytes(submission.attachment_data)
+    client.logout()
+    assert client.get(admin_url).status_code == 404
+    client.force_login(admin)
+    foreign = ParticipantFactory(camp=CampFactory(name="Anderes Testlager", year=2026))
+    assert (
+        client.get(reverse("consent-submission-attachment", args=[foreign.camp_id, submission.pk])).status_code == 404
+    )
+
+    CampFeatureOverride.objects.filter(camp=participant.camp, feature_id="consent").update(enabled=False)
+    authenticate(kiosk_client, participant)
+    assert kiosk_client.get(private_url).status_code == 404
+
+
+def test_rejected_upload_resubmission_keeps_each_revision_bytes_immutable(kiosk_client, client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    assert upload(kiosk_client, "kiosk", definition, valid_pdf()).status_code == 302
+    first = ConsentSubmission.objects.get(definition=definition)
+    old_bytes = bytes(first.attachment_data)
+
+    admin = SuperUserFactory()
+    client.force_login(admin)
+    review_url = reverse("consent-review", args=[participant.camp_id, first.pk])
+    assert client.post(review_url, {"decision": "rejected", "reason": "Bitte aktualisieren."}).status_code == 302
+
+    second_pdf = valid_pdf()
+    assert upload(kiosk_client, "kiosk", definition, second_pdf, previous=first.pk).status_code == 302
+    first.refresh_from_db()
+    second = ConsentSubmission.objects.get(definition=definition, revision=2)
+    assert bytes(first.attachment_data) == old_bytes
+    assert bytes(second.attachment_data) == second_pdf
+    with pytest.raises(ValidationError):
+        first.attachment_data = b"changed"
+        first.save()
+    review_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]))
+    assert (
+        reverse("consent-submission-attachment", args=[participant.camp_id, second.pk]) in review_page.content.decode()
+    )
+    assert (
+        reverse("consent-submission-attachment", args=[participant.camp_id, first.pk]) in review_page.content.decode()
+    )
+    assert (
+        client.get(reverse("consent-submission-attachment", args=[participant.camp_id, first.pk])).content == old_bytes
+    )
+
+
+def test_repeated_upload_post_does_not_create_or_replace_submission(kiosk_client):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    first_pdf = valid_pdf()
+    assert upload(kiosk_client, "kiosk", definition, first_pdf).status_code == 302
+    assert upload(kiosk_client, "kiosk", definition, valid_pdf()).status_code == 302
+    submission = ConsentSubmission.objects.get(definition=definition)
+    assert ConsentSubmission.objects.filter(definition=definition).count() == 1
+    assert bytes(submission.attachment_data) == first_pdf

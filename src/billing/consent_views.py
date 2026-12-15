@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from .consent_answers import bound_consent_form_values, validate_consent_answers
 from .consent_requirements import get_consent_requirements
+from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES, validate_consent_upload
 from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
@@ -62,15 +63,23 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         return redirect(_kiosk_route(kiosk_mode, "login"))
     participant, member = identity
     camp = participant.camp
+    if not feature_enabled(camp, "consent"):
+        return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+    uploaded_file = None
     if request.method == "POST":
         camp = Camp.objects.select_for_update().get(pk=camp.pk)
         content_length = request.META.get("CONTENT_LENGTH", "")
         if content_length and (
-            not content_length.isascii() or not content_length.isdigit() or int(content_length) > MAX_CONSENT_BODY_BYTES
+            not content_length.isascii()
+            or not content_length.isdigit()
+            or int(content_length) > MAX_CONSENT_UPLOAD_BYTES + 512 * 1024
         ):
             return HttpResponseBadRequest("Die Einreichung ist zu groß.")
-    if not feature_enabled(camp, "consent"):
-        return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+        if not feature_enabled(camp, "consent"):
+            return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+        uploaded_file = request.FILES.get("attachment")
+        if content_length and not uploaded_file and int(content_length) > MAX_CONSENT_BODY_BYTES:
+            return HttpResponseBadRequest("Die Einreichung ist zu groß.")
     owner: dict[str, Any] = {"family_member": member} if member else {"participant": participant}
     subject = member or participant
     requirements = get_consent_requirements(subject)
@@ -81,7 +90,12 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     submitted_definition_id: int | None = None
     bound_answers: dict[str, str | bool] = {}
     form_field_errors: dict[str, list[str]] = {}
+    upload_error: str | None = None
+    attachment_data: bytes | None = None
+    attachment_content_type = ""
     if request.method == "POST":
+        if settings_page and uploaded_file is not None:
+            return HttpResponseBadRequest("Unterlagen können nur mit der angezeigten Erklärung eingereicht werden.")
         if settings_page and "signature" not in request.POST:
             ConsentProfile.objects.update_or_create(
                 **owner,
@@ -109,6 +123,9 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             )
         answers: dict[str, str | bool] = {}
         answer_validation_failed = False
+        has_answer_content = any(
+            str(value).strip() for name, value in request.POST.items() if name.startswith("answer_")
+        )
         if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
             if requirement is None or requirement.status in ("pending", "unresolved"):
                 return HttpResponseBadRequest(
@@ -116,9 +133,26 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 )
             if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF:
                 return HttpResponseBadRequest("Diese Erklärung kann nicht selbst eingereicht werden.")
-            if definition.input_mode not in ("online", "either"):
+            if uploaded_file is not None:
+                submitted_definition_id = definition.pk
+                if definition.input_mode not in ("upload", "either"):
+                    upload_error = "Für diese Erklärung ist kein persönlicher Datei-Upload vorgesehen."
+                elif has_answer_content:
+                    upload_error = "Reiche entweder die Online-Antworten oder eine Unterlage ein."
+                else:
+                    try:
+                        attachment_data, attachment_content_type = validate_consent_upload(uploaded_file)
+                    except ValidationError as error:
+                        upload_error = error.messages[0]
+                if upload_error:
+                    answer_validation_failed = True
+            elif definition.input_mode == "upload":
+                submitted_definition_id = definition.pk
+                upload_error = "Bitte wähle eine PDF-, JPEG- oder PNG-Unterlage aus."
+                answer_validation_failed = True
+            elif definition.input_mode not in ("online", "either"):
                 return HttpResponseBadRequest("Diese Erklärung kann über diesen Kioskweg nicht eingereicht werden.")
-            if definition.form_schema:
+            if definition.form_schema and uploaded_file is None:
                 try:
                     answers = validate_consent_answers(definition, request.POST)
                 except ValidationError as error:
@@ -128,6 +162,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                         field_name: list(messages) for field_name, messages in error.message_dict.items()
                     }
                     answer_validation_failed = True
+        elif uploaded_file is not None:
+            return HttpResponseBadRequest("Für diese Fassung ist kein persönlicher Datei-Upload vorgesehen.")
         if not answer_validation_failed:
             submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
             last = (
@@ -144,6 +180,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     revision=last.revision + 1 if last else 1,
                     signature_strokes=strokes,
                     answers=answers,
+                    attachment_data=attachment_data,
+                    attachment_content_type=attachment_content_type,
                 )
             messages.success(request, "Deine Bestätigung wurde eingereicht.")
             return redirect(_kiosk_route(kiosk_mode, "consent"))
@@ -163,6 +201,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         submission_status=Subquery(submissions.values("status")[:1]),
         submission_id=Subquery(submissions.values("pk")[:1]),
         submission_answers=Subquery(submissions.values("answers")[:1]),
+        submission_attachment_type=Subquery(submissions.values("attachment_content_type")[:1]),
         rejection=Subquery(submissions.values("rejection_reason")[:1]),
         has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()),
     ):
@@ -172,7 +211,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             requirement is not None
             and requirement.role == "self"
             and requirement.status in ("missing", "rejected", "not_required")
-            and item.input_mode in ("online", "either")
+            and item.input_mode in ("online", "either", "upload")
         )
         can_submit = available and status in (None, "missing", "rejected", "not_required")
         previous_answers = item.submission_answers or {}
@@ -197,8 +236,20 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 ),
                 "reason": requirement.reason if requirement and requirement.reason else item.rejection,
                 "form_errors": form_field_errors.get("__all__", []) if is_invalid_post else [],
+                "upload_error": upload_error if is_invalid_post else None,
                 "can_submit": can_submit,
-                "can_sign": can_submit and not item.form_schema,
+                "can_sign": can_submit and not item.form_schema and item.input_mode != "upload",
+                "can_upload": can_submit
+                and item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
+                and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
+                and item.input_mode in ("upload", "either"),
+                "has_submission_attachment": bool(item.submission_attachment_type),
+                "submission_id": item.submission_id,
+                "attachment_extension": {
+                    "application/pdf": "pdf",
+                    "image/jpeg": "jpg",
+                    "image/png": "png",
+                }.get(item.submission_attachment_type, ""),
                 "answer_fields": answer_fields,
                 "required": item.required,
                 "available": available,

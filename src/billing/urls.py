@@ -4,6 +4,7 @@ from . import (
     account_recovery,
     attendance_views,
     consent_admin,
+    consent_uploads,
     consent_views,
     email_views,
     kiosk_access_views,
@@ -29,6 +30,23 @@ urlpatterns = [
         name="consent-definition-preview",
     ),
     path("consent/rules/<int:version_id>/pdf/", consent_admin.rules_pdf, name="consent-rules-pdf"),
+    path(
+        "camps/<int:camp_id>/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        name="consent-submission-attachment",
+    ),
+    path(
+        "kiosk/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        {"kiosk_mode": "private"},
+        name="kiosk-consent-submission-attachment",
+    ),
+    path(
+        "central/kiosk/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        {"kiosk_mode": "central"},
+        name="central-kiosk-consent-submission-attachment",
+    ),
     path(
         "kiosk/consent/rules/<int:version_id>/pdf/",
         consent_admin.rules_pdf,
