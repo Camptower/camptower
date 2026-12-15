@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Unterlagen · {{ definition.title }}{% endblock %}
+{% block content %}
+<main class="panel stack">
+  <p>Geschützter Elternbereich · {{ subject }}</p>
+  <h1>{{ definition.title }}</h1>
+  <p>Version {{ definition.version }} · {{ definition.get_target_group_display }}</p>
+  <section aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div></section>
+  {% if definition.pdf_data %}<p>Eine PDF-Vorlage ist für diese Fassung hinterlegt. Der private Abruf wird im Upload-Schritt ergänzt.</p>{% endif %}
+  {% if definition.form_schema %}<section aria-labelledby="schema-heading"><h2 id="schema-heading">Angeforderte Angaben</h2>{% for field in definition.form_schema %}<p>{{ field.label }}{% if field.required %} · erforderlich{% endif %}</p>{% endfor %}</section>{% endif %}
+  <p>Diese Sitzung ist nur für diese Fassung und diese Zuordnung gültig.</p>
+</main>
+{% endblock %}

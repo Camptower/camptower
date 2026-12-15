@@ -4,6 +4,7 @@ from . import (
     account_recovery,
     attendance_views,
     consent_admin,
+    consent_guardian_portal,
     consent_guardians,
     consent_uploads,
     consent_views,
@@ -19,6 +20,16 @@ from . import (
 )
 
 urlpatterns = [
+    path("guardian/access/code/", consent_guardian_portal.guardian_code_redemption, name="consent-guardian-code"),
+    path(
+        "guardian/access/confirm/", consent_guardian_portal.guardian_link_confirmation, name="consent-guardian-confirm"
+    ),
+    path(
+        "guardian/access/<uuid:ticket_id>/link/<str:token>/",
+        consent_guardian_portal.guardian_link_redemption,
+        name="consent-guardian-link",
+    ),
+    path("guardian/portal/", consent_guardian_portal.guardian_portal, name="consent-guardian-portal"),
     path(
         "camps/<int:camp_id>/consent/guardians/",
         consent_guardians.guardian_contacts,
