@@ -29,18 +29,9 @@ def validate_consent_upload(upload: Any) -> tuple[bytes, str]:
     extension = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
     if extension not in ALLOWED_CONSENT_EXTENSIONS:
         raise ValidationError("Erlaubt sind PDF-, JPEG- und PNG-Dateien.")
-    try:
-        upload.seek(0)
-        data = upload.read(MAX_CONSENT_UPLOAD_BYTES + 1)
-        upload.seek(0)
-    except (AttributeError, OSError, ValueError) as error:
-        raise ValidationError("Die Unterlage konnte nicht gelesen werden.") from error
-    if not isinstance(data, bytes) or len(data) > MAX_CONSENT_UPLOAD_BYTES:
-        raise ValidationError("Die Unterlage darf höchstens 10 MiB groß sein.")
+    from .forms import read_validated_receipt_upload
 
-    from .forms import validate_receipt_upload
-
-    validate_receipt_upload(
+    data = read_validated_receipt_upload(
         upload,
         max_bytes=MAX_CONSENT_UPLOAD_BYTES,
         allowed_extensions=ALLOWED_CONSENT_EXTENSIONS,

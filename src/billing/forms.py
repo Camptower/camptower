@@ -165,6 +165,20 @@ def validate_receipt_upload(
     if not upload:
         return upload
 
+    read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    return upload
+
+
+def read_validated_receipt_upload(
+    upload: Any,
+    *,
+    max_bytes: int = MAX_RECEIPT_FILE_SIZE,
+    allowed_extensions: set[str] = ALLOWED_RECEIPT_EXTENSIONS,
+) -> bytes:
+    """Read and validate an upload once, returning the exact bounded bytes checked."""
+    if not upload:
+        raise ValidationError("Der Rechnungsbeleg konnte nicht gelesen werden.")
+
     if upload.size > max_bytes:
         raise ValidationError("Der Rechnungsbeleg darf höchstens 5 MB groß sein.")
 
@@ -191,7 +205,7 @@ def validate_receipt_upload(
     finally:
         upload.seek(original_position)
 
-    return upload
+    return data
 
 
 def subsidy_percentage(value: Decimal) -> Decimal:

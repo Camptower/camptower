@@ -47,3 +47,7 @@
 ## Consent request body boundary
 
 - Consent kiosk, guardian submission, and camp-definition POST routes reject oversized request bodies before CSRF parses form data. Multipart posts without a declared content length receive `411`; unrelated upload routes retain their existing limits.
+
+## Consent upload memory bounds
+
+- Consent upload validation now returns and stores the same bounded bytes it validated, avoiding a second full-file read. Raster decoding is limited to 20 megapixels per image (previously 40); upload limits remain 10 MiB for consent, 5 MiB for receipts, and HEIC receipt handling remains unchanged.

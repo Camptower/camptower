@@ -8,7 +8,7 @@ from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE_PIXELS = 20_000_000
 MAX_IMAGE_FRAMES = 1
 MAX_PDF_PAGES = 100
 

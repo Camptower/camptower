@@ -43,6 +43,17 @@ def valid_image(image_format: str) -> bytes:
     return output.getvalue()
 
 
+class CountingUpload(SimpleUploadedFile):
+    def __init__(self, name: str, content: bytes, content_type: str) -> None:
+        super().__init__(name, content, content_type)
+        self.full_reads = 0
+
+    def read(self, size: int = -1, /) -> bytes:
+        if size >= 10 * 1024 * 1024:
+            self.full_reads += 1
+        return super().read(size)
+
+
 def published_definition(participant, *, mode="upload", key="travel_document", schema=None):
     definition = CampConsentDefinitionVersion.objects.create(
         camp=participant.camp,
@@ -170,6 +181,18 @@ def test_upload_mode_accepts_decoded_jpeg_and_png(kiosk_client, filename, conten
     submission = ConsentSubmission.objects.get(definition=definition)
     assert bytes(submission.attachment_data) == payload
     assert submission.attachment_content_type == content_type
+
+
+def test_consent_upload_reads_full_payload_once():
+    from billing.consent_uploads import validate_consent_upload
+
+    upload_file = CountingUpload("private.pdf", valid_pdf(), "application/pdf")
+
+    payload, content_type = validate_consent_upload(upload_file)
+
+    assert payload == upload_file.file.getvalue()
+    assert content_type == "application/pdf"
+    assert upload_file.full_reads == 1
 
 
 def test_either_mode_accepts_upload_alternative_with_required_online_schema(kiosk_client):
