@@ -33,6 +33,7 @@ from .attendance import (
     target_attendance_records,
     target_stay_for,
 )
+from .consent_access_gate import consent_gate_transaction
 from .daily_settlement_backups import update_daily_backup_settings
 from .deployment_updates import (
     UpdateAgentError,
@@ -3091,6 +3092,7 @@ def _notify_kiosk_partner_action_by_id(audit_log_id: int) -> None:
     )
 
 
+@consent_gate_transaction
 def kiosk_partner_activity(request, kiosk_mode="private"):
     """Show current-camp partner permissions and the shared activity trail."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -4533,6 +4535,7 @@ def meal_booking_override(request, camp_id):
     return redirect("camp-meal-overview", camp_id=camp.pk)
 
 
+@consent_gate_transaction
 def kiosk_home(request, kiosk_mode="private"):
     """Render and process participant kiosk workflows for the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -5654,6 +5657,7 @@ def kiosk_home(request, kiosk_mode="private"):
     return render(request, "billing/kiosk_home.html", context)
 
 
+@consent_gate_transaction
 def kiosk_shared_expense_request(request, kiosk_mode="private"):
     """Create a shared-expense request from the selected kiosk mode."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -5701,6 +5705,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
     )
 
 
+@consent_gate_transaction
 def kiosk_shifts(request, kiosk_mode="private"):
     """Render and process the shift exchange flow in the selected kiosk mode."""
     _activate_kiosk_mode(request, kiosk_mode)

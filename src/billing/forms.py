@@ -439,6 +439,12 @@ class CampForm(forms.ModelForm):
                 required=False,
                 initial=states[feature_id],
             )
+            if feature_id == "consent":
+                self.fields[field_name].help_text = (
+                    "Bei Aktivierung ist der Kiosk für Personen mit fehlenden, ungeklärten, eingereichten oder "
+                    "zur Korrektur zurückgegebenen Pflicht-Erklärungen gesperrt, bis alle aktuellen Fassungen "
+                    "freigegeben sind. Der Teilnehmerstatus und bestehende Buchungen bleiben unverändert."
+                )
             self.fields[f"feature_present_{feature_id}"] = forms.CharField(
                 required=False,
                 initial="1",

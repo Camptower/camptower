@@ -131,3 +131,9 @@
 ## Publication notice worker
 
 - The publication notice command supports a bounded loop. The Compose profile `consent-notices` enables the dedicated worker on demand. The worker retries processing after transient infrastructure errors without logging database or SMTP details. Existing manual email and account recovery workers keep their queues.
+
+## Consent access gates
+
+- Private and central kiosks enforce the camp's current declaration requirements once consent is enabled. Required missing, unapproved, or unresolved declarations block normal access. Consent, profile, PIN, help, legal pages, and login/logout remain available.
+- Booking and other kiosk mutations recheck the requirements under the same camp lock used for publication. The existing participant status and bookings stay intact.
+- Activation and publication show warnings and link to the current requirements overview. The overview reflects published versions. Design reference: Stitch project `10047472687122415544`, screen `node_17330114436683286324`. Desktop and mobile screenshots use synthetic data.

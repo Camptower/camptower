@@ -98,7 +98,7 @@
 <p><a href="{% url 'consent-definition-preview' camp.pk version.pk %}">Gespeicherte Fassung vorschauen</a></p>
 {% if version.has_pdf %}<p><a href="{% url 'consent-rules-pdf' version.pk %}">PDF prüfen</a></p>{% endif %}
 {% if version.status == "draft" %}<p><a href="?edit={{ version.pk }}">Entwurf bearbeiten</a></p>
-<form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="version" value="{{ version.pk }}"><p>Mit der Veröffentlichung müssen Teilnehmende die neue Fassung erneut bestätigen.</p><button class="button" type="submit">Version {{ version.version }} veröffentlichen</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="version" value="{{ version.pk }}"><p>Mit der Veröffentlichung müssen Teilnehmende die neue Fassung erneut bestätigen. Bis zur Freigabe aller aktuellen Pflicht-Erklärungen bleibt der Kiosk-Zugang gesperrt; Teilnehmerstatus und bestehende Buchungen ändern sich nicht.</p><p><a href="{% url 'consent-overview' camp.pk %}">Status der derzeit veröffentlichten Fassungen und betroffene Personen prüfen</a></p><p>Die Übersicht zeigt den veröffentlichten Stand; sie simuliert die Auswirkung dieses Entwurfs nicht.</p><button class="button" type="submit">Version {{ version.version }} veröffentlichen</button></form>
 {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="new-version"><input type="hidden" name="version" value="{{ version.pk }}"><button class="button button-secondary" type="submit">Neue Fassung anlegen</button></form>
 {% endif %}</article>
 {% empty %}<p>Für dieses Lager wurden noch keine Lagerregeln angelegt.</p>{% endfor %}
