@@ -22,6 +22,7 @@ Domain-App fuer die Fliegerlager-Abrechnung.
 - `admin.py`: Django-Admin-Registrierungen.
 - `management/commands/bootstrap_roles.py`: CLI-Command zum Anlegen/Aktualisieren der Rollen.
 - `management/commands/run_email_worker.py`: verarbeitet ausschliesslich manuell bestaetigte E-Mail-Auftraege.
+- `management/commands/run_consent_publication_notice_worker.py`: verarbeitet in begrenzten Schritten metadata-only Jobs für neutrale Hinweise bei neuen Erklärungsfassungen. Der Command ist separat aufzurufen; die Produktionsplanung ist nicht Teil dieser Änderung.
 
 Wichtige Modelle:
 

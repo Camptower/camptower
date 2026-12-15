@@ -750,9 +750,32 @@ class CampConsentDefinitionVersion(TimeStampedModel):
             if current.status != self.Status.DRAFT:
                 raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.")
             current.full_clean()
+            previous_current_id = (
+                type(self).objects.filter(camp_id=current.camp_id, key=current.key, status=self.Status.PUBLISHED)
+                .order_by("-version")
+                .values_list("pk", flat=True)
+                .first()
+            )
             current.status = self.Status.PUBLISHED
             super(CampConsentDefinitionVersion, current).save(update_fields=["status", "updated_at"])
             self.refresh_from_db()
+            if (
+                previous_current_id is not None
+                and current.kind == self.Kind.DECLARATION
+                and current.declarant_role == self.DeclarantRole.GUARDIAN
+                and current.required
+                and not type(self).objects.filter(
+                    camp_id=current.camp_id,
+                    key=current.key,
+                    status=self.Status.PUBLISHED,
+                    version__gt=current.version,
+                ).exists()
+            ):
+                ConsentPublicationNoticeJob.objects.create(
+                    camp_id=current.camp_id,
+                    previous_definition_id=previous_current_id,
+                    current_definition_id=current.pk,
+                )
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         """Delete a draft, never a published version."""
@@ -3149,6 +3172,62 @@ class ConsentGuardianContact(models.Model):
             if previous and previous["status"] == self.Status.REVOKED:
                 raise ValidationError("Widerrufene Vertretungszuordnungen können nicht reaktiviert werden.")
         super().save(*args, **kwargs)
+
+
+class ConsentPublicationNoticeJob(TimeStampedModel):
+    """Metadata-only work item for notices caused by one published version."""
+
+    class Status(models.TextChoices):
+        COLLECTING = "collecting", "Empfänger werden ermittelt"
+        SENDING = "sending", "Benachrichtigungen werden versandt"
+        COMPLETED = "completed", "Abgeschlossen"
+
+    camp = models.ForeignKey(Camp, on_delete=models.PROTECT, related_name="consent_notice_jobs")
+    previous_definition = models.ForeignKey(
+        CampConsentDefinitionVersion, on_delete=models.PROTECT, related_name="notice_jobs_from"
+    )
+    current_definition = models.ForeignKey(
+        CampConsentDefinitionVersion, on_delete=models.PROTECT, related_name="notice_jobs_for"
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.COLLECTING)
+    last_submission_id = models.PositiveBigIntegerField(default=0)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    failed_deliveries = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["current_definition"], name="unique_consent_publication_notice_job"),
+        ]
+        indexes = [models.Index(fields=["status", "claimed_at"], name="consent_notice_job_due_idx")]
+
+    def __str__(self) -> str:
+        return f"Consent publication notice job {self.pk} ({self.get_status_display()})"
+
+
+class ConsentPublicationNoticeRecipient(TimeStampedModel):
+    """One deduplicated address binding, stored as metadata without an email address."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ausstehend"
+        SENDING = "sending", "Wird versandt"
+        SENT = "sent", "Gesendet"
+        FAILED = "failed", "Fehlgeschlagen"
+        SKIPPED = "skipped", "Nicht mehr zutreffend"
+
+    job = models.ForeignKey(ConsentPublicationNoticeJob, on_delete=models.CASCADE, related_name="recipients")
+    submission = models.ForeignKey(ConsentSubmission, on_delete=models.PROTECT, related_name="publication_notices")
+    contact = models.ForeignKey(ConsentGuardianContact, on_delete=models.PROTECT, related_name="publication_notices")
+    recipient_digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["job", "recipient_digest"], name="unique_consent_notice_job_digest"),
+        ]
+        indexes = [models.Index(fields=["job", "status", "id"], name="cons_notice_recipient_due")]
+
+    def __str__(self) -> str:
+        return f"Consent publication notice recipient {self.pk} ({self.get_status_display()})"
 
 
 class ConsentGuardianInvite(models.Model):
