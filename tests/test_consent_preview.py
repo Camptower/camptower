@@ -1,8 +1,17 @@
+from datetime import date
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
-from billing.models import CampConsentDefinitionVersion
-from tests.factories import CampFactory, SuperUserFactory, UserFactory
+from billing.models import CampConsentDefinitionVersion, CampFeatureOverride, ConsentSubmission
+from tests.factories import (
+    CampFactory,
+    ParticipantFactory,
+    ParticipantFamilyMemberFactory,
+    SuperUserFactory,
+    UserFactory,
+)
 
 
 @pytest.mark.django_db
@@ -120,3 +129,115 @@ def test_draft_field_reorder_is_saved_for_owning_camp_and_invalid_indices_are_re
     assert [field["key"] for field in foreign.form_schema] == ["first", "second", "third"]
     published.refresh_from_db()
     assert [field["key"] for field in published.form_schema] == ["first", "second", "third"]
+
+
+@pytest.mark.django_db
+def test_draft_preview_reports_hypothetical_scope_without_saving_or_publishing(client):
+    camp = CampFactory(starts_on=date(2026, 7, 1))
+    minor = ParticipantFactory(camp=camp, birth_date=date(2016, 6, 30))
+    ParticipantFamilyMemberFactory(guardian=minor, birth_date=date(2018, 1, 1), is_active=True)
+    ParticipantFactory(camp=camp, birth_date=date(1990, 1, 1))
+    ParticipantFactory(camp=camp, birth_date=None)
+    ParticipantFactory(camp=camp, birth_date=date(2016, 1, 1), status="cancelled")
+    archived = ParticipantFactory(camp=camp, birth_date=date(2016, 1, 1))
+    archived.archived_at = timezone.now()
+    archived.save(update_fields=["archived_at"])
+    draft = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel",
+        version=2,
+        kind="declaration",
+        title="Synthetische Vertretungserklärung",
+        text="Nur Testinhalt.",
+        target_group="minors",
+        declarant_role="guardian",
+        required=True,
+    )
+    client.force_login(SuperUserFactory())
+
+    response = client.get(reverse("consent-definition-preview", args=[camp.pk, draft.pk]))
+
+    assert response.status_code == 200
+    assert response.context["impact"]["affected"] == 2
+    assert response.context["impact"]["unknown"] == 1
+    assert response.context["impact"]["consent_enabled"] is False
+    assert "aktive Personen wären von dieser Fassung betroffen." in response.content.decode()
+    assert "weitere Personen lassen sich" in response.content.decode()
+    assert (
+        "betroffene Personen würde die neue Fassung eine eigene Vertretungserklärung erfordern"
+        in response.content.decode()
+    )
+    draft.refresh_from_db()
+    assert draft.status == CampConsentDefinitionVersion.Status.DRAFT
+    assert ConsentSubmission.objects.filter(definition=draft).count() == 0
+    assert not CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").exists()
+
+
+@pytest.mark.django_db
+def test_draft_preview_marks_optional_and_superseded_versions(client):
+    camp = CampFactory()
+    optional = CampConsentDefinitionVersion.objects.create(
+        camp=camp, key="optional", version=1, kind="declaration", title="Optional", text="Text", required=False
+    )
+    stale = CampConsentDefinitionVersion.objects.create(
+        camp=camp, key="stale", version=1, kind="declaration", title="Alt", text="Text"
+    )
+    newer = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="stale",
+        version=2,
+        kind="declaration",
+        title="Neu",
+        text="Text",
+    )
+    newer.publish()
+    client.force_login(SuperUserFactory())
+
+    optional_response = client.get(reverse("consent-definition-preview", args=[camp.pk, optional.pk]))
+    stale_response = client.get(reverse("consent-definition-preview", args=[camp.pk, stale.pk]))
+
+    assert "optionale Erklärung löst keine zusätzliche Pflicht aus" in optional_response.content.decode()
+    assert "durch eine neuere veröffentlichte Fassung überholt" in stale_response.content.decode()
+    assert newer.status == CampConsentDefinitionVersion.Status.PUBLISHED
+
+
+@pytest.mark.django_db
+def test_preview_only_uses_pdf_presence_metadata_and_does_not_load_pdf_bytes(client):
+    camp = CampFactory()
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel",
+        version=1,
+        kind="rule",
+        title="Synthetische Lagerregel",
+        text="Beispieltext.",
+        pdf_data=b"synthetic-pdf-payload",
+    )
+    client.force_login(SuperUserFactory())
+
+    response = client.get(reverse("consent-definition-preview", args=[camp.pk, definition.pk]))
+
+    assert response.status_code == 200
+    preview = response.context["definition"]
+    assert preview.has_pdf is True
+    assert "pdf_data" in preview.get_deferred_fields()
+    assert "Vorlage als PDF ansehen" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_rule_preview_counts_required_active_scope_and_gate_effect(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ParticipantFamilyMemberFactory(guardian=participant, is_active=True)
+    rule = CampConsentDefinitionVersion.objects.create(
+        camp=camp, key="rules", version=1, kind="rule", title="Synthetische Lagerregel", text="Beispieltext"
+    )
+    client.force_login(SuperUserFactory())
+
+    response = client.get(reverse("consent-definition-preview", args=[camp.pk, rule.pk]))
+
+    assert response.status_code == 200
+    assert response.context["impact"]["affected"] == 2
+    assert response.context["impact"]["rule"] is True
+    body = response.content.decode()
+    assert "Für diese verpflichtende Regel wäre eine neue Bestätigung erforderlich." in body

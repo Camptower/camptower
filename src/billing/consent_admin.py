@@ -411,8 +411,129 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
 @require_GET
 def definition_preview(request: HttpRequest, camp_id: int, definition_id: int) -> HttpResponse:
     camp = get_object_or_404(Camp, pk=camp_id)
-    definition = get_object_or_404(CampConsentDefinitionVersion, camp=camp, pk=definition_id)
-    return render(request, "billing/consent_definition_preview.html", {"camp": camp, "definition": definition})
+    definition = get_object_or_404(
+        CampConsentDefinitionVersion.objects.defer("pdf_data").annotate(
+            has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField())
+        ),
+        camp=camp,
+        pk=definition_id,
+    )
+    impact = _draft_definition_impact(camp, definition)
+    return render(
+        request,
+        "billing/consent_definition_preview.html",
+        {"camp": camp, "definition": definition, "impact": impact},
+    )
+
+
+def _draft_definition_impact(camp: Camp, definition: CampConsentDefinitionVersion) -> dict[str, Any] | None:
+    """Summarize the hypothetical participant effect of publishing this draft.
+
+    Counts use the same active identities and requirement resolver as the consent
+    overview. No names, submission contents, or attachment bytes leave this helper.
+    """
+    if definition.status != CampConsentDefinitionVersion.Status.DRAFT:
+        return None
+
+    consent_enabled = feature_enabled(camp, "consent")
+
+    newer_published = CampConsentDefinitionVersion.objects.filter(
+        camp=camp,
+        key=definition.key,
+        status=CampConsentDefinitionVersion.Status.PUBLISHED,
+        version__gt=definition.version,
+    ).exists()
+    if newer_published:
+        return {
+            "superseded": True,
+            "consent_enabled": consent_enabled,
+            "affected": 0,
+            "unknown": 0,
+            "current": 0,
+            "open": 0,
+        }
+
+    is_rule = definition.kind == CampConsentDefinitionVersion.Kind.RULE
+    if not definition.required and not is_rule:
+        return {
+            "superseded": False,
+            "optional": True,
+            "consent_enabled": consent_enabled,
+            "affected": 0,
+            "unknown": 0,
+            "in_scope": 0,
+        }
+
+    participants = (
+        Participant.objects.filter(camp=camp, archived_at__isnull=True)
+        .exclude(status=Participant.Status.CANCELLED)
+        .select_related("camp")
+        .only("pk", "camp_id", "status", "archived_at", "birth_date", "camp__id", "camp__starts_on")
+    )
+    family_members = (
+        ParticipantFamilyMember.objects.filter(
+            guardian__camp=camp,
+            guardian__archived_at__isnull=True,
+            is_active=True,
+        )
+        .exclude(guardian__status=Participant.Status.CANCELLED)
+        .select_related("guardian__camp")
+        .only(
+            "pk",
+            "guardian_id",
+            "is_active",
+            "birth_date",
+            "guardian__id",
+            "guardian__camp_id",
+            "guardian__status",
+            "guardian__archived_at",
+            "guardian__camp__id",
+            "guardian__camp__starts_on",
+        )
+    )
+    subjects: list[Participant | ParticipantFamilyMember] = [*participants, *family_members]
+
+    current_requirements = get_consent_requirements_for_subjects(subjects) if subjects else []
+
+    affected = unknown = in_scope = open_current = satisfied_current = 0
+    for subject, requirements in zip(subjects, current_requirements, strict=True):
+        age = None
+        if not is_rule and definition.target_group == CampConsentDefinitionVersion.TargetGroup.MINORS:
+            try:
+                age = subject.age_on(camp.starts_on) if camp.starts_on is not None else None
+            except ValidationError:
+                age = None
+            if age is None:
+                unknown += 1
+                continue
+            if age >= 18:
+                continue
+        in_scope += 1
+        affected += 1
+        latest = next((item for item in requirements if item.definition.key == definition.key), None)
+        if latest is not None:
+            if latest.status == "approved":
+                satisfied_current += 1
+            elif latest.status not in ("not_required",):
+                open_current += 1
+
+    return {
+        "superseded": False,
+        "optional": False,
+        "rule": is_rule,
+        "consent_enabled": consent_enabled,
+        "affected": affected,
+        "unknown": unknown,
+        "in_scope": in_scope,
+        "open": open_current,
+        "satisfied": satisfied_current,
+        "guardian": not is_rule and definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        "guardian_declarations": (
+            in_scope
+            if not is_rule and definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            else 0
+        ),
+    }
 
 
 @never_cache
