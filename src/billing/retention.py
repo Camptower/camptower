@@ -324,7 +324,6 @@ def _family_member_fields_dirty(member: ParticipantFamilyMember) -> bool:
         or member.email != ""
         or member.phone != ""
         or member.birth_date is not None
-        or member.is_active
     )
 
 
@@ -491,12 +490,15 @@ def anonymize_archived_participants(
                 )
                 member_pin_dirty = locked_member_pin is not None and _pin_needs_reset(locked_member_pin)
                 if member_fields_dirty:
+                    # Keep ParticipantFamilyMember.is_active intact so historical family_camp_flat_lines()
+                    # settlement and balance calculations stay unchanged. Login, push, and account recovery
+                    # remain impossible because the guardian is archived, the member PIN is reset, PII is
+                    # scrubbed, and PushSubscriptions / AccountRecoveryTokens are deleted.
                     member.first_name = "Anonymisiert"
                     member.last_name = f"Familienmitglied #{member.pk}"
                     member.email = ""
                     member.phone = ""
                     member.birth_date = None
-                    member.is_active = False
                     member.save(
                         update_fields=[
                             "first_name",
@@ -504,7 +506,6 @@ def anonymize_archived_participants(
                             "email",
                             "phone",
                             "birth_date",
-                            "is_active",
                             "updated_at",
                         ]
                     )

@@ -81,6 +81,10 @@ class AccountRecoveryDeliveryError(ValueError):
     """Report that a queued recovery capability is no longer deliverable."""
 
 
+class _MissingFrozenAttachmentError(ValueError):
+    """Report that a queued settlement delivery is missing its frozen PDF attachment."""
+
+
 @dataclass(frozen=True)
 class InformationRecipient:
     """Describe one normalized recipient and the selected participant names."""
@@ -158,6 +162,14 @@ def resolve_information_recipients(*, camp: Camp, participant_ids: Iterable[int]
     return [InformationRecipient(email=email, names=sorted(names)) for email, names in sorted(recipients.items())]
 
 
+def _settlement_attachment_filename(settlement: Settlement) -> str:
+    """Return the canonical PDF attachment filename for one versioned settlement snapshot."""
+    run = settlement.run
+    if run is None:
+        raise ValueError("Historical settlement PDF requires a versioned run.")
+    return f"abrechnung-{settlement.pk}-v{run.version}.pdf"
+
+
 def resolve_settlement_recipients(
     *,
     run: SettlementRun,
@@ -194,7 +206,7 @@ def resolve_settlement_recipients(
                 settlement=settlement,
                 email=normalized_email,
                 name=settlement.participant_name,
-                filename=f"abrechnung-{settlement.pk}-v{run.version}.pdf",
+                filename=_settlement_attachment_filename(settlement),
                 previously_sent=settlement.pk in previously_sent_ids,
                 already_queued=settlement.pk in already_queued_ids,
             )
@@ -376,8 +388,13 @@ def send_configuration_test_email(configuration: EmailConfiguration, recipient: 
 @transaction.atomic
 def requeue_failed_email_delivery(delivery: EmailDelivery) -> None:
     """Reset one permanently failed delivery after an explicit administrator action."""
+    settlement: Settlement | None = None
     if delivery.settlement_id is not None:
-        Settlement.objects.select_for_update().get(pk=delivery.settlement_id)
+        settlement = (
+            Settlement.objects.select_for_update(of=("self",))
+            .select_related("run", "run__camp")
+            .get(pk=delivery.settlement_id)
+        )
     locked_delivery = EmailDelivery.objects.select_for_update().get(pk=delivery.pk)
     if locked_delivery.status != EmailDelivery.Status.FAILED:
         raise ValueError("Nur fehlgeschlagene E-Mails können erneut eingeplant werden.")
@@ -405,16 +422,30 @@ def requeue_failed_email_delivery(delivery: EmailDelivery) -> None:
     locked_delivery.next_attempt_at = timezone.now()
     locked_delivery.processing_started_at = None
     locked_delivery.last_error_code = ""
-    locked_delivery.save(
-        update_fields=[
-            "status",
-            "attempts",
-            "next_attempt_at",
-            "processing_started_at",
-            "last_error_code",
-            "updated_at",
-        ]
-    )
+    update_fields = [
+        "status",
+        "attempts",
+        "next_attempt_at",
+        "processing_started_at",
+        "last_error_code",
+        "updated_at",
+    ]
+    if locked_delivery.settlement_id is not None and not bytes(locked_delivery.attachment_content or b""):
+        if settlement is None or settlement.pk != locked_delivery.settlement_id:
+            raise ValueError("Die zugehörige Abrechnung konnte nicht geladen werden.")
+        attachment = settlement_snapshot_pdf_bytes(settlement)
+        locked_delivery.attachment_content = attachment
+        locked_delivery.attachment_sha256 = hashlib.sha256(attachment).hexdigest()
+        if not locked_delivery.attachment_filename:
+            locked_delivery.attachment_filename = _settlement_attachment_filename(settlement)
+        update_fields.extend(
+            [
+                "attachment_content",
+                "attachment_sha256",
+                "attachment_filename",
+            ]
+        )
+    locked_delivery.save(update_fields=update_fields)
 
 
 def _smtp_status_code(error: smtplib.SMTPException | OSError) -> int | None:
@@ -471,7 +502,7 @@ def _send_delivery(
     if delivery.settlement_id is not None:
         attachment = bytes(delivery.attachment_content or b"")
         if not attachment or not delivery.attachment_filename or not attachment_sha256:
-            raise ValueError("Invoice email requires a frozen attachment.")
+            raise _MissingFrozenAttachmentError("Invoice email requires a frozen attachment.")
         message.attach(delivery.attachment_filename, attachment, "application/pdf")
     message.send(fail_silently=False)
     return attachment_sha256
@@ -557,6 +588,31 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                     ]
                 )
                 failed += 1
+                continue
+            except _MissingFrozenAttachmentError:
+                delivery.attempts += 1
+                delivery.status = EmailDelivery.Status.FAILED
+                delivery.processing_started_at = None
+                delivery.last_error_code = "missing_attachment"
+                delivery.attachment_content = None
+                delivery.save(
+                    update_fields=[
+                        "attempts",
+                        "status",
+                        "processing_started_at",
+                        "last_error_code",
+                        "attachment_content",
+                        "updated_at",
+                    ]
+                )
+                failed += 1
+                logger.warning(
+                    "Settlement email delivery missing frozen attachment",
+                    extra={
+                        "email_delivery_id": delivery.pk,
+                        "attempt": delivery.attempts,
+                    },
+                )
                 continue
             except (smtplib.SMTPException, OSError) as error:
                 delivery.attempts += 1

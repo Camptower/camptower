@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import smtplib
 from datetime import date, timedelta
@@ -21,6 +22,7 @@ from billing.email_delivery import (
     queue_settlement_email_batch,
     send_due_email_deliveries,
 )
+from billing.forms import KioskLoginForm
 from billing.models import (
     AccountRecoveryDeliveryRequest,
     AccountRecoveryToken,
@@ -33,6 +35,7 @@ from billing.models import (
     ParticipantBookingLink,
     ParticipantFamilyMember,
     Payment,
+    PriceRule,
     PushSubscription,
     Settlement,
 )
@@ -165,6 +168,165 @@ def test_permanent_smtp_failure_clears_attachment_content():
     assert delivery.attachment_content is None
     assert delivery.attachment_filename == expected_filename
     assert delivery.attachment_sha256 == expected_sha256
+
+
+@pytest.mark.django_db
+def test_admin_retry_restores_cleared_settlement_pdf_attachment_for_delivery(client):
+    admin = SuperUserFactory()
+    participant = ParticipantFactory(first_name="Ada", last_name="Lovelace", email="ada@example.test")
+    ChargeFactory(participant=participant, unit_price=Decimal("25.00"))
+    run = create_settlement_run(participant.camp, admin)
+    snapshot = run.settlements.get()
+    _enable_smtp_configuration()
+    batch = queue_settlement_email_batch(
+        run=run,
+        settlement_ids=[snapshot.pk],
+        subject="Abrechnung",
+        body="Im Anhang findest du deine Abrechnung.",
+        created_by=admin,
+    )
+    delivery = batch.deliveries.get()
+    expected_filename = delivery.attachment_filename
+
+    with patch(
+        "billing.email_delivery._send_delivery",
+        side_effect=smtplib.SMTPResponseException(550, b"recipient rejected"),
+    ):
+        failed_result = send_due_email_deliveries(connection=object())
+
+    delivery.refresh_from_db()
+    assert failed_result == EmailDeliveryResult(sent=0, retried=0, failed=1)
+    assert delivery.status == EmailDelivery.Status.FAILED
+    assert delivery.attachment_content is None
+
+    client.force_login(admin)
+    response = client.post(reverse("email-delivery-retry", args=[delivery.pk]))
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse("email-batch-detail", args=[batch.pk])
+
+    delivery.refresh_from_db()
+    restored_attachment = bytes(delivery.attachment_content or b"")
+    assert delivery.status == EmailDelivery.Status.PENDING
+    assert delivery.attempts == 0
+    assert delivery.last_error_code == ""
+    assert restored_attachment.startswith(b"%PDF-")
+    assert delivery.attachment_filename == expected_filename
+    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
+
+    retry_result = send_due_email_deliveries(
+        connection=get_connection("django.core.mail.backends.locmem.EmailBackend"),
+    )
+
+    delivery.refresh_from_db()
+    assert retry_result == EmailDeliveryResult(sent=1, retried=0, failed=0)
+    assert len(mail.outbox) == 1
+    attachment = mail.outbox[0].attachments[0]
+    assert attachment.filename == expected_filename
+    assert attachment.mimetype == "application/pdf"
+    assert attachment.content == restored_attachment
+    assert delivery.status == EmailDelivery.Status.SENT
+    assert delivery.attachment_content is None
+    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
+
+
+@pytest.mark.django_db
+def test_admin_retry_restores_blank_settlement_attachment_filename(client):
+    admin = SuperUserFactory()
+    participant = ParticipantFactory(first_name="Grace", last_name="Hopper", email="grace@example.test")
+    ChargeFactory(participant=participant, unit_price=Decimal("30.00"))
+    run = create_settlement_run(participant.camp, admin)
+    snapshot = run.settlements.get()
+    _enable_smtp_configuration()
+    batch = queue_settlement_email_batch(
+        run=run,
+        settlement_ids=[snapshot.pk],
+        subject="Abrechnung",
+        body="Im Anhang findest du deine Abrechnung.",
+        created_by=admin,
+    )
+    delivery = batch.deliveries.get()
+    EmailDelivery.objects.filter(pk=delivery.pk).update(
+        status=EmailDelivery.Status.FAILED,
+        attachment_content=None,
+        attachment_filename="",
+        attachment_sha256="",
+    )
+    client.force_login(admin)
+
+    response = client.post(reverse("email-delivery-retry", args=[delivery.pk]))
+
+    assert response.status_code == 302
+    delivery.refresh_from_db()
+    restored_attachment = bytes(delivery.attachment_content or b"")
+    assert delivery.status == EmailDelivery.Status.PENDING
+    assert restored_attachment.startswith(b"%PDF-")
+    assert delivery.attachment_filename == f"abrechnung-{snapshot.pk}-v{run.version}.pdf"
+    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
+
+
+@pytest.mark.django_db
+def test_worker_marks_settlement_delivery_failed_when_frozen_attachment_missing_and_continues_batch(caplog):
+    admin = SuperUserFactory()
+    camp = CampFactory()
+    missing_pdf_participant = ParticipantFactory(
+        camp=camp,
+        first_name="Klara",
+        last_name="Fehlend",
+        email="missing-pdf@example.test",
+    )
+    valid_participant = ParticipantFactory(
+        camp=camp,
+        first_name="Otto",
+        last_name="Gueltig",
+        email="valid-pdf@example.test",
+    )
+    ChargeFactory(participant=missing_pdf_participant, unit_price=Decimal("15.00"))
+    ChargeFactory(participant=valid_participant, unit_price=Decimal("20.00"))
+    run = create_settlement_run(camp, admin)
+    missing_snapshot = run.settlements.get(participant=missing_pdf_participant)
+    valid_snapshot = run.settlements.get(participant=valid_participant)
+    _enable_smtp_configuration()
+    batch = queue_settlement_email_batch(
+        run=run,
+        settlement_ids=[missing_snapshot.pk, valid_snapshot.pk],
+        subject="Abrechnung",
+        body="Im Anhang findest du deine Abrechnung.",
+        created_by=admin,
+    )
+    broken_delivery = batch.deliveries.get(settlement=missing_snapshot)
+    valid_delivery = batch.deliveries.get(settlement=valid_snapshot)
+    valid_attachment = bytes(valid_delivery.attachment_content or b"")
+    now = timezone.now()
+    EmailDelivery.objects.filter(pk=broken_delivery.pk).update(
+        attachment_content=None,
+        next_attempt_at=now - timedelta(minutes=2),
+    )
+    EmailDelivery.objects.filter(pk=valid_delivery.pk).update(
+        next_attempt_at=now - timedelta(minutes=1),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        result = send_due_email_deliveries(
+            connection=get_connection("django.core.mail.backends.locmem.EmailBackend"),
+        )
+
+    broken_delivery.refresh_from_db()
+    valid_delivery.refresh_from_db()
+    assert result == EmailDeliveryResult(sent=1, retried=0, failed=1)
+    assert broken_delivery.status == EmailDelivery.Status.FAILED
+    assert broken_delivery.attempts == 1
+    assert broken_delivery.processing_started_at is None
+    assert broken_delivery.last_error_code == "missing_attachment"
+    assert broken_delivery.attachment_content is None
+    assert valid_delivery.status == EmailDelivery.Status.SENT
+    assert valid_delivery.attachment_content is None
+    assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["valid-pdf@example.test"]
+    assert mail.outbox[0].attachments[0].content == valid_attachment
+    assert "missing-pdf@example.test" not in caplog.text
+    assert "Klara" not in caplog.text
+    assert "Fehlend" not in caplog.text
 
 
 @pytest.mark.django_db
@@ -1054,7 +1216,7 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         assert member.email == ""
         assert member.phone == ""
         assert member.birth_date is None
-        assert member.is_active is False
+        assert member.is_active is True
 
     assert companion_1.pin.pin_hash == ""
     assert companion_1.pin.must_set_pin is True
@@ -1134,3 +1296,77 @@ def test_anonymize_archived_participants_rejects_negative_older_than_days():
 
     with pytest.raises(ValueError, match="older_than_days"):
         anonymize_archived_participants(older_than_days=-1)
+
+
+@pytest.mark.django_db
+def test_anonymize_archived_participants_preserves_family_camp_flat_balance_and_blocks_kiosk_login():
+    now = timezone.now()
+    admin = SuperUserFactory()
+    camp = CampFactory(
+        name="Pauschalen-Lager",
+        year=2025,
+        starts_on=date(2025, 7, 1),
+        ends_on=date(2025, 7, 10),
+        is_active=True,
+    )
+    camp_flat_rule = PriceRule.objects.create(
+        camp=camp,
+        kind=PriceRule.Kind.CAMP_FLAT,
+        name="Lagerpauschale",
+        unit_price=Decimal("40.00"),
+        is_default=True,
+        applies_to_companions=True,
+    )
+    archived_participant = ParticipantFactory(
+        camp=camp,
+        first_name="Helene",
+        last_name="Altmitglied",
+        email="helene.alt@example.test",
+        arrival_date=date(2025, 7, 1),
+        departure_date=date(2025, 7, 6),
+        actual_nights=5,
+        archived_at=now - timedelta(days=366),
+        archived_by=admin,
+    )
+    companion = ParticipantFamilyMemberFactory(
+        guardian=archived_participant,
+        first_name="Klara",
+        last_name="Begleitung",
+        email="klara.begleitung@example.test",
+        role=ParticipantFamilyMember.Role.COMPANION,
+        is_active=True,
+    )
+    companion.pin.set_pin("1357")
+    companion.pin.save()
+
+    settlement_before = calculate_participant_settlement(archived_participant)
+    expected_balance = settlement_before.balance
+    assert expected_balance == Decimal("80.00")
+    assert any(
+        line.source == f"price_rule:family:{camp_flat_rule.pk}:{companion.pk}" for line in settlement_before.lines
+    )
+
+    result = anonymize_archived_participants(now=now, dry_run=False)
+
+    assert result.anonymized == 1
+    assert result.family_members_anonymized == 1
+
+    archived_participant.refresh_from_db()
+    companion.refresh_from_db()
+    companion.pin.refresh_from_db()
+    assert companion.first_name == "Anonymisiert"
+    assert companion.last_name == f"Familienmitglied #{companion.pk}"
+    assert companion.email == ""
+    assert companion.is_active is True
+    assert companion.pin.must_set_pin is True
+    assert companion.pin.check_pin("1357") is False
+
+    settlement_after = calculate_participant_settlement(archived_participant)
+    assert settlement_after.balance == expected_balance
+    assert any(
+        line.source == f"price_rule:family:{camp_flat_rule.pk}:{companion.pk}" for line in settlement_after.lines
+    )
+
+    login_form = KioskLoginForm(data={"participant": f"family-{companion.pk}", "pin": "1357"})
+    assert f"family-{companion.pk}" not in dict(login_form.fields["participant"].choices)
+    assert not login_form.is_valid()
