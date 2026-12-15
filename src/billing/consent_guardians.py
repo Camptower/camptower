@@ -4,7 +4,7 @@ from typing import Any, cast
 
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
@@ -12,7 +12,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import Camp, ConsentGuardianContact, ConsentProfile, Participant, ParticipantFamilyMember
+from .consent_requirements import get_consent_requirements
+from .feature_controls import feature_enabled
+from .models import (
+    Camp,
+    CampConsentDefinitionVersion,
+    ConsentGuardianContact,
+    ConsentGuardianInvite,
+    ConsentProfile,
+    Participant,
+    ParticipantFamilyMember,
+)
 from .permissions import admin_required
 
 
@@ -47,6 +57,64 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
     camp = get_object_or_404(Camp, pk=camp_id)
     if request.method == "POST":
         action = request.POST.get("action")
+        if action in {"send_invitation", "renew_invitation"}:
+            contact_id = _positive_post_id(request, "contact_id")
+            definition_id = _positive_post_id(request, "definition_id")
+            if contact_id is None or definition_id is None:
+                return HttpResponse(status=400)
+            from . import consent_guardian_delivery
+
+            delivery = (
+                consent_guardian_delivery.renew_guardian_invitation
+                if action == "renew_invitation"
+                else consent_guardian_delivery.send_guardian_invitation
+            )
+            try:
+                result = delivery(
+                    actor=request.user,
+                    camp_id=camp.pk,
+                    contact_id=contact_id,
+                    definition_id=definition_id,
+                )
+            except PermissionDenied:
+                return HttpResponse(status=404)
+            except (
+                consent_guardian_delivery.GuardianInvitationRateLimited,
+                consent_guardian_delivery.GuardianInvitationAlreadyActive,
+                consent_guardian_delivery.GuardianInvitationDeliveryError,
+                ValidationError,
+            ) as error:
+                messages.error(request, str(error))
+            else:
+                if result.delivery_status == "sent":
+                    messages.success(request, "Die neutrale Einladung wurde an die bestätigte Kontaktadresse gesendet.")
+                elif result.delivery_status == "scheduled":
+                    messages.info(request, "Der E-Mail-Versand wird nach Abschluss der Transaktion ausgelöst.")
+                else:
+                    messages.error(request, "Die Einladung wurde nicht gesendet.")
+            return redirect("consent-guardian-contacts", camp_id=camp.pk)
+        if action == "revoke_invitation":
+            from uuid import UUID
+
+            from . import consent_guardian_delivery
+
+            try:
+                ticket_id = UUID(request.POST.get("ticket_id", ""))
+            except (ValueError, AttributeError):
+                return HttpResponse(status=400)
+            try:
+                revoked = consent_guardian_delivery.revoke_guardian_invitation(
+                    actor=request.user,
+                    camp_id=camp.pk,
+                    ticket_id=ticket_id,
+                )
+            except PermissionDenied:
+                return HttpResponse(status=404)
+            if revoked:
+                messages.success(request, "Der Einmalzugang wurde widerrufen.")
+            else:
+                messages.info(request, "Der Einmalzugang war bereits verbraucht oder widerrufen.")
+            return redirect("consent-guardian-contacts", camp_id=camp.pk)
         if action == "create":
             form = GuardianContactForm(request.POST, camp=camp)
             if form.is_valid():
@@ -107,4 +175,64 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
         "profile__participant", "profile__family_member__guardian", "verified_by"
     )
     contact_list = list(participant_contacts) + list(family_contacts)
-    return render(request, "billing/consent_guardians.html", {"camp": camp, "form": form, "contacts": contact_list})
+    consent_active = feature_enabled(camp, "consent")
+    for contact in contact_list:
+        subject = contact.profile.participant or contact.profile.family_member
+        requirements = get_consent_requirements(subject) if subject is not None else []
+        guardian_requirements = [
+            requirement
+            for requirement in requirements
+            if requirement.role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            and requirement.status in {"pending", "unresolved"}
+        ]
+        guardian_actions = []
+        for requirement in guardian_requirements:
+            definition = requirement.definition
+            ticket = ConsentGuardianInvite.objects.filter(contact=contact, definition=definition).first()
+            ticket_state = ""
+            active_ticket = None
+            if ticket is not None:
+                if ticket.consumed_at is not None:
+                    ticket_state = "Einmalzugang eingelöst; dies bestätigt noch keine Erklärung."
+                elif ticket.revoked_at is not None:
+                    ticket_state = "Einmalzugang widerrufen."
+                elif ticket.expires_at <= timezone.now():
+                    ticket_state = "Einmalzugang abgelaufen."
+                else:
+                    ticket_state = "Einladung aktiv."
+                    active_ticket = ticket
+            eligible = (
+                consent_active
+                and contact.status == ConsentGuardianContact.Status.VERIFIED
+                and requirement.status == "pending"
+            )
+            guardian_actions.append(
+                {
+                    "definition": definition,
+                    "status": requirement.status,
+                    "reason": requirement.reason,
+                    "ticket_state": ticket_state,
+                    "active_ticket": active_ticket,
+                    "eligible": eligible,
+                    "can_send": eligible and active_ticket is None,
+                    "can_renew": eligible and active_ticket is not None,
+                }
+            )
+        cast(Any, contact).guardian_actions = guardian_actions
+    return render(
+        request,
+        "billing/consent_guardians.html",
+        {
+            "camp": camp,
+            "form": form,
+            "contacts": contact_list,
+            "feature_active": consent_active,
+        },
+    )
+
+
+def _positive_post_id(request: HttpRequest, key: str) -> int | None:
+    value = request.POST.get(key, "")
+    if not value.isascii() or not value.isdigit() or len(value) > 18 or int(value) < 1:
+        return None
+    return int(value)
