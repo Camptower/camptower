@@ -12,11 +12,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .consent_answers import bound_consent_form_values, validate_consent_answers
 from .consent_requirements import get_consent_requirements
 from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
 from .views import _kiosk_context, _kiosk_route
+
+MAX_CONSENT_BODY_BYTES = 128 * 1024
 
 
 def _signature_strokes(raw: str) -> list:
@@ -61,6 +64,11 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     camp = participant.camp
     if request.method == "POST":
         camp = Camp.objects.select_for_update().get(pk=camp.pk)
+        content_length = request.META.get("CONTENT_LENGTH", "")
+        if content_length and (
+            not content_length.isascii() or not content_length.isdigit() or int(content_length) > MAX_CONSENT_BODY_BYTES
+        ):
+            return HttpResponseBadRequest("Die Einreichung ist zu groß.")
     if not feature_enabled(camp, "consent"):
         return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
     owner: dict[str, Any] = {"family_member": member} if member else {"participant": participant}
@@ -70,6 +78,9 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     published = CampConsentDefinitionVersion.objects.filter(camp=camp, status="published")
     latest = published.filter(key=OuterRef("key")).order_by("-version").values("pk")[:1]
     current = published.filter(pk=Subquery(latest))
+    submitted_definition_id: int | None = None
+    bound_answers: dict[str, str | bool] = {}
+    form_field_errors: dict[str, list[str]] = {}
     if request.method == "POST":
         if settings_page and "signature" not in request.POST:
             ConsentProfile.objects.update_or_create(
@@ -92,6 +103,12 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 return HttpResponseBadRequest("Die Unterschrift konnte nicht gelesen werden.")
         definition = get_object_or_404(current, pk=int(version))
         requirement = requirement_by_id.get(definition.pk)
+        if settings_page and definition.form_schema:
+            return HttpResponseBadRequest(
+                "Diese Erklärung muss über das angezeigte Online-Formular eingereicht werden."
+            )
+        answers: dict[str, str | bool] = {}
+        answer_validation_failed = False
         if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
             if requirement is None or requirement.status in ("pending", "unresolved"):
                 return HttpResponseBadRequest(
@@ -99,25 +116,37 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 )
             if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF:
                 return HttpResponseBadRequest("Diese Erklärung kann nicht selbst eingereicht werden.")
-            if definition.input_mode not in ("online", "either") or definition.form_schema:
+            if definition.input_mode not in ("online", "either"):
                 return HttpResponseBadRequest("Diese Erklärung kann über diesen Kioskweg nicht eingereicht werden.")
-        submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
-        last = (
-            ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
-            .order_by("-revision")
-            .first()
-        )
-        if last is None or last.status == "rejected":
-            if request.POST.get("previous", "0") != str(last.pk if last else 0):
-                return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
-            ConsentSubmission.objects.create(
-                profile=submission_profile,
-                definition=definition,
-                revision=last.revision + 1 if last else 1,
-                signature_strokes=strokes,
+            if definition.form_schema:
+                try:
+                    answers = validate_consent_answers(definition, request.POST)
+                except ValidationError as error:
+                    submitted_definition_id = definition.pk
+                    bound_answers = bound_consent_form_values(definition, request.POST)
+                    form_field_errors = {
+                        field_name: list(messages) for field_name, messages in error.message_dict.items()
+                    }
+                    answer_validation_failed = True
+        if not answer_validation_failed:
+            submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
+            last = (
+                ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
+                .order_by("-revision")
+                .first()
             )
-        messages.success(request, "Deine Bestätigung wurde eingereicht.")
-        return redirect(_kiosk_route(kiosk_mode, "consent"))
+            if last is None or last.status == "rejected":
+                if request.POST.get("previous", "0") != str(last.pk if last else 0):
+                    return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
+                ConsentSubmission.objects.create(
+                    profile=submission_profile,
+                    definition=definition,
+                    revision=last.revision + 1 if last else 1,
+                    signature_strokes=strokes,
+                    answers=answers,
+                )
+            messages.success(request, "Deine Bestätigung wurde eingereicht.")
+            return redirect(_kiosk_route(kiosk_mode, "consent"))
 
     profile = ConsentProfile.objects.filter(**owner).first()
     context = {
@@ -133,6 +162,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         submission_time=Subquery(submissions.values("submitted_at")[:1]),
         submission_status=Subquery(submissions.values("status")[:1]),
         submission_id=Subquery(submissions.values("pk")[:1]),
+        submission_answers=Subquery(submissions.values("answers")[:1]),
         rejection=Subquery(submissions.values("rejection_reason")[:1]),
         has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()),
     ):
@@ -143,8 +173,20 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             and requirement.role == "self"
             and requirement.status in ("missing", "rejected", "not_required")
             and item.input_mode in ("online", "either")
-            and not item.form_schema
         )
+        can_submit = available and status in (None, "missing", "rejected", "not_required")
+        previous_answers = item.submission_answers or {}
+        is_invalid_post = item.pk == submitted_definition_id
+        answer_fields = []
+        for field in item.form_schema:
+            key = field["key"]
+            answer_fields.append(
+                {
+                    "field": field,
+                    "value": bound_answers.get(key, "") if is_invalid_post else previous_answers.get(key, ""),
+                    "errors": form_field_errors.get(key, []) if is_invalid_post else [],
+                }
+            )
         rows.append(
             {
                 "definition": item,
@@ -154,7 +196,10 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     requirement.submission.pk if requirement and requirement.submission else item.submission_id or 0
                 ),
                 "reason": requirement.reason if requirement and requirement.reason else item.rejection,
-                "can_submit": available and status in (None, "missing", "rejected", "not_required"),
+                "form_errors": form_field_errors.get("__all__", []) if is_invalid_post else [],
+                "can_submit": can_submit,
+                "can_sign": can_submit and not item.form_schema,
+                "answer_fields": answer_fields,
                 "required": item.required,
                 "available": available,
                 "is_requirement": bool(item.required and status not in ("not_required",)),
@@ -166,8 +211,11 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         approved_count=sum(row["status"] == "approved" for row in rows),
         open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
         required_open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
-        submit_count=sum(row["can_submit"] for row in rows),
+        submit_count=sum(row["can_sign"] for row in rows),
     )
     return render(
-        request, "billing/kiosk_consent_settings.html" if settings_page else "billing/kiosk_consent.html", context
+        request,
+        "billing/kiosk_consent_settings.html" if settings_page else "billing/kiosk_consent.html",
+        context,
+        status=400 if submitted_definition_id is not None else 200,
     )

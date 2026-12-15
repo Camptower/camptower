@@ -3,7 +3,7 @@
 <section class="kiosk-consent-card" aria-labelledby="sign-title">
   <h2 id="sign-title">Unterschrift zur eigenen Erklärung</h2>
   <p>Wähle die Fassung, die du für dich selbst bestätigen möchtest. Die Unterschrift wird nur mit dieser Einreichung gespeichert.</p>
-  {% for row in rows %}{% if row.can_submit %}
+  {% for row in rows %}{% if row.can_sign %}
     <details>
       <summary>{{ row.definition.title }} · Version {{ row.definition.version }}</summary>
       <div class="kiosk-consent-text">{{ row.definition.text|linebreaksbr }}

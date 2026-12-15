@@ -92,7 +92,7 @@ def test_signature_is_bound_to_an_explicit_version_and_cannot_replace_an_existin
         {"form_schema": [{"key": "answer", "type": "text", "label": "Antwort", "required": True}]},
     ],
 )
-def test_legacy_kiosk_route_cannot_submit_guardian_upload_or_structured_declarations(kiosk_client, overrides):
+def test_guardian_upload_and_old_checkbox_cannot_submit_unfilled_structured_declarations(kiosk_client, overrides):
     actor = ParticipantFactory()
     sign_in(kiosk_client, actor)
     CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
@@ -109,7 +109,7 @@ def test_legacy_kiosk_route_cannot_submit_guardian_upload_or_structured_declarat
     url = reverse("kiosk-consent")
 
     row = next(row for row in kiosk_client.get(url).context["rows"] if row["definition"] == item)
-    assert not row["can_submit"]
+    assert row["can_submit"] is ("form_schema" in overrides)
     response = kiosk_client.post(url, {"version": item.pk, "accept": "yes"})
 
     assert response.status_code == 400

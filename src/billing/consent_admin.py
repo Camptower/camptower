@@ -21,6 +21,24 @@ from .profile_views import _active_identity
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
 
+def _submission_answer_fields(submission: ConsentSubmission) -> list[dict[str, str]]:
+    """Pair saved values with labels from the immutable submitted definition."""
+    answers = submission.answers
+    fields = []
+    for field in submission.definition.form_schema:
+        key = field["key"]
+        if key not in answers:
+            continue
+        value = answers[key]
+        fields.append(
+            {
+                "label": field["label"],
+                "value": ("Ja" if value else "Nein") if isinstance(value, bool) else str(value),
+            }
+        )
+    return fields
+
+
 def definition_initial(definition: CampConsentDefinitionVersion | None) -> dict:
     """Return editable values for an existing draft or a published copy."""
     if definition is None:
@@ -312,17 +330,20 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             profile_id__in=[item.profile_id for item in rows],
             definition_id__in=[item.definition_id for item in rows],
         )
-        .select_related("reviewed_by")
+        .select_related("reviewed_by", "definition")
         .order_by("-revision")
     )
     for attempt in history:
         history_by_pair.setdefault((attempt.profile_id, attempt.definition_id), []).append(attempt)
     for item in rows:
+        item.answer_fields = _submission_answer_fields(item)  # type: ignore[attr-defined]
         item.history = [  # type: ignore[attr-defined]
             attempt
             for attempt in history_by_pair.get((item.profile_id, item.definition_id), [])
             if attempt.revision < item.revision
         ]
+        for attempt in item.history:  # type: ignore[attr-defined]
+            attempt.answer_fields = _submission_answer_fields(attempt)
     return render(
         request,
         "billing/consent_rules_manage.html",

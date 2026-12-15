@@ -52,11 +52,38 @@
                 {% csrf_token %}
                 <input type="hidden" name="previous" value="{{ row.previous }}">
                 <input type="hidden" name="version" value="{{ row.definition.pk }}">
+                {% if row.form_errors %}<p role="alert">{{ row.form_errors|join:" " }}</p>{% endif %}
+                {% if row.answer_fields %}
+                  <fieldset>
+                    <legend>Online-Formular · Version {{ row.definition.version }}</legend>
+                    {% for answer in row.answer_fields %}
+                      {% if answer.field.type == "textarea" %}
+                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
+                        <textarea id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" name="answer_{{ answer.field.key }}" maxlength="4000"{% if answer.field.required %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>{{ answer.value }}</textarea>
+                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
+                      {% elif answer.field.type == "date" %}
+                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
+                        <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="date" name="answer_{{ answer.field.key }}" value="{{ answer.value }}"{% if answer.field.required %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
+                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
+                      {% elif answer.field.type == "checkbox" %}
+                        <label class="kiosk-consent-check" for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">
+                          <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="checkbox" name="answer_{{ answer.field.key }}" value="yes"{% if answer.value %} checked{% endif %}{% if answer.field.required %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
+                          <span>{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</span>
+                        </label>
+                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
+                      {% else %}
+                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
+                        <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="text" name="answer_{{ answer.field.key }}" maxlength="500" value="{{ answer.value }}"{% if answer.field.required %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
+                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
+                      {% endif %}
+                    {% endfor %}
+                  </fieldset>
+                {% endif %}
                 <label class="kiosk-consent-check" for="accept-{{ row.definition.pk }}">
                   <input id="accept-{{ row.definition.pk }}" type="checkbox" name="accept" value="yes" required>
-                  <span>{% if row.definition.kind == "rule" %}Ich habe diese Fassung gelesen und akzeptiere die Lagerregel.{% else %}Ich habe diese Fassung gelesen und bestätige die Erklärung.{% endif %}</span>
+                  <span>{% if row.definition.kind == "rule" %}Ich habe diese Fassung gelesen und akzeptiere die Lagerregel.{% else %}Ich habe diese Fassung gelesen und bestätige die Erklärung.{% endif %} Version {{ row.definition.version }}</span>
                 </label>
-                <button class="button kiosk-consent-submit" type="submit">Bestätigung einreichen</button>
+                <button class="button kiosk-consent-submit" type="submit">{% if row.answer_fields %}Antworten einreichen{% else %}Bestätigung einreichen{% endif %}</button>
               </form>
             {% elif row.submitted_at %}
               <p class="kiosk-consent-note">Deine Bestätigung wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> eingereicht.</p>

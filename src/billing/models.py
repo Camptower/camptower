@@ -2872,11 +2872,12 @@ class ConsentProfile(models.Model):
 
 
 class ConsentSubmission(models.Model):
-    """Record the subject's own explicit declaration against its published version."""
+    """Record one immutable revision of the subject's declaration submission."""
 
     profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE)
     definition = models.ForeignKey(CampConsentDefinitionVersion, on_delete=models.PROTECT)
     signature_strokes = models.JSONField(default=list, blank=True)
+    answers = models.JSONField(default=dict, blank=True)
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "In Prüfung"
@@ -2906,3 +2907,11 @@ class ConsentSubmission(models.Model):
                 name="consent_review_consistent",
             ),
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Keep answer data fixed while allowing the review status lifecycle."""
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).values("answers").first()
+            if previous is not None and previous["answers"] != self.answers:
+                raise ValidationError({"answers": "Antworten einer Einreichung können nicht geändert werden."})
+        super().save(*args, **kwargs)
