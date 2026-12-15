@@ -43,3 +43,7 @@
 
 - Contact revocation now changes the status and permanently invalidates all associated unused and consumed access tickets in one Camp → contact → ticket transaction. Reverification cannot restore prior portal grants.
 - Camp admins can invalidate a consumed ticket's active portal session; a separately issued ticket remains a new access grant and does not change submission history.
+
+## Consent request body boundary
+
+- Consent kiosk, guardian submission, and camp-definition POST routes reject oversized request bodies before CSRF parses form data. Multipart posts without a declared content length receive `411`; unrelated upload routes retain their existing limits.
