@@ -594,10 +594,11 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         if decision == "approved" and item.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD:
             signer = item.guardian_signer_contact
             profile = item.profile
+            participant = profile.participant if profile.participant_id is not None else None
+            family_member = profile.family_member if profile.family_member_id is not None else None
+            guardian = family_member.guardian if family_member is not None else None
             camp_id_for_profile = (
-                profile.participant.camp_id
-                if profile.participant_id
-                else profile.family_member.guardian.camp_id
+                participant.camp_id if participant is not None else guardian.camp_id if guardian is not None else None
             )
             if (
                 signer is None

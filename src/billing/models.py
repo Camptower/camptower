@@ -751,7 +751,8 @@ class CampConsentDefinitionVersion(TimeStampedModel):
                 raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.")
             current.full_clean()
             previous_current_id = (
-                type(self).objects.filter(camp_id=current.camp_id, key=current.key, status=self.Status.PUBLISHED)
+                type(self)
+                .objects.filter(camp_id=current.camp_id, key=current.key, status=self.Status.PUBLISHED)
                 .order_by("-version")
                 .values_list("pk", flat=True)
                 .first()
@@ -764,12 +765,14 @@ class CampConsentDefinitionVersion(TimeStampedModel):
                 and current.kind == self.Kind.DECLARATION
                 and current.declarant_role == self.DeclarantRole.GUARDIAN
                 and current.required
-                and not type(self).objects.filter(
+                and not type(self)
+                .objects.filter(
                     camp_id=current.camp_id,
                     key=current.key,
                     status=self.Status.PUBLISHED,
                     version__gt=current.version,
-                ).exists()
+                )
+                .exists()
             ):
                 ConsentPublicationNoticeJob.objects.create(
                     camp_id=current.camp_id,
@@ -2988,7 +2991,12 @@ class ConsentSubmission(models.Model):
         elif self.intake_source == self.IntakeSource.KIOSK_UPLOAD:
             contact = self.guardian_signer_contact
             profile = self.profile
-            camp_id = profile.participant.camp_id if profile.participant_id else profile.family_member.guardian.camp_id
+            participant = profile.participant if profile.participant_id is not None else None
+            family_member = profile.family_member if profile.family_member_id is not None else None
+            guardian = family_member.guardian if family_member is not None else None
+            camp_id = (
+                participant.camp_id if participant is not None else guardian.camp_id if guardian is not None else None
+            )
             if (
                 self.paper_declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
                 or self.received_by_id is not None
@@ -3010,10 +3018,15 @@ class ConsentSubmission(models.Model):
                 or not self.attachment_content_type
             ):
                 raise ValidationError(
-                    {"guardian_signer_contact": "Für den Offline-Nachweis ist eine passende geprüfte Vertretung erforderlich."}
+                    {
+                        "guardian_signer_contact": "Für den Offline-Nachweis ist eine passende "
+                        "geprüfte Vertretung erforderlich."
+                    }
                 )
         elif self.guardian_signer_contact_id is not None or self.guardian_signer_name:
-            raise ValidationError({"guardian_signer_contact": "Vertretungsattribution passt nicht zur Einreichungsart."})
+            raise ValidationError(
+                {"guardian_signer_contact": "Vertretungsattribution passt nicht zur Einreichungsart."}
+            )
         elif self.received_by_id is not None or self.paper_declarant_role:
             raise ValidationError({"intake_source": "Papierprovenienz passt nicht zu einer Online-Einreichung."})
         contact = self.guardian_contact

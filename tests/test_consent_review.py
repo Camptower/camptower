@@ -107,6 +107,19 @@ def test_admin_cannot_approve_kiosk_upload_after_signer_assignment_is_revoked(cl
         intake_source=ConsentSubmission.IntakeSource.KIOSK_UPLOAD,
         paper_declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
     )
+    unowned_profile = ConsentProfile(pk=profile.pk)
+    unowned_submission = ConsentSubmission(
+        profile=unowned_profile,
+        definition=definition,
+        attachment_data=b"validated-private-file",
+        attachment_content_type="application/pdf",
+        guardian_signer_contact=signer,
+        guardian_signer_name=signer.name,
+        intake_source=ConsentSubmission.IntakeSource.KIOSK_UPLOAD,
+        paper_declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    with pytest.raises(ValidationError):
+        unowned_submission.clean()
     signer.status = ConsentGuardianContact.Status.REVOKED
     signer.save(update_fields=["status"])
     client.force_login(SuperUserFactory())
@@ -230,9 +243,7 @@ def test_rejection_does_not_notify_self_submission(client, settings, monkeypatch
     client.force_login(SuperUserFactory())
 
     with django_capture_on_commit_callbacks(execute=True):
-        response = client.post(
-            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
-        )
+        response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
 
     assert response.status_code == 302
     assert not mail.outbox
@@ -275,9 +286,7 @@ def test_rolled_back_rejection_does_not_send_notice(client, settings, monkeypatc
 
     try:
         with transaction.atomic():
-            response = client.post(
-                review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
-            )
+            response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
             assert response.status_code == 302
             raise RuntimeError("rollback test")
     except RuntimeError as error:
@@ -331,9 +340,7 @@ def test_changed_and_reverified_guardian_address_does_not_receive_old_submission
     client.force_login(SuperUserFactory())
 
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
-        response = client.post(
-            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
-        )
+        response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
     assert response.status_code == 302
     assert len(callbacks) == 1
     contact.email = "guardian-new@example.test"
@@ -388,9 +395,7 @@ def test_legacy_guardian_submission_without_address_binding_is_not_emailed(
     client.force_login(SuperUserFactory())
 
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
-        response = client.post(
-            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
-        )
+        response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
 
     assert response.status_code == 302
     assert not callbacks
