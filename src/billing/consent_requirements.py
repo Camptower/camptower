@@ -75,7 +75,31 @@ def get_consent_requirements(
         elif not in_scope:
             status = "not_required"
         elif definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
-            status = "pending"
+            submission = None
+            if profile is not None:
+                submission = (
+                    ConsentSubmission.objects.filter(
+                        profile=profile,
+                        definition=definition,
+                        guardian_contact__profile=profile,
+                        guardian_contact__verified_at__isnull=False,
+                        guardian_contact__verified_by__isnull=False,
+                    )
+                    .exclude(guardian_contact__verification_basis="")
+                    .order_by("-revision")
+                    .first()
+                )
+            status = cast(RequirementStatus, submission.status) if submission is not None else "pending"
+            requirements.append(
+                ConsentRequirement(
+                    definition,
+                    "guardian",
+                    status,
+                    submission,
+                    reason="Vertretungserklärung wird geprüft." if status == "submitted" else "",
+                )
+            )
+            continue
         else:
             submission = None
             if profile is not None:

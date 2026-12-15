@@ -6,15 +6,25 @@ from uuid import UUID
 from django import forms
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpRequest, HttpResponse
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseNotFound
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .consent_answers import validate_consent_answers
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
+from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES, validate_consent_upload
 from .feature_controls import feature_enabled
-from .models import Camp, CampConsentDefinitionVersion, ConsentGuardianContact, ConsentGuardianInvite
+from .models import (
+    Camp,
+    CampConsentDefinitionVersion,
+    ConsentGuardianContact,
+    ConsentGuardianInvite,
+    ConsentSubmission,
+)
 
 GRANT_SESSION_KEY = "consent_guardian_grant"
 PENDING_LINK_SESSION_KEY = "consent_guardian_pending_link"
@@ -155,9 +165,242 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
     ):
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
+    latest_submission = (
+        ConsentSubmission.objects.filter(profile=contact.profile, definition=definition).order_by("-revision").first()
+    )
+    status_submission = latest_submission if latest_submission and latest_submission.guardian_contact_id else None
+    same_contact_submission = bool(status_submission and status_submission.guardian_contact_id == contact.pk)
+    visible_submission = status_submission
+    submitted_answers = latest_submission.answers if same_contact_submission and latest_submission is not None else {}
+    form_fields = [
+        {
+            "field": field,
+            "value": (
+                submitted_answers.get(field["key"], "")
+                if (
+                    same_contact_submission
+                    and latest_submission is not None
+                    and latest_submission.status == ConsentSubmission.Status.REJECTED
+                )
+                else ""
+            ),
+        }
+        for field in definition.form_schema
+    ]
+    submitted_fields = [
+        {
+            "field": field,
+            "value": (
+                ("Ja" if submitted_answers.get(field["key"]) else "Nein")
+                if field["type"] == "checkbox"
+                else submitted_answers.get(field["key"], "")
+            ),
+        }
+        for field in definition.form_schema
+        if same_contact_submission
+    ]
+    attachment_label = None
+    if same_contact_submission and latest_submission is not None:
+        attachment_label = {
+            "application/pdf": "PDF",
+            "image/jpeg": "JPEG",
+            "image/png": "PNG",
+        }.get(latest_submission.attachment_content_type)
     response = render(
         request,
         "billing/consent_guardian_portal.html",
-        {"contact": contact, "definition": definition, "subject": participant or family_member},
+        {
+            "contact": contact,
+            "definition": definition,
+            "subject": participant or family_member,
+            "submission": visible_submission,
+            "same_contact_submission": same_contact_submission,
+            "can_submit": latest_submission is None
+            or latest_submission.guardian_contact_id is None
+            or latest_submission.status == ConsentSubmission.Status.REJECTED,
+            "previous_submission": latest_submission.pk if latest_submission else 0,
+            "form_fields": form_fields,
+            "submitted_fields": submitted_fields,
+            "attachment_label": attachment_label,
+        },
     )
-    return _secure(response)
+    response = _secure(response)
+    # This page posts CSRF-protected forms. strict-origin retains browser Origin
+    # checks while keeping the token-free path and page contents out of referrers.
+    response["Referrer-Policy"] = "strict-origin"
+    return response
+
+
+def _guardian_submission_context(
+    request: HttpRequest,
+) -> tuple[Camp, ConsentGuardianContact, CampConsentDefinitionVersion] | None:
+    """Lock ticket scope in camp/contact/definition/ticket order for a write."""
+    grant = request.session.get(GRANT_SESSION_KEY)
+    if not isinstance(grant, dict):
+        return None
+    try:
+        ticket_id = UUID(grant["ticket_id"])
+        camp_id = int(grant["camp_id"])
+        profile_id = int(grant["profile_id"])
+        contact_id = int(grant["contact_id"])
+        definition_id = int(grant["definition_id"])
+        session_expires_at = datetime.fromisoformat(grant["expires_at"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not timezone.is_aware(session_expires_at):
+        return None
+
+    initial = (
+        ConsentGuardianInvite.objects.select_related(
+            "contact__profile__participant", "contact__profile__family_member__guardian", "definition"
+        )
+        .filter(pk=ticket_id)
+        .first()
+    )
+    if initial is None:
+        return None
+    profile = initial.contact.profile
+    if profile.participant_id is not None:
+        participant = profile.participant
+        resolved_camp_id = participant.camp_id if participant is not None else None
+    elif profile.family_member_id is not None:
+        family_member = profile.family_member
+        resolved_camp_id = (
+            family_member.guardian.camp_id
+            if family_member is not None and family_member.guardian_id and family_member.guardian is not None
+            else None
+        )
+    else:
+        return None
+    if resolved_camp_id != camp_id:
+        return None
+
+    camp = Camp.objects.select_for_update().filter(pk=camp_id).first()
+    contact = (
+        ConsentGuardianContact.objects.select_for_update()
+        .select_related("profile__participant", "profile__family_member__guardian")
+        .filter(pk=contact_id)
+        .first()
+    )
+    definition = CampConsentDefinitionVersion.objects.select_for_update().filter(pk=definition_id).first()
+    ticket = ConsentGuardianInvite.objects.select_for_update().filter(pk=ticket_id).first()
+    if camp is None or contact is None or definition is None or ticket is None:
+        return None
+    if (
+        ticket.contact_id != contact.pk
+        or ticket.definition_id != definition.pk
+        or ticket.consumed_at is None
+        or ticket.revoked_at is not None
+        or ticket.expires_at <= timezone.now()
+        or session_expires_at <= timezone.now()
+        or contact.profile_id != profile_id
+        or contact.status != ConsentGuardianContact.Status.VERIFIED
+        or contact.verified_at is None
+        or contact.verified_by_id is None
+        or not contact.verification_basis.strip()
+        or definition.camp_id != camp_id
+        or definition.kind != CampConsentDefinitionVersion.Kind.DECLARATION
+        or definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+        or definition.status != CampConsentDefinitionVersion.Status.PUBLISHED
+        or not feature_enabled(camp, "consent")
+    ):
+        return None
+    latest_definition_id = (
+        CampConsentDefinitionVersion.objects.filter(
+            camp_id=camp_id,
+            key=definition.key,
+            status=CampConsentDefinitionVersion.Status.PUBLISHED,
+        )
+        .order_by("-version")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if latest_definition_id != definition.pk:
+        return None
+    if definition.target_group == CampConsentDefinitionVersion.TargetGroup.MINORS:
+        subject = contact.profile.participant or contact.profile.family_member
+        try:
+            age = subject.age_on(camp.starts_on) if camp.starts_on is not None and subject is not None else None
+        except ValidationError:
+            age = None
+        if age is None or age >= 18:
+            return None
+    return camp, contact, definition
+
+
+@never_cache
+@transaction.atomic
+@require_http_methods(["POST"])
+def guardian_submit(request: HttpRequest) -> HttpResponse:
+    """Save one guardian response or private attachment under the redeemed grant."""
+    content_length = request.META.get("CONTENT_LENGTH", "")
+    max_body_bytes = MAX_CONSENT_UPLOAD_BYTES + 512 * 1024
+    if content_length and (
+        not content_length.isascii() or not content_length.isdigit() or int(content_length) > max_body_bytes
+    ):
+        return HttpResponseBadRequest("Die Einreichung ist zu groß.")
+    locked = _guardian_submission_context(request)
+    if locked is None:
+        request.session.pop(GRANT_SESSION_KEY, None)
+        return redirect("consent-guardian-code")
+    _, contact, definition = locked
+    if request.POST.get("version") != str(definition.pk) or request.POST.get("accept") != "yes":
+        return HttpResponseNotFound()
+
+    uploaded_file = request.FILES.get("attachment")
+    has_answer_content = any(str(value).strip() for name, value in request.POST.items() if name.startswith("answer_"))
+    answers: dict[str, str | bool] = {}
+    attachment_data: bytes | None = None
+    attachment_content_type = ""
+    if uploaded_file is not None:
+        if definition.input_mode not in ("upload", "either") or has_answer_content:
+            return HttpResponseBadRequest("Reiche entweder die Online-Antworten oder eine Unterlage ein.")
+        try:
+            attachment_data, attachment_content_type = validate_consent_upload(uploaded_file)
+        except ValidationError:
+            messages.error(request, "Die Datei konnte nicht als erlaubte Unterlage geprüft werden.")
+            return redirect("consent-guardian-portal")
+    elif definition.input_mode == CampConsentDefinitionVersion.InputMode.UPLOAD:
+        messages.error(request, "Bitte wähle eine PDF-, JPEG- oder PNG-Unterlage aus.")
+        return redirect("consent-guardian-portal")
+    elif definition.input_mode not in (
+        CampConsentDefinitionVersion.InputMode.ONLINE,
+        CampConsentDefinitionVersion.InputMode.EITHER,
+    ):
+        return HttpResponseBadRequest("Diese Erklärung kann nicht online eingereicht werden.")
+    else:
+        try:
+            answers = validate_consent_answers(definition, request.POST)
+        except ValidationError:
+            messages.error(request, "Bitte prüfe die erforderlichen Angaben.")
+            return redirect("consent-guardian-portal")
+
+    last_submission = (
+        ConsentSubmission.objects.select_for_update()
+        .filter(profile=contact.profile, definition=definition)
+        .order_by("-revision")
+        .first()
+    )
+    if (
+        last_submission is not None
+        and last_submission.guardian_contact_id is not None
+        and last_submission.status != ConsentSubmission.Status.REJECTED
+    ):
+        return HttpResponse("Diese Erklärung wurde bereits eingereicht.", status=409)
+    expected_previous = str(last_submission.pk if last_submission else 0)
+    if request.POST.get("previous", "0") != expected_previous:
+        return HttpResponse("Der Prüfstand wurde geändert. Bitte neu laden.", status=409)
+
+    submission = ConsentSubmission(
+        profile=contact.profile,
+        definition=definition,
+        guardian_contact=contact,
+        revision=last_submission.revision + 1 if last_submission else 1,
+        answers=answers,
+        attachment_data=attachment_data,
+        attachment_content_type=attachment_content_type,
+        status=ConsentSubmission.Status.SUBMITTED,
+    )
+    submission.save()
+    messages.success(request, "Deine Einreichung ist eingegangen und wird geprüft.")
+    return redirect("consent-guardian-portal")

@@ -25,6 +25,7 @@
 <p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
 </div><strong>{{ item.get_status_display }}</strong></header>
 <p>Eingereicht am {{ item.submitted_at|date:"d.m.Y H:i" }}</p>
+{% if item.guardian_contact %}<p>Einreichende Vertretung: {{ item.guardian_contact.name }} · {{ item.guardian_contact.email }}</p>{% endif %}
 {% if not item.is_current %}<p>Diese Fassung wurde abgelöst. Eine Prüfung ist hier nicht mehr möglich.</p>{% endif %}
 {% if item.reviewed_at %}<p>Geprüft am {{ item.reviewed_at|date:"d.m.Y H:i" }} · {{ item.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
 {% if item.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ item.rejection_reason }}</p>{% endif %}
@@ -52,6 +53,7 @@
 {% for attempt in item.history %}<section class="consent-review-history">
 <h4>Einreichung {{ attempt.revision }} · {{ attempt.get_status_display }}</h4>
 <p>Eingereicht am {{ attempt.submitted_at|date:"d.m.Y H:i" }}</p>
+{% if attempt.guardian_contact %}<p>Einreichende Vertretung: {{ attempt.guardian_contact.name }} · {{ attempt.guardian_contact.email }}</p>{% endif %}
 {% if attempt.reviewed_at %}<p>Geprüft am {{ attempt.reviewed_at|date:"d.m.Y H:i" }} · {{ attempt.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
 {% if attempt.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ attempt.rejection_reason }}</p>{% endif %}
 {% if attempt.answer_fields %}<section aria-label="Frühere Online-Antworten"><h5>Antworten · Version {{ item.definition.version }}</h5>

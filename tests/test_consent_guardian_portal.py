@@ -73,6 +73,7 @@ def test_guardian_link_get_is_neutral_and_does_not_consume_ticket():
     assert client.session.get("consent_guardian_grant")
     portal_response = client.get("/guardian/portal/")
     assert portal_response.status_code == 200
+    assert portal_response["Referrer-Policy"] == "strict-origin"
     assert "Private title synthetic" in portal_response.content.decode()
     assert "Private text synthetic" in portal_response.content.decode()
     assert ConsentGuardianInvite.objects.get(pk=issued.ticket_id).consumed_at is not None

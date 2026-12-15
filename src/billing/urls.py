@@ -30,6 +30,7 @@ urlpatterns = [
         name="consent-guardian-link",
     ),
     path("guardian/portal/", consent_guardian_portal.guardian_portal, name="consent-guardian-portal"),
+    path("guardian/portal/submit/", consent_guardian_portal.guardian_submit, name="consent-guardian-submit"),
     path(
         "camps/<int:camp_id>/consent/guardians/",
         consent_guardians.guardian_contacts,

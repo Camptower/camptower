@@ -2876,6 +2876,13 @@ class ConsentSubmission(models.Model):
 
     profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE)
     definition = models.ForeignKey(CampConsentDefinitionVersion, on_delete=models.PROTECT)
+    guardian_contact = models.ForeignKey(
+        "ConsentGuardianContact",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submissions",
+    )
     signature_strokes = models.JSONField(default=list, blank=True)
     answers = models.JSONField(default=dict, blank=True)
     attachment_data = models.BinaryField(null=True, blank=True)
@@ -2896,6 +2903,40 @@ class ConsentSubmission(models.Model):
     def __str__(self) -> str:
         return f"Bestätigung {self.pk}"
 
+    def clean(self) -> None:
+        super().clean()
+        contact = self.guardian_contact
+        if contact is None:
+            return
+        if contact.profile_id != self.profile_id:
+            raise ValidationError({"guardian_contact": "Kontakt und Einreichung müssen zur selben Person gehören."})
+        if self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
+            raise ValidationError({"guardian_contact": "Nur Vertretungserklärungen können so eingereicht werden."})
+        if self._state.adding and (
+            contact.status != ConsentGuardianContact.Status.VERIFIED
+            or contact.verified_at is None
+            or contact.verified_by_id is None
+            or not contact.verification_basis.strip()
+        ):
+            raise ValidationError({"guardian_contact": "Eine geprüfte Vertretung ist erforderlich."})
+        profile = self.profile
+        if profile.participant_id is not None:
+            participant = profile.participant
+            camp_id = participant.camp_id if participant is not None else None
+        elif profile.family_member_id is not None:
+            family_member = profile.family_member
+            camp_id = (
+                family_member.guardian.camp_id
+                if family_member is not None and family_member.guardian_id and family_member.guardian is not None
+                else None
+            )
+        else:
+            camp_id = None
+        if camp_id != self.definition.camp_id:
+            raise ValidationError(
+                {"guardian_contact": "Kontakt, Person und Erklärung müssen zum selben Lager gehören."}
+            )
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["profile", "definition", "revision"], name="consent_submission_revision"),
@@ -2911,15 +2952,36 @@ class ConsentSubmission(models.Model):
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        """Keep submitted answers and file bytes fixed during the review lifecycle."""
+        """Keep submission data and submitter provenance fixed during review."""
+        if self._state.adding and self.guardian_contact_id is not None:
+            self.full_clean()
         if not self._state.adding:
             previous = (
                 type(self)
                 .objects.filter(pk=self.pk)
-                .values("answers", "attachment_data", "attachment_content_type")
+                .values(
+                    "profile_id",
+                    "definition_id",
+                    "revision",
+                    "answers",
+                    "attachment_data",
+                    "attachment_content_type",
+                    "guardian_contact_id",
+                    "submitted_at",
+                )
                 .first()
             )
             if previous is not None:
+                if previous["profile_id"] != self.profile_id or previous["definition_id"] != self.definition_id:
+                    raise ValidationError({"profile": "Eine Einreichung kann nicht neu zugeordnet werden."})
+                if previous["revision"] != self.revision:
+                    raise ValidationError(
+                        {"revision": "Die Nummer einer Einreichungsfassung kann nicht geändert werden."}
+                    )
+                if previous["submitted_at"] != self.submitted_at:
+                    raise ValidationError(
+                        {"submitted_at": "Der Zeitpunkt einer Einreichung kann nicht geändert werden."}
+                    )
                 if previous["answers"] != self.answers:
                     raise ValidationError({"answers": "Antworten einer Einreichung können nicht geändert werden."})
                 old_attachment = bytes(previous["attachment_data"]) if previous["attachment_data"] is not None else None
@@ -2930,6 +2992,10 @@ class ConsentSubmission(models.Model):
                 ):
                     raise ValidationError(
                         {"attachment_data": "Eine eingereichte Unterlage kann nicht geändert werden."}
+                    )
+                if previous["guardian_contact_id"] != self.guardian_contact_id:
+                    raise ValidationError(
+                        {"guardian_contact": "Die einreichende Vertretung kann nicht geändert werden."}
                     )
         super().save(*args, **kwargs)
 

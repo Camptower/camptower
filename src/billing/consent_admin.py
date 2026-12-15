@@ -311,7 +311,9 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
     pending_filter = request.GET.get("status", "")
     submissions = (
         ConsentSubmission.objects.filter(definition__camp=camp, pk=Subquery(latest_submission))
-        .select_related("profile__participant", "profile__family_member", "definition", "reviewed_by")
+        .select_related(
+            "profile__participant", "profile__family_member", "definition", "reviewed_by", "guardian_contact"
+        )
         .defer("definition__pdf_data", "attachment_data")
         .annotate(
             is_current=~Exists(newer_version),
@@ -330,7 +332,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             profile_id__in=[item.profile_id for item in rows],
             definition_id__in=[item.definition_id for item in rows],
         )
-        .select_related("reviewed_by", "definition")
+        .select_related("reviewed_by", "definition", "guardian_contact")
         .defer("attachment_data", "definition__pdf_data")
         .order_by("-revision")
     )

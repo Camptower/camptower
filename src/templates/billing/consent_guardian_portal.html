@@ -7,7 +7,51 @@
   <p>Version {{ definition.version }} · {{ definition.get_target_group_display }}</p>
   <section aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div></section>
   {% if definition.pdf_data %}<p>Eine PDF-Vorlage ist für diese Fassung hinterlegt. Der private Abruf wird im Upload-Schritt ergänzt.</p>{% endif %}
-  {% if definition.form_schema %}<section aria-labelledby="schema-heading"><h2 id="schema-heading">Angeforderte Angaben</h2>{% for field in definition.form_schema %}<p>{{ field.label }}{% if field.required %} · erforderlich{% endif %}</p>{% endfor %}</section>{% endif %}
+  {% if submission %}
+    <section aria-labelledby="submission-status">
+      <h2 id="submission-status">Deine Einreichung</h2>
+      <p>Status: {{ submission.get_status_display }}</p>
+      {% if same_contact_submission and submission.status == "rejected" %}<p>{{ submission.rejection_reason }}</p>{% endif %}
+      {% if submitted_fields %}
+        <h3>Gespeicherte Angaben</h3>
+        {% for item in submitted_fields %}<p><strong>{{ item.field.label }}</strong><br>{{ item.value }}</p>{% endfor %}
+      {% endif %}
+      {% if attachment_label %}<p>Gespeicherte Unterlage: {{ attachment_label }}</p>{% endif %}
+    </section>
+  {% endif %}
+  {% if can_submit %}
+    <section aria-labelledby="submission-form-heading">
+      <h2 id="submission-form-heading">Erklärung einreichen</h2>
+      <p>Diese Einreichung wird von der Lagerleitung geprüft. Sie ist noch keine Freigabe.</p>
+      <form method="post" action="{% url 'consent-guardian-submit' %}" enctype="multipart/form-data" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ definition.pk }}">
+        <input type="hidden" name="previous" value="{{ previous_submission }}">
+        {% if definition.input_mode != "upload" %}
+          {% for item in form_fields %}
+            {% with field=item.field %}
+              {% if field.type == "textarea" %}
+                <label for="guardian-answer-{{ field.key }}">{{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
+                <textarea id="guardian-answer-{{ field.key }}" name="answer_{{ field.key }}" maxlength="4000" {% if field.required and definition.input_mode == "online" %}required{% endif %}>{{ item.value }}</textarea>
+              {% elif field.type == "checkbox" %}
+                <label><input id="guardian-answer-{{ field.key }}" type="checkbox" name="answer_{{ field.key }}" value="yes" {% if item.value %}checked{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}> {{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
+              {% else %}
+                <label for="guardian-answer-{{ field.key }}">{{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
+                <input id="guardian-answer-{{ field.key }}" type="{% if field.type == 'date' %}date{% else %}text{% endif %}" name="answer_{{ field.key }}" value="{{ item.value }}" {% if field.type == "text" %}maxlength="500"{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}>
+              {% endif %}
+            {% endwith %}
+          {% endfor %}
+        {% endif %}
+        {% if definition.input_mode == "upload" or definition.input_mode == "either" %}
+          <label for="guardian-attachment">Unterlage als PDF, JPEG oder PNG {% if definition.input_mode == "upload" %}· erforderlich{% endif %}</label>
+          <input id="guardian-attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" {% if definition.input_mode == "upload" %}required{% endif %}>
+          {% if definition.input_mode == "either" %}<p>Reiche entweder deine Antworten oder eine Datei ein.</p>{% endif %}
+        {% endif %}
+        <label><input type="checkbox" name="accept" value="yes" required> Ich habe die veröffentlichte Fassung gelesen und reiche diese Erklärung ein.</label>
+        <button class="button" type="submit">Einreichung senden</button>
+      </form>
+    </section>
+  {% endif %}
   <p>Diese Sitzung ist nur für diese Fassung und diese Zuordnung gültig.</p>
 </main>
 {% endblock %}

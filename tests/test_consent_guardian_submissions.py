@@ -1,0 +1,437 @@
+"""RED contract for guardian-only declaration submissions from the portal grant."""
+
+from datetime import timedelta
+from io import BytesIO
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+from pypdf import PdfWriter
+
+from billing.consent_guardian_access import issue_guardian_access
+from billing.consent_requirements import get_consent_requirements
+from billing.models import (
+    CampConsentDefinitionVersion,
+    CampFeatureOverride,
+    ConsentGuardianContact,
+    ConsentProfile,
+    ConsentSubmission,
+    Participant,
+)
+from tests.factories import CampFactory, SuperUserFactory
+
+
+def _guardian_setup(*, input_mode="online", key="guardian_declaration", version=1, form_schema=None):
+    camp = CampFactory(name=f"Synthetisches Lager {key}", year=2027)
+    camp.starts_on = timezone.localdate() + timedelta(days=14)
+    camp.save(update_fields=["starts_on"])
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    participant = Participant.objects.create(camp=camp, first_name="Mira", last_name="Synthetic")
+    profile = ConsentProfile.objects.create(participant=participant)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Guardian Synthetic",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key=key,
+        version=version,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic guardian declaration",
+        text="Synthetic test text only.",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        input_mode=input_mode,
+        form_schema=form_schema or [],
+    )
+    definition.publish()
+    return camp, participant, profile, contact, definition
+
+
+def _portal_client(contact, definition):
+    from django.test import Client
+
+    issued = issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(hours=1))
+    client = Client()
+    response = client.get(f"/guardian/access/{issued.ticket_id}/link/{issued.link_token}/")
+    assert response.status_code == 303
+    assert response["Location"] == "/guardian/access/confirm/"
+    redeemed = client.post("/guardian/access/confirm/")
+    assert redeemed.status_code == 303
+    assert redeemed["Location"] == "/guardian/portal/"
+    assert client.get("/guardian/portal/").status_code == 200
+    return client, issued
+
+
+def _valid_pdf() -> bytes:
+    output = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.write(output)
+    return output.getvalue()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("input_mode", ["online", "either"])
+def test_guardian_portal_submission_is_pending_and_records_verified_contact_not_child_self(input_mode):
+    _, participant, profile, contact, definition = _guardian_setup(
+        input_mode=input_mode,
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    client, _ = _portal_client(contact, definition)
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_contact_name": "Synthetische Vertretung",
+        },
+    )
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(profile=profile, definition=definition)
+    assert submission.profile.participant_id == participant.pk
+    assert submission.guardian_contact_id == contact.pk
+    assert submission.answers == {"contact_name": "Synthetische Vertretung"}
+    assert submission.signature_strokes == []
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert submission.reviewed_at is None
+    assert submission.reviewed_by_id is None
+    requirement = next(item for item in get_consent_requirements(participant) if item.definition == definition)
+    assert requirement.status == ConsentSubmission.Status.SUBMITTED
+    assert requirement.role == "guardian"
+    assert requirement.submission == submission
+
+
+@pytest.mark.django_db
+def test_guardian_submission_provenance_is_profile_scoped_and_immutable():
+    _, _, profile, contact, definition = _guardian_setup()
+    other_contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Second Guardian Synthetic",
+        email="second-guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Separate synthetic review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    submission = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        guardian_contact=contact,
+        answers={},
+        status=ConsentSubmission.Status.SUBMITTED,
+    )
+
+    submission.guardian_contact = other_contact
+    with pytest.raises(ValidationError):
+        submission.save(update_fields=["guardian_contact"])
+
+    submission.refresh_from_db()
+    assert submission.guardian_contact_id == contact.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("input_mode", ["upload", "either"])
+def test_guardian_portal_upload_reuses_private_attachment_validation_and_revision(input_mode):
+    _, _, profile, contact, definition = _guardian_setup(input_mode=input_mode)
+    client, _ = _portal_client(contact, definition)
+    payload = _valid_pdf()
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "attachment": SimpleUploadedFile("synthetic-guardian.pdf", payload, "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(profile=profile, definition=definition)
+    assert submission.guardian_contact_id == contact.pk
+    assert submission.answers == {}
+    assert bytes(submission.attachment_data) == payload
+    assert submission.attachment_content_type == "application/pdf"
+    assert submission.revision == 1
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert submission.reviewed_at is None
+
+
+@pytest.mark.django_db
+def test_guardian_portal_rejects_another_or_superseded_definition():
+    _, _, _, contact, old_definition = _guardian_setup(
+        key="same_guardian_rule",
+        version=1,
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    current_definition = CampConsentDefinitionVersion.objects.create(
+        camp=old_definition.camp,
+        key=old_definition.key,
+        version=2,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic newer version",
+        text="Updated synthetic test text.",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        input_mode=CampConsentDefinitionVersion.InputMode.ONLINE,
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    current_definition.publish()
+    client, _ = _portal_client(contact, current_definition)
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(old_definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_contact_name": "Muss abgelehnt werden",
+        },
+    )
+
+    assert response.wsgi_request.resolver_match.view_name == "consent-guardian-submit"
+    assert response.status_code == 404
+    assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.django_db
+def test_portal_grant_for_old_version_is_discarded_after_new_version_is_published():
+    _, _, profile, contact, old_definition = _guardian_setup(
+        key="versioned_guardian_rule",
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    client, _ = _portal_client(contact, old_definition)
+    current_definition = CampConsentDefinitionVersion.objects.create(
+        camp=old_definition.camp,
+        key=old_definition.key,
+        version=2,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="New current declaration",
+        text="New synthetic text.",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        input_mode=CampConsentDefinitionVersion.InputMode.ONLINE,
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    current_definition.publish()
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(old_definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_contact_name": "Muss abgelehnt werden",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/guardian/access/code/"
+    assert "consent_guardian_grant" not in client.session
+    assert not ConsentSubmission.objects.filter(profile=profile, definition=old_definition).exists()
+
+
+@pytest.mark.django_db
+def test_revoked_guardian_portal_session_cannot_submit():
+    _, _, profile, contact, definition = _guardian_setup(
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}]
+    )
+    client, _ = _portal_client(contact, definition)
+    contact.status = ConsentGuardianContact.Status.REVOKED
+    contact.save(update_fields=["status"])
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_contact_name": "Muss abgelehnt werden",
+        },
+    )
+
+    assert response.status_code == 302
+    assert not ConsentSubmission.objects.filter(profile=profile, definition=definition).exists()
+    assert "consent_guardian_grant" not in client.session
+
+
+@pytest.mark.django_db
+def test_guardian_resubmission_creates_new_pending_revision_without_approving_old_revision():
+    _, _, profile, contact, definition = _guardian_setup(
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}]
+    )
+    first_reviewer = SuperUserFactory()
+    old_submission = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        answers={"contact_name": "Vorherige Fassung"},
+        status=ConsentSubmission.Status.REJECTED,
+        reviewed_by=first_reviewer,
+        reviewed_at=timezone.now(),
+        rejection_reason="Bitte die aktuelle Angabe ergänzen.",
+    )
+    client, _ = _portal_client(contact, definition)
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": str(old_submission.pk),
+            "accept": "yes",
+            "answer_contact_name": "Neue synthetische Angabe",
+        },
+    )
+
+    assert response.status_code == 302
+    old_submission.refresh_from_db()
+    new_submission = ConsentSubmission.objects.get(profile=profile, definition=definition, revision=2)
+    assert old_submission.status == ConsentSubmission.Status.REJECTED
+    assert old_submission.answers == {"contact_name": "Vorherige Fassung"}
+    assert old_submission.reviewed_by_id == first_reviewer.pk
+    assert old_submission.rejection_reason == "Bitte die aktuelle Angabe ergänzen."
+    assert new_submission.guardian_contact_id == contact.pk
+    assert new_submission.answers == {"contact_name": "Neue synthetische Angabe"}
+    assert new_submission.status == ConsentSubmission.Status.SUBMITTED
+    assert new_submission.reviewed_at is None
+    assert new_submission.reviewed_by_id is None
+
+
+@pytest.mark.django_db
+def test_legacy_self_approval_does_not_hide_or_block_guardian_submission():
+    _, participant, profile, contact, definition = _guardian_setup(
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}]
+    )
+    old_self_submission = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        answers={"contact_name": "Historischer eigener Datensatz"},
+        status=ConsentSubmission.Status.APPROVED,
+        reviewed_by=SuperUserFactory(),
+        reviewed_at=timezone.now(),
+    )
+    requirement = next(item for item in get_consent_requirements(participant) if item.definition == definition)
+    assert requirement.status == "pending"
+    assert requirement.submission is None
+    client, _ = _portal_client(contact, definition)
+    parent_portal = client.get("/guardian/portal/")
+    assert parent_portal.status_code == 200
+    assert "Status: Freigegeben" not in parent_portal.content.decode()
+    assert b"Einreichung senden" in parent_portal.content
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": str(old_self_submission.pk),
+            "accept": "yes",
+            "answer_contact_name": "Explizite Vertretung",
+        },
+    )
+
+    assert response.status_code == 302
+    old_self_submission.refresh_from_db()
+    guardian_submission = ConsentSubmission.objects.get(profile=profile, definition=definition, revision=2)
+    assert old_self_submission.status == ConsentSubmission.Status.APPROVED
+    assert old_self_submission.guardian_contact_id is None
+    assert guardian_submission.guardian_contact_id == contact.pk
+    assert guardian_submission.status == ConsentSubmission.Status.SUBMITTED
+
+
+@pytest.mark.django_db
+def test_guardian_submission_rejects_missing_required_answers_and_invalid_pdf():
+    _, _, profile, contact, online_definition = _guardian_setup(
+        key="required_guardian_answers",
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+    )
+    client, _ = _portal_client(contact, online_definition)
+    missing_answer = client.post(
+        "/guardian/portal/submit/",
+        {"version": str(online_definition.pk), "previous": "0", "accept": "yes"},
+    )
+    assert missing_answer.status_code == 302
+    assert not ConsentSubmission.objects.filter(profile=profile, definition=online_definition).exists()
+
+    _, _, upload_profile, upload_contact, upload_definition = _guardian_setup(
+        key="invalid_guardian_upload", input_mode="upload"
+    )
+    upload_client, _ = _portal_client(upload_contact, upload_definition)
+    invalid_pdf = upload_client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(upload_definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "attachment": SimpleUploadedFile("invalid.pdf", b"%PDF-1.7\nnot a real PDF", "application/pdf"),
+        },
+    )
+    assert invalid_pdf.status_code == 302
+    assert not ConsentSubmission.objects.filter(profile=upload_profile, definition=upload_definition).exists()
+
+
+@pytest.mark.django_db
+def test_camp_admin_review_shows_the_guardian_submitter_for_a_pending_revision():
+    camp, _, profile, contact, definition = _guardian_setup()
+    ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        guardian_contact=contact,
+        status=ConsentSubmission.Status.SUBMITTED,
+    )
+    from django.test import Client
+
+    client = Client()
+    client.force_login(SuperUserFactory())
+
+    response = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Einreichende Vertretung: Guardian Synthetic" in body
+    assert "guardian@example.test" in body
+
+
+@pytest.mark.django_db
+def test_guardian_portal_shows_status_but_not_another_contact_answers():
+    _, _, profile, contact, definition = _guardian_setup(
+        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}]
+    )
+    other_contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Different Synthetic Guardian",
+        email="different-guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Separate synthetic review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        guardian_contact=other_contact,
+        answers={"contact_name": "Private answer from different contact"},
+        status=ConsentSubmission.Status.SUBMITTED,
+    )
+    client, _ = _portal_client(contact, definition)
+
+    response = client.get("/guardian/portal/")
+
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert "Status: In Prüfung" in body
+    assert "Private answer from different contact" not in body
+    assert "Different Synthetic Guardian" not in body
+    assert "different-guardian@example.test" not in body
+    assert "Gespeicherte Angaben" not in body
+    assert "Einreichung senden" not in body
