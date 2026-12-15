@@ -170,7 +170,10 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
     latest_submission = (
-        ConsentSubmission.objects.filter(profile=contact.profile, definition=definition).order_by("-revision").first()
+        ConsentSubmission.objects.filter(profile=contact.profile, definition=definition)
+        .defer("attachment_data")
+        .order_by("-revision")
+        .first()
     )
     status_submission = latest_submission if latest_submission and latest_submission.guardian_contact_id else None
     same_contact_submission = bool(status_submission and status_submission.guardian_contact_id == contact.pk)
@@ -390,6 +393,7 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
         last_submission = (
             ConsentSubmission.objects.select_for_update()
             .filter(profile=locked_contact.profile, definition=locked_definition)
+            .defer("attachment_data")
             .order_by("-revision")
             .first()
         )

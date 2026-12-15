@@ -2,6 +2,8 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -65,6 +67,23 @@ def test_admin_can_approve_latest_pending_submission(client):
     assert submission.reviewed_at is not None
     assert submission.reviewed_by_id == int(client.session.get("_auth_user_id"))
     assert submission.rejection_reason == ""
+
+
+def test_review_status_update_does_not_select_attachment_blob(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    submission = make_submission(participant, make_published_definition(camp))
+    client.force_login(SuperUserFactory())
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.post(review_url(camp, submission), {"decision": "approved"})
+
+    assert response.status_code in {200, 302}
+    submission_queries = [
+        query["sql"].lower() for query in queries if '"billing_consentsubmission"' in query["sql"].lower()
+    ]
+    assert submission_queries
+    assert all("attachment_data" not in query for query in submission_queries)
 
 
 def test_rejection_requires_a_reason_and_records_reviewer(client):

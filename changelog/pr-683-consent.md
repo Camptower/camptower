@@ -75,3 +75,7 @@
 ## Shared consent payload validation
 
 - Participant and guardian submission paths now use one side-effect-free validator for the `online`, `upload`, and `either` answer/file contract. Authentication, session and camp checks, write locks, stale-version checks, persistence, and each path's existing error presentation remain in their respective views.
+
+## Consent attachment read reduction
+
+- Review status changes and status-only requirement/list lookups omit stored attachment bytes from database row loads. Ordinary model saves still enforce immutability for answers, signatures, and attachments; authorized download views continue to read the bytes.

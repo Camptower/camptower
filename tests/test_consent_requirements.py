@@ -4,6 +4,8 @@ from datetime import date
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from billing.consent_requirements import get_consent_requirements
@@ -96,6 +98,25 @@ def test_self_requirement_uses_only_latest_published_version_and_latest_revision
     assert requirement.definition == new
     assert requirement.status == "rejected"
     assert requirement.submission == latest
+
+
+@pytest.mark.django_db
+def test_requirement_status_queries_do_not_select_attachment_blob():
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    participant = ParticipantFactory(camp=camp, birth_date=date(2000, 1, 1))
+    profile = ConsentProfile.objects.create(participant=participant)
+    definition = make_definition(camp)
+    ConsentSubmission.objects.create(profile=profile, definition=definition, answers={"ack": True})
+
+    with CaptureQueriesContext(connection) as queries:
+        requirements = get_consent_requirements(participant)
+
+    assert requirements[0].status == "submitted"
+    submission_queries = [
+        query["sql"].lower() for query in queries if '"billing_consentsubmission"' in query["sql"].lower()
+    ]
+    assert submission_queries
+    assert all("attachment_data" not in query for query in submission_queries)
 
 
 @pytest.mark.django_db

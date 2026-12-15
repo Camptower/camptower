@@ -2965,6 +2965,12 @@ class ConsentSubmission(models.Model):
         if self._state.adding and self.guardian_contact_id is not None:
             self.full_clean()
         if not self._state.adding:
+            update_fields = kwargs.get("update_fields")
+            review_fields = {"status", "reviewed_by", "reviewed_at", "rejection_reason"}
+            review_only_update = update_fields is not None and set(update_fields) <= review_fields
+            if review_only_update:
+                super().save(*args, **kwargs)
+                return
             previous = (
                 type(self)
                 .objects.filter(pk=self.pk)

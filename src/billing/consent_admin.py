@@ -413,7 +413,7 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
     with transaction.atomic():
         get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
         item = get_object_or_404(
-            ConsentSubmission.objects.select_for_update().select_related("definition"),
+            ConsentSubmission.objects.select_for_update().select_related("definition").defer("attachment_data"),
             pk=submission_id,
             definition__camp_id=camp_id,
         )

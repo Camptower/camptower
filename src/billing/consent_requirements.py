@@ -61,6 +61,7 @@ def get_consent_requirements(
             if profile is not None and definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF:
                 submission = (
                     ConsentSubmission.objects.filter(profile=profile, definition=definition)
+                    .defer("attachment_data")
                     .order_by("-revision")
                     .first()
                 )
@@ -85,6 +86,7 @@ def get_consent_requirements(
                         guardian_contact__verified_at__isnull=False,
                         guardian_contact__verified_by__isnull=False,
                     )
+                    .defer("attachment_data")
                     .exclude(guardian_contact__verification_basis="")
                     .order_by("-revision")
                     .first()
@@ -105,6 +107,7 @@ def get_consent_requirements(
             if profile is not None:
                 submission = (
                     ConsentSubmission.objects.filter(profile=profile, definition=definition)
+                    .defer("attachment_data")
                     .order_by("-revision")
                     .first()
                 )

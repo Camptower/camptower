@@ -195,6 +195,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
                 last = (
                     ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
+                    .defer("attachment_data")
                     .order_by("-revision")
                     .first()
                 )
