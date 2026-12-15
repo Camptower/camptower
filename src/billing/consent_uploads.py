@@ -2,14 +2,17 @@
 
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.db.models import F, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .feature_controls import feature_enabled
-from .models import ConsentSubmission
+from .models import Camp, ConsentSubmission
 from .permissions import is_admin
 from .profile_views import _active_identity
 
@@ -22,6 +25,39 @@ CONTENT_TYPE_BY_EXTENSION = {
     "png": "image/png",
 }
 EXTENSION_BY_CONTENT_TYPE = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}
+
+
+class ConsentCampAttachmentQuotaExceeded(Exception):
+    """The camp's configured cumulative attachment budget would be exceeded."""
+
+
+def lock_camp_attachment_quota(camp_id: int) -> None:
+    """Acquire the shared camp write lock before reading any submission metadata.
+
+    SQLite has no row-level ``SELECT FOR UPDATE``; a no-op camp update obtains its
+    database write lock so concurrent upload transactions serialize. PostgreSQL
+    relies on the camp row lock already held by each submission view.
+    """
+    if not connection.in_atomic_block:
+        raise RuntimeError("Camp attachment quotas must be checked inside the camp transaction.")
+    if connection.vendor == "sqlite":
+        updated = Camp.objects.filter(pk=camp_id).update(is_active=F("is_active"))
+        if not updated:
+            raise Camp.DoesNotExist
+
+
+def enforce_camp_attachment_quota(camp_id: int, incoming_bytes: int) -> None:
+    """Check cumulative bytes while the caller holds its camp transaction lock."""
+    if incoming_bytes <= 0:
+        return
+    if not connection.in_atomic_block:
+        raise RuntimeError("Camp attachment quotas must be checked inside the camp transaction.")
+    used_bytes = (
+        ConsentSubmission.objects.filter(definition__camp_id=camp_id).aggregate(total=Sum("attachment_size"))["total"]
+        or 0
+    )
+    if used_bytes + incoming_bytes > settings.CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES:
+        raise ConsentCampAttachmentQuotaExceeded
 
 
 def validate_consent_upload(upload: Any) -> tuple[bytes, str]:

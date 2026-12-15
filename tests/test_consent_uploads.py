@@ -1,17 +1,28 @@
 """Private revision-scoped uploads for consent declarations."""
 
+import importlib
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
+from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
+from billing.consent_uploads import (
+    ConsentCampAttachmentQuotaExceeded,
+    enforce_camp_attachment_quota,
+    lock_camp_attachment_quota,
+)
 from billing.models import (
+    Camp,
     CampConsentDefinitionVersion,
     CampFeatureOverride,
     ConsentGuardianContact,
@@ -441,6 +452,10 @@ def test_rejected_upload_resubmission_keeps_each_revision_bytes_immutable(kiosk_
     with pytest.raises(ValidationError):
         first.attachment_data = b"changed"
         first.save()
+    first.refresh_from_db()
+    first.attachment_size += 1
+    with pytest.raises(ValidationError, match="Unterlage"):
+        first.save()
     review_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]))
     assert (
         reverse("consent-submission-attachment", args=[participant.camp_id, second.pk]) in review_page.content.decode()
@@ -453,6 +468,93 @@ def test_rejected_upload_resubmission_keeps_each_revision_bytes_immutable(kiosk_
     assert (
         client.get(reverse("consent-submission-attachment", args=[participant.camp_id, first.pk])).content == old_bytes
     )
+
+
+def test_camp_attachment_quota_counts_revisions_and_isolated_by_camp(kiosk_client, client):
+    payload = valid_pdf()
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    second_participant = ParticipantFactory(camp=participant.camp)
+    client.force_login(SuperUserFactory())
+
+    with override_settings(CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES=len(payload)):
+        assert upload(kiosk_client, "kiosk", definition, payload).status_code == 302
+        first = ConsentSubmission.objects.get(profile__participant=participant, definition=definition)
+        original_bytes = bytes(first.attachment_data)
+        assert first.attachment_size == len(payload)
+        assert (
+            client.post(
+                reverse("consent-review", args=[participant.camp_id, first.pk]),
+                {"decision": "rejected", "reason": "Bitte aktualisieren."},
+            ).status_code
+            == 302
+        )
+
+        with transaction.atomic():
+            with CaptureQueriesContext(connection) as quota_queries:
+                Camp.objects.select_for_update().get(pk=participant.camp_id)
+                lock_camp_attachment_quota(participant.camp_id)
+                with pytest.raises(ConsentCampAttachmentQuotaExceeded):
+                    enforce_camp_attachment_quota(participant.camp_id, len(payload))
+        quota_sql = [query["sql"].lower() for query in quota_queries]
+        sum_indexes = [index for index, query in enumerate(quota_sql) if "sum(" in query and "attachment_size" in query]
+        assert sum_indexes, quota_sql
+        sum_index = sum_indexes[0]
+        if connection.vendor == "sqlite":
+            camp_lock_index = next(
+                index
+                for index, query in enumerate(quota_sql)
+                if query.startswith('update "billing_camp"') and '"is_active"' in query
+            )
+            assert camp_lock_index < sum_index
+        else:
+            assert any('"billing_camp"' in query and "for update" in query for query in quota_sql)
+        assert "attachment_data" not in quota_sql[sum_index]
+
+        authenticate(kiosk_client, participant)
+        resubmission = upload(kiosk_client, "kiosk", definition, payload, previous=first.pk)
+        assert resubmission.status_code == 302
+        assert "Speicherbudget für Unterlagen" in kiosk_client.get(resubmission.url).content.decode()
+        assert ConsentSubmission.objects.filter(definition=definition, profile=first.profile).count() == 1
+        first.refresh_from_db()
+        assert bytes(first.attachment_data) == original_bytes
+
+        authenticate(kiosk_client, second_participant)
+        second_profile_upload = upload(kiosk_client, "kiosk", definition, payload)
+        assert second_profile_upload.status_code == 302
+        assert "Speicherbudget für Unterlagen" in kiosk_client.get(second_profile_upload.url).content.decode()
+        assert ConsentSubmission.objects.filter(definition=definition).count() == 1
+
+        other_camp = CampFactory(name="Quota other camp", year=2026)
+        other_participant = ParticipantFactory(camp=other_camp)
+        CampFeatureOverride.objects.create(camp=other_participant.camp, feature_id="consent", enabled=True)
+        other_definition = published_definition(other_participant, key="other-camp-upload")
+        authenticate(kiosk_client, other_participant)
+        other_camp_upload = upload(kiosk_client, "kiosk", other_definition, payload)
+        assert other_camp_upload.status_code == 302
+        assert ConsentSubmission.objects.filter(definition=other_definition).count() == 1
+
+
+def test_attachment_size_backfill_uses_database_binary_length():
+    participant = ParticipantFactory()
+    definition = published_definition(participant)
+    payload = valid_pdf()
+    submission = ConsentSubmission.objects.create(
+        profile=ConsentProfile.objects.create(participant=participant),
+        definition=definition,
+        attachment_data=payload,
+        attachment_content_type="application/pdf",
+    )
+    ConsentSubmission.objects.filter(pk=submission.pk).update(attachment_size=0)
+    migration = importlib.import_module("billing.migrations.0096_consent_attachment_size")
+
+    migration.backfill_attachment_sizes(apps, SimpleNamespace(connection=connection))
+
+    submission.refresh_from_db()
+    assert submission.attachment_size == len(payload)
+    assert bytes(submission.attachment_data) == payload
 
 
 def test_repeated_upload_post_does_not_create_or_replace_submission(kiosk_client):

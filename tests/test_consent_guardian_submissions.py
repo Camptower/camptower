@@ -7,6 +7,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from pypdf import PdfWriter
@@ -23,6 +24,7 @@ from billing.models import (
     Participant,
 )
 from tests.factories import CampFactory, SuperUserFactory
+from tests.kiosk_helpers import authenticate_kiosk_session
 
 
 def _guardian_setup(*, input_mode="online", key="guardian_declaration", version=1, form_schema=None):
@@ -588,3 +590,54 @@ def test_admin_ticket_revoke_invalidates_a_consumed_portal_grant():
     portal_response = portal.get("/guardian/portal/")
     assert portal_response.status_code == 302
     assert portal_response["Location"] == "/guardian/access/code/"
+
+
+@pytest.mark.django_db
+def test_camp_quota_is_shared_between_kiosk_and_guardian_uploads(kiosk_client):
+    camp, participant, profile, contact, guardian_definition = _guardian_setup(input_mode="upload")
+    payload = _valid_pdf()
+    own_definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="participant-upload",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic self declaration",
+        text="Synthetic test text only.",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.SELF,
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    own_definition.publish()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    with override_settings(CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES=len(payload)):
+        self_response = kiosk_client.post(
+            reverse("kiosk-consent"),
+            {
+                "version": str(own_definition.pk),
+                "previous": "0",
+                "accept": "yes",
+                "attachment": SimpleUploadedFile("self.pdf", payload, "application/pdf"),
+            },
+        )
+        assert self_response.status_code == 302
+        self_submission = ConsentSubmission.objects.get(profile=profile, definition=own_definition)
+        assert self_submission.attachment_size == len(payload)
+
+        portal, _invite = _portal_client(contact, guardian_definition)
+        guardian_response = portal.post(
+            "/guardian/portal/submit/",
+            {
+                "version": str(guardian_definition.pk),
+                "previous": "0",
+                "accept": "yes",
+                "attachment": SimpleUploadedFile("guardian.pdf", payload, "application/pdf"),
+            },
+        )
+
+    assert guardian_response.status_code == 302
+    assert "Speicherbudget für Unterlagen" in portal.get(guardian_response.url).content.decode()
+    self_submission.refresh_from_db()
+    assert bytes(self_submission.attachment_data) == payload
+    assert not ConsentSubmission.objects.filter(guardian_contact=contact, definition=guardian_definition).exists()

@@ -87,3 +87,8 @@
 ## Batched guardian contact status
 
 - The contact administration view resolves each camp's current requirements and latest submission metadata in batches, then fetches the latest invite state for exact contact/version pairs in one scoped query. Status meanings and invitation actions are shared with the single-subject requirement service.
+
+## Cumulative camp attachment budget
+
+- Private consent attachments now share a configurable 512 MiB default budget per camp across self and guardian submissions and every immutable revision. The check uses database-side stored byte counts while holding the camp transaction lock; SQLite acquires its write lock before metadata reads.
+- Existing attachments are backfilled to their byte lengths and remain readable. The application never deletes them; camps already above the configured limit can continue to read existing files but need an operator-approved higher limit before adding more. Retention and deletion remain separate operator policies.

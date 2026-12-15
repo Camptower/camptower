@@ -2895,6 +2895,7 @@ class ConsentSubmission(models.Model):
     signature_strokes = models.JSONField(default=list, blank=True)
     answers = models.JSONField(default=dict, blank=True)
     attachment_data = models.BinaryField(null=True, blank=True)
+    attachment_size = models.PositiveBigIntegerField(default=0)
     attachment_content_type = models.CharField(max_length=32, blank=True)
 
     class Status(models.TextChoices):
@@ -2962,6 +2963,8 @@ class ConsentSubmission(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Keep submission data and submitter provenance fixed during review."""
+        if self._state.adding:
+            self.attachment_size = len(bytes(self.attachment_data or b""))
         if self._state.adding and self.guardian_contact_id is not None:
             self.full_clean()
         if not self._state.adding:
@@ -2981,6 +2984,7 @@ class ConsentSubmission(models.Model):
                     "signature_strokes",
                     "answers",
                     "attachment_data",
+                    "attachment_size",
                     "attachment_content_type",
                     "guardian_contact_id",
                     "submitted_at",
@@ -3008,6 +3012,7 @@ class ConsentSubmission(models.Model):
                 new_attachment = bytes(self.attachment_data) if self.attachment_data is not None else None
                 if (
                     old_attachment != new_attachment
+                    or previous["attachment_size"] != self.attachment_size
                     or previous["attachment_content_type"] != self.attachment_content_type
                 ):
                     raise ValidationError(

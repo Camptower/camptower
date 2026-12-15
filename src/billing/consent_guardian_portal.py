@@ -16,6 +16,11 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
+from .consent_uploads import (
+    ConsentCampAttachmentQuotaExceeded,
+    enforce_camp_attachment_quota,
+    lock_camp_attachment_quota,
+)
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -354,7 +359,7 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
     if preflight is None:
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
-    _, contact, definition = preflight
+    camp, contact, definition = preflight
     if request.POST.get("version") != str(definition.pk) or request.POST.get("accept") != "yes":
         return HttpResponseNotFound()
 
@@ -379,11 +384,13 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
     attachment_content_type = payload.attachment_content_type
 
     with transaction.atomic():
+        if attachment_data is not None:
+            lock_camp_attachment_quota(camp.pk)
         locked = _guardian_submission_context(request)
         if locked is None:
             request.session.pop(GRANT_SESSION_KEY, None)
             return redirect("consent-guardian-code")
-        _, locked_contact, locked_definition = locked
+        locked_camp, locked_contact, locked_definition = locked
         if (
             locked_contact.pk != contact.pk
             or locked_definition.pk != definition.pk
@@ -407,6 +414,15 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
         if request.POST.get("previous", "0") != expected_previous:
             return HttpResponse("Der Prüfstand wurde geändert. Bitte neu laden.", status=409)
 
+        try:
+            if attachment_data is not None:
+                enforce_camp_attachment_quota(locked_camp.pk, len(attachment_data))
+        except ConsentCampAttachmentQuotaExceeded:
+            messages.error(
+                request,
+                "Das Speicherbudget für Unterlagen dieses Lagers ist erreicht. Bitte wende dich an die Lagerleitung.",
+            )
+            return redirect("consent-guardian-portal")
         submission = ConsentSubmission(
             profile=locked_contact.profile,
             definition=locked_definition,

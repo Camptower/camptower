@@ -101,6 +101,7 @@ Optionale Variablen mit Defaults:
 - `MAX_AGENT_BODY_BYTES`: maximales JSON-Request-Body-Limit des Update-Agents; Default `1048576` Bytes.
 - `AGENT_READ_TIMEOUT_SECONDS`: maximale Lesedauer für einen Request-Body; Default `10` Sekunden.
 - `MAX_AGENT_CONCURRENT_REQUESTS`: maximale Zahl paralleler Update-Agent-Requests; Default `8`.
+- `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`: kumulatives Limit für private Consent-Dateien pro Lager, einschließlich aller unveränderlichen Revisionen; Default `536870912` Bytes (512 MiB). Das Limit betrifft Anhänge, nicht PDF-Vorlagen. Bei bestehenden Lagern bleiben alle Daten lesbar; liegt ein Bestand über dem Limit, werden weitere Anhänge abgewiesen, bis der Betreiber den Grenzwert anhebt. Vor dem Rollout den vorhandenen Datenbestand und die verfügbare Datenbankkapazität prüfen. Retention oder Löschen alter Revisionen ist eine separate Betreiberentscheidung; die Anwendung löscht keine vorhandenen Daten.
 - `PERSISTENCE_DIR`: absoluter Host-Pfad für alle persistenten Daten; für Portainer wird `/srv/fliegerlager` empfohlen.
 - `BACKUP_DIR`: bisheriger Host-Pfad der Backups; dient nur als Quelle bei der einmaligen Speichermigration.
 - `PORTAINER_VERIFY_SSL`: Portainer-Zertifikatsprüfung; Default `true`. Für interne Portainer-Instanzen mit Self-Signed-Zertifikat `false` setzen.

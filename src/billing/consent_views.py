@@ -15,7 +15,12 @@ from django.views.decorators.http import require_http_methods
 from .consent_answers import bound_consent_form_values
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import get_consent_requirements
-from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES
+from .consent_uploads import (
+    MAX_CONSENT_UPLOAD_BYTES,
+    ConsentCampAttachmentQuotaExceeded,
+    enforce_camp_attachment_quota,
+    lock_camp_attachment_quota,
+)
 from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
@@ -90,6 +95,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     upload_error: str | None = None
     attachment_data: bytes | None = None
     attachment_content_type = ""
+    quota_exceeded = False
     if request.method == "POST":
         if settings_page and uploaded_file is not None:
             return HttpResponseBadRequest("Unterlagen können nur mit der angezeigten Erklärung eingereicht werden.")
@@ -151,6 +157,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         if not answer_validation_failed:
             with transaction.atomic():
                 locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
+                if attachment_data is not None:
+                    lock_camp_attachment_quota(locked_camp.pk)
                 locked_identity = _active_identity(request, kiosk_mode)
                 if locked_identity is None:
                     return redirect(_kiosk_route(kiosk_mode, "login"))
@@ -202,16 +210,29 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 if last is None or last.status == "rejected":
                     if request.POST.get("previous", "0") != str(last.pk if last else 0):
                         return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
-                    ConsentSubmission.objects.create(
-                        profile=submission_profile,
-                        definition=definition,
-                        revision=last.revision + 1 if last else 1,
-                        signature_strokes=strokes,
-                        answers=answers,
-                        attachment_data=attachment_data,
-                        attachment_content_type=attachment_content_type,
-                    )
-            messages.success(request, "Deine Bestätigung wurde eingereicht.")
+                    try:
+                        if attachment_data is not None:
+                            enforce_camp_attachment_quota(locked_camp.pk, len(attachment_data))
+                    except ConsentCampAttachmentQuotaExceeded:
+                        quota_exceeded = True
+                    else:
+                        ConsentSubmission.objects.create(
+                            profile=submission_profile,
+                            definition=definition,
+                            revision=last.revision + 1 if last else 1,
+                            signature_strokes=strokes,
+                            answers=answers,
+                            attachment_data=attachment_data,
+                            attachment_content_type=attachment_content_type,
+                        )
+            if quota_exceeded:
+                messages.error(
+                    request,
+                    "Das Speicherbudget für Unterlagen dieses Lagers ist erreicht. "
+                    "Bitte wende dich an die Lagerleitung.",
+                )
+            else:
+                messages.success(request, "Deine Bestätigung wurde eingereicht.")
             return redirect(_kiosk_route(kiosk_mode, "consent"))
 
     profile = ConsentProfile.objects.filter(**owner).first()
