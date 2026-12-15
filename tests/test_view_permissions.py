@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
+from pypdf import PdfWriter
 
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME, set_kiosk_access_cookie
 from billing.models import (
@@ -748,6 +749,8 @@ def test_expense_create_storage_failure_is_a_form_error(client, editor_user, per
         raise OSError("media storage unavailable")
 
     monkeypatch.setattr("django.core.files.storage.FileSystemStorage.save", fail_storage_save)
+    pdf_buffer = BytesIO()
+    PdfWriter().write(pdf_buffer)
     response = client.post(
         reverse("expense-create", args=[permission_dataset["camp"].pk]),
         {
@@ -757,7 +760,7 @@ def test_expense_create_storage_failure_is_a_form_error(client, editor_user, per
             "amount": "12.50",
             "receipt": SimpleUploadedFile(
                 "rechnung.pdf",
-                b"%PDF-1.7\ntest receipt",
+                pdf_buffer.getvalue(),
                 content_type="application/pdf",
             ),
             "reimbursable": "on",

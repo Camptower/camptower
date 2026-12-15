@@ -38,6 +38,7 @@ from .models import (
     validate_credit_payout_metadata,
 )
 from .roles import ROLE_ADMIN, ROLE_CHOICES, user_role
+from .upload_validation import validate_document_bytes
 
 PERCENT_PLACES = Decimal("0.01")
 MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024
@@ -154,16 +155,21 @@ def _read_receipt_header(upload: Any, extension: str) -> bytes:
     return header
 
 
-def validate_receipt_upload(upload: Any) -> Any:
+def validate_receipt_upload(
+    upload: Any,
+    *,
+    max_bytes: int = MAX_RECEIPT_FILE_SIZE,
+    allowed_extensions: set[str] = ALLOWED_RECEIPT_EXTENSIONS,
+) -> Any:
     """Validate uploaded expense receipts before they reach persistent storage."""
     if not upload:
         return upload
 
-    if upload.size > MAX_RECEIPT_FILE_SIZE:
+    if upload.size > max_bytes:
         raise ValidationError("Der Rechnungsbeleg darf höchstens 5 MB groß sein.")
 
     extension = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
-    if extension not in ALLOWED_RECEIPT_EXTENSIONS:
+    if extension not in allowed_extensions:
         raise ValidationError("Erlaubte Dateitypen: PDF, JPG, PNG oder HEIC.")
 
     raw_content_type = getattr(upload, "content_type", "")
@@ -173,6 +179,17 @@ def validate_receipt_upload(upload: Any) -> Any:
 
     if not _matches_receipt_signature(extension, _read_receipt_header(upload, extension)):
         raise ValidationError("Der Dateiinhalt passt nicht zum Dateityp des Rechnungsbelegs.")
+
+    original_position = upload.tell()
+    try:
+        upload.seek(0)
+        data = upload.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValidationError("Der Rechnungsbeleg darf höchstens 5 MB groß sein.")
+        if extension in {"pdf", "jpg", "jpeg", "png"}:
+            validate_document_bytes(data, extension)
+    finally:
+        upload.seek(original_position)
 
     return upload
 
