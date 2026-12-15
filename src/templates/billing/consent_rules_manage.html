@@ -49,7 +49,8 @@
 </div></form>
 {% endif %}
 </details>
-{% if item.history %}<details><summary>Verlauf · {{ item.history|length }} frühere Einreichung{{ item.history|length|pluralize:"en" }}</summary>
+{% if item.has_history %}<p><a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}#submission-{{ item.pk }}-history">Frühere Einreichungen laden</a></p>{% endif %}
+{% if history_for_id == item.pk and history_page %}<details id="submission-{{ item.pk }}-history" open><summary>Verlauf · {{ history_page.paginator.count }} frühere Einreichungen · Seite {{ history_page.number }} von {{ history_page.paginator.num_pages }}</summary>
 {% for attempt in item.history %}<section class="consent-review-history">
 <h4>Einreichung {{ attempt.revision }} · {{ attempt.get_status_display }}</h4>
 <p>Eingereicht am {{ attempt.submitted_at|date:"d.m.Y H:i" }}</p>
@@ -61,9 +62,18 @@
 </section>{% endif %}
 {% if attempt.has_attachment %}<p><a href="{% url 'consent-submission-attachment' camp.pk attempt.pk %}">Eingereichte Unterlage · Revision {{ attempt.revision }} herunterladen</a></p>{% endif %}
 {% include "billing/includes/consent_signature_preview.html" %}
-</section>{% endfor %}</details>{% endif %}
+</section>{% endfor %}
+<nav aria-label="Seiten im Einreichungsverlauf">
+{% if history_page.has_previous %}<a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}&amp;history_page={{ history_page.previous_page_number }}#submission-{{ item.pk }}-history">Neuere Einreichungen</a>{% endif %}
+{% if history_page.has_next %}<a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}&amp;history_page={{ history_page.next_page_number }}#submission-{{ item.pk }}-history">Ältere Einreichungen</a>{% endif %}
+</nav></details>{% endif %}
 </article>
 {% empty %}<p>Für diese Auswahl liegen noch keine Einreichungen vor.</p>{% endfor %}
+{% if page_obj.has_other_pages %}<nav aria-label="Seiten der Einreichungen">
+<span>Seite {{ page_obj.number }} von {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">Neuere Einreichungen</a>{% endif %}
+{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">Weitere Einreichungen</a>{% endif %}
+</nav>{% endif %}
 </section>
 <section class="panel stack">
 <h2>{% if editing %}Entwurf bearbeiten{% else %}Neue Fassung vorbereiten{% endif %}</h2>

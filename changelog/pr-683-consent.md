@@ -79,3 +79,7 @@
 ## Consent attachment read reduction
 
 - Review status changes and status-only requirement/list lookups omit stored attachment bytes from database row loads. Ordinary model saves still enforce immutability for answers, signatures, and attachments; authorized download views continue to read the bytes.
+
+## Bounded consent review history
+
+- The camp review queue now uses stable pages of 50 latest submissions. Previous revisions are fetched only when requested and shown 20 at a time; camp scope and status filters are preserved, and all revisions remain reachable.

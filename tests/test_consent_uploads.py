@@ -445,8 +445,10 @@ def test_rejected_upload_resubmission_keeps_each_revision_bytes_immutable(kiosk_
     assert (
         reverse("consent-submission-attachment", args=[participant.camp_id, second.pk]) in review_page.content.decode()
     )
+    assert "Frühere Einreichungen laden" in review_page.content.decode()
+    history_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]), {"history": str(second.pk)})
     assert (
-        reverse("consent-submission-attachment", args=[participant.camp_id, first.pk]) in review_page.content.decode()
+        reverse("consent-submission-attachment", args=[participant.camp_id, first.pk]) in history_page.content.decode()
     )
     assert (
         client.get(reverse("consent-submission-attachment", args=[participant.camp_id, first.pk])).content == old_bytes

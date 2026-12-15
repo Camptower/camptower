@@ -5,6 +5,7 @@ import re
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import BooleanField, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse
@@ -327,36 +328,44 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             is_current=~Exists(newer_version),
             has_pdf=ExpressionWrapper(Q(definition__pdf_data__isnull=False), output_field=BooleanField()),
         )
-        .order_by("status", "-submitted_at")
+        .order_by("status", "-submitted_at", "pk")
     )
     if pending_filter in ("submitted", "approved", "rejected"):
         submissions = submissions.filter(status=pending_filter)
-    rows = list(submissions)
-    history_by_pair: dict[tuple[int, int], list[ConsentSubmission]] = {}
-    # Fetch prior attempts once; never replace a returned attempt with its successor.
-    history = (
-        ConsentSubmission.objects.filter(
-            definition__camp=camp,
-            profile_id__in=[item.profile_id for item in rows],
-            definition_id__in=[item.definition_id for item in rows],
-        )
-        .select_related("reviewed_by", "definition", "guardian_contact")
-        .defer("attachment_data", "definition__pdf_data")
-        .order_by("-revision")
+    prior_attempts = ConsentSubmission.objects.filter(
+        profile_id=OuterRef("profile_id"),
+        definition_id=OuterRef("definition_id"),
+        revision__lt=OuterRef("revision"),
     )
-    for attempt in history:
-        history_by_pair.setdefault((attempt.profile_id, attempt.definition_id), []).append(attempt)
+    submissions = submissions.annotate(has_history=Exists(prior_attempts))
+    page_obj = Paginator(submissions, 50).get_page(request.GET.get("page"))
+    rows = list(page_obj.object_list)
+    history_page = None
+    history_for_id = None
+    raw_history_id = request.GET.get("history", "")
+    if raw_history_id.isascii() and raw_history_id.isdigit() and len(raw_history_id) <= 18:
+        selected = next((item for item in rows if str(item.pk) == raw_history_id), None)
+        if selected is not None and getattr(selected, "has_history", False):
+            history_for_id = selected.pk
+            prior = (
+                ConsentSubmission.objects.filter(
+                    definition__camp=camp,
+                    profile_id=selected.profile_id,
+                    definition_id=selected.definition_id,
+                    revision__lt=selected.revision,
+                )
+                .select_related("reviewed_by", "definition", "guardian_contact")
+                .defer("attachment_data", "definition__pdf_data")
+                .order_by("-revision", "-pk")
+            )
+            history_page = Paginator(prior, 20).get_page(request.GET.get("history_page"))
+            selected.history = list(history_page.object_list)  # type: ignore[attr-defined]
+            for attempt in selected.history:  # type: ignore[attr-defined]
+                attempt.answer_fields = _submission_answer_fields(attempt)
+                attempt.has_attachment = bool(attempt.attachment_content_type)
     for item in rows:
         item.answer_fields = _submission_answer_fields(item)  # type: ignore[attr-defined]
         item.has_attachment = bool(item.attachment_content_type)  # type: ignore[attr-defined]
-        item.history = [  # type: ignore[attr-defined]
-            attempt
-            for attempt in history_by_pair.get((item.profile_id, item.definition_id), [])
-            if attempt.revision < item.revision
-        ]
-        for attempt in item.history:  # type: ignore[attr-defined]
-            attempt.answer_fields = _submission_answer_fields(attempt)
-            attempt.has_attachment = bool(attempt.attachment_content_type)
     return render(
         request,
         "billing/consent_rules_manage.html",
@@ -366,7 +375,10 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             "form": form,
             "editing": editing if editing and editing.status == CampConsentDefinitionVersion.Status.DRAFT else None,
             "versions": versions,
-            "submissions": rows,
+            "submissions": page_obj,
+            "page_obj": page_obj,
+            "history_page": history_page,
+            "history_for_id": history_for_id,
             "status_filter": pending_filter,
         },
     )

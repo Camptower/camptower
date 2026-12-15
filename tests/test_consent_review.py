@@ -86,6 +86,52 @@ def test_review_status_update_does_not_select_attachment_blob(client):
     assert all("attachment_data" not in query for query in submission_queries)
 
 
+def test_review_queue_paginates_latest_submissions_stably(client):
+    camp = CampFactory()
+    definition = make_published_definition(camp)
+    for _ in range(51):
+        make_submission(ParticipantFactory(camp=camp), definition)
+    client.force_login(SuperUserFactory())
+    url = reverse("consent-rules-manage", args=[camp.pk])
+
+    first_page = client.get(url)
+    second_page = client.get(url, {"page": "2"})
+
+    assert first_page.status_code == 200
+    assert len(first_page.context["submissions"]) == 50
+    assert first_page.context["submissions"].paginator.num_pages == 2
+    assert len(second_page.context["submissions"]) == 1
+    assert first_page.context["submissions"][0].pk != second_page.context["submissions"][0].pk
+
+
+def test_submission_history_is_loaded_only_when_requested_and_paginated(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    definition = make_published_definition(camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    for revision in range(1, 23):
+        ConsentSubmission.objects.create(
+            profile=profile,
+            definition=definition,
+            revision=revision,
+            status=ConsentSubmission.Status.REJECTED,
+            reviewed_at=timezone.now(),
+            rejection_reason="Bitte korrigieren.",
+        )
+    latest = make_submission(participant, definition, revision=23)
+    client.force_login(SuperUserFactory())
+
+    response = client.get(
+        reverse("consent-rules-manage", args=[camp.pk]),
+        {"history": str(latest.pk), "history_page": "2"},
+    )
+
+    history_page = response.context["history_page"]
+    assert history_page.paginator.num_pages == 2
+    assert len(history_page.object_list) == 2
+    assert {attempt.revision for attempt in history_page.object_list} == {1, 2}
+
+
 def test_rejection_requires_a_reason_and_records_reviewer(client):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)
@@ -199,7 +245,7 @@ def test_review_permissions_and_camp_isolation(client, role):
         assert item.status == "approved"
         other_camp = CampFactory(name="Anderes Lager", is_active=False)
         assert client.post(review_url(other_camp, item), {"decision": "approved"}).status_code == 404
-        assert client.get(reverse("consent-rules-manage", args=[other_camp.pk])).context["submissions"] == []
+        assert not client.get(reverse("consent-rules-manage", args=[other_camp.pk])).context["submissions"]
     else:
         assert response.status_code == 302
         assert "/login/" in response.url
@@ -242,11 +288,14 @@ def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk
     page = client.get(reverse("consent-rules-manage", args=[camp.pk]))
     assert page.status_code == 200
     assert page.context["submissions"][0].pk == second.pk
-    assert [old.pk for old in page.context["submissions"][0].history] == [first.pk]
-    assert "Bitte erneut bestätigen." in page.content.decode()
-    assert (
-        client.get(reverse("consent-rules-manage", args=[camp.pk]), {"status": "rejected"}).context["submissions"] == []
-    )
+    assert page.context["submissions"][0].has_history
+    assert "Frühere Einreichungen laden" in page.content.decode()
+    history = client.get(reverse("consent-rules-manage", args=[camp.pk]), {"history": str(second.pk)})
+    assert [old.pk for old in history.context["submissions"][0].history] == [first.pk]
+    assert "Bitte erneut bestätigen." in history.content.decode()
+    assert not client.get(reverse("consent-rules-manage", args=[camp.pk]), {"status": "rejected"}).context[
+        "submissions"
+    ]
     make_published_definition(camp, version=2)
     rows = kiosk_client.get(url).context["rows"]
     assert rows[0]["definition"].version == 2
