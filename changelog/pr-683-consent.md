@@ -127,3 +127,7 @@
 ## Offline guardian paper evidence
 
 - A guardian contact may have no email address when the leadership records and verifies an offline basis. Paper scans remain tied to that verified contact, while one-time access issuance still requires an email and fails closed for blank addresses. No placeholder address or fabricated recipient digest is stored.
+
+## Publication notice worker
+
+- The publication notice command supports a bounded loop. The Compose profile `consent-notices` enables the dedicated worker on demand. The worker retries processing after transient infrastructure errors without logging database or SMTP details. Existing manual email and account recovery workers keep their queues.

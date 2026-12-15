@@ -249,6 +249,28 @@ services:
     networks:
       - backend
 
+  consent-publication-notice-worker:
+    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    profiles: [consent-notices]
+    restart: unless-stopped
+    environment:
+      ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
+    command: ["python", "manage.py", "run_consent_publication_notice_worker", "--loop", "--interval", "300"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+
 volumes:
   media_data:
   postgres_data:

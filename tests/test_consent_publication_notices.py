@@ -394,3 +394,35 @@ def test_publish_rollback_does_not_leave_notice_job():
     draft.refresh_from_db()
     assert draft.status == CampConsentDefinitionVersion.Status.DRAFT
     assert not ConsentPublicationNoticeJob.objects.exists()
+
+
+@pytest.mark.django_db
+def test_notice_worker_loop_uses_bounded_interval_and_redacts_database_errors(monkeypatch, capsys):
+    from django.db import DatabaseError
+
+    class StopLoop(Exception):
+        pass
+
+    observed = {}
+
+    def fail_pass(**_kwargs):
+        raise DatabaseError("synthetic sensitive database detail")
+
+    def stop_after_one_sleep(interval):
+        observed["interval"] = interval
+        raise StopLoop
+
+    monkeypatch.setattr(
+        "billing.management.commands.run_consent_publication_notice_worker.process_consent_publication_notices",
+        fail_pass,
+    )
+    monkeypatch.setattr(
+        "billing.management.commands.run_consent_publication_notice_worker.time.sleep", stop_after_one_sleep
+    )
+    with pytest.raises(StopLoop):
+        call_command("run_consent_publication_notice_worker", loop=True, interval=1)
+
+    assert observed["interval"] == 30
+    output = capsys.readouterr().err
+    assert "retrying next interval" in output
+    assert "sensitive database detail" not in output

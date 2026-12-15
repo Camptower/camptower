@@ -75,6 +75,7 @@ Prozess benötigten Variablen:
 - `email-worker`: Django-Secret, Django-Host-Allowlist und Datenbank-URL. SMTP-Zugangsdaten liegen verschlüsselt in
   PostgreSQL; Web-Push-Schlüssel werden diesem Dienst nicht bereitgestellt.
 - `account-recovery-worker`: löst öffentliche Recovery-Anfragen nach der HTTP-Antwort in E-Mail- und Push-Outbox-Einträge auf.
+- `consent-publication-notice-worker`: optionaler, isolierter Worker für neutrale, metadatenbasierte Hinweise zu neuen erforderlichen Erklärungsfassungen. Er liest SMTP-Zugangsdaten nur aus der verschlüsselten Datenbankkonfiguration; keine Web-Push- oder öffentlichen Origin-Secrets werden injiziert.
 - `updater`: Update-Agent-Token, Datenbank-/Backup-Konfiguration, Portainer-Zugangsdaten, Registry-Allowlist und bei
   einem GHCR-App-Image `GHCR_TOKEN` mit ausschließlich `read:packages`.
 
@@ -89,6 +90,17 @@ nicht verwendet.
 `ACCOUNT_RECOVERY_PUBLIC_ORIGIN` ist der exakte öffentliche HTTPS-Origin für bearbeitbare Recovery-Links. Er wird vom
 App- und Account-Recovery-Worker zwingend aus `.env` gelesen und darf nicht aus Request- oder Proxy-Host-Headern
 abgeleitet werden.
+
+Der Consent-Publikationshinweis-Worker ist standardmäßig deaktiviert. Aktivierung erfolgt ausdrücklich mit
+`docker compose --profile consent-notices up -d consent-publication-notice-worker` (in Portainer den Compose-Profilnamen
+`consent-notices` setzen). Er läuft in fünfminütigen Abständen; jeder Pass bleibt auf fünf Jobs und 25 Empfänger
+begrenzt. Temporäre Datenbank-/Speicherfehler erzeugen nur eine redigierte Fehlermeldung und werden im nächsten
+Intervall erneut versucht. SMTP-Einzelfehler und unsichere Zustellfälle bleiben gemäß Outbox-Vertrag fehlgeschlagen
+und werden nicht automatisch erneut versandt. Der Container verwendet `restart: unless-stopped`; ein eigener
+Healthcheck ist deaktiviert, wie bei den bestehenden Worker-Containern, daher zeigt der Containerstatus nur den
+Prozesszustand und keinen fachlichen Zustellerfolg an. Logs enthalten ausschließlich Zähler oder generische Fehler,
+keine Empfänger, Camp-/Personennamen oder Dokumentinhalte. Das ist eine Betreiberaktivierung; sie wurde hier nicht
+ausgeführt.
 
 Optionale Variablen mit Defaults:
 
