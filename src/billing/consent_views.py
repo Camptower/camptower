@@ -55,7 +55,6 @@ def _age_on_camp_start(subject: Any, camp: Camp) -> int | None:
 
 @never_cache
 @require_http_methods(["GET", "POST"])
-@transaction.atomic
 def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = False) -> HttpResponse:
     """Display current published versions or save an explicit, identity-scoped action."""
     identity = _active_identity(request, kiosk_mode)
@@ -67,7 +66,6 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
     uploaded_file = None
     if request.method == "POST":
-        camp = Camp.objects.select_for_update().get(pk=camp.pk)
         content_length = request.META.get("CONTENT_LENGTH", "")
         if content_length and (
             not content_length.isascii()
@@ -75,8 +73,6 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             or int(content_length) > MAX_CONSENT_UPLOAD_BYTES + 512 * 1024
         ):
             return HttpResponseBadRequest("Die Einreichung ist zu groß.")
-        if not feature_enabled(camp, "consent"):
-            return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
         uploaded_file = request.FILES.get("attachment")
         if content_length and not uploaded_file and int(content_length) > MAX_CONSENT_BODY_BYTES:
             return HttpResponseBadRequest("Die Einreichung ist zu groß.")
@@ -97,13 +93,14 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         if settings_page and uploaded_file is not None:
             return HttpResponseBadRequest("Unterlagen können nur mit der angezeigten Erklärung eingereicht werden.")
         if settings_page and "signature" not in request.POST:
-            ConsentProfile.objects.update_or_create(
-                **owner,
-                defaults={
-                    "large_text": request.POST.get("large_text") == "on",
-                    "compact": request.POST.get("compact") == "on",
-                },
-            )
+            with transaction.atomic():
+                ConsentProfile.objects.update_or_create(
+                    **owner,
+                    defaults={
+                        "large_text": request.POST.get("large_text") == "on",
+                        "compact": request.POST.get("compact") == "on",
+                    },
+                )
             messages.success(request, "Darstellung gespeichert.")
             return redirect(_kiosk_route(kiosk_mode, "consent-settings"))
         version = request.POST.get("version", "")
@@ -165,24 +162,67 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         elif uploaded_file is not None:
             return HttpResponseBadRequest("Für diese Fassung ist kein persönlicher Datei-Upload vorgesehen.")
         if not answer_validation_failed:
-            submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
-            last = (
-                ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
-                .order_by("-revision")
-                .first()
-            )
-            if last is None or last.status == "rejected":
-                if request.POST.get("previous", "0") != str(last.pk if last else 0):
-                    return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
-                ConsentSubmission.objects.create(
-                    profile=submission_profile,
-                    definition=definition,
-                    revision=last.revision + 1 if last else 1,
-                    signature_strokes=strokes,
-                    answers=answers,
-                    attachment_data=attachment_data,
-                    attachment_content_type=attachment_content_type,
+            with transaction.atomic():
+                locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
+                locked_identity = _active_identity(request, kiosk_mode)
+                if locked_identity is None:
+                    return redirect(_kiosk_route(kiosk_mode, "login"))
+                locked_participant, locked_member = locked_identity
+                same_member = (locked_member.pk if locked_member else None) == (member.pk if member else None)
+                same_participant = locked_participant.pk == participant.pk
+                same_camp = locked_participant.camp_id == locked_camp.pk
+                if not same_participant or not same_member or not same_camp:
+                    return HttpResponseForbidden("Die eingeloggte Lageridentität hat sich geändert.")
+                if not feature_enabled(locked_camp, "consent"):
+                    return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+                latest_definition_id = (
+                    CampConsentDefinitionVersion.objects.filter(
+                        camp=locked_camp,
+                        key=definition.key,
+                        status=CampConsentDefinitionVersion.Status.PUBLISHED,
+                    )
+                    .order_by("-version")
+                    .values_list("pk", flat=True)
+                    .first()
                 )
+                if latest_definition_id != definition.pk:
+                    return HttpResponse("Die Fassung wurde geändert. Bitte neu laden.", status=409)
+                if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
+                    locked_subject = locked_member or locked_participant
+                    locked_requirement = next(
+                        (
+                            item
+                            for item in get_consent_requirements(locked_subject)
+                            if item.definition.pk == definition.pk
+                        ),
+                        None,
+                    )
+                    if (
+                        locked_requirement is None
+                        or locked_requirement.role != CampConsentDefinitionVersion.DeclarantRole.SELF
+                        or locked_requirement.status in ("pending", "unresolved")
+                    ):
+                        return HttpResponseBadRequest(
+                            "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
+                        )
+                submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
+                last = (
+                    ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
+                    .order_by("-revision")
+                    .first()
+                )
+                if last is None or last.status == "rejected":
+                    if request.POST.get("previous", "0") != str(last.pk if last else 0):
+                        return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
+                    ConsentSubmission.objects.create(
+                        profile=submission_profile,
+                        definition=definition,
+                        revision=last.revision + 1 if last else 1,
+                        signature_strokes=strokes,
+                        answers=answers,
+                        attachment_data=attachment_data,
+                        attachment_content_type=attachment_content_type,
+                    )
             messages.success(request, "Deine Bestätigung wurde eingereicht.")
             return redirect(_kiosk_route(kiosk_mode, "consent"))
 

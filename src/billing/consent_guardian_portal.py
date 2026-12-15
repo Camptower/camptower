@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .consent_answers import validate_consent_answers
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
-from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES, validate_consent_upload
+from .consent_uploads import validate_consent_upload
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -238,8 +238,10 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
 
 def _guardian_submission_context(
     request: HttpRequest,
+    *,
+    lock: bool = True,
 ) -> tuple[Camp, ConsentGuardianContact, CampConsentDefinitionVersion] | None:
-    """Lock ticket scope in camp/contact/definition/ticket order for a write."""
+    """Resolve the current ticket scope, optionally locking rows in write order."""
     grant = request.session.get(GRANT_SESSION_KEY)
     if not isinstance(grant, dict):
         return None
@@ -280,15 +282,23 @@ def _guardian_submission_context(
     if resolved_camp_id != camp_id:
         return None
 
-    camp = Camp.objects.select_for_update().filter(pk=camp_id).first()
+    camp_queryset = Camp.objects.all()
+    contact_queryset = ConsentGuardianContact.objects.all()
+    definition_queryset = CampConsentDefinitionVersion.objects.all()
+    ticket_queryset = ConsentGuardianInvite.objects.all()
+    if lock:
+        camp_queryset = camp_queryset.select_for_update()
+        contact_queryset = contact_queryset.select_for_update(of=("self",))
+        definition_queryset = definition_queryset.select_for_update()
+        ticket_queryset = ticket_queryset.select_for_update()
+    camp = camp_queryset.filter(pk=camp_id).first()
     contact = (
-        ConsentGuardianContact.objects.select_for_update(of=("self",))
-        .select_related("profile__participant", "profile__family_member__guardian")
+        contact_queryset.select_related("profile__participant", "profile__family_member__guardian")
         .filter(pk=contact_id)
         .first()
     )
-    definition = CampConsentDefinitionVersion.objects.select_for_update().filter(pk=definition_id).first()
-    ticket = ConsentGuardianInvite.objects.select_for_update().filter(pk=ticket_id).first()
+    definition = definition_queryset.filter(pk=definition_id).first()
+    ticket = ticket_queryset.filter(pk=ticket_id).first()
     if camp is None or contact is None or definition is None or ticket is None:
         return None
     if (
@@ -335,21 +345,14 @@ def _guardian_submission_context(
 
 
 @never_cache
-@transaction.atomic
 @require_http_methods(["POST"])
 def guardian_submit(request: HttpRequest) -> HttpResponse:
     """Save one guardian response or private attachment under the redeemed grant."""
-    content_length = request.META.get("CONTENT_LENGTH", "")
-    max_body_bytes = MAX_CONSENT_UPLOAD_BYTES + 512 * 1024
-    if content_length and (
-        not content_length.isascii() or not content_length.isdigit() or int(content_length) > max_body_bytes
-    ):
-        return HttpResponseBadRequest("Die Einreichung ist zu groß.")
-    locked = _guardian_submission_context(request)
-    if locked is None:
+    preflight = _guardian_submission_context(request, lock=False)
+    if preflight is None:
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
-    _, contact, definition = locked
+    _, contact, definition = preflight
     if request.POST.get("version") != str(definition.pk) or request.POST.get("accept") != "yes":
         return HttpResponseNotFound()
 
@@ -381,32 +384,44 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
             messages.error(request, "Bitte prüfe die erforderlichen Angaben.")
             return redirect("consent-guardian-portal")
 
-    last_submission = (
-        ConsentSubmission.objects.select_for_update()
-        .filter(profile=contact.profile, definition=definition)
-        .order_by("-revision")
-        .first()
-    )
-    if (
-        last_submission is not None
-        and last_submission.guardian_contact_id is not None
-        and last_submission.status != ConsentSubmission.Status.REJECTED
-    ):
-        return HttpResponse("Diese Erklärung wurde bereits eingereicht.", status=409)
-    expected_previous = str(last_submission.pk if last_submission else 0)
-    if request.POST.get("previous", "0") != expected_previous:
-        return HttpResponse("Der Prüfstand wurde geändert. Bitte neu laden.", status=409)
+    with transaction.atomic():
+        locked = _guardian_submission_context(request)
+        if locked is None:
+            request.session.pop(GRANT_SESSION_KEY, None)
+            return redirect("consent-guardian-code")
+        _, locked_contact, locked_definition = locked
+        if (
+            locked_contact.pk != contact.pk
+            or locked_definition.pk != definition.pk
+            or request.POST.get("version") != str(locked_definition.pk)
+        ):
+            return HttpResponseNotFound()
+        last_submission = (
+            ConsentSubmission.objects.select_for_update()
+            .filter(profile=locked_contact.profile, definition=locked_definition)
+            .order_by("-revision")
+            .first()
+        )
+        if (
+            last_submission is not None
+            and last_submission.guardian_contact_id is not None
+            and last_submission.status != ConsentSubmission.Status.REJECTED
+        ):
+            return HttpResponse("Diese Erklärung wurde bereits eingereicht.", status=409)
+        expected_previous = str(last_submission.pk if last_submission else 0)
+        if request.POST.get("previous", "0") != expected_previous:
+            return HttpResponse("Der Prüfstand wurde geändert. Bitte neu laden.", status=409)
 
-    submission = ConsentSubmission(
-        profile=contact.profile,
-        definition=definition,
-        guardian_contact=contact,
-        revision=last_submission.revision + 1 if last_submission else 1,
-        answers=answers,
-        attachment_data=attachment_data,
-        attachment_content_type=attachment_content_type,
-        status=ConsentSubmission.Status.SUBMITTED,
-    )
-    submission.save()
+        submission = ConsentSubmission(
+            profile=locked_contact.profile,
+            definition=locked_definition,
+            guardian_contact=locked_contact,
+            revision=last_submission.revision + 1 if last_submission else 1,
+            answers=answers,
+            attachment_data=attachment_data,
+            attachment_content_type=attachment_content_type,
+            status=ConsentSubmission.Status.SUBMITTED,
+        )
+        submission.save()
     messages.success(request, "Deine Einreichung ist eingegangen und wird geprüft.")
     return redirect("consent-guardian-portal")

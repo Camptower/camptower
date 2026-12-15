@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -193,6 +194,62 @@ def test_consent_upload_reads_full_payload_once():
     assert payload == upload_file.file.getvalue()
     assert content_type == "application/pdf"
     assert upload_file.full_reads == 1
+
+
+@pytest.mark.django_db
+def test_kiosk_upload_decoder_runs_outside_transaction(kiosk_client, monkeypatch):
+    import billing.consent_views as consent_views
+
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    original_validator = consent_views.validate_consent_upload
+    atomic_depth = len(connection.atomic_blocks)
+
+    def assert_unlocked(uploaded_file):
+        assert len(connection.atomic_blocks) == atomic_depth
+        return original_validator(uploaded_file)
+
+    monkeypatch.setattr(consent_views, "validate_consent_upload", assert_unlocked)
+
+    response = upload(kiosk_client, "kiosk", definition, valid_pdf())
+
+    assert response.status_code == 302
+    assert ConsentSubmission.objects.filter(definition=definition).count() == 1
+
+
+@pytest.mark.django_db
+def test_kiosk_upload_rechecks_current_version_after_decode(kiosk_client, monkeypatch):
+    import billing.consent_views as consent_views
+
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    original_validator = consent_views.validate_consent_upload
+
+    def publish_new_version(uploaded_file):
+        payload = original_validator(uploaded_file)
+        newer = CampConsentDefinitionVersion.objects.create(
+            camp=participant.camp,
+            key=definition.key,
+            version=2,
+            kind=definition.kind,
+            title="Updated synthetic version",
+            text=definition.text,
+            declarant_role=definition.declarant_role,
+            input_mode=definition.input_mode,
+        )
+        newer.publish()
+        return payload
+
+    monkeypatch.setattr(consent_views, "validate_consent_upload", publish_new_version)
+
+    response = upload(kiosk_client, "kiosk", definition, valid_pdf())
+
+    assert response.status_code == 409
+    assert not ConsentSubmission.objects.exists()
 
 
 def test_either_mode_accepts_upload_alternative_with_required_online_schema(kiosk_client):

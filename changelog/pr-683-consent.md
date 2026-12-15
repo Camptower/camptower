@@ -51,3 +51,7 @@
 ## Consent upload memory bounds
 
 - Consent upload validation now returns and stores the same bounded bytes it validated, avoiding a second full-file read. Raster decoding is limited to 20 megapixels per image (previously 40); upload limits remain 10 MiB for consent, 5 MiB for receipts, and HEIC receipt handling remains unchanged.
+
+## Consent upload transaction boundaries
+
+- Kiosk and guardian uploads are structurally validated before camp/ticket locks. The short submission transactions recheck the active identity or ticket, camp feature, current published version, and previous revision before writing; stale-version payloads are discarded.

@@ -6,6 +6,7 @@ from io import BytesIO
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from pypdf import PdfWriter
@@ -166,6 +167,75 @@ def test_guardian_portal_upload_reuses_private_attachment_validation_and_revisio
     assert submission.revision == 1
     assert submission.status == ConsentSubmission.Status.SUBMITTED
     assert submission.reviewed_at is None
+
+
+@pytest.mark.django_db
+def test_guardian_upload_decoder_runs_outside_transaction(monkeypatch):
+    import billing.consent_guardian_portal as guardian_portal
+
+    _, _, profile, contact, definition = _guardian_setup(input_mode="upload")
+    client, _ = _portal_client(contact, definition)
+    original_validator = guardian_portal.validate_consent_upload
+    atomic_depth = len(connection.atomic_blocks)
+
+    def assert_unlocked(uploaded_file):
+        assert len(connection.atomic_blocks) == atomic_depth
+        return original_validator(uploaded_file)
+
+    monkeypatch.setattr(guardian_portal, "validate_consent_upload", assert_unlocked)
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "attachment": SimpleUploadedFile("synthetic.pdf", _valid_pdf(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    assert ConsentSubmission.objects.filter(profile=profile, definition=definition).count() == 1
+
+
+@pytest.mark.django_db
+def test_guardian_upload_rechecks_current_version_after_decode(monkeypatch):
+    import billing.consent_guardian_portal as guardian_portal
+
+    _, _, profile, contact, definition = _guardian_setup(input_mode="upload")
+    client, _ = _portal_client(contact, definition)
+    original_validator = guardian_portal.validate_consent_upload
+
+    def publish_new_version(uploaded_file):
+        payload = original_validator(uploaded_file)
+        newer = CampConsentDefinitionVersion.objects.create(
+            camp=definition.camp,
+            key=definition.key,
+            version=2,
+            kind=definition.kind,
+            title="Updated synthetic guardian version",
+            text=definition.text,
+            declarant_role=definition.declarant_role,
+            input_mode=definition.input_mode,
+        )
+        newer.publish()
+        return payload
+
+    monkeypatch.setattr(guardian_portal, "validate_consent_upload", publish_new_version)
+
+    response = client.post(
+        "/guardian/portal/submit/",
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "attachment": SimpleUploadedFile("synthetic.pdf", _valid_pdf(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/guardian/access/code/"
+    assert not ConsentSubmission.objects.filter(profile=profile, definition=definition).exists()
 
 
 @pytest.mark.django_db
