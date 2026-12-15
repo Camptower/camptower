@@ -147,3 +147,8 @@
 ## Required camp rules
 
 - Current required camp rules participate in the same gate and leadership overview as required declarations. The kiosk opens after approval of the current rule. A newer published version requires a fresh approval, including for active family members.
+
+## Camp feature checkboxes
+
+- Camp feature checkboxes use the 20 × 20 px, 6 px radius control from Stitch screens `node_17330114436683286324` and `node_5616989819254477397`. The label remains at least 44 px high and supports keyboard focus and activation. The dark outline uses the higher-contrast token from the project-wide design system `node_7408607041820979299`.
+- Updated the PWA cache version for the changed stylesheet. Added browser assertions and synthetic desktop and mobile screenshots.
