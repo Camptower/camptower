@@ -112,7 +112,7 @@ def _load_admin_scope(*, actor, camp_id: int, contact_id: int, definition_id: in
     except Camp.DoesNotExist as error:
         raise PermissionDenied from error
     contact = (
-        ConsentGuardianContact.objects.select_for_update()
+        ConsentGuardianContact.objects.select_for_update(of=("self",))
         .select_related("profile__participant", "profile__family_member__guardian")
         .filter(pk=contact_id)
         .filter(Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp))
@@ -350,7 +350,7 @@ def revoke_guardian_invitation(*, actor, camp_id: int, ticket_id: UUID, now: dat
         except Camp.DoesNotExist as error:
             raise PermissionDenied from error
         ticket = (
-            ConsentGuardianInvite.objects.select_for_update()
+            ConsentGuardianInvite.objects.select_for_update(of=("self",))
             .filter(pk=ticket_id)
             .filter(
                 Q(contact__profile__participant__camp=camp) | Q(contact__profile__family_member__guardian__camp=camp)

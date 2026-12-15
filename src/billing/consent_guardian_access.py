@@ -184,7 +184,7 @@ def issue_guardian_access(
     with transaction.atomic():
         camp = Camp.objects.select_for_update().get(pk=initial_camp_id)
         locked_contact = (
-            ConsentGuardianContact.objects.select_for_update()
+            ConsentGuardianContact.objects.select_for_update(of=("self",))
             .select_related("profile__participant", "profile__family_member__guardian")
             .get(pk=contact.pk)
         )

@@ -140,7 +140,7 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
             with transaction.atomic():
                 Camp.objects.select_for_update().get(pk=camp.pk)
                 contact = get_object_or_404(
-                    scoped.select_for_update().select_related(
+                    scoped.select_for_update(of=("self",)).select_related(
                         "profile__participant", "profile__family_member__guardian"
                     ),
                     pk=int(value),

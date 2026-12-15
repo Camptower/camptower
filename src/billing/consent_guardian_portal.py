@@ -277,7 +277,7 @@ def _guardian_submission_context(
 
     camp = Camp.objects.select_for_update().filter(pk=camp_id).first()
     contact = (
-        ConsentGuardianContact.objects.select_for_update()
+        ConsentGuardianContact.objects.select_for_update(of=("self",))
         .select_related("profile__participant", "profile__family_member__guardian")
         .filter(pk=contact_id)
         .first()
