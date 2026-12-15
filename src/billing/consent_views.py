@@ -202,6 +202,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         submission_id=Subquery(submissions.values("pk")[:1]),
         submission_answers=Subquery(submissions.values("answers")[:1]),
         submission_attachment_type=Subquery(submissions.values("attachment_content_type")[:1]),
+        submission_guardian_contact_id=Subquery(submissions.values("guardian_contact_id")[:1]),
         rejection=Subquery(submissions.values("rejection_reason")[:1]),
         has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()),
     ):
@@ -243,7 +244,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 and item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
                 and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
                 and item.input_mode in ("upload", "either"),
-                "has_submission_attachment": bool(item.submission_attachment_type),
+                "has_submission_attachment": bool(item.submission_attachment_type)
+                and item.submission_guardian_contact_id is None,
                 "submission_id": item.submission_id,
                 "attachment_extension": {
                     "application/pdf": "pdf",

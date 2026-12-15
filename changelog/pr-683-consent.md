@@ -32,4 +32,9 @@
 - Browser verification of the administrator actions used synthetic data on an isolated database and a local discard-only SMTP sink: [final revoked ticket state](../docs/design/consent/guardian-actions-admin.png).
 - Invitation messages use the configured trusted public origin and the existing portal routes. Link and code are delivered from an `on_commit` callback and are not written to the persistent general-purpose email outbox. Failed delivery revokes the newly created ticket. Sending requires a usable operator-configured email service; test coverage and browser verification used only synthetic `example.test` recipients and a local discard-only SMTP sink.
 - PostgreSQL guardian write queries now lock only the contact or invitation row when they also join nullable profile ownership relations; focused cases run in the PostgreSQL CI job.
-- This does not implement a general Django login or automatically verify legal representation. Guardian declaration submission and its review remain a separate flow.
+- This does not implement a general Django login or automatically verify legal representation. Guardian declaration submission and its review are implemented as a separate contact-scoped flow.
+
+## Guardian attachment privacy
+
+- Participant kiosk pages no longer render or serve attachments submitted by guardian contacts. Participant-owned attachment downloads and camp-admin review downloads remain available.
+- Regression coverage exercises both private and central kiosk download routes, the rendered participant page, and the camp-admin download.

@@ -6,10 +6,17 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
-from billing.models import CampConsentDefinitionVersion, CampFeatureOverride, ConsentSubmission
+from billing.models import (
+    CampConsentDefinitionVersion,
+    CampFeatureOverride,
+    ConsentGuardianContact,
+    ConsentProfile,
+    ConsentSubmission,
+)
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
 
@@ -242,6 +249,53 @@ def test_guardian_upload_cannot_be_submitted_as_the_participant(kiosk_client):
 
     assert response.status_code == 400
     assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_guardian_attachment_is_hidden_from_participant_kiosk_but_available_to_admin(kiosk_client, client, prefix):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key="guardian_document",
+        version=1,
+        title="Elternunterlage",
+        text="Nur Testinhalt.",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    reviewer = SuperUserFactory()
+    contact = ConsentGuardianContact.objects.create(
+        profile=ConsentProfile.objects.create(participant=participant),
+        name="Synthetische Vertretung",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetische Testgrundlage",
+        verified_by=reviewer,
+        verified_at=timezone.now(),
+    )
+    submission = ConsentSubmission.objects.create(
+        profile=contact.profile,
+        definition=definition,
+        guardian_contact=contact,
+        attachment_data=valid_pdf(),
+        attachment_content_type="application/pdf",
+    )
+
+    kiosk_url = reverse(f"{prefix}-consent-submission-attachment", args=[submission.pk])
+    assert kiosk_client.get(kiosk_url).status_code == 404
+    kiosk_page = kiosk_client.get(reverse(f"{prefix}-consent"))
+    assert kiosk_page.status_code == 200
+    assert kiosk_url not in kiosk_page.content.decode()
+
+    client.force_login(reviewer)
+    admin_url = reverse("consent-submission-attachment", args=[participant.camp_id, submission.pk])
+    admin_response = client.get(admin_url)
+    assert admin_response.status_code == 200
+    assert admin_response.content == bytes(submission.attachment_data)
 
 
 @pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])

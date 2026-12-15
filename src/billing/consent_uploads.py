@@ -68,6 +68,7 @@ def submission_attachment(
                 **owner,
                 definition__camp_id=participant.camp_id,
                 definition__status="published",
+                guardian_contact__isnull=True,
             ),
             pk=submission_id,
             attachment_content_type__in=EXTENSION_BY_CONTENT_TYPE,
