@@ -19,6 +19,8 @@ from billing.models import (
     ConsentGuardianContact,
     ConsentGuardianInvite,
     ConsentProfile,
+    ConsentReminderDelivery,
+    ConsentSubmission,
     EmailConfiguration,
 )
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
@@ -28,6 +30,37 @@ def _service():
     spec = importlib.util.find_spec("billing.consent_reminders")
     assert spec is not None, "consent reminder service is not implemented"
     return importlib.import_module("billing.consent_reminders")
+
+
+def _reminder_fixture(*, now):
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    participant = ParticipantFactory(camp=camp, birth_date=date(2010, 4, 5))
+    profile = ConsentProfile.objects.create(participant=participant)
+    admin = SuperUserFactory()
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic guardian",
+        email="guardian@example.test",
+        status="verified",
+        verification_basis="Synthetic review",
+        verified_by=admin,
+        verified_at=now,
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-required",
+        version=1,
+        kind="declaration",
+        title="Synthetic declaration",
+        text="Synthetic only",
+        target_group="minors",
+        declarant_role="guardian",
+        required=True,
+    )
+    definition.publish()
+    invite = issue_guardian_access(contact, definition, expires_at=now.replace(year=now.year + 1), now=now)
+    return camp, profile, contact, definition, invite
 
 
 @pytest.mark.django_db
@@ -81,6 +114,7 @@ def test_manual_camp_reminder_targets_missing_first_submission(monkeypatch, sett
 
     assert "sent=1, skipped=0, failed=0" in output.getvalue()
     assert len(mail.outbox) == 1
+
     assert mail.outbox[0].to == [contact.email]
     assert "guardian/access" not in mail.outbox[0].body
     assert participant.full_name not in mail.outbox[0].body
@@ -139,3 +173,59 @@ def test_manual_camp_reminder_targets_missing_first_submission(monkeypatch, sett
 
     assert result.sent == 0
     assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("terminal_state", ["revoked", "undelivered"])
+def test_revoked_or_undelivered_invite_is_not_claimed(terminal_state):
+    service = _service()
+    now = timezone.now()
+    camp, _profile, _contact, _definition, invite = _reminder_fixture(now=now)
+    updates = {"revoked_at": now} if terminal_state == "revoked" else {}
+    if terminal_state != "undelivered":
+        updates["delivered_at"] = now
+    if updates:
+        ConsentGuardianInvite.objects.filter(pk=invite.ticket_id).update(**updates)
+
+    result = service.send_missing_consent_reminders(camp_id=camp.pk, now=now)
+
+    assert result.sent == 0
+    assert not ConsentReminderDelivery.objects.exists()
+    assert not mail.outbox
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("submission_status", ["submitted", "approved"])
+def test_current_guardian_submission_means_no_reminder_claim(submission_status):
+    service = _service()
+    now = timezone.now()
+    camp, profile, contact, definition, invite = _reminder_fixture(now=now)
+    ConsentGuardianInvite.objects.filter(pk=invite.ticket_id).update(delivered_at=now)
+    ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        guardian_contact=contact,
+        status=submission_status,
+        reviewed_at=now if submission_status == "approved" else None,
+    )
+
+    result = service.send_missing_consent_reminders(camp_id=camp.pk, now=now)
+
+    assert result.sent == 0
+    assert not ConsentReminderDelivery.objects.exists()
+    assert not mail.outbox
+
+
+@pytest.mark.django_db
+def test_reminder_run_for_another_camp_does_not_claim_invite():
+    service = _service()
+    now = timezone.now()
+    _camp, _profile, _contact, _definition, invite = _reminder_fixture(now=now)
+
+    other_camp = CampFactory(name=f"Other {uuid4().hex}")
+    result = service.send_missing_consent_reminders(camp_id=other_camp.pk, now=now)
+
+    assert result.sent == 0
+    assert not ConsentReminderDelivery.objects.exists()
+    assert not mail.outbox
+    assert ConsentGuardianInvite.objects.get(pk=invite.ticket_id).delivered_at is None
