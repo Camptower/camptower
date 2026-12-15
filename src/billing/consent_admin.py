@@ -338,7 +338,12 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
     submissions = (
         ConsentSubmission.objects.filter(definition__camp=camp, pk=Subquery(latest_submission))
         .select_related(
-            "profile__participant", "profile__family_member", "definition", "reviewed_by", "guardian_contact"
+            "profile__participant",
+            "profile__family_member",
+            "definition",
+            "reviewed_by",
+            "guardian_contact",
+            "guardian_signer_contact",
         )
         .defer("definition__pdf_data", "attachment_data")
         .annotate(
@@ -371,7 +376,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                     definition_id=selected.definition_id,
                     revision__lt=selected.revision,
                 )
-                .select_related("reviewed_by", "definition", "guardian_contact")
+                .select_related("reviewed_by", "definition", "guardian_contact", "guardian_signer_contact")
                 .defer("attachment_data", "definition__pdf_data")
                 .order_by("-revision", "-pk")
             )
@@ -443,7 +448,13 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
         item = get_object_or_404(
             ConsentSubmission.objects.select_for_update(of=("self",))
-            .select_related("definition", "guardian_contact")
+            .select_related(
+                "definition",
+                "guardian_contact",
+                "guardian_signer_contact",
+                "profile__participant",
+                "profile__family_member__guardian",
+            )
             .defer("attachment_data"),
             pk=submission_id,
             definition__camp_id=camp_id,
@@ -459,6 +470,26 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         ).exists()
         if item.status != "submitted" or newer or later_attempt:
             return HttpResponse("Dieser Prüfstand ist veraltet. Bitte die Liste neu laden.", status=409)
+        if decision == "approved" and item.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD:
+            signer = item.guardian_signer_contact
+            profile = item.profile
+            camp_id_for_profile = (
+                profile.participant.camp_id
+                if profile.participant_id
+                else profile.family_member.guardian.camp_id
+            )
+            if (
+                signer is None
+                or signer.profile_id != item.profile_id
+                or signer.status != "verified"
+                or signer.verified_by_id is None
+                or signer.verified_at is None
+                or not signer.verification_basis.strip()
+                or signer.name.strip().casefold() != item.guardian_signer_name.strip().casefold()
+                or camp_id_for_profile != camp_id
+                or item.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            ):
+                return HttpResponse("Die Vertretungszuordnung muss erneut geprüft werden.", status=409)
         item.status = decision
         item.reviewed_by_id = request.user.pk
         item.reviewed_at = timezone.now()

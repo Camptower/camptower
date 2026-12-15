@@ -2925,8 +2925,17 @@ class ConsentSubmission(models.Model):
     class IntakeSource(models.TextChoices):
         ONLINE = "online", "Online"
         PAPER = "paper", "Papiernachweis durch Leitung erfasst"
+        KIOSK_UPLOAD = "kiosk_upload", "Offline unterschrieben, durch Teilnehmende hochgeladen"
 
-    intake_source = models.CharField(max_length=8, choices=IntakeSource.choices, default=IntakeSource.ONLINE)
+    guardian_signer_contact = models.ForeignKey(
+        "ConsentGuardianContact",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="offline_signed_submissions",
+    )
+    guardian_signer_name = models.CharField(max_length=160, blank=True)
+    intake_source = models.CharField(max_length=12, choices=IntakeSource.choices, default=IntakeSource.ONLINE)
     received_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -2976,6 +2985,35 @@ class ConsentSubmission(models.Model):
                 raise ValidationError(
                     {"guardian_contact": "Eigene Erklärungen dürfen keinen Vertretungskontakt tragen."}
                 )
+        elif self.intake_source == self.IntakeSource.KIOSK_UPLOAD:
+            contact = self.guardian_signer_contact
+            profile = self.profile
+            camp_id = profile.participant.camp_id if profile.participant_id else profile.family_member.guardian.camp_id
+            if (
+                self.paper_declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                or self.received_by_id is not None
+                or self.guardian_contact_id is not None
+                or contact is None
+                or contact.profile_id != self.profile_id
+                or contact.status != ConsentGuardianContact.Status.VERIFIED
+                or contact.verified_at is None
+                or contact.verified_by_id is None
+                or not contact.verification_basis.strip()
+                or not self.guardian_signer_name.strip()
+                or self.guardian_signer_name.strip().casefold() != contact.name.strip().casefold()
+                or self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                or self.definition.input_mode == CampConsentDefinitionVersion.InputMode.ONLINE
+                or bool(self.answers)
+                or bool(self.signature_strokes)
+                or camp_id != self.definition.camp_id
+                or not self.attachment_data
+                or not self.attachment_content_type
+            ):
+                raise ValidationError(
+                    {"guardian_signer_contact": "Für den Offline-Nachweis ist eine passende geprüfte Vertretung erforderlich."}
+                )
+        elif self.guardian_signer_contact_id is not None or self.guardian_signer_name:
+            raise ValidationError({"guardian_signer_contact": "Vertretungsattribution passt nicht zur Einreichungsart."})
         elif self.received_by_id is not None or self.paper_declarant_role:
             raise ValidationError({"intake_source": "Papierprovenienz passt nicht zu einer Online-Einreichung."})
         contact = self.guardian_contact
@@ -3029,7 +3067,8 @@ class ConsentSubmission(models.Model):
         if self._state.adding:
             self.attachment_size = len(bytes(self.attachment_data or b""))
         if self._state.adding and (
-            self.guardian_contact_id is not None or self.intake_source == self.IntakeSource.PAPER
+            self.guardian_contact_id is not None
+            or self.intake_source in (self.IntakeSource.PAPER, self.IntakeSource.KIOSK_UPLOAD)
         ):
             self.full_clean()
         if self._state.adding and self.guardian_contact_id is not None:
@@ -3066,6 +3105,8 @@ class ConsentSubmission(models.Model):
                     "intake_source",
                     "received_by_id",
                     "paper_declarant_role",
+                    "guardian_signer_contact_id",
+                    "guardian_signer_name",
                 )
                 .first()
             )
@@ -3100,6 +3141,11 @@ class ConsentSubmission(models.Model):
                     raise ValidationError(
                         {"guardian_contact": "Die einreichende Vertretung kann nicht geändert werden."}
                     )
+                if any(
+                    previous[name] != getattr(self, name)
+                    for name in ("guardian_signer_contact_id", "guardian_signer_name")
+                ):
+                    raise ValidationError({"guardian_signer_contact": "Benannte Vertretung ist unveränderlich."})
                 if previous["guardian_recipient_digest"] != self.guardian_recipient_digest:
                     raise ValidationError(
                         {"guardian_recipient_digest": "Die Empfängerbindung kann nicht geändert werden."}

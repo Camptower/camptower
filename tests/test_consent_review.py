@@ -71,6 +71,53 @@ def test_admin_can_approve_latest_pending_submission(client):
     assert not mail.outbox
 
 
+def test_admin_cannot_approve_kiosk_upload_after_signer_assignment_is_revoked(client):
+    from billing.models import ConsentGuardianContact
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp, birth_date="2010-01-01")
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-permission",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetische Vertretungserklärung",
+        text="Nur Testinhalt.",
+        target_group=CampConsentDefinitionVersion.TargetGroup.MINORS,
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    profile = ConsentProfile.objects.create(participant=participant)
+    signer = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetische Vertretung",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetische Prüfung",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    submission = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        attachment_data=b"validated-private-file",
+        attachment_content_type="application/pdf",
+        guardian_signer_contact=signer,
+        guardian_signer_name=signer.name,
+        intake_source=ConsentSubmission.IntakeSource.KIOSK_UPLOAD,
+        paper_declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    signer.status = ConsentGuardianContact.Status.REVOKED
+    signer.save(update_fields=["status"])
+    client.force_login(SuperUserFactory())
+
+    response = client.post(review_url(camp, submission), {"decision": "approved"})
+
+    assert response.status_code == 409
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+
+
 def test_rejection_notifies_only_the_current_verified_submitting_guardian(
     client, settings, monkeypatch, django_capture_on_commit_callbacks
 ):

@@ -137,3 +137,9 @@
 - Private and central kiosks enforce the camp's current declaration requirements once consent is enabled. Required missing, unapproved, or unresolved declarations block normal access. Consent, profile, PIN, help, legal pages, and login/logout remain available.
 - Booking and other kiosk mutations recheck the requirements under the same camp lock used for publication. The existing participant status and bookings stay intact.
 - Activation and publication show warnings and link to the current requirements overview. The overview reflects published versions. Design reference: Stitch project `10047472687122415544`, screen `node_17330114436683286324`. Desktop and mobile screenshots use synthetic data.
+
+## Guardian-signed upload through the participant kiosk
+
+- Participants can upload a signed document for an applicable guardian-role declaration in the private or central kiosk. A uniquely matching, previously verified guardian contact is required. The signed document remains pending until leadership approves it.
+- The upload records the participant as uploader and the named verified contact as signer. It does not bind that contact as an email recipient. Approval rechecks the signer's authority and the current version. The attachment uses the existing private storage, size limits and revision history.
+- Stitch project `10047472687122415544`, participant screens `node_2609972016635947890` and `node_3897917649478894206`. Screenshots use synthetic data.

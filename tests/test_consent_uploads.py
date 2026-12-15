@@ -1,6 +1,7 @@
 """Private revision-scoped uploads for consent declarations."""
 
 import importlib
+from datetime import date
 from io import BytesIO
 from types import SimpleNamespace
 
@@ -123,11 +124,106 @@ def test_participant_uploads_valid_pdf_to_current_upload_declaration(kiosk_clien
         },
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 302, response.content.decode()
     submission = ConsentSubmission.objects.get(profile__participant=participant, definition=definition)
     assert bytes(submission.attachment_data) == payload
     assert submission.attachment_content_type == "application/pdf"
     assert "private-original.pdf" not in str(submission.__dict__)
+
+
+def test_minor_can_upload_offline_guardian_signed_current_template_for_own_identity(kiosk_client):
+    """A child may transmit a guardian's signed paper form without becoming its signer."""
+    participant = ParticipantFactory(birth_date=date(2010, 1, 1))
+    participant.camp.starts_on = date(2026, 8, 1)
+    participant.camp.save(update_fields=["starts_on"])
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key="guardian_permission",
+        version=1,
+        title="Synthetische Unterlage",
+        text="Nur Testinhalt.",
+        target_group="minors",
+        declarant_role="guardian",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    profile = ConsentProfile.objects.create(participant=participant)
+    admin = SuperUserFactory()
+    signer = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetische Vertretung",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetischer Offline-Nachweis",
+        verified_by=admin,
+        verified_at=timezone.now(),
+    )
+
+    ConsentGuardianContact.objects.filter(pk=signer.pk).update(verification_basis="   ")
+    whitespace_basis = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "guardian_signer_name": signer.name,
+            "attachment": SimpleUploadedFile("signed-current-form.pdf", valid_pdf(), "application/pdf"),
+        },
+    )
+    assert whitespace_basis.status_code == 400
+    assert "bestätigten Zuordnung" in whitespace_basis.content.decode()
+    assert not ConsentSubmission.objects.exists()
+    ConsentGuardianContact.objects.filter(pk=signer.pk).update(verification_basis="Synthetischer Offline-Nachweis")
+
+    form_response = kiosk_client.get(reverse("kiosk-consent"))
+    guardian_row = next(row for row in form_response.context["rows"] if row["definition"] == definition)
+    assert guardian_row["can_upload"]
+    assert signer.name not in form_response.content.decode()
+    assert not signer.email or signer.email not in form_response.content.decode()
+
+    signature_attempt = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "guardian_signer_name": signer.name,
+            "signature": "[[[1, 1], [2, 2]]]",
+            "attachment": SimpleUploadedFile("signed-current-form.pdf", valid_pdf(), "application/pdf"),
+        },
+    )
+    assert signature_attempt.status_code == 400
+    assert not ConsentSubmission.objects.exists()
+
+    response = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "guardian_signer_name": signer.name,
+            "attachment": SimpleUploadedFile("signed-current-form.pdf", valid_pdf(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302, response.content.decode()
+    submission = ConsentSubmission.objects.get(profile=profile, definition=definition)
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert submission.guardian_contact is None
+    assert submission.guardian_signer_contact == signer
+    assert submission.guardian_signer_name == signer.name
+    assert submission.intake_source == "kiosk_upload"
+    assert submission.paper_declarant_role == "guardian"
+    assert submission.signature_strokes == []
+    assert submission.attachment_content_type == "application/pdf"
+    assert submission.guardian_recipient_digest is None
+    from billing.consent_requirements import get_consent_requirements
+
+    requirement = next(item for item in get_consent_requirements(participant) if item.definition == definition)
+    assert requirement.status == ConsentSubmission.Status.SUBMITTED
+    assert requirement.submission == submission
 
 
 @pytest.mark.parametrize(

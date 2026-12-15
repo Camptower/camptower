@@ -96,7 +96,7 @@ def get_consent_requirements_for_subjects(
         if profile_ids and definition_ids:
             submissions = (
                 ConsentSubmission.objects.filter(profile_id__in=profile_ids, definition_id__in=definition_ids)
-                .select_related("guardian_contact")
+                .select_related("guardian_contact", "guardian_signer_contact")
                 .defer("attachment_data")
                 .order_by("profile_id", "definition_id", "-revision", "-pk")
             )
@@ -111,6 +111,17 @@ def get_consent_requirements_for_subjects(
                     and contact.verified_at is not None
                     and contact.verified_by_id is not None
                     and bool(contact.verification_basis.strip())
+                ):
+                    latest_verified_guardian.setdefault(submission_pair, loaded_submission)
+                signer = loaded_submission.guardian_signer_contact
+                if (
+                    loaded_submission.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD
+                    and signer is not None
+                    and signer.profile_id == loaded_submission.profile_id
+                    and signer.status == "verified"
+                    and signer.verified_at is not None
+                    and signer.verified_by_id is not None
+                    and bool(signer.verification_basis.strip())
                 ):
                     latest_verified_guardian.setdefault(submission_pair, loaded_submission)
 

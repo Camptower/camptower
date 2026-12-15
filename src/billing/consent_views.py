@@ -22,7 +22,7 @@ from .consent_uploads import (
     lock_camp_attachment_quota,
 )
 from .feature_controls import feature_enabled
-from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
+from .models import Camp, CampConsentDefinitionVersion, ConsentGuardianContact, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
 from .views import _kiosk_context, _kiosk_route
 
@@ -95,6 +95,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     upload_error: str | None = None
     attachment_data: bytes | None = None
     attachment_content_type = ""
+    guardian_signer_contact = None
     quota_exceeded = False
     if request.method == "POST":
         if settings_page and uploaded_file is not None:
@@ -128,12 +129,45 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         answers: dict[str, str | bool] = {}
         answer_validation_failed = False
         if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
-            if requirement is None or requirement.status in ("pending", "unresolved"):
+            if requirement is None:
                 return HttpResponseBadRequest(
                     "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
                 )
-            if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF:
-                return HttpResponseBadRequest("Diese Erklärung kann nicht selbst eingereicht werden.")
+            guardian_upload = (
+                definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                and uploaded_file is not None
+                and requirement.role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                and requirement.status in ("pending", "rejected")
+                and definition.input_mode in ("upload", "either")
+                and not settings_page
+            )
+            if requirement.status == "unresolved" or (requirement.status == "pending" and not guardian_upload):
+                return HttpResponseBadRequest(
+                    "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
+                )
+            if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF and not guardian_upload:
+                return HttpResponseBadRequest("Diese Erklärung kann nicht auf diesem Weg eingereicht werden.")
+            if guardian_upload:
+                if request.POST.get("signature", "").strip():
+                    return HttpResponseBadRequest("Eine Vertretung kann in diesem Kioskweg nicht online unterschreiben.")
+                signer_name = request.POST.get("guardian_signer_name", "").strip()
+                if not signer_name or len(signer_name) > 160:
+                    return HttpResponseBadRequest("Die Vertretungsangabe passt nicht zu einer bestätigten Zuordnung.")
+                verified_contacts = ConsentGuardianContact.objects.filter(
+                    profile__in=ConsentProfile.objects.filter(**owner),
+                    status=ConsentGuardianContact.Status.VERIFIED,
+                    verified_by__isnull=False,
+                    verified_at__isnull=False,
+                ).only("pk", "name", "verification_basis")
+                matches = [
+                    contact
+                    for contact in verified_contacts
+                    if contact.name.strip().casefold() == signer_name.casefold()
+                    and contact.verification_basis.strip()
+                ]
+                if len(matches) != 1:
+                    return HttpResponseBadRequest("Die Vertretungsangabe passt nicht zu einer bestätigten Zuordnung.")
+                guardian_signer_contact = matches[0]
             try:
                 payload = validate_consent_payload(definition, request.POST, uploaded_file)
             except ConsentPayloadValidationError as error:
@@ -194,8 +228,14 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     )
                     if (
                         locked_requirement is None
-                        or locked_requirement.role != CampConsentDefinitionVersion.DeclarantRole.SELF
-                        or locked_requirement.status in ("pending", "unresolved")
+                        or locked_requirement.role != definition.declarant_role
+                        or locked_requirement.status == "unresolved"
+                        or (
+                            guardian_upload
+                            and locked_requirement.status not in ("pending", "rejected")
+                        )
+                        or (not guardian_upload and locked_requirement.status == "pending")
+                        or (guardian_upload and locked_requirement.status != requirement.status)
                     ):
                         return HttpResponseBadRequest(
                             "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
@@ -224,6 +264,18 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                             answers=answers,
                             attachment_data=attachment_data,
                             attachment_content_type=attachment_content_type,
+                            guardian_signer_contact=guardian_signer_contact,
+                            guardian_signer_name=(guardian_signer_contact.name if guardian_signer_contact else ""),
+                            intake_source=(
+                                ConsentSubmission.IntakeSource.KIOSK_UPLOAD
+                                if guardian_signer_contact
+                                else ConsentSubmission.IntakeSource.ONLINE
+                            ),
+                            paper_declarant_role=(
+                                CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                                if guardian_signer_contact
+                                else ""
+                            ),
                         )
             if quota_exceeded:
                 messages.error(
@@ -232,10 +284,26 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     "Bitte wende dich an die Lagerleitung.",
                 )
             else:
-                messages.success(request, "Deine Bestätigung wurde eingereicht.")
+                messages.success(
+                    request,
+                    "Die offline unterschriebene Vertretungsunterlage wurde zur Prüfung eingereicht."
+                    if guardian_signer_contact
+                    else "Deine Bestätigung wurde eingereicht.",
+                )
             return redirect(_kiosk_route(kiosk_mode, "consent"))
 
     profile = ConsentProfile.objects.filter(**owner).first()
+    verified_contacts = (
+        ConsentGuardianContact.objects.filter(
+            profile=profile,
+            status=ConsentGuardianContact.Status.VERIFIED,
+            verified_by__isnull=False,
+            verified_at__isnull=False,
+        ).only("verification_basis")
+        if profile
+        else ()
+    )
+    has_verified_guardian = any(contact.verification_basis.strip() for contact in verified_contacts)
     context = {
         **_kiosk_context(kiosk_mode, camp=camp),
         "participant": participant,
@@ -261,13 +329,31 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
             and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
         )
-        available = item.kind != CampConsentDefinitionVersion.Kind.DECLARATION or (
+        self_available = item.kind != CampConsentDefinitionVersion.Kind.DECLARATION or (
             requirement is not None
             and requirement.role == "self"
             and requirement.status in ("missing", "rejected", "not_required")
             and item.input_mode in ("online", "either", "upload")
         )
-        can_submit = not guardian_only and available and status in (None, "missing", "rejected", "not_required")
+        guardian_upload_available = (
+            guardian_only
+            and has_verified_guardian
+            and requirement is not None
+            and requirement.role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            and (
+                requirement.status == "pending"
+                or (
+                    requirement.status == "rejected"
+                    and requirement.submission is not None
+                    and requirement.submission.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD
+                )
+            )
+            and item.input_mode in ("upload", "either")
+        )
+        available = self_available or guardian_upload_available
+        can_submit = (
+            not guardian_only and available and status in (None, "missing", "rejected", "not_required")
+        ) or guardian_upload_available
         previous_answers = {} if guardian_only else item.submission_answers or {}
         is_invalid_post = item.pk == submitted_definition_id
         answer_fields = []
@@ -283,7 +369,16 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         rows.append(
             {
                 "definition": item,
-                "submitted_at": None if guardian_only else item.submission_time,
+                "submitted_at": (
+                    requirement.submission.submitted_at
+                    if guardian_only
+                    and requirement is not None
+                    and requirement.submission is not None
+                    and requirement.submission.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD
+                    else None
+                    if guardian_only
+                    else item.submission_time
+                ),
                 "status": status,
                 "previous": (
                     requirement.submission.pk if requirement and requirement.submission else item.submission_id or 0
@@ -299,10 +394,10 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 "upload_error": upload_error if is_invalid_post else None,
                 "can_submit": can_submit,
                 "can_sign": can_submit and not item.form_schema and item.input_mode != "upload",
-                "can_upload": can_submit
+                "can_upload": (can_submit or guardian_upload_available)
                 and item.kind == CampConsentDefinitionVersion.Kind.DECLARATION
-                and item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
-                and item.input_mode in ("upload", "either"),
+                and item.input_mode in ("upload", "either")
+                and (item.declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF or guardian_upload_available),
                 "has_submission_attachment": not guardian_only
                 and bool(item.submission_attachment_type)
                 and item.submission_guardian_contact_id is None,
