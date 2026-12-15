@@ -400,7 +400,7 @@ class CampForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["meal_booking_cutoff_time"].required = False
         self.fields["meal_booking_cutoff_time"].initial = time(12, 0)
-        states = feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
+        states = feature_states(self.instance if self.instance.pk else None)
         for feature_id, label in FEATURE_LABELS.items():
             field_name = f"feature_{feature_id}"
             self.fields[field_name] = forms.BooleanField(
@@ -461,7 +461,7 @@ class CampForm(forms.ModelForm):
     def clean(self):
         """Preserve defaults for older clients that do not submit feature fields."""
         cleaned_data = super().clean()
-        current_states = feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
+        current_states = feature_states(self.instance if self.instance.pk else None)
         for feature_id in FEATURE_LABELS:
             if cleaned_data.get(f"feature_present_{feature_id}") != "1":
                 cleaned_data[f"feature_{feature_id}"] = current_states[feature_id]
@@ -470,9 +470,7 @@ class CampForm(forms.ModelForm):
     def save(self, commit: bool = True):
         """Save camp settings and the complete known feature state together."""
         self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in FEATURE_LABELS}
-        self._previous_feature_values = (
-            feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
-        )
+        self._previous_feature_values = feature_states(self.instance if self.instance.pk else None)
         if commit:
             with transaction.atomic():
                 if self.instance.pk:

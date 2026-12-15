@@ -3,6 +3,8 @@ from django.urls import path
 from . import (
     account_recovery,
     attendance_views,
+    consent_admin,
+    consent_views,
     email_views,
     kiosk_access_views,
     kjfp_views,
@@ -15,6 +17,25 @@ from . import (
 )
 
 urlpatterns = [
+    path(
+        "camps/<int:camp_id>/consent/review/<int:submission_id>/",
+        consent_admin.review_submission,
+        name="consent-review",
+    ),
+    path("camps/<int:camp_id>/consent/rules/", consent_admin.rules_manage, name="consent-rules-manage"),
+    path("consent/rules/<int:version_id>/pdf/", consent_admin.rules_pdf, name="consent-rules-pdf"),
+    path(
+        "kiosk/consent/rules/<int:version_id>/pdf/",
+        consent_admin.rules_pdf,
+        {"kiosk_mode": "private"},
+        name="kiosk-consent-pdf",
+    ),
+    path(
+        "central/kiosk/consent/rules/<int:version_id>/pdf/",
+        consent_admin.rules_pdf,
+        {"kiosk_mode": "central"},
+        name="central-kiosk-consent-pdf",
+    ),
     path("account/recovery/", account_recovery.account_recovery_request, name="account-recovery-request"),
     path("account/recovery/sent/", account_recovery.account_recovery_sent, name="account-recovery-sent"),
     path(
@@ -344,6 +365,30 @@ urlpatterns = [
         "camps/<int:camp_id>/participants/<int:participant_id>/reject/",
         views.reject_participant_registration,
         name="participant-reject-registration",
+    ),
+    path(
+        "central/kiosk/consent/settings/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "central", "settings_page": True},
+        name="central-kiosk-consent-settings",
+    ),
+    path(
+        "central/kiosk/consent/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "central", "settings_page": False},
+        name="central-kiosk-consent",
+    ),
+    path(
+        "kiosk/consent/settings/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "private", "settings_page": True},
+        name="kiosk-consent-settings",
+    ),
+    path(
+        "kiosk/consent/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "private", "settings_page": False},
+        name="kiosk-consent",
     ),
     path("kiosk/", views.kiosk_home, {"kiosk_mode": "private"}, name="kiosk-home"),
     path(

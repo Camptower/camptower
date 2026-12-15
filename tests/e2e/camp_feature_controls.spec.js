@@ -62,8 +62,10 @@ test("camp feature switch persists and gates private and central kiosk routes", 
   await page.emulateMedia({ colorScheme: "light" });
   const shifts = page.getByRole("checkbox", { name: "Dienste verwalten" });
   const family = page.getByRole("checkbox", { name: "Familienmitglieder verwalten" });
+  const consent = page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" });
   await expect(shifts).toBeChecked();
   await expect(family).toBeChecked();
+  await expect(consent).not.toBeChecked();
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 844 },
@@ -81,7 +83,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
         };
       }),
     );
-    expect(layout).toHaveLength(11);
+    expect(layout).toHaveLength(12);
     expect(layout.every(({ rowHeight, inputHeight, inputWidth }) => rowHeight >= 52 && inputHeight >= 44 && inputWidth >= 44)).toBe(true);
     expect(Math.max(...layout.map(({ inputRight }) => inputRight)) - Math.min(...layout.map(({ inputRight }) => inputRight))).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -95,6 +97,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.goto(editUrl);
   await expect(page.getByRole("checkbox", { name: "Dienste verwalten" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" })).not.toBeChecked();
 
   const kioskContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
   try {

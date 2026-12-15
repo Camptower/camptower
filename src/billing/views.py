@@ -680,6 +680,8 @@ def _kiosk_context(kiosk_mode: str, *, camp: Camp | None = None) -> dict[str, An
             "home": reverse(_kiosk_route(kiosk_mode, "home")),
             "login": reverse(_kiosk_route(kiosk_mode, "login")),
             "logout": reverse(_kiosk_route(kiosk_mode, "logout")),
+            "consent": reverse(_kiosk_route(kiosk_mode, "consent")),
+            "consent_settings": reverse(_kiosk_route(kiosk_mode, "consent-settings")),
             "partner_activity": reverse(_kiosk_route(kiosk_mode, "partner-activity")),
             "shifts": reverse(_kiosk_route(kiosk_mode, "shifts")),
             "shared_expense_request": reverse(_kiosk_route(kiosk_mode, "shared-expense-request")),

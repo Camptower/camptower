@@ -1,0 +1,241 @@
+"""Leadership review and resubmission lifecycle for camp consent records."""
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from billing.models import (
+    CampConsentDefinitionVersion,
+    CampFeatureOverride,
+    ConsentProfile,
+    ConsentSubmission,
+)
+from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
+from tests.kiosk_helpers import authenticate_kiosk_session
+
+pytestmark = pytest.mark.django_db
+
+
+def make_published_definition(camp, *, version=1):
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="camp-rules",
+        version=version,
+        kind=CampConsentDefinitionVersion.Kind.RULE,
+        title=f"Lagerregeln v{version}",
+        text=f"Regeltext Version {version}",
+    )
+    definition.publish()
+    return definition
+
+
+def make_submission(participant, definition, *, revision=1):
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    return ConsentSubmission.objects.create(profile=profile, definition=definition, revision=revision)
+
+
+def review_url(camp, submission):
+    return f"/camps/{camp.pk}/consent/review/{submission.pk}/"
+
+
+def kiosk_sign_in(client, participant):
+    session = client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+
+def test_admin_can_approve_latest_pending_submission(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    definition = make_published_definition(camp)
+    submission = make_submission(participant, definition)
+    client.force_login(SuperUserFactory())
+
+    response = client.post(review_url(camp, submission), {"decision": "approved"})
+
+    assert response.status_code in {200, 302}
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.APPROVED
+    assert submission.reviewed_at is not None
+    assert submission.reviewed_by_id == int(client.session.get("_auth_user_id"))
+    assert submission.rejection_reason == ""
+
+
+def test_rejection_requires_a_reason_and_records_reviewer(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    submission = make_submission(participant, make_published_definition(camp))
+    reviewer = SuperUserFactory()
+    client.force_login(reviewer)
+
+    response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": ""})
+    assert response.status_code == 400
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert submission.reviewed_at is None
+    assert submission.reviewed_by is None
+
+    response = client.post(
+        review_url(camp, submission), {"decision": "rejected", "reason": "Bitte vollständig einreichen."}
+    )
+    assert response.status_code in {200, 302}
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.REJECTED
+    assert submission.rejection_reason == "Bitte vollständig einreichen."
+    assert submission.reviewed_at is not None
+    assert submission.reviewed_by == reviewer
+
+
+def test_review_rejects_non_pending_and_superseded_submissions_with_conflict(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    version_one = make_published_definition(camp)
+    pending = make_submission(participant, version_one)
+    client.force_login(SuperUserFactory())
+
+    assert client.post(review_url(camp, pending), {"decision": "approved"}).status_code in {200, 302}
+    assert client.post(review_url(camp, pending), {"decision": "rejected", "reason": "Später"}).status_code == 409
+
+    version_two = make_published_definition(camp, version=2)
+    stale = make_submission(participant, version_one, revision=2)
+    assert client.post(review_url(camp, stale), {"decision": "approved"}).status_code == 409
+    assert ConsentSubmission.objects.filter(definition=version_two).count() == 0
+
+
+def test_rejected_submission_can_be_resubmitted_as_next_revision(kiosk_client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    definition = make_published_definition(camp)
+    profile = ConsentProfile.objects.create(participant=participant)
+    prior = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        status=ConsentSubmission.Status.REJECTED,
+        reviewed_at=timezone.now(),
+        rejection_reason="Bitte korrigieren.",
+    )
+    kiosk_sign_in(kiosk_client, participant)
+
+    response = kiosk_client.post(
+        reverse("kiosk-consent"), {"version": definition.pk, "accept": "yes", "previous": prior.pk}
+    )
+
+    assert response.status_code == 302
+    revisions = ConsentSubmission.objects.filter(profile=profile, definition=definition).order_by("revision")
+    assert list(revisions.values_list("revision", "status")) == [
+        (1, ConsentSubmission.Status.REJECTED),
+        (2, ConsentSubmission.Status.SUBMITTED),
+    ]
+    prior.refresh_from_db()
+    assert prior.rejection_reason == "Bitte korrigieren."
+
+
+def test_resubmission_rejects_stale_previous_revision(kiosk_client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    definition = make_published_definition(camp)
+    profile = ConsentProfile.objects.create(participant=participant)
+    ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=1,
+        status=ConsentSubmission.Status.REJECTED,
+        reviewed_at=timezone.now(),
+        rejection_reason="Bitte korrigieren.",
+    )
+    kiosk_sign_in(kiosk_client, participant)
+
+    response = kiosk_client.post(reverse("kiosk-consent"), {"version": definition.pk, "accept": "yes", "previous": "0"})
+
+    assert response.status_code == 409
+    assert ConsentSubmission.objects.filter(profile=profile, definition=definition).count() == 1
+
+
+@pytest.mark.parametrize("role", ["anonymous", "user", "staff", "editor", "admin"])
+def test_review_permissions_and_camp_isolation(client, role):
+    from django.contrib.auth.models import Group
+
+    from tests.factories import UserFactory
+
+    camp = CampFactory()
+    item = make_submission(ParticipantFactory(camp=camp), make_published_definition(camp))
+    if role != "anonymous":
+        user = UserFactory(is_staff=role == "staff")
+        if role in ("editor", "admin"):
+            user.groups.add(Group.objects.get_or_create(name="Admin" if role == "admin" else "Bearbeiter")[0])
+        client.force_login(user)
+    response = client.post(review_url(camp, item), {"decision": "approved"})
+    item.refresh_from_db()
+    if role == "admin":
+        assert response.status_code == 302
+        assert item.status == "approved"
+        other_camp = CampFactory(name="Anderes Lager", is_active=False)
+        assert client.post(review_url(other_camp, item), {"decision": "approved"}).status_code == 404
+        assert client.get(reverse("consent-rules-manage", args=[other_camp.pk])).context["submissions"] == []
+    else:
+        assert response.status_code == 302
+        assert "/login/" in response.url
+        assert item.status == "submitted"
+        assert client.get(reverse("consent-rules-manage", args=[camp.pk])).status_code == 302
+
+
+@pytest.mark.parametrize("route", ["kiosk", "central-kiosk"])
+def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk_client, route):
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp)
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    definition = make_published_definition(camp)
+    first = make_submission(participant, definition)
+    first.signature_strokes = [[[10, 20], [30, 40]]]
+    first.save()
+    kiosk_sign_in(kiosk_client, participant)
+    client.force_login(SuperUserFactory())
+    url = reverse(f"{route}-consent")
+    response = kiosk_client.get(url)
+    assert response.status_code == 200
+    assert response.context["rows"][0]["status"] == "submitted"
+    assert (
+        client.post(review_url(camp, first), {"decision": "rejected", "reason": "Bitte erneut bestätigen."}).status_code
+        == 302
+    )
+    page = kiosk_client.get(url)
+    assert page.context["rows"][0]["can_submit"]
+    assert "Bitte erneut bestätigen." in page.content.decode()
+    assert kiosk_client.post(url, {"version": definition.pk, "accept": "yes", "previous": first.pk}).status_code == 302
+    second = ConsentSubmission.objects.get(profile=first.profile, definition=definition, revision=2)
+    assert second.status == "submitted"
+    first.refresh_from_db()
+    assert first.signature_strokes == [[[10, 20], [30, 40]]]
+    assert first.status == "rejected"
+    assert second.signature_strokes == []
+    assert client.post(review_url(camp, second), {"decision": "approved"}).status_code == 302
+    assert kiosk_client.get(url).context["rows"][0]["status"] == "approved"
+    # Repeated or stale requests cannot replace the reviewed record.
+    assert kiosk_client.post(url, {"version": definition.pk, "accept": "yes", "previous": first.pk}).status_code == 302
+    assert ConsentSubmission.objects.filter(profile=first.profile, definition=definition).count() == 2
+    page = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+    assert page.status_code == 200
+    assert page.context["submissions"][0].pk == second.pk
+    assert [old.pk for old in page.context["submissions"][0].history] == [first.pk]
+    assert "Bitte erneut bestätigen." in page.content.decode()
+    assert (
+        client.get(reverse("consent-rules-manage", args=[camp.pk]), {"status": "rejected"}).context["submissions"] == []
+    )
+    make_published_definition(camp, version=2)
+    rows = kiosk_client.get(url).context["rows"]
+    assert rows[0]["definition"].version == 2
+    assert rows[0]["can_submit"]
+    assert ConsentSubmission.objects.get(pk=second.pk).status == "approved"
+
+
+def test_kiosk_identity_cannot_review(kiosk_client):
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp)
+    item = make_submission(participant, make_published_definition(camp))
+    kiosk_sign_in(kiosk_client, participant)
+    assert kiosk_client.post(review_url(camp, item), {"decision": "approved"}).status_code == 302
+    item.refresh_from_db()
+    assert item.status == "submitted"

@@ -1,0 +1,73 @@
+{% extends "billing/kiosk_base.html" %}
+{% load static %}
+
+{% block title %}Lagerregeln und Unterlagen · Kiosk{% endblock %}
+
+{% block content %}
+  <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
+  <div class="kiosk-consent-page{% if large_text %} kiosk-consent-page--large{% endif %}{% if compact %} kiosk-consent-page--compact{% endif %}">
+    <header class="kiosk-consent-heading">
+      <div>
+        <p class="kiosk-consent-eyebrow">{{ subject }}</p>
+        <h1>Lagerregeln und Unterlagen</h1>
+      </div>
+      <a class="button button-secondary kiosk-consent-settings-link" href="{{ kiosk_urls.consent_settings }}" aria-label="Darstellungseinstellungen öffnen">
+        <span aria-hidden="true">⚙</span><span>Einstellungen</span>
+      </a>
+    </header>
+
+    <section class="kiosk-consent-summary" aria-label="Übersicht" aria-live="polite">
+      <strong>{{ open_count }} offen</strong>
+      <span class="kiosk-consent-summary__divider" aria-hidden="true">·</span>
+      <span>{{ submitted_count }} in Prüfung · {{ approved_count }} freigegeben</span>
+    </section>
+
+    {% if rows %}
+      <div class="kiosk-consent-list">
+        {% for row in rows %}
+          <article class="kiosk-consent-card{% if not row.submitted_at %} kiosk-consent-card--open{% endif %}" aria-labelledby="consent-title-{{ row.definition.pk }}">
+            <header class="kiosk-consent-card__header">
+              <div>
+                <h2 id="consent-title-{{ row.definition.pk }}">{{ row.definition.title }}</h2>
+                <p class="kiosk-consent-version">{% if row.definition.kind == "rule" %}Lagerregel{% else %}Erklärung{% endif %} · Version {{ row.definition.version }}</p>
+              </div>
+              {% if row.status == "approved" %}<span role="status">Freigegeben</span>
+              {% elif row.status == "rejected" %}<span role="status">Korrektur erforderlich</span>
+              {% elif row.submitted_at %}
+                <span class="kiosk-consent-status kiosk-consent-status--submitted" role="status">In Prüfung</span>
+              {% else %}
+                <span class="kiosk-consent-status kiosk-consent-status--open" role="status">Offen</span>
+              {% endif %}
+            </header>
+
+            <div class="kiosk-consent-text"{% if large_text %} data-large-text="true"{% endif %}>{{ row.definition.text|linebreaksbr }}
+{% if row.definition.has_pdf %}<p><a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-consent-pdf' row.definition.pk %}{% else %}{% url 'kiosk-consent-pdf' row.definition.pk %}{% endif %}">Lagerregeln als PDF lesen · Version {{ row.definition.version }}</a></p>{% endif %}</div>
+
+            {% if row.reason %}<p role="status">{{ row.reason }}</p>{% endif %}
+            {% if not row.can_submit %}
+              <p class="kiosk-consent-note">Deine Bestätigung wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> eingereicht.</p>
+            {% else %}
+              <form method="post" class="kiosk-consent-accept-form">
+                {% csrf_token %}
+                <input type="hidden" name="previous" value="{{ row.previous }}">
+                <input type="hidden" name="version" value="{{ row.definition.pk }}">
+                <label class="kiosk-consent-check" for="accept-{{ row.definition.pk }}">
+                  <input id="accept-{{ row.definition.pk }}" type="checkbox" name="accept" value="yes" required>
+                  <span>{% if row.definition.kind == "rule" %}Ich habe diese Fassung gelesen und akzeptiere die Lagerregel.{% else %}Ich habe diese Fassung gelesen und bestätige die Erklärung.{% endif %}</span>
+                </label>
+                <button class="button kiosk-consent-submit" type="submit">Bestätigung einreichen</button>
+              </form>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <section class="kiosk-consent-empty" aria-labelledby="consent-empty-title">
+        <span class="kiosk-consent-empty__icon" aria-hidden="true">✓</span>
+        <h2 id="consent-empty-title">Aktuell ist nichts offen</h2>
+        <p>Für dieses Lager wurden noch keine Lagerregeln oder Erklärungen veröffentlicht.</p>
+        <a class="button button-secondary" href="{{ kiosk_urls.home }}">Zurück zum Kiosk</a>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

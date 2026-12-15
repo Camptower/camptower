@@ -1,0 +1,27 @@
+{% load static %}
+{% if open_count %}
+<section class="kiosk-consent-card" aria-labelledby="sign-title">
+  <h2 id="sign-title">Unterschrift zur eigenen Erklärung</h2>
+  <p>Wähle die Fassung, die du für dich selbst bestätigen möchtest. Die Unterschrift wird nur mit dieser Einreichung gespeichert.</p>
+  {% for row in rows %}{% if row.can_submit %}
+    <details>
+      <summary>{{ row.definition.title }} · Version {{ row.definition.version }}</summary>
+      <div class="kiosk-consent-text">{{ row.definition.text|linebreaksbr }}
+{% if row.definition.has_pdf %}<p><a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-consent-pdf' row.definition.pk %}{% else %}{% url 'kiosk-consent-pdf' row.definition.pk %}{% endif %}">Lagerregeln als PDF lesen · Version {{ row.definition.version }}</a></p>{% endif %}</div>
+      <form method="post" data-consent-sign hidden>
+        {% csrf_token %}
+        <input type="hidden" name="previous" value="{{ row.previous }}">
+        <input type="hidden" name="version" value="{{ row.definition.pk }}">
+        <input type="hidden" name="signature">
+        <p>Hier mit Finger, Stift oder Maus unterschreiben.</p>
+        <canvas aria-label="Zeichenfläche für deine Unterschrift" width="600" height="180"></canvas>
+        <button class="button button-secondary" type="button" data-clear>Unterschrift zurücksetzen</button>
+        <label class="kiosk-consent-check"><input type="checkbox" name="accept" value="yes" required>Ich bestätige diese Fassung für mich selbst.</label>
+        <button class="button" type="submit" disabled>Unterschrieben einreichen</button>
+      </form>
+      <a href="{{ kiosk_urls.consent }}#consent-title-{{ row.definition.pk }}">Ohne Zeichnen per Checkbox bestätigen</a>
+    </details>
+  {% endif %}{% endfor %}
+</section>
+<script src="{% static 'billing/kiosk-consent-sign.js' %}" defer></script>
+{% endif %}

@@ -66,10 +66,10 @@ def _authenticate(client, participant):
 
 
 @pytest.mark.django_db
-def test_known_features_default_on_and_unknown_features_fail_closed():
+def test_known_features_have_their_configured_defaults_and_unknown_features_fail_closed():
     camp = CampFactory()
 
-    assert all(feature_enabled(camp, feature_id) for feature_id in FEATURE_LABELS)
+    assert all(feature_enabled(camp, key) == (key != "consent") for key in FEATURE_LABELS)
     assert not feature_enabled(camp, "typo")
 
     CampFeatureOverride.objects.create(camp=camp, feature_id="meals", enabled=False)
@@ -88,7 +88,7 @@ def test_legacy_camp_form_post_keeps_feature_defaults_and_existing_invoice_preor
 
     assert saved.show_kiosk_invoices is False
     assert saved.allow_breakfast_prebooking_before_camp is False
-    assert all(feature_enabled(saved, feature_id) for feature_id in FEATURE_LABELS)
+    assert all(feature_enabled(saved, key) == (key != "consent") for key in FEATURE_LABELS)
 
 
 @pytest.mark.django_db
