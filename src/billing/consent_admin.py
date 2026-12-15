@@ -222,6 +222,23 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                 )
                 messages.success(request, "Neuer Entwurf wurde angelegt.")
                 return redirect("consent-rules-manage", camp_id=camp.pk)
+            if action == "reorder-field":
+                if editing is None or editing.status != CampConsentDefinitionVersion.Status.DRAFT:
+                    return HttpResponse(status=400)
+                index_value = request.POST.get("index", "")
+                direction = request.POST.get("direction", "")
+                if not index_value.isascii() or not index_value.isdigit() or len(index_value) > 3:
+                    return HttpResponse(status=400)
+                index = int(index_value)
+                fields = list(editing.form_schema)
+                target = index - 1 if direction == "up" else index + 1 if direction == "down" else -1
+                if index >= len(fields) or target < 0 or target >= len(fields):
+                    return HttpResponse(status=400)
+                fields[index], fields[target] = fields[target], fields[index]
+                editing.form_schema = fields
+                editing.save(update_fields=["form_schema", "updated_at"])
+                messages.success(request, "Reihenfolge der Formularfelder gespeichert.")
+                return redirect(f"{request.path}?edit={editing.pk}")
             if request.POST.get("action") == "publish":
                 value = request.POST.get("version", "")
                 if not value.isascii() or not value.isdigit() or len(value) > 18:
@@ -264,6 +281,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         .defer("pdf_data")
         .annotate(has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()))
     )
+
     latest_submission = (
         ConsentSubmission.objects.filter(profile_id=OuterRef("profile_id"), definition_id=OuterRef("definition_id"))
         .order_by("-revision")
@@ -318,6 +336,15 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             "status_filter": pending_filter,
         },
     )
+
+
+@never_cache
+@admin_required
+@require_GET
+def definition_preview(request: HttpRequest, camp_id: int, definition_id: int) -> HttpResponse:
+    camp = get_object_or_404(Camp, pk=camp_id)
+    definition = get_object_or_404(CampConsentDefinitionVersion, camp=camp, pk=definition_id)
+    return render(request, "billing/consent_definition_preview.html", {"camp": camp, "definition": definition})
 
 
 @never_cache

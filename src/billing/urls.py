@@ -23,6 +23,11 @@ urlpatterns = [
         name="consent-review",
     ),
     path("camps/<int:camp_id>/consent/rules/", consent_admin.rules_manage, name="consent-rules-manage"),
+    path(
+        "camps/<int:camp_id>/consent/definitions/<int:definition_id>/preview/",
+        consent_admin.definition_preview,
+        name="consent-definition-preview",
+    ),
     path("consent/rules/<int:version_id>/pdf/", consent_admin.rules_pdf, name="consent-rules-pdf"),
     path(
         "kiosk/consent/rules/<int:version_id>/pdf/",

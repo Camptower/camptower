@@ -60,11 +60,18 @@
 {% csrf_token %}{% if editing %}<input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}
 <button class="button" type="submit">Als Entwurf speichern</button>
 </form>
+{% if editing and editing.form_schema %}<h3>Feldreihenfolge · gespeicherter Entwurf</h3>
+<ol>
+{% for field in editing.form_schema %}<li>{{ field.label }}
+{% if not forloop.first %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="reorder-field"><input type="hidden" name="version" value="{{ editing.pk }}"><input type="hidden" name="index" value="{{ forloop.counter0 }}"><input type="hidden" name="direction" value="up"><button class="button button-secondary" type="submit" aria-label="{{ field.label }} nach oben verschieben">Nach oben</button></form>{% endif %}
+{% if not forloop.last %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="reorder-field"><input type="hidden" name="version" value="{{ editing.pk }}"><input type="hidden" name="index" value="{{ forloop.counter0 }}"><input type="hidden" name="direction" value="down"><button class="button button-secondary" type="submit" aria-label="{{ field.label }} nach unten verschieben">Nach unten</button></form>{% endif %}
+</li>{% endfor %}</ol>{% endif %}
 </section>
 <section class="panel stack"><h2>Fassungen und Erklärungen</h2>
 {% for version in versions %}
 <article class="card"><h3>{{ version.title }} · Version {{ version.version }}</h3>
 <p>{{ version.get_status_display }}</p><div>{{ version.text|linebreaksbr }}</div>
+<p><a href="{% url 'consent-definition-preview' camp.pk version.pk %}">Gespeicherte Fassung vorschauen</a></p>
 {% if version.has_pdf %}<p><a href="{% url 'consent-rules-pdf' version.pk %}">PDF prüfen</a></p>{% endif %}
 {% if version.status == "draft" %}<p><a href="?edit={{ version.pk }}">Entwurf bearbeiten</a></p>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="version" value="{{ version.pk }}"><p>Mit der Veröffentlichung müssen Teilnehmende die neue Fassung erneut bestätigen.</p><button class="button" type="submit">Version {{ version.version }} veröffentlichen</button></form>

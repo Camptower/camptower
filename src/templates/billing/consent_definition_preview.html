@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Vorschau · {{ definition.title }}{% endblock %}
+{% block content %}
+<main class="panel stack" aria-labelledby="preview-title">
+  <p>{{ camp.name }} · Entwurfsvorschau · Version {{ definition.version }}</p>
+  <h1 id="preview-title">{{ definition.title }}</h1>
+  <dl>
+    <dt>Zielgruppe</dt><dd>{{ definition.get_target_group_display }}</dd>
+    <dt>Erklärende Person</dt><dd>{{ definition.get_declarant_role_display }}</dd>
+    <dt>Einreichungsweg</dt><dd>{{ definition.get_input_mode_display }}</dd>
+    <dt>Erforderlich</dt><dd>{% if definition.required %}Ja{% else %}Nein{% endif %}</dd>
+  </dl>
+  <section aria-labelledby="explanation-title"><h2 id="explanation-title">Erläuterung</h2><div>{{ definition.text|linebreaksbr }}</div></section>
+  {% if definition.pdf_data %}<p><a href="{% url 'consent-rules-pdf' definition.pk %}">Vorlage als PDF ansehen</a></p>{% endif %}
+  {% if definition.form_schema %}<section aria-labelledby="fields-title"><h2 id="fields-title">Online-Formular</h2>
+    {% for field in definition.form_schema %}<p><strong>{{ field.label }}</strong> · {{ field.type }}{% if field.required %} · Pflichtfeld{% endif %}</p>{% endfor %}
+  </section>{% endif %}
+  <p>Dies ist nur eine Vorschau. Es wird keine Einreichung gespeichert.</p>
+  <a href="{% url 'consent-rules-manage' camp.pk %}">Zurück zur Verwaltung</a>
+</main>
+{% endblock %}
