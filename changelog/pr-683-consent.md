@@ -97,3 +97,8 @@
 
 - Leadership can filter current declaration requirements for active participants and travelling family members, including missing and unresolved roles, before paging.
 - Design reference: Stitch project 10047472687122415544, screen node_7295479631302113642.
+
+## Leadership paper proof intake
+
+- Leadership can record an actually received signed scan against the current published declaration for a participant or family member. The record uses private validated PDF/JPEG/PNG storage, the existing camp quota, immutable submission revisions, and review history. A scan is required because a record without evidence would not establish paper receipt; no legal wording or signature status is inferred. The authenticated receiving leader, receipt time, and explicit declarant role are retained separately from the scan. Guardian submissions require an already verified contact scoped to the same identity. This follows the signed-upload, current-version, private-storage, and reviewed-revision requirements in `docs/planning/188-consent.md`.
+- The leadership entry point is linked from the requirements overview and follows the Stitch references `Admin — Lagerregeln & Unterlagen (Leitung)` (`node_10419971919089171800`) and `CampTower · Unterlagen & Vertretung (#683) — Desktop` (`node_7295479631302113642`) in project `10047472687122415544`. Request size is bounded before CSRF parsing; metadata lookups avoid reading stored PDF/attachment blobs.

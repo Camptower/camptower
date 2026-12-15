@@ -8,15 +8,29 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import BooleanField, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .consent_requirements import get_consent_requirements_for_subjects
+from .consent_requirements import get_consent_requirements, get_consent_requirements_for_subjects
+from .consent_uploads import (
+    ConsentCampAttachmentQuotaExceeded,
+    enforce_camp_attachment_quota,
+    lock_camp_attachment_quota,
+    validate_consent_upload,
+)
 from .feature_controls import feature_enabled
-from .models import Camp, CampConsentDefinitionVersion, ConsentSubmission, Participant, ParticipantFamilyMember
+from .models import (
+    Camp,
+    CampConsentDefinitionVersion,
+    ConsentGuardianContact,
+    ConsentProfile,
+    ConsentSubmission,
+    Participant,
+    ParticipantFamilyMember,
+)
 from .permissions import admin_required, is_admin
 from .profile_views import _active_identity
 from .upload_validation import validate_document_bytes
@@ -473,6 +487,7 @@ def requirements_overview(request: HttpRequest, camp_id: int) -> HttpResponse:
         .exclude(status=Participant.Status.CANCELLED)
         .select_related("camp")
     )
+
     family = (
         ParticipantFamilyMember.objects.filter(guardian__camp=camp, guardian__archived_at__isnull=True, is_active=True)
         .exclude(guardian__status=Participant.Status.CANCELLED)
@@ -506,5 +521,174 @@ def requirements_overview(request: HttpRequest, camp_id: int) -> HttpResponse:
             "camp": camp,
             "page_obj": page,
             "status_filter": status_filter,
+        },
+    )
+
+
+@never_cache
+@admin_required
+@require_http_methods(["GET", "POST"])
+def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """Record an actually received paper scan as an immutable versioned submission."""
+    camp = get_object_or_404(Camp, pk=camp_id)
+    if not feature_enabled(camp, "consent"):
+        return HttpResponse("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.", status=403)
+    participants = list(
+        Participant.objects.filter(camp=camp, archived_at__isnull=True)
+        .exclude(status=Participant.Status.CANCELLED)
+        .order_by("last_name", "first_name", "pk")
+    )
+    family_members = list(
+        ParticipantFamilyMember.objects.filter(guardian__camp=camp, guardian__archived_at__isnull=True, is_active=True)
+        .exclude(guardian__status=Participant.Status.CANCELLED)
+        .select_related("guardian")
+        .order_by("last_name", "first_name", "pk")
+    )
+    choices = [
+        (f"participant:{item.pk}", f"{item.first_name} {item.last_name} · Teilnehmende") for item in participants
+    ] + [(f"family:{item.pk}", f"{item.first_name} {item.last_name} · Familienmitglied") for item in family_members]
+    definitions = list(
+        CampConsentDefinitionVersion.objects.filter(camp=camp, status=CampConsentDefinitionVersion.Status.PUBLISHED)
+        .defer("pdf_data")
+        .filter(kind=CampConsentDefinitionVersion.Kind.DECLARATION)
+        .filter(
+            input_mode__in=[
+                CampConsentDefinitionVersion.InputMode.UPLOAD,
+                CampConsentDefinitionVersion.InputMode.EITHER,
+            ]
+        )
+        .order_by("key", "-version")
+    )
+    latest = {}
+    for item in definitions:
+        latest.setdefault(item.key, item)
+    definitions = list(latest.values())
+    contact_query = Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
+    contacts = list(
+        ConsentGuardianContact.objects.filter(
+            contact_query,
+            status=ConsentGuardianContact.Status.VERIFIED,
+            verified_by__isnull=False,
+            verified_at__isnull=False,
+        ).select_related("profile__participant", "profile__family_member")
+    )
+    contact_choices = [
+        (item.pk, f"{item.name} · {item.profile.participant or item.profile.family_member}") for item in contacts
+    ]
+    errors: list[str] = []
+    if request.method == "POST":
+        subject_key = request.POST.get("subject", "")
+        subject_type, separator, raw_id = subject_key.partition(":")
+        if (
+            not separator
+            or subject_type not in {"participant", "family"}
+            or not raw_id.isascii()
+            or not raw_id.isdigit()
+        ):
+            return HttpResponseBadRequest("Bitte eine Person aus diesem Lager auswählen.")
+        subject = get_object_or_404(
+            Participant.objects.filter(camp=camp, archived_at__isnull=True).exclude(status=Participant.Status.CANCELLED)
+            if subject_type == "participant"
+            else ParticipantFamilyMember.objects.filter(
+                guardian__camp=camp,
+                guardian__archived_at__isnull=True,
+                is_active=True,
+            ).exclude(guardian__status=Participant.Status.CANCELLED),
+            pk=int(raw_id),
+        )
+        profile_owner = {"participant": subject} if subject_type == "participant" else {"family_member": subject}
+        raw_definition = request.POST.get("definition", "")
+        if not raw_definition.isascii() or not raw_definition.isdigit():
+            return HttpResponseBadRequest("Bitte eine aktuelle Erklärung auswählen.")
+        definition = get_object_or_404(
+            CampConsentDefinitionVersion,
+            pk=int(raw_definition),
+            camp=camp,
+            status=CampConsentDefinitionVersion.Status.PUBLISHED,
+            input_mode__in=[
+                CampConsentDefinitionVersion.InputMode.UPLOAD,
+                CampConsentDefinitionVersion.InputMode.EITHER,
+            ],
+        )
+        if latest.get(definition.key) != definition:
+            return HttpResponse("Diese Fassung ist nicht mehr aktuell. Bitte neu laden.", status=409)
+        role = request.POST.get("declarant_role", "")
+        if role != definition.declarant_role:
+            return HttpResponseBadRequest("Bitte die für diese Erklärung festgelegte erklärende Rolle bestätigen.")
+        requirements = get_consent_requirements(subject)
+        requirement = next((item for item in requirements if item.definition.pk == definition.pk), None)
+        if requirement is None or requirement.role != role or requirement.status in {"not_required", "unresolved"}:
+            return HttpResponseBadRequest("Diese Erklärung gehört nicht zu dieser Person und Rolle.")
+        contact = None
+        contact_id = request.POST.get("guardian_contact", "")
+        if role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
+            if not contact_id.isascii() or not contact_id.isdigit():
+                return HttpResponseBadRequest(
+                    "Für eine Vertretungserklärung muss ein geprüfter Kontakt ausgewählt werden."
+                )
+            contact = get_object_or_404(
+                ConsentGuardianContact,
+                pk=int(contact_id),
+                profile__in=ConsentProfile.objects.filter(**profile_owner),
+                status=ConsentGuardianContact.Status.VERIFIED,
+                verified_by__isnull=False,
+                verified_at__isnull=False,
+            )
+        elif contact_id:
+            return HttpResponseBadRequest("Ein Vertretungskontakt passt nicht zu einer eigenen Erklärung.")
+        try:
+            attachment_data, content_type = validate_consent_upload(request.FILES.get("attachment"))
+        except (ValidationError, AttributeError) as error:
+            errors.append(str(error) if isinstance(error, ValidationError) else "Bitte einen Scan auswählen.")
+        else:
+            try:
+                with transaction.atomic():
+                    locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
+                    lock_camp_attachment_quota(locked_camp.pk)
+                    current_id = (
+                        CampConsentDefinitionVersion.objects.filter(
+                            camp=locked_camp, key=definition.key, status=CampConsentDefinitionVersion.Status.PUBLISHED
+                        )
+                        .order_by("-version")
+                        .values_list("pk", flat=True)
+                        .first()
+                    )
+                    if current_id != definition.pk:
+                        return HttpResponse("Die Fassung wurde geändert. Bitte neu laden.", status=409)
+                    profile, _ = ConsentProfile.objects.get_or_create(**profile_owner)
+                    last = (
+                        ConsentSubmission.objects.filter(profile=profile, definition=definition)
+                        .defer("attachment_data")
+                        .order_by("-revision")
+                        .first()
+                    )
+                    if last is not None and last.status != ConsentSubmission.Status.REJECTED:
+                        return HttpResponse("Für diese Fassung liegt bereits eine Einreichung vor.", status=409)
+                    enforce_camp_attachment_quota(camp.pk, len(attachment_data))
+                    ConsentSubmission.objects.create(
+                        profile=profile,
+                        definition=definition,
+                        guardian_contact=contact,
+                        revision=last.revision + 1 if last else 1,
+                        attachment_data=attachment_data,
+                        attachment_content_type=content_type,
+                        intake_source=ConsentSubmission.IntakeSource.PAPER,
+                        received_by=request.user,
+                        paper_declarant_role=role,
+                    )
+            except ConsentCampAttachmentQuotaExceeded:
+                errors.append("Das Speicherbudget für Unterlagen dieses Lagers ist erreicht.")
+            else:
+                messages.success(request, "Papiernachweis mit Scan zur Prüfung eingereicht.")
+                return redirect("consent-rules-manage", camp_id=camp_id)
+    return render(
+        request,
+        "billing/consent_paper_intake.html",
+        {
+            "camp": camp,
+            "subjects": choices,
+            "definitions": definitions,
+            "contacts": contact_choices,
+            "errors": errors,
         },
     )

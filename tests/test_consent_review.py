@@ -69,6 +69,193 @@ def test_admin_can_approve_latest_pending_submission(client):
     assert submission.rejection_reason == ""
 
 
+def test_admin_records_scanned_paper_against_current_requirement(client):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from reportlab.pdfgen.canvas import Canvas
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel-form",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Einverständnis",
+        text="Synthetischer Text",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    output = BytesIO()
+    pdf = Canvas(output)
+    pdf.drawString(40, 100, "Synthetischer Papiernachweis")
+    pdf.save()
+    client.force_login(SuperUserFactory())
+
+    response = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{participant.pk}",
+            "definition": definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    submission = ConsentSubmission.objects.get(definition=definition)
+    assert submission.profile.participant_id == participant.pk
+    assert bytes(submission.attachment_data).startswith(b"%PDF-")
+    assert submission.intake_source == ConsentSubmission.IntakeSource.PAPER
+    assert submission.paper_declarant_role == "self"
+    assert submission.received_by_id == int(client.session.get("_auth_user_id"))
+
+    duplicate = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{participant.pk}",
+            "definition": definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+    assert duplicate.status_code == 409
+    assert ConsentSubmission.objects.filter(definition=definition).count() == 1
+
+    wrong_role = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{participant.pk}",
+            "definition": definition.pk,
+            "declarant_role": "guardian",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+    assert wrong_role.status_code == 400
+    assert ConsentSubmission.objects.filter(definition=definition).count() == 1
+
+    rejection = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Scan erneut prüfen."})
+    assert rejection.status_code == 302
+    resubmitted = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{participant.pk}",
+            "definition": definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+    assert resubmitted.status_code == 302
+    assert list(
+        ConsentSubmission.objects.filter(definition=definition).order_by("revision").values_list("revision", flat=True)
+    ) == [1, 2]
+
+
+def test_paper_intake_rejects_person_from_another_camp(client):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from reportlab.pdfgen.canvas import Canvas
+
+    camp = CampFactory()
+    outsider = ParticipantFactory(camp=CampFactory(year=2024))
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel-form",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Einverständnis",
+        text="Synthetischer Text",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    output = BytesIO()
+    pdf = Canvas(output)
+    pdf.drawString(40, 100, "Synthetischer Papiernachweis")
+    pdf.save()
+    client.force_login(SuperUserFactory())
+
+    response = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{outsider.pk}",
+            "definition": definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 404
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_paper_intake_rejects_superseded_version(client):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from reportlab.pdfgen.canvas import Canvas
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    old_definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel-form",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Einverständnis v1",
+        text="Synthetischer Text",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    old_definition.publish()
+    current_definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="travel-form",
+        version=2,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Einverständnis v2",
+        text="Synthetischer neuer Text",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    current_definition.publish()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    output = BytesIO()
+    pdf = Canvas(output)
+    pdf.drawString(40, 100, "Synthetischer Papiernachweis")
+    pdf.save()
+    client.force_login(SuperUserFactory())
+
+    response = client.post(
+        reverse("consent-paper-intake", args=[camp.pk]),
+        {
+            "subject": f"participant:{participant.pk}",
+            "definition": old_definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", output.getvalue(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 409
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_paper_submission_requires_actor_and_actual_scan():
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    definition = make_published_definition(camp)
+    with pytest.raises(ValidationError):
+        ConsentSubmission.objects.create(
+            profile=profile,
+            definition=definition,
+            intake_source=ConsentSubmission.IntakeSource.PAPER,
+            paper_declarant_role="self",
+        )
+    assert not ConsentSubmission.objects.exists()
+
+
 def test_review_status_update_does_not_select_attachment_blob(client):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)

@@ -8,7 +8,7 @@ from django.http import HttpRequest, HttpResponse
 CONSENT_REQUEST_BODY_LIMIT = 10 * 1024 * 1024 + 512 * 1024
 _CONSENT_POST_PATH = re.compile(
     r"\A/(?:kiosk/consent(?:/settings)?|central/kiosk/consent(?:/settings)?|guardian/portal/submit|"
-    r"camps/[0-9]+/consent/rules)/\Z"
+    r"camps/[0-9]+/consent/(?:rules|paper))/\Z"
 )
 
 

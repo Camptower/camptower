@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
 <header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Unterlagenübersicht</h1></div><a href="{% url 'consent-rules-manage' camp.pk %}">Zur Verwaltung</a></header>
+<p><a class="button button-secondary" href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis mit Scan erfassen</a></p>
 <section class="panel stack">
 <p>Aktuelle Fassungen und erforderliche Rollen für Teilnehmende und mitreisende Familienmitglieder.</p>
 <form method="get" class="consent-review-filter"><label for="status">Status</label><select name="status" id="status">

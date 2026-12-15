@@ -2898,6 +2898,22 @@ class ConsentSubmission(models.Model):
     attachment_size = models.PositiveBigIntegerField(default=0)
     attachment_content_type = models.CharField(max_length=32, blank=True)
 
+    class IntakeSource(models.TextChoices):
+        ONLINE = "online", "Online"
+        PAPER = "paper", "Papiernachweis durch Leitung erfasst"
+
+    intake_source = models.CharField(max_length=8, choices=IntakeSource.choices, default=IntakeSource.ONLINE)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="received_consent_submissions",
+    )
+    paper_declarant_role = models.CharField(
+        max_length=8, choices=[("self", "Selbst"), ("guardian", "Vertretung")], blank=True
+    )
+
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "In Prüfung"
         APPROVED = "approved", "Freigegeben"
@@ -2915,6 +2931,29 @@ class ConsentSubmission(models.Model):
 
     def clean(self) -> None:
         super().clean()
+        if self.intake_source == self.IntakeSource.PAPER:
+            if self.received_by_id is None or self.paper_declarant_role != self.definition.declarant_role:
+                raise ValidationError(
+                    {"intake_source": "Für einen Papiernachweis sind erfassende Leitung und Rolle erforderlich."}
+                )
+            if not self.attachment_data or not self.attachment_content_type:
+                raise ValidationError({"attachment_data": "Ein Papiernachweis benötigt den tatsächlichen Scan."})
+            if (
+                self.paper_declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                and self.guardian_contact_id is None
+            ):
+                raise ValidationError(
+                    {"guardian_contact": "Für eine Vertretung ist ein geprüfter Kontakt erforderlich."}
+                )
+            if (
+                self.paper_declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
+                and self.guardian_contact_id is not None
+            ):
+                raise ValidationError(
+                    {"guardian_contact": "Eigene Erklärungen dürfen keinen Vertretungskontakt tragen."}
+                )
+        elif self.received_by_id is not None or self.paper_declarant_role:
+            raise ValidationError({"intake_source": "Papierprovenienz passt nicht zu einer Online-Einreichung."})
         contact = self.guardian_contact
         if contact is None:
             return
@@ -2965,7 +3004,9 @@ class ConsentSubmission(models.Model):
         """Keep submission data and submitter provenance fixed during review."""
         if self._state.adding:
             self.attachment_size = len(bytes(self.attachment_data or b""))
-        if self._state.adding and self.guardian_contact_id is not None:
+        if self._state.adding and (
+            self.guardian_contact_id is not None or self.intake_source == self.IntakeSource.PAPER
+        ):
             self.full_clean()
         if not self._state.adding:
             update_fields = kwargs.get("update_fields")
@@ -2988,6 +3029,9 @@ class ConsentSubmission(models.Model):
                     "attachment_content_type",
                     "guardian_contact_id",
                     "submitted_at",
+                    "intake_source",
+                    "received_by_id",
+                    "paper_declarant_role",
                 )
                 .first()
             )
@@ -3021,6 +3065,13 @@ class ConsentSubmission(models.Model):
                 if previous["guardian_contact_id"] != self.guardian_contact_id:
                     raise ValidationError(
                         {"guardian_contact": "Die einreichende Vertretung kann nicht geändert werden."}
+                    )
+                if any(
+                    previous[name] != getattr(self, name)
+                    for name in ("intake_source", "received_by_id", "paper_declarant_role")
+                ):
+                    raise ValidationError(
+                        {"intake_source": "Die Herkunft einer Einreichung kann nicht geändert werden."}
                     )
         super().save(*args, **kwargs)
 

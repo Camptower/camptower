@@ -9,6 +9,8 @@ from django.conf import settings
 
 from config.wsgi import application
 
+pytestmark = pytest.mark.django_db
+
 CONSENT_REQUEST_BODY_LIMIT = 10 * 1024 * 1024 + 512 * 1024
 
 
@@ -63,6 +65,7 @@ def call_wsgi(
         "/central/kiosk/consent/settings/",
         "/guardian/portal/submit/",
         "/camps/1/consent/rules/",
+        "/camps/1/consent/paper/",
     ),
 )
 def test_oversized_consent_post_is_rejected_before_csrf_or_body_read(path: str) -> None:
@@ -78,7 +81,13 @@ def test_oversized_consent_post_is_rejected_before_csrf_or_body_read(path: str) 
 
 @pytest.mark.parametrize(
     "path",
-    ("/kiosk/consent/", "/central/kiosk/consent/settings/", "/guardian/portal/submit/", "/camps/1/consent/rules/"),
+    (
+        "/kiosk/consent/",
+        "/central/kiosk/consent/settings/",
+        "/guardian/portal/submit/",
+        "/camps/1/consent/rules/",
+        "/camps/1/consent/paper/",
+    ),
 )
 def test_multipart_without_content_length_is_rejected_before_csrf_or_body_read(path: str) -> None:
     status, _, stream = call_wsgi(
