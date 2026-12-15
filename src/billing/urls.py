@@ -41,6 +41,7 @@ urlpatterns = [
         consent_admin.review_submission,
         name="consent-review",
     ),
+    path("camps/<int:camp_id>/consent/overview/", consent_admin.requirements_overview, name="consent-overview"),
     path("camps/<int:camp_id>/consent/rules/", consent_admin.rules_manage, name="consent-rules-manage"),
     path(
         "camps/<int:camp_id>/consent/definitions/<int:definition_id>/preview/",

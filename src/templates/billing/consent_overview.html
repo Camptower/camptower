@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Unterlagenübersicht · Leitung{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+<div class="consent-review">
+<header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Unterlagenübersicht</h1></div><a href="{% url 'consent-rules-manage' camp.pk %}">Zur Verwaltung</a></header>
+<section class="panel stack">
+<p>Aktuelle Fassungen und erforderliche Rollen für Teilnehmende und mitreisende Familienmitglieder.</p>
+<form method="get" class="consent-review-filter"><label for="status">Status</label><select name="status" id="status">
+<option value="">Alle</option>
+<option value="missing"{% if status_filter == 'missing' %} selected{% endif %}>Fehlt</option>
+<option value="unresolved"{% if status_filter == 'unresolved' %} selected{% endif %}>Ungeklärt</option>
+<option value="submitted"{% if status_filter == 'submitted' %} selected{% endif %}>In Prüfung</option>
+<option value="rejected"{% if status_filter == 'rejected' %} selected{% endif %}>Korrektur erforderlich</option>
+<option value="approved"{% if status_filter == 'approved' %} selected{% endif %}>Freigegeben</option>
+</select><button class="button button-secondary" type="submit">Filtern</button></form>
+{% for row in page_obj %}<article class="consent-review-item"><h2>{{ row.subject.first_name }} {{ row.subject.last_name }}</h2>
+{% for item in row.requirements %}<p><strong>{{ item.requirement.definition.title }}</strong> · Version {{ item.requirement.definition.version }}<br>
+{% if item.requirement.role == 'guardian' %}Erziehungsberechtigte{% else %}Eigene Erklärung{% endif %} · {{ item.label }}
+</p>
+{% empty %}<p>Keine veröffentlichten Erklärungen.</p>{% endfor %}</article>
+{% empty %}<p>Keine Personen für diese Auswahl.</p>{% endfor %}
+{% if page_obj.has_other_pages %}<nav aria-label="Seiten der Unterlagenübersicht"><span>Seite {{ page_obj.number }} von {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_previous %}<a href="?status={{ status_filter }}&amp;page={{ page_obj.previous_page_number }}">Zurück</a>{% endif %}
+{% if page_obj.has_next %}<a href="?status={{ status_filter }}&amp;page={{ page_obj.next_page_number }}">Weiter</a>{% endif %}</nav>{% endif %}
+</section></div>{% endblock %}

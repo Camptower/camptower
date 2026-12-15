@@ -14,8 +14,9 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .consent_requirements import get_consent_requirements_for_subjects
 from .feature_controls import feature_enabled
-from .models import Camp, CampConsentDefinitionVersion, ConsentSubmission
+from .models import Camp, CampConsentDefinitionVersion, ConsentSubmission, Participant, ParticipantFamilyMember
 from .permissions import admin_required, is_admin
 from .profile_views import _active_identity
 from .upload_validation import validate_document_bytes
@@ -447,3 +448,63 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         item.save(update_fields=["status", "reviewed_by", "reviewed_at", "rejection_reason"])
     messages.success(request, "Prüfentscheidung gespeichert.")
     return redirect("consent-rules-manage", camp_id=camp_id)
+
+
+@never_cache
+@admin_required
+@require_GET
+def requirements_overview(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """Show current requirements for every active camp identity, including missing submissions."""
+    camp = get_object_or_404(Camp, pk=camp_id)
+    statuses = {
+        "missing": "Fehlt",
+        "pending": "Fehlt",
+        "unresolved": "Ungeklärt",
+        "submitted": "In Prüfung",
+        "rejected": "Korrektur erforderlich",
+        "approved": "Freigegeben",
+        "not_required": "Nicht erforderlich",
+    }
+    status_filter = request.GET.get("status", "")
+    if status_filter not in {"", "missing", "unresolved", "submitted", "rejected", "approved"}:
+        return HttpResponse(status=400)
+    participants = (
+        Participant.objects.filter(camp=camp, archived_at__isnull=True)
+        .exclude(status=Participant.Status.CANCELLED)
+        .select_related("camp")
+    )
+    family = (
+        ParticipantFamilyMember.objects.filter(guardian__camp=camp, guardian__archived_at__isnull=True, is_active=True)
+        .exclude(guardian__status=Participant.Status.CANCELLED)
+        .select_related("guardian__camp")
+    )
+    subjects: list[Participant | ParticipantFamilyMember] = [*participants, *family]
+    subjects.sort(
+        key=lambda subject: (
+            subject.last_name.casefold(),
+            subject.first_name.casefold(),
+            isinstance(subject, ParticipantFamilyMember),
+            subject.pk,
+        ),
+    )
+    rows = []
+    for subject, requirements in zip(subjects, get_consent_requirements_for_subjects(subjects), strict=True):
+        visible = [
+            {"requirement": item, "label": statuses[item.status]}
+            for item in requirements
+            if not status_filter
+            or item.status == status_filter
+            or (status_filter == "missing" and item.status == "pending")
+        ]
+        if visible or not status_filter:
+            rows.append({"subject": subject, "requirements": visible})
+    page = Paginator(rows, 25).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "billing/consent_overview.html",
+        {
+            "camp": camp,
+            "page_obj": page,
+            "status_filter": status_filter,
+        },
+    )

@@ -92,3 +92,8 @@
 
 - Private consent attachments now share a configurable 512 MiB default budget per camp across self and guardian submissions and every immutable revision. The check uses database-side stored byte counts while holding the camp transaction lock; SQLite acquires its write lock before metadata reads.
 - Existing attachments are backfilled to their byte lengths and remain readable. The application never deletes them; camps already above the configured limit can continue to read existing files but need an operator-approved higher limit before adding more. Retention and deletion remain separate operator policies.
+
+## Camp requirements overview
+
+- Leadership can filter current declaration requirements for active participants and travelling family members, including missing and unresolved roles, before paging.
+- Design reference: Stitch project 10047472687122415544, screen node_7295479631302113642.
