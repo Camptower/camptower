@@ -1,0 +1,1 @@
+Versionierte Lagerregeln und Erklärungen mit Entwurf, expliziter Veröffentlichung und unveränderlichen veröffentlichten Fassungen. Die Modelle unterstützen optionale PDF-Inhalte, personenbezogene Bestätigungen und getrennte Einreichungsrevisionen mit Prüfstatus, Begründung und Prüfzeitpunkten. Additive Migrationen und fokussierte Modelltests sichern die Zustandsübergänge.

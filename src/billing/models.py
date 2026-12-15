@@ -1,7 +1,7 @@
 import datetime
 import re
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import date, time, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -589,6 +589,120 @@ class Camp(TimeStampedModel):
 
     def __str__(self):
         return f"{self.name} ({self.year})"
+
+
+class CampConsentDefinitionQuerySet(models.QuerySet["CampConsentDefinitionVersion"]):
+    """Prevent bulk operations from bypassing published-version immutability."""
+
+    def update(self, **kwargs: Any) -> int:
+        if "status" in kwargs:
+            raise ValidationError("Den Status einer Definition darf nur über publish() geändert werden.")
+        if self.filter(status=CampConsentDefinitionVersion.Status.PUBLISHED).exists():
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen sind unveränderlich.")
+        return super().update(**kwargs)
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        if self.filter(status=CampConsentDefinitionVersion.Status.PUBLISHED).exists():
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen können nicht gelöscht werden.")
+        return super().delete()
+
+    def bulk_create(
+        self,
+        objs: Iterable[Any],
+        batch_size: int | None = None,
+        ignore_conflicts: bool = False,
+        update_conflicts: bool = False,
+        update_fields: Collection[str] | None = None,
+        unique_fields: Collection[str] | None = None,
+    ) -> Any:
+        objects = list(objs)
+        if any(obj.status != CampConsentDefinitionVersion.Status.DRAFT for obj in objects):
+            raise ValidationError("Neue Einwilligungsdefinitionen müssen als Entwurf angelegt werden.")
+        return super().bulk_create(
+            objects,
+            batch_size=batch_size,
+            ignore_conflicts=ignore_conflicts,
+            update_conflicts=update_conflicts,
+            update_fields=update_fields,
+            unique_fields=unique_fields,
+        )
+
+
+class CampConsentDefinitionVersion(TimeStampedModel):
+    """A camp-scoped, immutable-after-publication rule or declaration version."""
+
+    class Kind(models.TextChoices):
+        RULE = "rule", "Regel"
+        DECLARATION = "declaration", "Erklärung"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Entwurf"
+        PUBLISHED = "published", "Veröffentlicht"
+
+    camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="consent_definitions")
+    key = models.CharField(max_length=80)
+    version = models.PositiveIntegerField()
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    title = models.CharField(max_length=160)
+    text = models.TextField(blank=True)
+    pdf_data = models.BinaryField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+
+    objects = CampConsentDefinitionQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["camp", "key", "version"], name="unique_camp_consent_def_version"),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="camp_consent_version_positive"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "published"]), name="camp_consent_status_valid"
+            ),
+        ]
+        ordering = ["key", "version"]
+
+    def clean(self) -> None:
+        super().clean()
+        if not self.text.strip() and not self.pdf_data:
+            raise ValidationError("Bitte Regeltext oder PDF hinterlegen.")
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save drafts while rejecting status changes outside publish()."""
+        if not self._state.adding:
+            existing = type(self).objects.filter(pk=self.pk).values("status").first()
+            if existing is None:
+                raise ValidationError("Die Einwilligungsdefinition existiert nicht mehr.")
+            if existing["status"] == self.Status.PUBLISHED:
+                raise ValidationError("Veröffentlichte Einwilligungsdefinitionen sind unveränderlich.")
+            if self.status != existing["status"]:
+                raise ValidationError("Den Status einer Definition darf nur über publish() geändert werden.")
+        elif self.status != self.Status.DRAFT:
+            raise ValidationError("Neue Einwilligungsdefinitionen müssen als Entwurf angelegt werden.")
+        super().save(*args, **kwargs)
+
+    def publish(self) -> None:
+        """Explicitly publish this draft; published versions cannot be edited."""
+        with transaction.atomic():
+            # Serialize publication with kiosk submissions that verify the current version.
+            Camp.objects.select_for_update().filter(pk=self.camp_id).first()
+            try:
+                current = type(self).objects.select_for_update().get(pk=self.pk)
+            except type(self).DoesNotExist as exc:
+                raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.") from exc
+            if current.status != self.Status.DRAFT:
+                raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.")
+            current.full_clean()
+            current.status = self.Status.PUBLISHED
+            super(CampConsentDefinitionVersion, current).save(update_fields=["status", "updated_at"])
+            self.refresh_from_db()
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Delete a draft, never a published version."""
+        if self.status == self.Status.PUBLISHED:
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen können nicht gelöscht werden.")
+        return super().delete(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.camp}: {self.key} v{self.version}"
 
 
 class CampFeatureOverride(TimeStampedModel):
@@ -2682,3 +2796,63 @@ class CampAnnouncement(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.camp.name}: {self.title}"
+
+
+class ConsentProfile(models.Model):
+    """Own reading preferences and submissions for exactly one kiosk identity."""
+
+    participant = models.OneToOneField(Participant, on_delete=models.CASCADE, null=True, blank=True)
+    family_member = models.OneToOneField(ParticipantFamilyMember, on_delete=models.CASCADE, null=True, blank=True)
+    large_text = models.BooleanField(default=False)
+    compact = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return f"Unterlagenprofil {self.pk}"
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(participant__isnull=False, family_member__isnull=True)
+                    | models.Q(participant__isnull=True, family_member__isnull=False)
+                ),
+                name="consent_profile_single_owner",
+            ),
+        ]
+
+
+class ConsentSubmission(models.Model):
+    """Record the subject's own explicit declaration against its published version."""
+
+    profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE)
+    definition = models.ForeignKey(CampConsentDefinitionVersion, on_delete=models.PROTECT)
+    signature_strokes = models.JSONField(default=list, blank=True)
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "In Prüfung"
+        APPROVED = "approved", "Freigegeben"
+        REJECTED = "rejected", "Korrektur erforderlich"
+
+    revision = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, max_length=2000)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Bestätigung {self.pk}"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["profile", "definition", "revision"], name="consent_submission_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1), name="consent_revision_positive"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="submitted", reviewed_at__isnull=True, rejection_reason="")
+                    | models.Q(status="approved", reviewed_at__isnull=False, rejection_reason="")
+                    | (models.Q(status="rejected", reviewed_at__isnull=False) & ~models.Q(rejection_reason=""))
+                ),
+                name="consent_review_consistent",
+            ),
+        ]
