@@ -213,6 +213,10 @@ proxy_set_header X-Forwarded-For $remote_addr;
 Angehängte Weiterleitungsketten wie bei `$proxy_add_x_forwarded_for` werden absichtlich nicht vertraut. Der App-Port
 darf für Clients nicht unter Umgehung des konfigurierten Proxys erreichbar sein.
 
+Guardian-Einladungslinks enthalten ein Zugangstoken im URL-Pfad. Externe Reverse-Proxys dürfen diesen Pfad und
+`Referer`-Werte nicht ungefiltert protokollieren; redigiere `/guardian/access/<ticket-id>/link/<token>/` oder
+deaktiviere die Protokollierung des vollständigen Request-Ziels für diese Route.
+
 ### Rate Limiting & Härtung für Go-Live (Fail2ban / Reverse Proxy)
 
 Die Anwendung schützt Logins (Standard-Login & Kiosk-PIN) anwendungsseitig vor Brute-Force-Angriffen (Sperre nach 5 Fehlversuchen für 5 Minuten). Für den produktiven Einsatz im öffentlichen Internet wird eine ergänzende Härtung auf Infrastruktur-Ebene empfohlen:
