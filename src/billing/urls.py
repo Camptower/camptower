@@ -4,6 +4,7 @@ from . import (
     account_recovery,
     attendance_views,
     consent_admin,
+    consent_guardians,
     consent_uploads,
     consent_views,
     email_views,
@@ -18,6 +19,11 @@ from . import (
 )
 
 urlpatterns = [
+    path(
+        "camps/<int:camp_id>/consent/guardians/",
+        consent_guardians.guardian_contacts,
+        name="consent-guardian-contacts",
+    ),
     path(
         "camps/<int:camp_id>/consent/review/<int:submission_id>/",
         consent_admin.review_submission,

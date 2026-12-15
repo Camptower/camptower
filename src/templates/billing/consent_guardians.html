@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Elternkontakte und Vertretung · Leitung{% endblock %}
+{% block content %}
+<main class="panel stack">
+  <header><p>{{ camp.name }} · Leitung</p><h1>Vertretungszuordnungen</h1></header>
+  <p>Eine Kontaktperson kann Unterlagen von zu Hause erledigen. Eine Einladung oder E-Mail-Adresse bestätigt keine Vertretungsberechtigung. Familien- und Buchungsbeziehungen werden nicht automatisch übernommen.</p>
+  <section aria-labelledby="contact-add"><h2 id="contact-add">Kontaktperson hinzufügen</h2>
+    <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<button class="button" type="submit">Kontakt ungeprüft speichern</button></form>
+  </section>
+  <section aria-labelledby="contacts"><h2 id="contacts">Kontakte dieses Lagers</h2>
+    {% for contact in contacts %}<article class="card stack">
+      <h3>{% if contact.profile.participant %}{{ contact.profile.participant }}{% else %}{{ contact.profile.family_member }}{% endif %} · {{ contact.name }}</h3>
+      <p>{{ contact.email }} · {{ contact.get_status_display }}</p>
+      {% if contact.verification_basis %}<p>Prüfgrundlage: {{ contact.verification_basis }}</p><p>Geprüft von {{ contact.verified_by }} · {{ contact.verified_at|date:"d.m.Y H:i" }}</p>{% endif %}
+      {% if contact.status == "pending" %}<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="verify"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><label for="basis-{{ contact.pk }}">Prüfgrundlage</label><textarea id="basis-{{ contact.pk }}" name="verification_basis" maxlength="2000" required></textarea><button class="button" type="submit">Vertretung bestätigen</button></form>{% endif %}
+      {% if contact.status != "revoked" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><button class="button button-secondary" type="submit">Zuordnung widerrufen</button></form>{% endif %}
+    </article>{% empty %}<p>Für dieses Lager wurden noch keine externen Kontaktpersonen erfasst.</p>{% endfor %}
+  </section>
+</main>
+{% endblock %}

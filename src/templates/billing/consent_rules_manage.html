@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
 <header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Lagerregeln und Unterlagen</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
+<p><a href="{% url 'consent-guardian-contacts' camp.pk %}">Elternkontakte und Vertretungszuordnungen verwalten</a></p>
 <section class="panel stack" aria-labelledby="review-heading">
 <h2 id="review-heading">Einreichungen prüfen</h2>
 <form method="get" class="consent-review-filter">

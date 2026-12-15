@@ -2932,3 +2932,63 @@ class ConsentSubmission(models.Model):
                         {"attachment_data": "Eine eingereichte Unterlage kann nicht geändert werden."}
                     )
         super().save(*args, **kwargs)
+
+
+class ConsentGuardianContact(models.Model):
+    """One camp identity's explicitly reviewed external guardian contact."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ungeprüft"
+        VERIFIED = "verified", "Bestätigt"
+        REVOKED = "revoked", "Widerrufen"
+
+    profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE, related_name="guardian_contacts")
+    name = models.CharField(max_length=160)
+    email = models.EmailField(max_length=254)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    verification_basis = models.TextField(blank=True, max_length=2000)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                "profile",
+                models.functions.Lower("email"),
+                name="unique_guardian_contact_profile_email_ci",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "verified", "revoked"]),
+                name="consent_guardian_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status="pending",
+                        verified_at__isnull=True,
+                        verification_basis="",
+                        verified_by__isnull=True,
+                    )
+                    | models.Q(status__in=["verified", "revoked"], verified_at__isnull=False, verified_by__isnull=False)
+                ),
+                name="consent_guardian_review_consistent",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_status_display()})"
+
+    def clean(self) -> None:
+        super().clean()
+        self.email = self.email.strip().casefold()
+        if self.status == self.Status.VERIFIED and not self.verification_basis.strip():
+            raise ValidationError({"verification_basis": "Für die Bestätigung ist eine Prüfgrundlage erforderlich."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.email = self.email.strip().casefold()
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).values("status").first()
+            if previous and previous["status"] == self.Status.REVOKED:
+                raise ValidationError("Widerrufene Vertretungszuordnungen können nicht reaktiviert werden.")
+        super().save(*args, **kwargs)
