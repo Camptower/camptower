@@ -1263,7 +1263,9 @@ def reject_participant_registration(request, camp_id, participant_id):
         archived_at__isnull=True,
     )
     name = participant.full_name
-    participant.delete()
+    from .consent_retention import delete_participant_with_consent_data
+
+    delete_participant_with_consent_data(participant, camp_id=camp.pk)
     messages.info(request, f"Die Registrierungsanfrage von {name} wurde abgelehnt und entfernt.")
     return redirect("camp-detail", camp_id=camp.pk)
 
