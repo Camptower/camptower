@@ -12,9 +12,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .consent_answers import bound_consent_form_values, validate_consent_answers
+from .consent_answers import bound_consent_form_values
+from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import get_consent_requirements
-from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES, validate_consent_upload
+from .consent_uploads import MAX_CONSENT_UPLOAD_BYTES
 from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
@@ -120,9 +121,6 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             )
         answers: dict[str, str | bool] = {}
         answer_validation_failed = False
-        has_answer_content = any(
-            str(value).strip() for name, value in request.POST.items() if name.startswith("answer_")
-        )
         if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
             if requirement is None or requirement.status in ("pending", "unresolved"):
                 return HttpResponseBadRequest(
@@ -130,35 +128,24 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 )
             if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF:
                 return HttpResponseBadRequest("Diese Erklärung kann nicht selbst eingereicht werden.")
-            if uploaded_file is not None:
+            try:
+                payload = validate_consent_payload(definition, request.POST, uploaded_file)
+            except ConsentPayloadValidationError as error:
+                if error.category == "mode":
+                    return HttpResponseBadRequest("Diese Erklärung kann über diesen Kioskweg nicht eingereicht werden.")
                 submitted_definition_id = definition.pk
-                if definition.input_mode not in ("upload", "either"):
-                    upload_error = "Für diese Erklärung ist kein persönlicher Datei-Upload vorgesehen."
-                elif has_answer_content:
-                    upload_error = "Reiche entweder die Online-Antworten oder eine Unterlage ein."
-                else:
-                    try:
-                        attachment_data, attachment_content_type = validate_consent_upload(uploaded_file)
-                    except ValidationError as error:
-                        upload_error = error.messages[0]
-                if upload_error:
-                    answer_validation_failed = True
-            elif definition.input_mode == "upload":
-                submitted_definition_id = definition.pk
-                upload_error = "Bitte wähle eine PDF-, JPEG- oder PNG-Unterlage aus."
-                answer_validation_failed = True
-            elif definition.input_mode not in ("online", "either"):
-                return HttpResponseBadRequest("Diese Erklärung kann über diesen Kioskweg nicht eingereicht werden.")
-            if definition.form_schema and uploaded_file is None:
-                try:
-                    answers = validate_consent_answers(definition, request.POST)
-                except ValidationError as error:
-                    submitted_definition_id = definition.pk
+                if error.category == "answers":
                     bound_answers = bound_consent_form_values(definition, request.POST)
                     form_field_errors = {
-                        field_name: list(messages) for field_name, messages in error.message_dict.items()
+                        field_name: list(field_messages) for field_name, field_messages in error.message_dict.items()
                     }
-                    answer_validation_failed = True
+                else:
+                    upload_error = error.messages[0]
+                answer_validation_failed = True
+            else:
+                answers = payload.answers
+                attachment_data = payload.attachment_data
+                attachment_content_type = payload.attachment_content_type
         elif uploaded_file is not None:
             return HttpResponseBadRequest("Für diese Fassung ist kein persönlicher Datei-Upload vorgesehen.")
         if not answer_validation_failed:
@@ -315,9 +302,9 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         rows=rows,
         submitted_count=sum(row["status"] == "submitted" for row in rows),
         approved_count=sum(row["status"] == "approved" for row in rows),
-        open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
-        required_open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
-        submit_count=sum(row["can_sign"] for row in rows),
+        open_count=sum(1 for row in rows if row["is_requirement"] and row["status"] != "approved"),
+        required_open_count=sum(1 for row in rows if row["is_requirement"] and row["status"] != "approved"),
+        submit_count=sum(1 for row in rows if row["can_sign"]),
     )
     return render(
         request,

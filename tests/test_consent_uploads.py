@@ -198,20 +198,20 @@ def test_consent_upload_reads_full_payload_once():
 
 @pytest.mark.django_db
 def test_kiosk_upload_decoder_runs_outside_transaction(kiosk_client, monkeypatch):
-    import billing.consent_views as consent_views
+    import billing.consent_payloads as consent_payloads
 
     participant = ParticipantFactory()
     authenticate(kiosk_client, participant)
     CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
     definition = published_definition(participant)
-    original_validator = consent_views.validate_consent_upload
+    original_validator = consent_payloads.validate_consent_upload
     atomic_depth = len(connection.atomic_blocks)
 
     def assert_unlocked(uploaded_file):
         assert len(connection.atomic_blocks) == atomic_depth
         return original_validator(uploaded_file)
 
-    monkeypatch.setattr(consent_views, "validate_consent_upload", assert_unlocked)
+    monkeypatch.setattr(consent_payloads, "validate_consent_upload", assert_unlocked)
 
     response = upload(kiosk_client, "kiosk", definition, valid_pdf())
 
@@ -221,13 +221,13 @@ def test_kiosk_upload_decoder_runs_outside_transaction(kiosk_client, monkeypatch
 
 @pytest.mark.django_db
 def test_kiosk_upload_rechecks_current_version_after_decode(kiosk_client, monkeypatch):
-    import billing.consent_views as consent_views
+    import billing.consent_payloads as consent_payloads
 
     participant = ParticipantFactory()
     authenticate(kiosk_client, participant)
     CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
     definition = published_definition(participant)
-    original_validator = consent_views.validate_consent_upload
+    original_validator = consent_payloads.validate_consent_upload
 
     def publish_new_version(uploaded_file):
         payload = original_validator(uploaded_file)
@@ -244,7 +244,7 @@ def test_kiosk_upload_rechecks_current_version_after_decode(kiosk_client, monkey
         newer.publish()
         return payload
 
-    monkeypatch.setattr(consent_views, "validate_consent_upload", publish_new_version)
+    monkeypatch.setattr(consent_payloads, "validate_consent_upload", publish_new_version)
 
     response = upload(kiosk_client, "kiosk", definition, valid_pdf())
 

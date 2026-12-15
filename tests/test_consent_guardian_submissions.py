@@ -171,18 +171,18 @@ def test_guardian_portal_upload_reuses_private_attachment_validation_and_revisio
 
 @pytest.mark.django_db
 def test_guardian_upload_decoder_runs_outside_transaction(monkeypatch):
-    import billing.consent_guardian_portal as guardian_portal
+    import billing.consent_payloads as consent_payloads
 
     _, _, profile, contact, definition = _guardian_setup(input_mode="upload")
     client, _ = _portal_client(contact, definition)
-    original_validator = guardian_portal.validate_consent_upload
+    original_validator = consent_payloads.validate_consent_upload
     atomic_depth = len(connection.atomic_blocks)
 
     def assert_unlocked(uploaded_file):
         assert len(connection.atomic_blocks) == atomic_depth
         return original_validator(uploaded_file)
 
-    monkeypatch.setattr(guardian_portal, "validate_consent_upload", assert_unlocked)
+    monkeypatch.setattr(consent_payloads, "validate_consent_upload", assert_unlocked)
 
     response = client.post(
         "/guardian/portal/submit/",
@@ -200,11 +200,11 @@ def test_guardian_upload_decoder_runs_outside_transaction(monkeypatch):
 
 @pytest.mark.django_db
 def test_guardian_upload_rechecks_current_version_after_decode(monkeypatch):
-    import billing.consent_guardian_portal as guardian_portal
+    import billing.consent_payloads as consent_payloads
 
     _, _, profile, contact, definition = _guardian_setup(input_mode="upload")
     client, _ = _portal_client(contact, definition)
-    original_validator = guardian_portal.validate_consent_upload
+    original_validator = consent_payloads.validate_consent_upload
 
     def publish_new_version(uploaded_file):
         payload = original_validator(uploaded_file)
@@ -221,7 +221,7 @@ def test_guardian_upload_rechecks_current_version_after_decode(monkeypatch):
         newer.publish()
         return payload
 
-    monkeypatch.setattr(guardian_portal, "validate_consent_upload", publish_new_version)
+    monkeypatch.setattr(consent_payloads, "validate_consent_upload", publish_new_version)
 
     response = client.post(
         "/guardian/portal/submit/",

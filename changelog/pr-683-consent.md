@@ -71,3 +71,7 @@
 ## Rule PDF structure
 
 - Rule PDF uploads now pass the shared strict structural parser after the existing filename, MIME, byte-cap, and PDF-marker checks. This rejects files that only imitate PDF header/footer markers while preserving the original stream reset behavior.
+
+## Shared consent payload validation
+
+- Participant and guardian submission paths now use one side-effect-free validator for the `online`, `upload`, and `either` answer/file contract. Authentication, session and camp checks, write locks, stale-version checks, persistence, and each path's existing error presentation remain in their respective views.

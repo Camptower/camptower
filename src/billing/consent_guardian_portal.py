@@ -14,9 +14,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .consent_answers import validate_consent_answers
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
-from .consent_uploads import validate_consent_upload
+from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -357,32 +356,24 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
         return HttpResponseNotFound()
 
     uploaded_file = request.FILES.get("attachment")
-    has_answer_content = any(str(value).strip() for name, value in request.POST.items() if name.startswith("answer_"))
-    answers: dict[str, str | bool] = {}
-    attachment_data: bytes | None = None
-    attachment_content_type = ""
-    if uploaded_file is not None:
-        if definition.input_mode not in ("upload", "either") or has_answer_content:
+    try:
+        payload = validate_consent_payload(definition, request.POST, uploaded_file)
+    except ConsentPayloadValidationError as error:
+        if error.category in ("unsupported-upload", "mixed"):
             return HttpResponseBadRequest("Reiche entweder die Online-Antworten oder eine Unterlage ein.")
-        try:
-            attachment_data, attachment_content_type = validate_consent_upload(uploaded_file)
-        except ValidationError:
+        if error.category in ("missing-upload", "invalid-upload"):
             messages.error(request, "Die Datei konnte nicht als erlaubte Unterlage geprüft werden.")
             return redirect("consent-guardian-portal")
-    elif definition.input_mode == CampConsentDefinitionVersion.InputMode.UPLOAD:
-        messages.error(request, "Bitte wähle eine PDF-, JPEG- oder PNG-Unterlage aus.")
-        return redirect("consent-guardian-portal")
-    elif definition.input_mode not in (
-        CampConsentDefinitionVersion.InputMode.ONLINE,
-        CampConsentDefinitionVersion.InputMode.EITHER,
-    ):
-        return HttpResponseBadRequest("Diese Erklärung kann nicht online eingereicht werden.")
-    else:
-        try:
-            answers = validate_consent_answers(definition, request.POST)
-        except ValidationError:
+        if error.category == "mode":
+            return HttpResponseBadRequest("Diese Erklärung kann nicht online eingereicht werden.")
+        if error.category == "answers":
             messages.error(request, "Bitte prüfe die erforderlichen Angaben.")
             return redirect("consent-guardian-portal")
+        return HttpResponseBadRequest("Diese Erklärung kann nicht eingereicht werden.")
+
+    answers = payload.answers
+    attachment_data = payload.attachment_data
+    attachment_content_type = payload.attachment_content_type
 
     with transaction.atomic():
         locked = _guardian_submission_context(request)
