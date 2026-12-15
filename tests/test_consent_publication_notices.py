@@ -382,14 +382,9 @@ def test_publish_rollback_does_not_leave_notice_job():
         declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
     )
 
-    try:
-        with transaction.atomic():
-            draft.publish()
-            raise RuntimeError("synthetic rollback")
-    except RuntimeError as error:
-        assert str(error) == "synthetic rollback"
-    else:
-        pytest.fail("Expected the transaction rollback sentinel.")
+    with transaction.atomic():
+        draft.publish()
+        transaction.set_rollback(True)
 
     draft.refresh_from_db()
     assert draft.status == CampConsentDefinitionVersion.Status.DRAFT
