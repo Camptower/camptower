@@ -1,6 +1,66 @@
 import pytest
+from django.core.exceptions import ValidationError
 
 from billing.consent_admin import ConsentDefinitionForm
+from billing.models import CampConsentDefinitionVersion
+
+
+@pytest.mark.django_db
+def test_legacy_rule_form_defaults_to_rule_configuration():
+    form = ConsentDefinitionForm({"title": "Regeln", "text": "Synthetischer Regeltext", "kind": "rule"})
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["target_group"] == CampConsentDefinitionVersion.TargetGroup.ALL
+    assert form.cleaned_data["declarant_role"] == CampConsentDefinitionVersion.DeclarantRole.SELF
+    assert form.cleaned_data["required"] is True
+    assert form.cleaned_data["input_mode"] == CampConsentDefinitionVersion.InputMode.ONLINE
+    assert form.cleaned_data["form_schema"] == []
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("target_group", "minors"),
+        ("declarant_role", "guardian"),
+        ("input_mode", "upload"),
+        ("field_count", "1"),
+    ],
+)
+def test_rule_form_rejects_declaration_only_configuration(field, value):
+    data = {"title": "Regeln", "text": "Synthetischer Regeltext", "kind": "rule", field: value}
+    if field == "field_count":
+        data.update(field_0_key="name", field_0_type="text", field_0_label="Name")
+
+    form = ConsentDefinitionForm(data)
+
+    assert not form.is_valid()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("target_group", CampConsentDefinitionVersion.TargetGroup.MINORS),
+        ("declarant_role", CampConsentDefinitionVersion.DeclarantRole.GUARDIAN),
+        ("required", ""),
+        ("input_mode", CampConsentDefinitionVersion.InputMode.UPLOAD),
+    ],
+)
+def test_rule_definition_model_rejects_declaration_only_configuration(field, value):
+    from tests.factories import CampFactory
+
+    definition = CampConsentDefinitionVersion(
+        camp=CampFactory(),
+        key="rule",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.RULE,
+        title="Regeln",
+        text="Synthetischer Regeltext",
+    )
+    setattr(definition, field, value)
+
+    with pytest.raises(ValidationError):
+        definition.full_clean()
 
 
 def test_definition_form_parses_bounded_field_schema_without_json_input():

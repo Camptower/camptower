@@ -168,8 +168,9 @@ class ConsentDefinitionForm(RuleVersionForm):
         cleaned["kind"] = cleaned.get("kind") or CampConsentDefinitionVersion.Kind.RULE
         cleaned["target_group"] = cleaned.get("target_group") or CampConsentDefinitionVersion.TargetGroup.ALL
         cleaned["declarant_role"] = cleaned.get("declarant_role") or CampConsentDefinitionVersion.DeclarantRole.SELF
-        cleaned.setdefault("required", True)
         cleaned["input_mode"] = cleaned.get("input_mode") or CampConsentDefinitionVersion.InputMode.ONLINE
+        if cleaned["kind"] == CampConsentDefinitionVersion.Kind.RULE:
+            cleaned["required"] = True
         count = cleaned.get("field_count") or 0
         schema = []
         keys = set()
@@ -192,10 +193,15 @@ class ConsentDefinitionForm(RuleVersionForm):
                 }
             )
         cleaned["form_schema"] = schema
-        if cleaned.get("kind") != CampConsentDefinitionVersion.Kind.DECLARATION and (
-            schema or cleaned.get("declarant_role") != CampConsentDefinitionVersion.DeclarantRole.SELF
-        ):
-            self.add_error(None, "Zielgruppe, erklärende Person und Online-Felder sind nur bei Erklärungen möglich.")
+        if cleaned.get("kind") == CampConsentDefinitionVersion.Kind.RULE:
+            if schema:
+                self.add_error("field_count", "Regeln haben keine strukturierten Eingabefelder.")
+            if cleaned["target_group"] != CampConsentDefinitionVersion.TargetGroup.ALL:
+                self.add_error("target_group", "Regeln gelten für alle Teilnehmenden.")
+            if cleaned["declarant_role"] != CampConsentDefinitionVersion.DeclarantRole.SELF:
+                self.add_error("declarant_role", "Für Regeln ist keine Vertretungsrolle vorgesehen.")
+            if cleaned["input_mode"] != CampConsentDefinitionVersion.InputMode.ONLINE:
+                self.add_error("input_mode", "Für Regeln ist kein Upload-Einreichungsweg vorgesehen.")
         if cleaned.get("kind") == CampConsentDefinitionVersion.Kind.DECLARATION and not cleaned.get("key"):
             self.add_error("key", "Bitte eine eindeutige Bezeichnung für diese Erklärung angeben.")
         return cleaned

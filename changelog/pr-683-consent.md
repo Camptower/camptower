@@ -63,3 +63,7 @@
 ## Consent signature integrity
 
 - Submitted signature strokes are immutable through ordinary model saves, alongside answers and attached files. Review status and reviewer metadata remain changeable.
+
+## Rule configuration defaults
+
+- Rule versions enforce the shared `all / self / required / online / no-schema` contract in both model validation and the admin form. Legacy rule POSTs that omit declaration-only fields keep the rule defaults; declarations retain their own required-checkbox behavior.

@@ -683,8 +683,17 @@ class CampConsentDefinitionVersion(TimeStampedModel):
         if not self.text.strip() and not self.pdf_data:
             raise ValidationError("Bitte Regeltext oder PDF hinterlegen.")
         errors: dict[str, str] = {}
-        if self.kind != self.Kind.DECLARATION and (self.form_schema or self.declarant_role != self.DeclarantRole.SELF):
-            errors["form_schema"] = "Nur Erklärungen dürfen Eingabefelder oder eine Vertretungsrolle haben."
+        if self.kind != self.Kind.DECLARATION:
+            if self.form_schema:
+                errors["form_schema"] = "Nur Erklärungen dürfen Eingabefelder haben."
+            if self.target_group != self.TargetGroup.ALL:
+                errors["target_group"] = "Regeln gelten für alle Teilnehmenden."
+            if self.declarant_role != self.DeclarantRole.SELF:
+                errors["declarant_role"] = "Für Regeln ist keine Vertretungsrolle vorgesehen."
+            if not self.required:
+                errors["required"] = "Regeln sind immer verpflichtend."
+            if self.input_mode != self.InputMode.ONLINE:
+                errors["input_mode"] = "Für Regeln ist kein Upload-Einreichungsweg vorgesehen."
         schema = self.form_schema
         if not isinstance(schema, list) or len(schema) > 20:
             errors["form_schema"] = "Das Formular darf höchstens 20 Felder enthalten."
