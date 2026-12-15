@@ -2992,3 +2992,75 @@ class ConsentGuardianContact(models.Model):
             if previous and previous["status"] == self.Status.REVOKED:
                 raise ValidationError("Widerrufene Vertretungszuordnungen können nicht reaktiviert werden.")
         super().save(*args, **kwargs)
+
+
+class ConsentGuardianInvite(models.Model):
+    """One short-lived, single-use credential pair for one guardian definition."""
+
+    MAX_FAILED_ATTEMPTS = 5
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    contact = models.ForeignKey(ConsentGuardianContact, on_delete=models.CASCADE, related_name="access_invites")
+    definition = models.ForeignKey(
+        CampConsentDefinitionVersion,
+        on_delete=models.PROTECT,
+        related_name="guardian_invites",
+    )
+    link_digest = models.CharField(max_length=64)
+    code_digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contact", "definition"],
+                condition=models.Q(consumed_at__isnull=True, revoked_at__isnull=True),
+                name="consent_guardian_invite_active_scope",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(failed_attempts__lte=5),
+                name="consent_guardian_invite_attempts_bounded",
+            ),
+            models.CheckConstraint(
+                condition=~(models.Q(consumed_at__isnull=False) & models.Q(revoked_at__isnull=False)),
+                name="consent_guardian_invite_terminal_state",
+            ),
+        ]
+        indexes = [models.Index(fields=["contact", "created_at"], name="cons_guard_inv_contact_idx")]
+
+    def clean(self) -> None:
+        super().clean()
+        errors: dict[str, str] = {}
+        if self.contact_id and self.contact.status != ConsentGuardianContact.Status.VERIFIED:
+            errors["contact"] = "Nur bestätigte Vertretungszuordnungen dürfen eingeladen werden."
+        if self.definition_id and (
+            self.definition.kind != CampConsentDefinitionVersion.Kind.DECLARATION
+            or self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            or self.definition.status != CampConsentDefinitionVersion.Status.PUBLISHED
+        ):
+            errors["definition"] = "Nur veröffentlichte Vertretungserklärungen dürfen eingeladen werden."
+        if self.contact_id and self.definition_id:
+            profile = self.contact.profile
+            camp_id: int | None = None
+            participant = profile.participant if profile.participant_id else None
+            family_member = profile.family_member if profile.family_member_id else None
+            if participant is not None:
+                camp_id = participant.camp_id
+            elif family_member is not None and family_member.guardian_id:
+                camp_id = family_member.guardian.camp_id
+            if camp_id != self.definition.camp_id:
+                errors["definition"] = "Kontakt und Erklärung müssen zum selben Camp gehören."
+        if self.failed_attempts > self.MAX_FAILED_ATTEMPTS:
+            errors["failed_attempts"] = "Das Versuchslimit ist überschritten."
+        if self.consumed_at and self.revoked_at:
+            errors["revoked_at"] = "Ein Ticket kann nur einen Endzustand haben."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return f"Vertretungszugang {self.pk}"

@@ -22,3 +22,10 @@
 - Downloads require the active participant identity for the same camp and enabled consent feature, or an admin scoped to that camp. Responses use a generated version/revision filename, private no-store caching, and `nosniff`.
 - This path does not accept guardian declarations. A parent upload/portal and verified representation flow are still unavailable.
 - Browser verification used synthetic files and covered upload rejection, successful upload, participant/admin downloads, reasoned return, and a new revision. Screenshots: [upload form, desktop light](../docs/design/consent/uploads/upload-form-light-desktop.png), [validation error, mobile dark](../docs/design/consent/uploads/upload-error-dark-mobile.png), [admin review, desktop light](../docs/design/consent/uploads/upload-review-light-desktop.png), and [resubmission, desktop light](../docs/design/consent/uploads/upload-resubmitted-light-desktop.png).
+
+## Guardian access ticket lifecycle (backend only)
+
+- Add a camp/contact/definition-scoped invite record with only purpose-bound HMAC digests for a random link token and an eight-digit email code. Both credentials consume the same ticket once.
+- The service accepts only explicitly verified contacts and the current published guardian declaration for that contact's camp. Minor-only declarations also require a known under-18 age at the camp start, rechecked when a ticket is consumed.
+- Reissue revokes earlier unused tickets for the same contact and declaration key. Expiry, explicit revocation, a new published version, and five failed attempts prevent consumption; ticket consumption and failure updates run transactionally under row locks.
+- This is not a parent portal: no public endpoint, mail delivery, session exchange, or general Django login is wired. The caller must supply an operator-configured short expiry. Parent access still requires integration and review.
