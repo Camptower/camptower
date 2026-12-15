@@ -59,3 +59,7 @@
 ## Guardian kiosk status privacy
 
 - Participant kiosk cards show the guardian submission status only. Guardian answers, review reasons, submission identifiers/timestamps, attachment types, and prefilled values are withheld, and guardian declarations never expose a participant submission form.
+
+## Consent signature integrity
+
+- Submitted signature strokes are immutable through ordinary model saves, alongside answers and attached files. Review status and reviewer metadata remain changeable.

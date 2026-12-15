@@ -1,6 +1,7 @@
 """Leadership review and resubmission lifecycle for camp consent records."""
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -29,9 +30,14 @@ def make_published_definition(camp, *, version=1):
     return definition
 
 
-def make_submission(participant, definition, *, revision=1):
+def make_submission(participant, definition, *, revision=1, signature_strokes=None):
     profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
-    return ConsentSubmission.objects.create(profile=profile, definition=definition, revision=revision)
+    return ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        revision=revision,
+        signature_strokes=signature_strokes or [],
+    )
 
 
 def review_url(camp, submission):
@@ -188,9 +194,7 @@ def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk
     participant = ParticipantFactory(camp=camp)
     CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
     definition = make_published_definition(camp)
-    first = make_submission(participant, definition)
-    first.signature_strokes = [[[10, 20], [30, 40]]]
-    first.save()
+    first = make_submission(participant, definition, signature_strokes=[[[10, 20], [30, 40]]])
     kiosk_sign_in(kiosk_client, participant)
     client.force_login(SuperUserFactory())
     url = reverse(f"{route}-consent")
@@ -229,6 +233,23 @@ def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk
     assert rows[0]["definition"].version == 2
     assert rows[0]["can_submit"]
     assert ConsentSubmission.objects.get(pk=second.pk).status == "approved"
+
+
+def test_submission_signature_cannot_be_changed_during_normal_save():
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    submission = make_submission(
+        participant,
+        make_published_definition(camp),
+        signature_strokes=[[[10, 20], [30, 40]]],
+    )
+
+    submission.signature_strokes = [[[11, 21], [31, 41]]]
+    with pytest.raises(ValidationError, match="Unterschrift"):
+        submission.save()
+
+    submission.refresh_from_db()
+    assert submission.signature_strokes == [[[10, 20], [30, 40]]]
 
 
 def test_kiosk_identity_cannot_review(kiosk_client):

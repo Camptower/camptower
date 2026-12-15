@@ -2963,6 +2963,7 @@ class ConsentSubmission(models.Model):
                     "profile_id",
                     "definition_id",
                     "revision",
+                    "signature_strokes",
                     "answers",
                     "attachment_data",
                     "attachment_content_type",
@@ -2977,6 +2978,10 @@ class ConsentSubmission(models.Model):
                 if previous["revision"] != self.revision:
                     raise ValidationError(
                         {"revision": "Die Nummer einer Einreichungsfassung kann nicht geändert werden."}
+                    )
+                if previous["signature_strokes"] != self.signature_strokes:
+                    raise ValidationError(
+                        {"signature_strokes": "Eine eingereichte Unterschrift kann nicht geändert werden."}
                     )
                 if previous["submitted_at"] != self.submitted_at:
                     raise ValidationError(
