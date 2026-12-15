@@ -1,9 +1,11 @@
 """Camp rule versions and authenticated access to their PDF attachments."""
 
 import re
+from typing import Any, cast
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -559,7 +561,7 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
         )
         .order_by("key", "-version")
     )
-    latest = {}
+    latest: dict[str, CampConsentDefinitionVersion] = {}
     for item in definitions:
         latest.setdefault(item.key, item)
     definitions = list(latest.values())
@@ -586,17 +588,25 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
             or not raw_id.isdigit()
         ):
             return HttpResponseBadRequest("Bitte eine Person aus diesem Lager auswählen.")
-        subject = get_object_or_404(
-            Participant.objects.filter(camp=camp, archived_at__isnull=True).exclude(status=Participant.Status.CANCELLED)
-            if subject_type == "participant"
-            else ParticipantFamilyMember.objects.filter(
-                guardian__camp=camp,
-                guardian__archived_at__isnull=True,
-                is_active=True,
-            ).exclude(guardian__status=Participant.Status.CANCELLED),
-            pk=int(raw_id),
+        if subject_type == "participant":
+            subject: Participant | ParticipantFamilyMember = get_object_or_404(
+                Participant.objects.filter(camp=camp, archived_at__isnull=True).exclude(
+                    status=Participant.Status.CANCELLED
+                ),
+                pk=int(raw_id),
+            )
+        else:
+            subject = get_object_or_404(
+                ParticipantFamilyMember.objects.filter(
+                    guardian__camp=camp,
+                    guardian__archived_at__isnull=True,
+                    is_active=True,
+                ).exclude(guardian__status=Participant.Status.CANCELLED),
+                pk=int(raw_id),
+            )
+        profile_owner: dict[str, Any] = (
+            {"participant": subject} if isinstance(subject, Participant) else {"family_member": subject}
         )
-        profile_owner = {"participant": subject} if subject_type == "participant" else {"family_member": subject}
         raw_definition = request.POST.get("definition", "")
         if not raw_definition.isascii() or not raw_definition.isdigit():
             return HttpResponseBadRequest("Bitte eine aktuelle Erklärung auswählen.")
@@ -673,7 +683,7 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
                         attachment_data=attachment_data,
                         attachment_content_type=content_type,
                         intake_source=ConsentSubmission.IntakeSource.PAPER,
-                        received_by=request.user,
+                        received_by=cast(User, request.user),
                         paper_declarant_role=role,
                     )
             except ConsentCampAttachmentQuotaExceeded:
