@@ -17,6 +17,7 @@ from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentSubmission
 from .permissions import admin_required, is_admin
 from .profile_views import _active_identity
+from .upload_validation import validate_document_bytes
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
@@ -83,6 +84,7 @@ class RuleVersionForm(forms.Form):
             or not data.rstrip().endswith(b"%%EOF")
         ):
             raise ValidationError("Bitte eine vollständige PDF-Datei hochladen.")
+        validate_document_bytes(data, "pdf")
         return data
 
     def clean(self):

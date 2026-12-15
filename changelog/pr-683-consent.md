@@ -67,3 +67,7 @@
 ## Rule configuration defaults
 
 - Rule versions enforce the shared `all / self / required / online / no-schema` contract in both model validation and the admin form. Legacy rule POSTs that omit declaration-only fields keep the rule defaults; declarations retain their own required-checkbox behavior.
+
+## Rule PDF structure
+
+- Rule PDF uploads now pass the shared strict structural parser after the existing filename, MIME, byte-cap, and PDF-marker checks. This rejects files that only imitate PDF header/footer markers while preserving the original stream reset behavior.

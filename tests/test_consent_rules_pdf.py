@@ -64,3 +64,11 @@ def test_pdf_rejects_bad_type_content_and_size(name, data):
     form = RuleVersionForm({"title": "Regeln"}, {"pdf": SimpleUploadedFile(name, data, "application/pdf")})
     assert not form.is_valid()
     assert "pdf" in form.errors
+
+
+def test_rule_pdf_requires_valid_structure_beyond_pdf_markers():
+    upload = SimpleUploadedFile("rules.pdf", b"%PDF-1.7\n%%EOF", "application/pdf")
+    form = RuleVersionForm({"title": "Regeln"}, {"pdf": upload})
+
+    assert not form.is_valid()
+    assert "pdf" in form.errors
