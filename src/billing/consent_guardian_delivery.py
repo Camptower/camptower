@@ -303,6 +303,7 @@ def _send_invitation(
                 message.attach_alternative(_html_body(body), "text/html")
                 if message.send(fail_silently=False) != 1:
                     raise GuardianInvitationDeliveryError("Der E-Mail-Dienst hat die Nachricht nicht angenommen.")
+                ConsentGuardianInvite.objects.filter(pk=issued.ticket_id).update(delivered_at=timezone.now())
             except Exception as error:
                 revoke_guardian_access(issued.ticket_id)
                 _log_redacted_delivery_error(issued.ticket_id, error)

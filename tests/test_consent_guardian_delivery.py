@@ -102,6 +102,7 @@ def test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext(
         )
 
     ticket = ConsentGuardianInvite.objects.get(pk=result.ticket_id)
+    assert ticket.delivered_at is not None
     message = mail.outbox[0]
     assert len(mail.outbox) == 1
     assert message.to == [contact.email]

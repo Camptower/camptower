@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from .consent_email_binding import consent_recipient_digest
 from .models import Camp, CampConsentDefinitionVersion, ConsentGuardianContact, ConsentGuardianInvite
 
 CredentialKind = Literal["link", "code"]
@@ -206,6 +207,7 @@ def issue_guardian_access(
         profile_id = locked_contact.profile_id
         ticket.link_digest = _digest(ticket, camp_id, profile_id, "link", link_token)
         ticket.code_digest = _digest(ticket, camp_id, profile_id, "code", email_code)
+        ticket.recipient_digest = consent_recipient_digest(locked_contact.email)
         ticket.full_clean()
         ticket.save(force_insert=True)
 

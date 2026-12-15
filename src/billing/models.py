@@ -3244,6 +3244,8 @@ class ConsentGuardianInvite(models.Model):
     )
     link_digest = models.CharField(max_length=64)
     code_digest = models.CharField(max_length=64)
+    recipient_digest = models.CharField(max_length=64, null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField()
     failed_attempts = models.PositiveSmallIntegerField(default=0)
     consumed_at = models.DateTimeField(null=True, blank=True)
@@ -3303,5 +3305,51 @@ class ConsentGuardianInvite(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).values("recipient_digest", "delivered_at").first()
+            if previous and (
+                previous["recipient_digest"] != self.recipient_digest
+                or (previous["delivered_at"] is not None and previous["delivered_at"] != self.delivered_at)
+            ):
+                raise ValidationError("Die Empfängerbindung und Zustellbestätigung sind unveränderlich.")
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"Vertretungszugang {self.pk}"
+
+
+class ConsentReminderDelivery(TimeStampedModel):
+    """One-off reminder ledger for a verified guardian requirement and address."""
+
+    camp = models.ForeignKey(
+        Camp, on_delete=models.SET_NULL, null=True, blank=True, related_name="consent_reminder_deliveries"
+    )
+    definition = models.ForeignKey(
+        CampConsentDefinitionVersion,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reminder_deliveries",
+    )
+    profile = models.ForeignKey(
+        ConsentProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="reminder_deliveries"
+    )
+    recipient_digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, default="sending")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["camp", "definition", "profile"], name="unique_consent_reminder_scope"),
+            models.UniqueConstraint(
+                fields=["camp", "definition", "recipient_digest"], name="unique_consent_reminder_address"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["sending", "sent", "failed", "skipped"]),
+                name="consent_reminder_status_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["camp", "created_at"], name="consent_reminder_camp_created")]
+
+    def __str__(self) -> str:
+        return f"Consent reminder {self.pk} ({self.status})"
