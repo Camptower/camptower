@@ -442,7 +442,9 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
     with transaction.atomic():
         get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
         item = get_object_or_404(
-            ConsentSubmission.objects.select_for_update().select_related("definition").defer("attachment_data"),
+            ConsentSubmission.objects.select_for_update(of=("self",))
+            .select_related("definition", "guardian_contact")
+            .defer("attachment_data"),
             pk=submission_id,
             definition__camp_id=camp_id,
         )
@@ -462,6 +464,10 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         item.reviewed_at = timezone.now()
         item.rejection_reason = reason if decision == "rejected" else ""
         item.save(update_fields=["status", "reviewed_by", "reviewed_at", "rejection_reason"])
+        if decision == "rejected":
+            from .consent_review_notifications import schedule_return_notice
+
+            schedule_return_notice(item)
     messages.success(request, "Prüfentscheidung gespeichert.")
     return redirect("consent-rules-manage", camp_id=camp_id)
 

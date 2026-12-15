@@ -1,8 +1,9 @@
 """Leadership review and resubmission lifecycle for camp consent records."""
 
 import pytest
+from django.core import mail
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -67,6 +68,282 @@ def test_admin_can_approve_latest_pending_submission(client):
     assert submission.reviewed_at is not None
     assert submission.reviewed_by_id == int(client.session.get("_auth_user_id"))
     assert submission.rejection_reason == ""
+    assert not mail.outbox
+
+
+def test_rejection_notifies_only_the_current_verified_submitting_guardian(
+    client, settings, monkeypatch, django_capture_on_commit_callbacks
+):
+    from billing.models import ConsentGuardianContact, EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic Guardian",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-test",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Private declaration title",
+        text="Private declaration text",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    submission = ConsentSubmission.objects.create(profile=profile, definition=definition, guardian_contact=contact)
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
+    client.force_login(SuperUserFactory())
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            review_url(camp, submission),
+            {"decision": "rejected", "reason": "Private rejection reason"},
+        )
+
+    assert response.status_code == 302
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.to == ["guardian@example.test"]
+    assert message.subject == "Aktualisierung zu einer eingereichten Erklärung"
+    assert "Private" not in message.body
+    assert "Private declaration title" not in message.body
+
+
+def test_rejection_delivery_failure_does_not_break_saved_decision(client, settings, monkeypatch):
+    from billing.models import ConsentGuardianContact, EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic Guardian",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-test",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic guardian declaration",
+        text="Synthetic text",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    submission = ConsentSubmission.objects.create(profile=profile, definition=definition, guardian_contact=contact)
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    monkeypatch.setattr(
+        "billing.consent_review_notifications._smtp_connection", lambda _config: (_ for _ in ()).throw(OSError())
+    )
+    client.force_login(SuperUserFactory())
+
+    response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
+
+    assert response.status_code == 302
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.REJECTED
+
+
+def test_rejection_does_not_notify_self_submission(client, settings, monkeypatch, django_capture_on_commit_callbacks):
+    from billing.models import EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp, email="not-verified@example.test")
+    definition = make_published_definition(camp)
+    submission = make_submission(participant, definition)
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
+    client.force_login(SuperUserFactory())
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
+        )
+
+    assert response.status_code == 302
+    assert not mail.outbox
+
+
+def test_rolled_back_rejection_does_not_send_notice(client, settings, monkeypatch):
+    from billing.models import ConsentGuardianContact, EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic Guardian",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-test",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic guardian declaration",
+        text="Synthetic text",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    submission = ConsentSubmission.objects.create(profile=profile, definition=definition, guardian_contact=contact)
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
+    client.force_login(SuperUserFactory())
+
+    with pytest.raises(RuntimeError, match="rollback test"):
+        with transaction.atomic():
+            response = client.post(
+                review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
+            )
+            assert response.status_code == 302
+            raise RuntimeError("rollback test")
+
+    submission.refresh_from_db()
+    assert submission.status == ConsentSubmission.Status.SUBMITTED
+    assert not mail.outbox
+
+
+def test_changed_and_reverified_guardian_address_does_not_receive_old_submission_notice(
+    client, settings, monkeypatch, django_capture_on_commit_callbacks
+):
+    from billing.models import ConsentGuardianContact, EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    verifier = SuperUserFactory()
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic Guardian",
+        email="guardian-old@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=verifier,
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-test",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic guardian declaration",
+        text="Synthetic text",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    submission = ConsentSubmission.objects.create(profile=profile, definition=definition, guardian_contact=contact)
+    original_digest = submission.guardian_recipient_digest
+    assert original_digest
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
+    client.force_login(SuperUserFactory())
+
+    with django_capture_on_commit_callbacks(execute=False) as callbacks:
+        response = client.post(
+            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
+        )
+    assert response.status_code == 302
+    assert len(callbacks) == 1
+    contact.email = "guardian-new@example.test"
+    contact.verified_at = timezone.now()
+    contact.verification_basis = "Synthetic re-verification of new address"
+    contact.save(update_fields=["email", "verified_at", "verification_basis"])
+
+    for callback in callbacks:
+        callback()
+
+    submission.refresh_from_db()
+    assert submission.guardian_recipient_digest == original_digest
+    assert not mail.outbox
+
+
+def test_legacy_guardian_submission_without_address_binding_is_not_emailed(
+    client, settings, monkeypatch, django_capture_on_commit_callbacks
+):
+    from billing.models import ConsentGuardianContact, EmailConfiguration
+
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
+    contact = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetic Guardian",
+        email="guardian@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetic administrator review",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="guardian-test",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic guardian declaration",
+        text="Synthetic text",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    submission = ConsentSubmission.objects.create(profile=profile, definition=definition, guardian_contact=contact)
+    ConsentSubmission.objects.filter(pk=submission.pk).update(guardian_recipient_digest=None)
+    config = EmailConfiguration.load()
+    config.enabled = True
+    config.host = "smtp.example.test"
+    config.from_email = "camp@example.test"
+    config.save()
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
+    client.force_login(SuperUserFactory())
+
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        response = client.post(
+            review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
+        )
+
+    assert response.status_code == 302
+    assert not callbacks
+    assert not mail.outbox
 
 
 def test_admin_records_scanned_paper_against_current_requirement(client):

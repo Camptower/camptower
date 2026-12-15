@@ -2892,6 +2892,7 @@ class ConsentSubmission(models.Model):
         blank=True,
         related_name="submissions",
     )
+    guardian_recipient_digest = models.CharField(max_length=64, null=True, blank=True, editable=False)
     signature_strokes = models.JSONField(default=list, blank=True)
     answers = models.JSONField(default=dict, blank=True)
     attachment_data = models.BinaryField(null=True, blank=True)
@@ -3008,6 +3009,15 @@ class ConsentSubmission(models.Model):
             self.guardian_contact_id is not None or self.intake_source == self.IntakeSource.PAPER
         ):
             self.full_clean()
+        if self._state.adding and self.guardian_contact_id is not None:
+            from .consent_email_binding import consent_recipient_digest
+
+            contact = self.guardian_contact
+            if contact is None:
+                raise ValidationError({"guardian_contact": "Einreichender Kontakt fehlt."})
+            self.guardian_recipient_digest = consent_recipient_digest(contact.email)
+        elif self._state.adding:
+            self.guardian_recipient_digest = None
         if not self._state.adding:
             update_fields = kwargs.get("update_fields")
             review_fields = {"status", "reviewed_by", "reviewed_at", "rejection_reason"}
@@ -3028,6 +3038,7 @@ class ConsentSubmission(models.Model):
                     "attachment_size",
                     "attachment_content_type",
                     "guardian_contact_id",
+                    "guardian_recipient_digest",
                     "submitted_at",
                     "intake_source",
                     "received_by_id",
@@ -3065,6 +3076,10 @@ class ConsentSubmission(models.Model):
                 if previous["guardian_contact_id"] != self.guardian_contact_id:
                     raise ValidationError(
                         {"guardian_contact": "Die einreichende Vertretung kann nicht geändert werden."}
+                    )
+                if previous["guardian_recipient_digest"] != self.guardian_recipient_digest:
+                    raise ValidationError(
+                        {"guardian_recipient_digest": "Die Empfängerbindung kann nicht geändert werden."}
                     )
                 if any(
                     previous[name] != getattr(self, name)
