@@ -226,13 +226,17 @@ def test_rolled_back_rejection_does_not_send_notice(client, settings, monkeypatc
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
     client.force_login(SuperUserFactory())
 
-    with pytest.raises(RuntimeError, match="rollback test"):
+    try:
         with transaction.atomic():
             response = client.post(
                 review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"}
             )
             assert response.status_code == 302
             raise RuntimeError("rollback test")
+    except RuntimeError as error:
+        assert str(error) == "rollback test"
+    else:
+        pytest.fail("Expected the transaction rollback sentinel.")
 
     submission.refresh_from_db()
     assert submission.status == ConsentSubmission.Status.SUBMITTED
