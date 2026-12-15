@@ -123,3 +123,7 @@
 
 - Participant deletion explicitly removes that participant's and its cascading family members' consent submissions, signature/answer payloads, private attachment bytes, guardian contacts, notice-recipient references, and profile-linked reminder digests before cascades run. This resolves existing `PROTECT` references while leaving published camp definitions and unrelated camp records intact. Historical submission evidence is deliberately removed with the subject; this does not purge accounting, unrelated security or audit records, or another participant's data.
 - `delete_consent_evidence --camp-id <id> --participant-id <id>` provides a camp-scoped, read-only preview by default. `--apply` is required to remove evidence while retaining the participant. No retention period or automatic deletion is configured. The existing authorized participant rejection/deletion route uses the same service.
+
+## Offline guardian paper evidence
+
+- A guardian contact may have no email address when the leadership records and verifies an offline basis. Paper scans remain tied to that verified contact, while one-time access issuance still requires an email and fails closed for blank addresses. No placeholder address or fabricated recipient digest is stored.

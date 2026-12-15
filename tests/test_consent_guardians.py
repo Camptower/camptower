@@ -62,6 +62,52 @@ def test_admin_can_create_contact_and_must_explicitly_verify_with_basis(client):
 
 
 @pytest.mark.django_db
+def test_offline_guardian_contact_can_be_verified_without_enabling_access_or_email(client):
+    from datetime import timedelta
+
+    from django.core.exceptions import ValidationError
+
+    from billing.consent_guardian_access import issue_guardian_access
+    from billing.models import CampConsentDefinitionVersion, ConsentGuardianContact
+
+    participant = ParticipantFactory()
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        key="offline",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        title="Synthetic offline declaration",
+        text="Synthetic content",
+        declarant_role=CampConsentDefinitionVersion.DeclarantRole.GUARDIAN,
+    )
+    definition.publish()
+    client.force_login(SuperUserFactory())
+    url = f"/camps/{participant.camp_id}/consent/guardians/"
+    created = client.post(
+        url,
+        {
+            "action": "create",
+            "subject_type": "participant",
+            "subject_id": participant.pk,
+            "name": "Synthetic guardian without email",
+            "email": "",
+        },
+    )
+    assert created.status_code == 302
+    contact = ConsentGuardianContact.objects.get(profile__participant=participant)
+    assert contact.email == ""
+    verified = client.post(
+        url,
+        {"action": "verify", "contact_id": contact.pk, "verification_basis": "Paper proof checked offline"},
+    )
+    assert verified.status_code == 302
+    contact.refresh_from_db()
+    assert contact.status == ConsentGuardianContact.Status.VERIFIED
+    with pytest.raises(ValidationError, match="E-Mail"):
+        issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(minutes=5))
+
+
+@pytest.mark.django_db
 def test_admin_can_revoke_contact_and_foreign_camp_contacts_are_hidden(client):
     from billing.models import ConsentGuardianContact, ConsentProfile
     from tests.factories import CampFactory

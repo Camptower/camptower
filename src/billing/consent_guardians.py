@@ -33,7 +33,7 @@ class GuardianContactForm(forms.Form):
     )
     subject_id = forms.IntegerField(label="Kind", min_value=1)
     name = forms.CharField(label="Name der Kontaktperson", max_length=160)
-    email = forms.EmailField(label="E-Mail-Adresse", max_length=254)
+    email = forms.EmailField(label="E-Mail-Adresse", max_length=254, required=False)
 
     def __init__(self, *args, camp: Camp, **kwargs):
         self.camp = camp
@@ -123,11 +123,19 @@ def guardian_contacts(request: HttpRequest, camp_id: int) -> HttpResponse:
                 with transaction.atomic():
                     Camp.objects.select_for_update().get(pk=camp.pk)
                     profile, _ = ConsentProfile.objects.get_or_create(**owner)
-                    ConsentGuardianContact.objects.get_or_create(
-                        profile=profile,
-                        email=form.cleaned_data["email"].strip().casefold(),
-                        defaults={"name": form.cleaned_data["name"].strip()},
-                    )
+                    email = form.cleaned_data["email"].strip().casefold()
+                    if email:
+                        ConsentGuardianContact.objects.get_or_create(
+                            profile=profile,
+                            email=email,
+                            defaults={"name": form.cleaned_data["name"].strip()},
+                        )
+                    else:
+                        ConsentGuardianContact.objects.create(
+                            profile=profile,
+                            email="",
+                            name=form.cleaned_data["name"].strip(),
+                        )
                 messages.success(request, "Kontaktperson wurde ungeprüft gespeichert.")
                 return redirect("consent-guardian-contacts", camp_id=camp.pk)
         elif action in {"verify", "revoke"}:

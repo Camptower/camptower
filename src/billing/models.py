@@ -3038,7 +3038,7 @@ class ConsentSubmission(models.Model):
             contact = self.guardian_contact
             if contact is None:
                 raise ValidationError({"guardian_contact": "Einreichender Kontakt fehlt."})
-            self.guardian_recipient_digest = consent_recipient_digest(contact.email)
+            self.guardian_recipient_digest = consent_recipient_digest(contact.email) if contact.email.strip() else None
         elif self._state.adding:
             self.guardian_recipient_digest = None
         if not self._state.adding:
@@ -3124,7 +3124,7 @@ class ConsentGuardianContact(models.Model):
 
     profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE, related_name="guardian_contacts")
     name = models.CharField(max_length=160)
-    email = models.EmailField(max_length=254)
+    email = models.EmailField(max_length=254, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     verification_basis = models.TextField(blank=True, max_length=2000)
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)

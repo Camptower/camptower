@@ -191,6 +191,10 @@ def issue_guardian_access(
         )
         locked_definition = CampConsentDefinitionVersion.objects.select_for_update().get(pk=definition.pk)
         camp_id = _validate_scope(locked_contact, locked_definition, camp)
+        if not locked_contact.email.strip():
+            raise ValidationError(
+                {"contact": "Für einen Einmalzugang ist eine bestätigte E-Mail-Adresse erforderlich."}
+            )
 
         ConsentGuardianInvite.objects.select_for_update().filter(
             contact=locked_contact,
