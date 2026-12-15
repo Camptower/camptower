@@ -82,3 +82,115 @@ def test_signature_is_bound_to_an_explicit_version_and_cannot_replace_an_existin
     assert kiosk_client.post(url, data).status_code == 302
     assert kiosk_client.post(url, {**data, "signature": "[[[1,2],[3,4]]]"}).status_code == 302
     assert ConsentSubmission.objects.get().signature_strokes == [[[4, 5], [200, 100]]]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"declarant_role": "guardian"},
+        {"input_mode": "upload"},
+        {"form_schema": [{"key": "answer", "type": "text", "label": "Antwort", "required": True}]},
+    ],
+)
+def test_legacy_kiosk_route_cannot_submit_guardian_upload_or_structured_declarations(kiosk_client, overrides):
+    actor = ParticipantFactory()
+    sign_in(kiosk_client, actor)
+    CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
+    item = CampConsentDefinitionVersion.objects.create(
+        camp=actor.camp,
+        kind="declaration",
+        key="permission",
+        version=1,
+        title="Erklärung",
+        text="Beispieltext",
+        **overrides,
+    )
+    item.publish()
+    url = reverse("kiosk-consent")
+
+    row = next(row for row in kiosk_client.get(url).context["rows"] if row["definition"] == item)
+    assert not row["can_submit"]
+    response = kiosk_client.post(url, {"version": item.pk, "accept": "yes"})
+
+    assert response.status_code == 400
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_guardian_requirement_is_visible_open_and_has_no_self_submission_control(kiosk_client):
+    actor = ParticipantFactory(birth_date="2010-01-01")
+    actor.camp.starts_on = "2026-08-01"
+    actor.camp.save(update_fields=["starts_on"])
+    sign_in(kiosk_client, actor)
+    CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
+    item = CampConsentDefinitionVersion.objects.create(
+        camp=actor.camp,
+        kind="declaration",
+        key="guardian",
+        version=1,
+        title="Elternhinweis",
+        text="Beispiel",
+        target_group="minors",
+        declarant_role="guardian",
+    )
+    item.publish()
+
+    response = kiosk_client.get(reverse("kiosk-consent"))
+
+    assert response.context["open_count"] >= 1
+    assert any(row["definition"] == item and row["status"] == "pending" for row in response.context["rows"])
+    assert all(not row["can_submit"] for row in response.context["rows"] if row["definition"] == item)
+    reason = "Vertretungsprüfung und gesonderte Einreichung sind noch nicht verfügbar."
+    assert response.content.decode().count(reason) == 1
+
+
+@pytest.mark.parametrize("missing", ["birth_date", "starts_on"])
+def test_unknown_minor_age_is_visible_unresolved(kiosk_client, missing):
+    actor = ParticipantFactory(birth_date="2010-01-01")
+    actor.camp.starts_on = "2026-08-01"
+    if missing == "birth_date":
+        actor.birth_date = None
+        actor.save(update_fields=["birth_date"])
+    else:
+        actor.camp.starts_on = None
+        actor.camp.save(update_fields=["starts_on"])
+    sign_in(kiosk_client, actor)
+    CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
+    item = CampConsentDefinitionVersion.objects.create(
+        camp=actor.camp,
+        kind="declaration",
+        key="minor",
+        version=1,
+        title="Minderjährigenhinweis",
+        text="Beispiel",
+        target_group="minors",
+    )
+    item.publish()
+
+    response = kiosk_client.get(reverse("kiosk-consent"))
+
+    assert any(row["definition"] == item and row["status"] == "unresolved" for row in response.context["rows"])
+    assert response.context["open_count"] >= 1
+
+
+def test_optional_self_declaration_is_visible_and_submittable_but_not_counted_required(kiosk_client):
+    actor = ParticipantFactory()
+    sign_in(kiosk_client, actor)
+    CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
+    item = CampConsentDefinitionVersion.objects.create(
+        camp=actor.camp,
+        kind="declaration",
+        key="optional",
+        version=1,
+        title="Freiwillig",
+        text="Beispiel",
+        required=False,
+    )
+    item.publish()
+    url = reverse("kiosk-consent")
+
+    response = kiosk_client.get(url)
+    row = next(row for row in response.context["rows"] if row["definition"] == item)
+    assert row["can_submit"]
+    assert response.context["required_open_count"] == 0
+    assert kiosk_client.post(url, {"version": item.pk, "accept": "yes"}).status_code == 302
+    assert ConsentSubmission.objects.filter(definition=item).count() == 1

@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
@@ -11,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .consent_requirements import get_consent_requirements
 from .feature_controls import feature_enabled
 from .models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission
 from .profile_views import _active_identity
@@ -37,6 +39,16 @@ def _signature_strokes(raw: str) -> list:
     return strokes
 
 
+def _age_on_camp_start(subject: Any, camp: Camp) -> int | None:
+    """Return a usable age for camp-targeted declarations, or unresolved."""
+    if camp.starts_on is None:
+        return None
+    try:
+        return subject.age_on(camp.starts_on)
+    except ValidationError:
+        return None
+
+
 @never_cache
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -52,6 +64,9 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     if not feature_enabled(camp, "consent"):
         return HttpResponseForbidden("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
     owner: dict[str, Any] = {"family_member": member} if member else {"participant": participant}
+    subject = member or participant
+    requirements = get_consent_requirements(subject)
+    requirement_by_id = {requirement.definition.pk: requirement for requirement in requirements}
     published = CampConsentDefinitionVersion.objects.filter(camp=camp, status="published")
     latest = published.filter(key=OuterRef("key")).order_by("-version").values("pk")[:1]
     current = published.filter(pk=Subquery(latest))
@@ -76,6 +91,16 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
             except (ValueError, RecursionError):
                 return HttpResponseBadRequest("Die Unterschrift konnte nicht gelesen werden.")
         definition = get_object_or_404(current, pk=int(version))
+        requirement = requirement_by_id.get(definition.pk)
+        if definition.kind == CampConsentDefinitionVersion.Kind.DECLARATION:
+            if requirement is None or requirement.status in ("pending", "unresolved"):
+                return HttpResponseBadRequest(
+                    "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
+                )
+            if definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.SELF:
+                return HttpResponseBadRequest("Diese Erklärung kann nicht selbst eingereicht werden.")
+            if definition.input_mode not in ("online", "either") or definition.form_schema:
+                return HttpResponseBadRequest("Diese Erklärung kann über diesen Kioskweg nicht eingereicht werden.")
         submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
         last = (
             ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)
@@ -111,21 +136,37 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         rejection=Subquery(submissions.values("rejection_reason")[:1]),
         has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()),
     ):
+        requirement = requirement_by_id.get(item.pk)
+        status = requirement.status if requirement else item.submission_status
+        available = item.kind != CampConsentDefinitionVersion.Kind.DECLARATION or (
+            requirement is not None
+            and requirement.role == "self"
+            and requirement.status in ("missing", "rejected", "not_required")
+            and item.input_mode in ("online", "either")
+            and not item.form_schema
+        )
         rows.append(
             {
                 "definition": item,
                 "submitted_at": item.submission_time,
-                "status": item.submission_status,
-                "previous": item.submission_id or 0,
-                "reason": item.rejection,
-                "can_submit": item.submission_status in (None, "rejected"),
+                "status": status,
+                "previous": (
+                    requirement.submission.pk if requirement and requirement.submission else item.submission_id or 0
+                ),
+                "reason": requirement.reason if requirement and requirement.reason else item.rejection,
+                "can_submit": available and status in (None, "missing", "rejected", "not_required"),
+                "required": item.required,
+                "available": available,
+                "is_requirement": bool(item.required and status not in ("not_required",)),
             }
         )
     context.update(
         rows=rows,
         submitted_count=sum(row["status"] == "submitted" for row in rows),
         approved_count=sum(row["status"] == "approved" for row in rows),
-        open_count=sum(row["can_submit"] for row in rows),
+        open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
+        required_open_count=sum(row["is_requirement"] and row["status"] not in ("approved",) for row in rows),
+        submit_count=sum(row["can_submit"] for row in rows),
     )
     return render(
         request, "billing/kiosk_consent_settings.html" if settings_page else "billing/kiosk_consent.html", context

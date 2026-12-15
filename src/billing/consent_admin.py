@@ -1,5 +1,7 @@
 """Camp rule versions and authenticated access to their PDF attachments."""
 
+import re
+
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -17,6 +19,27 @@ from .permissions import admin_required, is_admin
 from .profile_views import _active_identity
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
+
+
+def definition_initial(definition: CampConsentDefinitionVersion | None) -> dict:
+    """Return editable values for an existing draft or a published copy."""
+    if definition is None:
+        return {}
+    values = {
+        "title": definition.title,
+        "text": definition.text,
+        "kind": definition.kind,
+        "key": definition.key,
+        "target_group": definition.target_group,
+        "declarant_role": definition.declarant_role,
+        "required": definition.required,
+        "input_mode": definition.input_mode,
+        "field_count": len(definition.form_schema),
+    }
+    for index, field in enumerate(definition.form_schema):
+        for name in ("key", "type", "label", "required"):
+            values[f"field_{index}_{name}"] = field[name]
+    return values
 
 
 class RuleVersionForm(forms.Form):
@@ -51,22 +74,160 @@ class RuleVersionForm(forms.Form):
         return cleaned
 
 
+class ConsentDefinitionForm(RuleVersionForm):
+    """Validate one declaration's audience, signer, mode, and bounded fields."""
+
+    kind = forms.ChoiceField(
+        label="Art der Fassung",
+        choices=CampConsentDefinitionVersion.Kind.choices,
+        initial=CampConsentDefinitionVersion.Kind.RULE,
+        required=False,
+    )
+    key = forms.CharField(label="Bezeichnung für diese Erklärung", max_length=80, required=False)
+    target_group = forms.ChoiceField(
+        label="Zielgruppe",
+        choices=CampConsentDefinitionVersion.TargetGroup.choices,
+        initial=CampConsentDefinitionVersion.TargetGroup.ALL,
+        required=False,
+    )
+    declarant_role = forms.ChoiceField(
+        label="Wer erklärt?",
+        choices=CampConsentDefinitionVersion.DeclarantRole.choices,
+        initial=CampConsentDefinitionVersion.DeclarantRole.SELF,
+        required=False,
+        help_text=(
+            "Erziehungsberechtigte können die Unterlagen von zu Hause erledigen. "
+            "Eine Teilnahme am Lager ist dafür nicht erforderlich."
+        ),
+    )
+    required = forms.BooleanField(label="Erklärung ist erforderlich", required=False, initial=True)
+    input_mode = forms.ChoiceField(
+        label="Einreichungsweg",
+        choices=CampConsentDefinitionVersion.InputMode.choices,
+        initial=CampConsentDefinitionVersion.InputMode.ONLINE,
+        required=False,
+    )
+    field_count = forms.IntegerField(
+        label="Anzahl Online-Felder",
+        min_value=0,
+        max_value=20,
+        required=False,
+        initial=1,
+        help_text=(
+            "Wähle die Anzahl und speichere. Danach kannst du Beschriftung, Typ und Pflichtstatus "
+            "jedes Feldes festlegen."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial.setdefault("field_count", 1)
+        raw_count = self.data.get("field_count", 0) if self.is_bound else self.initial.get("field_count", 1)
+        try:
+            count = int(raw_count or 0)
+        except (TypeError, ValueError):
+            count = 0
+        for index in range(min(max(count, 0), 20)):
+            self.fields[f"field_{index}_key"] = forms.CharField(label=f"Feld {index + 1} · Schlüssel", max_length=40)
+            self.fields[f"field_{index}_type"] = forms.ChoiceField(
+                label=f"Feld {index + 1} · Typ",
+                choices=(
+                    ("text", "Text"),
+                    ("textarea", "Mehrzeiliger Text"),
+                    ("date", "Datum"),
+                    ("checkbox", "Checkbox"),
+                ),
+            )
+            self.fields[f"field_{index}_label"] = forms.CharField(
+                label=f"Feld {index + 1} · Beschriftung", max_length=120
+            )
+            self.fields[f"field_{index}_required"] = forms.BooleanField(
+                label=f"Feld {index + 1} · Pflichtfeld", required=False
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["kind"] = cleaned.get("kind") or CampConsentDefinitionVersion.Kind.RULE
+        cleaned["target_group"] = cleaned.get("target_group") or CampConsentDefinitionVersion.TargetGroup.ALL
+        cleaned["declarant_role"] = cleaned.get("declarant_role") or CampConsentDefinitionVersion.DeclarantRole.SELF
+        cleaned.setdefault("required", True)
+        cleaned["input_mode"] = cleaned.get("input_mode") or CampConsentDefinitionVersion.InputMode.ONLINE
+        count = cleaned.get("field_count") or 0
+        schema = []
+        keys = set()
+        for index in range(count):
+            key = cleaned.get(f"field_{index}_key", "")
+            field_type = cleaned.get(f"field_{index}_type", "")
+            label = cleaned.get(f"field_{index}_label", "")
+            if not key or not field_type or not label:
+                continue
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", key) or key in keys:
+                self.add_error(None, "Feldschlüssel müssen eindeutig sein und mit einem Buchstaben beginnen.")
+                continue
+            keys.add(key)
+            schema.append(
+                {
+                    "key": key,
+                    "type": field_type,
+                    "label": label,
+                    "required": bool(cleaned.get(f"field_{index}_required")),
+                }
+            )
+        cleaned["form_schema"] = schema
+        if cleaned.get("kind") != CampConsentDefinitionVersion.Kind.DECLARATION and (
+            schema or cleaned.get("declarant_role") != CampConsentDefinitionVersion.DeclarantRole.SELF
+        ):
+            self.add_error(None, "Zielgruppe, erklärende Person und Online-Felder sind nur bei Erklärungen möglich.")
+        if cleaned.get("kind") == CampConsentDefinitionVersion.Kind.DECLARATION and not cleaned.get("key"):
+            self.add_error("key", "Bitte eine eindeutige Bezeichnung für diese Erklärung angeben.")
+        return cleaned
+
+
 @never_cache
 @admin_required
 @require_http_methods(["GET", "POST"])
 def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
     """Create drafts and explicitly publish a selected camp rule version."""
     camp = get_object_or_404(Camp, pk=camp_id)
-    form = RuleVersionForm(request.POST or None, request.FILES or None)
+    selected_version = request.POST.get("version") if request.method == "POST" else request.GET.get("edit")
+    editing = None
+    if selected_version:
+        if not selected_version.isascii() or not selected_version.isdigit() or len(selected_version) > 18:
+            return HttpResponse(status=400)
+        editing = get_object_or_404(CampConsentDefinitionVersion, camp=camp, pk=int(selected_version))
+    form = ConsentDefinitionForm(request.POST or None, request.FILES or None, initial=definition_initial(editing))
     if request.method == "POST":
         with transaction.atomic():
             Camp.objects.select_for_update().get(pk=camp.pk)
+            action = request.POST.get("action")
+            if action == "new-version":
+                if editing is None or editing.status != CampConsentDefinitionVersion.Status.PUBLISHED:
+                    return HttpResponse(status=400)
+                latest = CampConsentDefinitionVersion.objects.filter(camp=camp, key=editing.key).aggregate(
+                    n=Max("version")
+                )
+                CampConsentDefinitionVersion.objects.create(
+                    camp=camp,
+                    key=editing.key,
+                    version=(latest["n"] or 0) + 1,
+                    kind=editing.kind,
+                    title=editing.title,
+                    text=editing.text,
+                    pdf_data=editing.pdf_data,
+                    target_group=editing.target_group,
+                    declarant_role=editing.declarant_role,
+                    required=editing.required,
+                    input_mode=editing.input_mode,
+                    form_schema=editing.form_schema,
+                )
+                messages.success(request, "Neuer Entwurf wurde angelegt.")
+                return redirect("consent-rules-manage", camp_id=camp.pk)
             if request.POST.get("action") == "publish":
                 value = request.POST.get("version", "")
                 if not value.isascii() or not value.isdigit() or len(value) > 18:
                     return HttpResponse(status=400)
                 version_id = int(value)
-                version = get_object_or_404(CampConsentDefinitionVersion, camp=camp, kind="rule", pk=version_id)
+                version = get_object_or_404(CampConsentDefinitionVersion, camp=camp, pk=version_id)
                 try:
                     version.publish()
                 except ValidationError as error:
@@ -74,21 +235,32 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                 else:
                     messages.success(request, "Die Fassung wurde veröffentlicht.")
                 return redirect("consent-rules-manage", camp_id=camp.pk)
+            if action == "save" and (editing is None or editing.status != CampConsentDefinitionVersion.Status.DRAFT):
+                return HttpResponse(status=400)
             if form.is_valid():
-                latest = CampConsentDefinitionVersion.objects.filter(camp=camp, key="rules").aggregate(n=Max("version"))
-                CampConsentDefinitionVersion.objects.create(
-                    camp=camp,
-                    key="rules",
-                    version=(latest["n"] or 0) + 1,
-                    kind="rule",
-                    title=form.cleaned_data["title"],
-                    text=form.cleaned_data["text"],
-                    pdf_data=form.cleaned_data["pdf"],
+                values = form.cleaned_data
+                key = values["key"] or "rules"
+                latest = CampConsentDefinitionVersion.objects.filter(camp=camp, key=key).aggregate(n=Max("version"))
+                definition = editing or CampConsentDefinitionVersion(camp=camp)
+                definition.camp = camp
+                definition.key = key
+                definition.version = editing.version if editing else (latest["n"] or 0) + 1
+                definition.kind = values["kind"]
+                definition.title = values["title"]
+                definition.text = values["text"]
+                definition.pdf_data = (
+                    values["pdf"] if values["pdf"] is not None else (editing.pdf_data if editing else None)
                 )
+                definition.target_group = values["target_group"]
+                definition.declarant_role = values["declarant_role"]
+                definition.required = values["required"]
+                definition.input_mode = values["input_mode"]
+                definition.form_schema = values["form_schema"]
+                definition.save()
                 messages.success(request, "Entwurf gespeichert. Bitte vor der Veröffentlichung prüfen.")
                 return redirect("consent-rules-manage", camp_id=camp.pk)
     versions = (
-        CampConsentDefinitionVersion.objects.filter(camp=camp, kind="rule")
+        CampConsentDefinitionVersion.objects.filter(camp=camp)
         .defer("pdf_data")
         .annotate(has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()))
     )
@@ -140,6 +312,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             "camp": camp,
             "active_camp": camp,
             "form": form,
+            "editing": editing if editing and editing.status == CampConsentDefinitionVersion.Status.DRAFT else None,
             "versions": versions,
             "submissions": rows,
             "status_filter": pending_filter,

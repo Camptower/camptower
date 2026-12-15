@@ -55,19 +55,20 @@
 {% empty %}<p>Für diese Auswahl liegen noch keine Einreichungen vor.</p>{% endfor %}
 </section>
 <section class="panel stack">
-<h2>Neue Fassung vorbereiten</h2>
+<h2>{% if editing %}Entwurf bearbeiten{% else %}Neue Fassung vorbereiten{% endif %}</h2>
 <form method="post" enctype="multipart/form-data" class="stack">
-{% csrf_token %}{{ form.as_p }}
+{% csrf_token %}{% if editing %}<input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}
 <button class="button" type="submit">Als Entwurf speichern</button>
 </form>
 </section>
-<section class="panel stack"><h2>Fassungen der Lagerregeln</h2>
+<section class="panel stack"><h2>Fassungen und Erklärungen</h2>
 {% for version in versions %}
 <article class="card"><h3>{{ version.title }} · Version {{ version.version }}</h3>
 <p>{{ version.get_status_display }}</p><div>{{ version.text|linebreaksbr }}</div>
 {% if version.has_pdf %}<p><a href="{% url 'consent-rules-pdf' version.pk %}">PDF prüfen</a></p>{% endif %}
-{% if version.status == "draft" %}
+{% if version.status == "draft" %}<p><a href="?edit={{ version.pk }}">Entwurf bearbeiten</a></p>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="version" value="{{ version.pk }}"><p>Mit der Veröffentlichung müssen Teilnehmende die neue Fassung erneut bestätigen.</p><button class="button" type="submit">Version {{ version.version }} veröffentlichen</button></form>
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="new-version"><input type="hidden" name="version" value="{{ version.pk }}"><button class="button button-secondary" type="submit">Neue Fassung anlegen</button></form>
 {% endif %}</article>
 {% empty %}<p>Für dieses Lager wurden noch keine Lagerregeln angelegt.</p>{% endfor %}
 </section>

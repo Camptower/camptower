@@ -28,7 +28,7 @@ async function createParticipant(page, campId) {
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 }
 
-test("camp feature switch persists and gates private and central kiosk routes", async ({ page, browser, baseURL }) => {
+async function checkFeatureMode({ page, browser, baseURL }, mode) {
   await setupAdmin(page);
   await page.goto("/camps/");
   await page.getByRole("link", { name: "Lager anlegen" }).click();
@@ -103,10 +103,6 @@ test("camp feature switch persists and gates private and central kiosk routes", 
   try {
     const kiosk = await kioskContext.newPage();
 
-    for (const mode of [
-      { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" },
-      { prefix: "/central/kiosk", home: "/central/kiosk/", shifts: "/central/kiosk/shifts/" },
-    ]) {
       await openKiosk(kiosk, `${mode.prefix}/login/`);
       await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
       await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
@@ -130,7 +126,6 @@ test("camp feature switch persists and gates private and central kiosk routes", 
       const denied = await kiosk.goto(mode.shifts);
       expect(denied.status()).toBe(403);
       await expect(kiosk.getByText("Diese Funktion ist für dieses Lager nicht freigegeben.")).toBeVisible();
-    }
 
     await page.goto(editUrl);
     const reenableShifts = page.getByRole("checkbox", { name: "Dienste verwalten" });
@@ -138,14 +133,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
     await reenableShifts.check();
     await page.getByRole("button", { name: "Speichern" }).click();
 
-    for (const mode of [
-      { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" },
-      { prefix: "/central/kiosk", home: "/central/kiosk/", shifts: "/central/kiosk/shifts/" },
-    ]) {
-      await openKiosk(kiosk, `${mode.prefix}/login/`);
-      await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
-      await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
-      await kiosk.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await kiosk.goto(mode.home);
       await expect(kiosk).toHaveURL(new RegExp(`${mode.home.replaceAll("/", "\\/")}$`));
       for (const viewport of [
         { width: 1440, height: 900 },
@@ -158,8 +146,21 @@ test("camp feature switch persists and gates private and central kiosk routes", 
       }
       const restored = await kiosk.goto(mode.shifts);
       expect(restored.status()).toBe(200);
-    }
   } finally {
     await kioskContext.close();
   }
+}
+
+test("private camp feature switch persists and gates private kiosk routes", async ({ page, browser, baseURL }) => {
+  const fixtures = { page, browser, baseURL };
+  await checkFeatureMode(fixtures, { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" });
+});
+
+test("central camp feature switch persists and gates central kiosk routes", async ({ page, browser, baseURL }) => {
+  const fixtures = { page, browser, baseURL };
+  await checkFeatureMode(fixtures, {
+    prefix: "/central/kiosk",
+    home: "/central/kiosk/",
+    shifts: "/central/kiosk/shifts/",
+  });
 });

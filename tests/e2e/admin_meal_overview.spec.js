@@ -246,7 +246,7 @@ test.describe("Admin meal overview with populated mobile details", () => {
     }
   });
 
-  test("shows populated breakfast and dinner details for long names on mobile", async ({ page }) => {
+  test("shows populated breakfast and dinner details for long names on mobile", async ({ page, browser }) => {
     const browserErrors = [];
     const failedRequests = [];
     page.on("console", (message) => {
@@ -266,6 +266,47 @@ test.describe("Admin meal overview with populated mobile details", () => {
     });
 
     await setupFirstAdmin(page);
+    const campName = `E2E Meal Overview Detail ${Date.now()}`;
+    await createMealScenario(page, campName);
+    const campPath = new URL(page.url()).pathname;
+    const campId = campPath.match(/\/camps\/(\d+)\//)[1];
+
+    await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
+    await page.getByLabel("Vorname").fill("Alexandra");
+    await page.getByLabel("Nachname").fill(longName);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await page.locator(".participant-more-actions > summary").click();
+    await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
+    await page.getByLabel("Neue PIN").fill("1234");
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await page.goto(`/camps/${campId}/`);
+
+    const kioskContext = await browser.newContext({ serviceWorkers: "block" });
+    const kioskPage = await kioskContext.newPage();
+    try {
+      await openKiosk(kioskPage);
+      await kioskPage.getByLabel("Teilnehmer").selectOption({ label: `Alexandra ${longName}` });
+      await kioskPage.getByLabel("PIN:", { exact: true }).fill("1234");
+      await kioskPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await kioskPage.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
+      await kioskPage.locator("dialog#food-dialog").getByRole("button", { name: "Für später vorbestellen" }).click();
+      await kioskPage.locator("dialog#breakfast-meal-dialog input[data-breakfast-meal-date-checkbox]:not([disabled])").first().check();
+      await kioskPage.locator("dialog#breakfast-meal-dialog").getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
+      await expect(kioskPage.getByText(/Essensanmeldung wurde für 1 Tag und 1 Person gespeichert\./)).toBeVisible();
+      await kioskPage.goto("/kiosk/");
+      await kioskPage.locator('[data-kiosk-card="food"] [data-dialog-target="meal-calendar-dialog"]').click();
+      await kioskPage.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
+      await kioskPage.locator("dialog#meal-dialog input[data-meal-date-checkbox]:not([disabled])").first().check();
+      await kioskPage.locator("dialog#meal-dialog").getByRole("button", { name: "Weiter" }).click();
+      await kioskPage.locator("dialog#meal-dialog").getByRole("button", { name: "Essensanmeldung speichern" }).click();
+      const mealCalendarDialog = kioskPage.locator("#meal-calendar-dialog");
+      await expect(mealCalendarDialog).toBeVisible();
+      await mealCalendarDialog.getByRole("button", { name: "Schließen" }).click();
+      await kioskPage.getByRole("link", { name: "Abmelden" }).first().click();
+      await expect(kioskPage).toHaveURL(/\/kiosk\/login\/?$/);
+    } finally {
+      await kioskContext.close();
+    }
     await page.goto(campPath);
     await page.getByRole("link", { name: "Essensübersicht" }).first().click();
     await page.setViewportSize({ width: 390, height: 844 });

@@ -17,7 +17,7 @@
     </header>
 
     <section class="kiosk-consent-summary" aria-label="Übersicht" aria-live="polite">
-      <strong>{{ open_count }} offen</strong>
+      <strong>{{ required_open_count }} offen</strong>
       <span class="kiosk-consent-summary__divider" aria-hidden="true">·</span>
       <span>{{ submitted_count }} in Prüfung · {{ approved_count }} freigegeben</span>
     </section>
@@ -33,6 +33,9 @@
               </div>
               {% if row.status == "approved" %}<span role="status">Freigegeben</span>
               {% elif row.status == "rejected" %}<span role="status">Korrektur erforderlich</span>
+              {% elif row.status == "pending" %}<span role="status">Vertretungsnachweis ausstehend</span>
+              {% elif row.status == "unresolved" %}<span role="status">Alter oder Lagerbeginn ungeklärt</span>
+              {% elif row.status == "not_required" %}<span role="status">Freiwillig</span>
               {% elif row.submitted_at %}
                 <span class="kiosk-consent-status kiosk-consent-status--submitted" role="status">In Prüfung</span>
               {% else %}
@@ -44,9 +47,7 @@
 {% if row.definition.has_pdf %}<p><a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-consent-pdf' row.definition.pk %}{% else %}{% url 'kiosk-consent-pdf' row.definition.pk %}{% endif %}">Lagerregeln als PDF lesen · Version {{ row.definition.version }}</a></p>{% endif %}</div>
 
             {% if row.reason %}<p role="status">{{ row.reason }}</p>{% endif %}
-            {% if not row.can_submit %}
-              <p class="kiosk-consent-note">Deine Bestätigung wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> eingereicht.</p>
-            {% else %}
+            {% if row.can_submit %}
               <form method="post" class="kiosk-consent-accept-form">
                 {% csrf_token %}
                 <input type="hidden" name="previous" value="{{ row.previous }}">
@@ -57,6 +58,8 @@
                 </label>
                 <button class="button kiosk-consent-submit" type="submit">Bestätigung einreichen</button>
               </form>
+            {% elif row.submitted_at %}
+              <p class="kiosk-consent-note">Deine Bestätigung wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> eingereicht.</p>
             {% endif %}
           </article>
         {% endfor %}

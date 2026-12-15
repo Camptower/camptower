@@ -639,6 +639,19 @@ class CampConsentDefinitionVersion(TimeStampedModel):
         DRAFT = "draft", "Entwurf"
         PUBLISHED = "published", "Veröffentlicht"
 
+    class TargetGroup(models.TextChoices):
+        ALL = "all", "Alle"
+        MINORS = "minors", "Minderjährige"
+
+    class DeclarantRole(models.TextChoices):
+        SELF = "self", "Teilnehmende Person"
+        GUARDIAN = "guardian", "Vertretungsberechtigte Person"
+
+    class InputMode(models.TextChoices):
+        ONLINE = "online", "Online"
+        UPLOAD = "upload", "Upload"
+        EITHER = "either", "Online oder Upload"
+
     camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="consent_definitions")
     key = models.CharField(max_length=80)
     version = models.PositiveIntegerField()
@@ -647,6 +660,11 @@ class CampConsentDefinitionVersion(TimeStampedModel):
     text = models.TextField(blank=True)
     pdf_data = models.BinaryField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    target_group = models.CharField(max_length=12, choices=TargetGroup.choices, default=TargetGroup.ALL)
+    declarant_role = models.CharField(max_length=12, choices=DeclarantRole.choices, default=DeclarantRole.SELF)
+    required = models.BooleanField(default=True)
+    input_mode = models.CharField(max_length=8, choices=InputMode.choices, default=InputMode.ONLINE)
+    form_schema = models.JSONField(default=list, blank=True)
 
     objects = CampConsentDefinitionQuerySet.as_manager()
 
@@ -664,6 +682,38 @@ class CampConsentDefinitionVersion(TimeStampedModel):
         super().clean()
         if not self.text.strip() and not self.pdf_data:
             raise ValidationError("Bitte Regeltext oder PDF hinterlegen.")
+        errors: dict[str, str] = {}
+        if self.kind != self.Kind.DECLARATION and (self.form_schema or self.declarant_role != self.DeclarantRole.SELF):
+            errors["form_schema"] = "Nur Erklärungen dürfen Eingabefelder oder eine Vertretungsrolle haben."
+        schema = self.form_schema
+        if not isinstance(schema, list) or len(schema) > 20:
+            errors["form_schema"] = "Das Formular darf höchstens 20 Felder enthalten."
+        else:
+            keys: set[str] = set()
+            for field in schema:
+                if not isinstance(field, dict) or set(field) != {"key", "type", "label", "required"}:
+                    errors["form_schema"] = "Jedes Feld braucht key, type, label und required."
+                    break
+                key, field_type, label = field["key"], field["type"], field["label"]
+                if (
+                    not isinstance(key, str)
+                    or not key.isascii()
+                    or not key.replace("_", "").isalnum()
+                    or not key[:1].isalpha()
+                    or len(key) > 40
+                    or key in keys
+                    or not isinstance(field_type, str)
+                    or field_type not in {"text", "textarea", "date", "checkbox"}
+                    or not isinstance(label, str)
+                    or not label.strip()
+                    or len(label) > 120
+                    or not isinstance(field["required"], bool)
+                ):
+                    errors["form_schema"] = "Ungültiges oder doppeltes Formularfeld."
+                    break
+                keys.add(key)
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save drafts while rejecting status changes outside publish()."""
