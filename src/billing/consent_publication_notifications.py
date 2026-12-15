@@ -316,9 +316,7 @@ def _send_pending_recipients(
 
     configuration = EmailConfiguration.load()
     connection = (
-        _smtp_connection(configuration)
-        if deliverable and is_email_configuration_usable(configuration)
-        else None
+        _smtp_connection(configuration) if deliverable and is_email_configuration_usable(configuration) else None
     )
     failed_ids = []
     sent_ids = []

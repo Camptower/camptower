@@ -258,8 +258,8 @@ def test_admin_can_revoke_invitation_but_foreign_camp_cannot(monkeypatch, django
     monkeypatch.setattr("billing.consent_guardian_delivery._assert_commit_boundary", lambda: None)
     with django_capture_on_commit_callbacks(execute=True):
         sent = service.send_guardian_invitation(
-        actor=admin, camp_id=camp.pk, contact_id=contact.pk, definition_id=definition.pk, now=now
-    )
+            actor=admin, camp_id=camp.pk, contact_id=contact.pk, definition_id=definition.pk, now=now
+        )
     other_camp = CampFactory(name=f"Other guardian camp {uuid4().hex}")
     with pytest.raises(PermissionDenied):
         service.revoke_guardian_invitation(actor=admin, camp_id=other_camp.pk, ticket_id=sent.ticket_id)
