@@ -1,12 +1,19 @@
+import base64
 import csv
 import datetime
+import json
 import zlib
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from io import BytesIO, TextIOWrapper
 from zipfile import BadZipFile, ZipFile
 
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from openpyxl import load_workbook
@@ -425,6 +432,87 @@ def rows_from_payload(payload):
             )
         )
     return rows
+
+
+IMPORT_PREVIEW_TOKEN_TTL_SECONDS = 3600
+_IMPORT_PREVIEW_HKDF_SALT = b"camptower-participant-import-preview-v1"
+_IMPORT_PREVIEW_HKDF_INFO = b"participant-import-preview"
+
+
+class ImportPreviewTokenError(ValueError):
+    """Report an expired, tampered, or context-mismatched import preview token."""
+
+
+def _import_preview_cipher() -> MultiFernet:
+    """Build a MultiFernet cipher keyed by the primary and fallback app secrets."""
+    secrets_list: list[str] = []
+    seen: set[str] = set()
+    candidates = [settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", ())]
+    for candidate in candidates:
+        normalized = str(candidate).strip()
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        secrets_list.append(normalized)
+
+    fernets: list[Fernet] = []
+    for secret in secrets_list:
+        derived_key = HKDF(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=_IMPORT_PREVIEW_HKDF_SALT,
+            info=_IMPORT_PREVIEW_HKDF_INFO,
+        ).derive(secret.encode("utf-8"))
+        fernets.append(Fernet(base64.urlsafe_b64encode(derived_key)))
+    return MultiFernet(fernets)
+
+
+def encode_import_preview_token(rows: list[ImportRow], *, camp_id: int, user_id: int) -> str:
+    """Encrypt and bind parsed participant import preview rows to a camp and user."""
+    envelope = {
+        "v": 1,
+        "camp_id": camp_id,
+        "user_id": user_id,
+        "rows": rows_to_payload(rows),
+    }
+    serialized = json.dumps(envelope, cls=DjangoJSONEncoder, ensure_ascii=False).encode("utf-8")
+    return _import_preview_cipher().encrypt(serialized).decode("ascii")
+
+
+def decode_import_preview_token(
+    token: str,
+    *,
+    camp_id: int,
+    user_id: int,
+    ttl_seconds: int = IMPORT_PREVIEW_TOKEN_TTL_SECONDS,
+) -> list[ImportRow]:
+    """Decrypt and validate a scoped, expiring participant import preview token.
+
+    Raises:
+        ImportPreviewTokenError: If the token is missing, expired, corrupted,
+            tampered with, or bound to a different camp or user.
+    """
+    if not isinstance(token, str) or not token:
+        raise ImportPreviewTokenError("Kein Importvorschau-Token vorhanden.")
+    try:
+        decrypted = _import_preview_cipher().decrypt(token.encode("ascii"), ttl=ttl_seconds)
+        payload = json.loads(decrypted.decode("utf-8"))
+    except (InvalidToken, UnicodeEncodeError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as error:
+        raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error
+
+    if (
+        not isinstance(payload, dict)
+        or payload.get("v") != 1
+        or payload.get("camp_id") != camp_id
+        or payload.get("user_id") != user_id
+        or not isinstance(payload.get("rows"), list)
+    ):
+        raise ImportPreviewTokenError("Die Importvorschau passt nicht zu diesem Lager oder Benutzer.")
+
+    try:
+        return rows_from_payload(payload["rows"])
+    except (KeyError, TypeError, ValueError, InvalidOperation) as error:
+        raise ImportPreviewTokenError("Die Importvorschau enthält ungültige Daten.") from error
 
 
 ADMIN_ONLY_IMPORT_FIELDS: frozenset[str] = frozenset(

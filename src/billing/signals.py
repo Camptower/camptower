@@ -1,8 +1,53 @@
 from django.apps import apps
-from django.db.models.signals import post_delete, post_save
+from django.db import transaction
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
-from .models import Camp, Participant, ParticipantFamilyMember, ParticipantFamilyMemberPin, ParticipantPin
+from .models import Camp, Expense, Participant, ParticipantFamilyMember, ParticipantFamilyMemberPin, ParticipantPin
+from .receipt_storage import delete_receipt_if_unreferenced
+
+
+@receiver(pre_save, sender=Expense)
+def capture_previous_expense_receipt(sender, instance, raw=False, using=None, update_fields=None, **kwargs):
+    """Capture an Expense's existing receipt path before a save can overwrite or clear it."""
+    if raw or instance.pk is None:
+        return
+    if update_fields is not None and "receipt" not in update_fields:
+        return
+    db_alias = using or "default"
+    old_name = Expense.objects.using(db_alias).filter(pk=instance.pk).values_list("receipt", flat=True).first() or ""
+    instance._previous_receipt_name = old_name
+    instance._previous_receipt_storage = instance.receipt.storage
+
+
+@receiver(post_save, sender=Expense)
+def cleanup_replaced_expense_receipt(sender, instance, using=None, **kwargs):
+    """Delete an unreferenced previous receipt file after a committed Expense replacement or clear."""
+    old_name = instance.__dict__.pop("_previous_receipt_name", "")
+    old_storage = instance.__dict__.pop("_previous_receipt_storage", None)
+    new_name = (instance.receipt.name or "") if instance.receipt else ""
+    if old_name and old_name != new_name:
+        db_alias = using or "default"
+        storage = old_storage or instance.receipt.storage
+        transaction.on_commit(
+            lambda name=old_name, st=storage, db=db_alias: delete_receipt_if_unreferenced(name, storage=st, using=db),
+            using=db_alias,
+        )
+
+
+@receiver(post_delete, sender=Expense)
+def cleanup_deleted_expense_receipt(sender, instance, using=None, **kwargs):
+    """Delete an Expense's receipt file after the database deletion commits."""
+    receipt_name = (instance.receipt.name or "") if instance.receipt else ""
+    if receipt_name:
+        db_alias = using or "default"
+        storage = instance.receipt.storage
+        transaction.on_commit(
+            lambda name=receipt_name, st=storage, db=db_alias: delete_receipt_if_unreferenced(
+                name, storage=st, using=db
+            ),
+            using=db_alias,
+        )
 
 
 @receiver(post_delete, sender=Camp)

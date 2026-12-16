@@ -1876,7 +1876,8 @@ def test_kjfp_bundle_reconciles_unreadable_receipts_streams_response_and_normali
         readme = zf.read("README.txt").decode("utf-8")
         assert "Belege unter belege/: 0 von 1" in readme
         assert "1.300,00 EUR" in readme
-        assert "B001: beleg.pdf (Datei nicht lesbar)" in readme
+        assert f"B001: {Path(saved_name).name} (Datei nicht lesbar)" in readme
+        assert "beleg.pdf" not in readme
 
         wb = load_workbook(BytesIO(zf.read("kjfp-daten-2026.xlsx")), data_only=False)
         receipts_sheet = wb["Belegliste"]

@@ -1,5 +1,3 @@
-import base64
-import json
 import logging
 import uuid
 from collections.abc import Iterable
@@ -16,11 +14,11 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core import signing
-from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
-from django.core.signing import BadSignature, Signer
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, SuspiciousOperation, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, Q, Value, When
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -91,7 +89,13 @@ from .forms import (
     UserEditForm,
     UserPasswordResetForm,
 )
-from .importers import preview_participants, rows_from_payload, rows_to_payload, save_participants
+from .importers import (
+    ImportPreviewTokenError,
+    decode_import_preview_token,
+    encode_import_preview_token,
+    preview_participants,
+    save_participants,
+)
 from .kiosk_access import (
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
     KIOSK_MODE_SESSION_KEY,
@@ -154,6 +158,7 @@ from .permissions import (
     superuser_required,
 )
 from .pwa_views import pwa_template_context
+from .receipt_storage import ReceiptDecryptionError
 from .recovery_tokens import has_usable_recovery_credential, revoke_owner_recovery_push_subscriptions
 from .roles import (
     ROLE_ADMIN,
@@ -206,7 +211,6 @@ from .services import (
 )
 
 logger = logging.getLogger(__name__)
-signer = Signer()
 User = get_user_model()
 
 RECEIPT_PREVIEW_EXTENSIONS = {
@@ -2275,7 +2279,7 @@ def expense_create(request, camp_id):
     )
 
 
-def expense_receipt_download(request: HttpRequest, expense_id: int) -> FileResponse:
+def expense_receipt_download(request: HttpRequest, expense_id: int) -> HttpResponseBase:
     """Return an uploaded expense receipt when the requester may inspect it.
 
     Editors may inspect every receipt from the administrative camp overview.
@@ -2318,8 +2322,27 @@ def expense_receipt_download(request: HttpRequest, expense_id: int) -> FileRespo
     )
     as_attachment = content_type == "application/octet-stream"
 
+    try:
+        receipt_file = expense.receipt.open("rb")
+    except ReceiptDecryptionError:
+        logger.error(
+            "expense_receipt_decryption_failed",
+            extra={"expense_id": expense.pk},
+        )
+        return HttpResponse(
+            "Der gespeicherte Rechnungsbeleg konnte nicht entschlüsselt werden.",
+            status=500,
+            content_type="text/plain; charset=utf-8",
+        )
+    except (OSError, SuspiciousOperation):
+        logger.warning(
+            "expense_receipt_file_missing",
+            extra={"expense_id": expense.pk},
+        )
+        raise Http404("Rechnungsbeleg wurde nicht gefunden.") from None
+
     response = FileResponse(
-        expense.receipt.open("rb"),
+        receipt_file,
         as_attachment=as_attachment,
         content_type=content_type,
         filename=receipt_filename,
@@ -2398,10 +2421,16 @@ def participant_import(request, camp_id):
 
     if request.method == "POST" and request.POST.get("confirm"):
         try:
-            payload = signer.unsign(request.POST["rows"])
-            rows = rows_from_payload(json.loads(base64.b64decode(payload.encode("ascii")).decode("utf-8")))
-        except (BadSignature, KeyError, ValueError, json.JSONDecodeError):
-            messages.error(request, "Importdaten konnten nicht gelesen werden.")
+            rows = decode_import_preview_token(
+                request.POST.get("rows", ""),
+                camp_id=camp.pk,
+                user_id=request.user.pk,
+            )
+        except ImportPreviewTokenError:
+            messages.error(
+                request,
+                "Die Importvorschau ist abgelaufen oder ungültig. Bitte lade die Datei erneut hoch.",
+            )
             return redirect("participant-import", camp_id=camp.pk)
         valid_rows = [row for row in rows if row.valid]
         try:
@@ -2421,10 +2450,7 @@ def participant_import(request, camp_id):
             except ValidationError as error:
                 messages.error(request, "; ".join(error.messages))
                 return redirect("participant-import", camp_id=camp.pk)
-            from django.core.serializers.json import DjangoJSONEncoder
-
-            payload = json.dumps(rows_to_payload(rows), cls=DjangoJSONEncoder, ensure_ascii=False).encode("utf-8")
-            signed_rows = signer.sign(base64.b64encode(payload).decode("ascii"))
+            signed_rows = encode_import_preview_token(rows, camp_id=camp.pk, user_id=request.user.pk)
 
     return render(
         request,
