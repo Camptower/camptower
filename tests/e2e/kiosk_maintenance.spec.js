@@ -20,6 +20,7 @@ test("maintenance shows the public notice instead of either kiosk login until ma
     const kiosk = await guest.newPage();
     for (const [prefix, screenshot, viewport] of [
       ["/kiosk/", "maintenance-desktop.png", { width: 1280, height: 900 }],
+      ["/central/kiosk/", "maintenance-central-desktop.png", { width: 1280, height: 900 }],
       ["/central/kiosk/", "maintenance-mobile.png", { width: 390, height: 844 }],
     ]) {
       await kiosk.setViewportSize(viewport);
@@ -30,8 +31,25 @@ test("maintenance shows the public notice instead of either kiosk login until ma
       await expect(kiosk.locator("time")).toContainText("14:30 Uhr");
       await expect(kiosk.getByRole("main").locator("form")).toHaveCount(0);
       expect(await kiosk.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      const notice = kiosk.getByRole("article", { name: "Kiosk vorübergehend geschlossen" });
+      const { x, y, width, height } = await notice.boundingBox();
+      expect(Math.abs(x + width / 2 - viewport.width / 2), "horizontal center").toBeLessThanOrEqual(2);
+      if (viewport.width >= 900) {
+        expect(Math.abs(y + height / 2 - viewport.height / 2), "vertical center").toBeLessThanOrEqual(2);
+      } else {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + width).toBeLessThanOrEqual(viewport.width);
+        await expect(notice).toBeInViewport({ ratio: 1 });
+      }
       await kiosk.screenshot({ path: testInfo.outputPath(screenshot), fullPage: true });
     }
+
+    await kiosk.setViewportSize({ width: 1280, height: 250 });
+    const shortViewportNotice = kiosk.getByRole("article", { name: "Kiosk vorübergehend geschlossen" });
+    const header = await kiosk.getByRole("banner").boundingBox();
+    expect((await shortViewportNotice.boundingBox()).y).toBeGreaterThanOrEqual(header.y + header.height);
+    await kiosk.getByRole("contentinfo").scrollIntoViewIfNeeded();
+    await expect(kiosk.getByRole("contentinfo")).toBeInViewport({ ratio: 1 });
 
     await page.getByRole("button", { name: "Wartungsmodus beenden" }).click();
     await expect(page.getByText("Nicht aktiv.", { exact: true })).toBeVisible();
