@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Sicherer Zugang · Unterlagen{% endblock %}
+{% block content %}
+<main class="panel stack">
+  <h1>Sicherer Zugang zu Unterlagen</h1>
+  <p>Bestätige die Einladung, um den geschützten Bereich zu öffnen. Es werden hier noch keine Angaben zum Kind oder zu Unterlagen angezeigt.</p>
+  {% if kind == "link" %}<form method="post" class="stack">{% csrf_token %}<button class="button" type="submit">Zugang fortsetzen</button></form>
+  {% else %}<form method="post" class="stack">{% csrf_token %}{{ form.as_p }}<button class="button" type="submit">Einmalcode prüfen</button></form>{% endif %}
+</main>
+{% endblock %}

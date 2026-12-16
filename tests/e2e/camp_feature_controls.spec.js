@@ -28,7 +28,7 @@ async function createParticipant(page, campId) {
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 }
 
-test("camp feature switch persists and gates private and central kiosk routes", async ({ page, browser, baseURL }) => {
+async function checkFeatureMode({ page, browser, baseURL }, mode) {
   await setupAdmin(page);
   await page.goto("/camps/");
   await page.getByRole("link", { name: "Lager anlegen" }).click();
@@ -62,8 +62,10 @@ test("camp feature switch persists and gates private and central kiosk routes", 
   await page.emulateMedia({ colorScheme: "light" });
   const shifts = page.getByRole("checkbox", { name: "Dienste verwalten" });
   const family = page.getByRole("checkbox", { name: "Familienmitglieder verwalten" });
+  const consent = page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" });
   await expect(shifts).toBeChecked();
   await expect(family).toBeChecked();
+  await expect(consent).not.toBeChecked();
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 844 },
@@ -72,17 +74,32 @@ test("camp feature switch persists and gates private and central kiosk routes", 
     const layout = await page.locator(".camp-feature-toggle").evaluateAll((rows) =>
       rows.map((row) => {
         const input = row.querySelector('input[type="checkbox"]');
+        const label = input.labels?.[0];
         const inputRect = input.getBoundingClientRect();
+        const labelRect = label?.getBoundingClientRect();
         return {
           rowHeight: row.getBoundingClientRect().height,
           inputHeight: inputRect.height,
           inputWidth: inputRect.width,
           inputRight: inputRect.right,
+          labelHeight: labelRect?.height ?? 0,
+          labelWidth: labelRect?.width ?? 0,
+          hasAssociatedLabel: Boolean(label && label.contains(input)),
         };
       }),
     );
-    expect(layout).toHaveLength(11);
-    expect(layout.every(({ rowHeight, inputHeight, inputWidth }) => rowHeight >= 52 && inputHeight >= 44 && inputWidth >= 44)).toBe(true);
+    expect(layout).toHaveLength(12);
+    expect(
+      layout.every(
+        ({ rowHeight, inputHeight, inputWidth, labelHeight, labelWidth, hasAssociatedLabel }) =>
+          rowHeight >= 52 &&
+          inputHeight === 20 &&
+          inputWidth === 20 &&
+          labelHeight >= 44 &&
+          labelWidth >= 44 &&
+          hasAssociatedLabel,
+      ),
+    ).toBe(true);
     expect(Math.max(...layout.map(({ inputRight }) => inputRight)) - Math.min(...layout.map(({ inputRight }) => inputRight))).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
@@ -95,15 +112,12 @@ test("camp feature switch persists and gates private and central kiosk routes", 
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.goto(editUrl);
   await expect(page.getByRole("checkbox", { name: "Dienste verwalten" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" })).not.toBeChecked();
 
   const kioskContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
   try {
     const kiosk = await kioskContext.newPage();
 
-    for (const mode of [
-      { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" },
-      { prefix: "/central/kiosk", home: "/central/kiosk/", shifts: "/central/kiosk/shifts/" },
-    ]) {
       await openKiosk(kiosk, `${mode.prefix}/login/`);
       await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
       await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
@@ -127,7 +141,6 @@ test("camp feature switch persists and gates private and central kiosk routes", 
       const denied = await kiosk.goto(mode.shifts);
       expect(denied.status()).toBe(403);
       await expect(kiosk.getByText("Diese Funktion ist für dieses Lager nicht freigegeben.")).toBeVisible();
-    }
 
     await page.goto(editUrl);
     const reenableShifts = page.getByRole("checkbox", { name: "Dienste verwalten" });
@@ -135,14 +148,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
     await reenableShifts.check();
     await page.getByRole("button", { name: "Speichern" }).click();
 
-    for (const mode of [
-      { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" },
-      { prefix: "/central/kiosk", home: "/central/kiosk/", shifts: "/central/kiosk/shifts/" },
-    ]) {
-      await openKiosk(kiosk, `${mode.prefix}/login/`);
-      await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
-      await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
-      await kiosk.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await kiosk.goto(mode.home);
       await expect(kiosk).toHaveURL(new RegExp(`${mode.home.replaceAll("/", "\\/")}$`));
       for (const viewport of [
         { width: 1440, height: 900 },
@@ -155,8 +161,21 @@ test("camp feature switch persists and gates private and central kiosk routes", 
       }
       const restored = await kiosk.goto(mode.shifts);
       expect(restored.status()).toBe(200);
-    }
   } finally {
     await kioskContext.close();
   }
+}
+
+test("private camp feature switch persists and gates private kiosk routes", async ({ page, browser, baseURL }) => {
+  const fixtures = { page, browser, baseURL };
+  await checkFeatureMode(fixtures, { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" });
+});
+
+test("central camp feature switch persists and gates central kiosk routes", async ({ page, browser, baseURL }) => {
+  const fixtures = { page, browser, baseURL };
+  await checkFeatureMode(fixtures, {
+    prefix: "/central/kiosk",
+    home: "/central/kiosk/",
+    shifts: "/central/kiosk/shifts/",
+  });
 });

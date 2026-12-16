@@ -89,6 +89,7 @@ Run commands from the repository root. Use the existing `.venv` and `package-loc
 
 ## Git And Pull Requests
 
+- For an existing pull request, preserve verified, reviewable progress as separate commits on its existing task branch when the task authorizes commits. Keep the pull request in draft until the agreed scope and required checks are complete; mark it ready only after that point. Explicit task instructions that forbid commits, pushes, merges, or readiness changes take precedence.
 - After one completed user task with repository changes, automatically create a Conventional Commit, push the task branch, and create or update one pull request without asking again.
 - When implementation and the relevant verification are complete and no known blocker remains in the PR, automatically mark it ready for review (`gh pr ready`) so review can start. Draft is for unfinished work, not the default final state. Do not wait for a separate user request; readiness does not authorize merging or deployment.
 - Stage only files changed for the current task. Never include pre-existing staged or unstaged changes. Do not push directly to `main`.

@@ -224,7 +224,13 @@ jobs:
       - name: PostgreSQL concurrency regression tests
         env:
           DATABASE_URL: postgresql://fliegerlager:test-password@127.0.0.1:5432/fliegerlager_test
-        run: pytest tests/test_security_concurrency.py
+        run: >-
+          pytest tests/test_security_concurrency.py
+          tests/test_consent_guardian_access.py::test_issue_stores_only_scoped_digests_and_link_or_code_consumes_same_ticket
+          tests/test_consent_guardian_delivery.py::test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext
+          tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot
+          tests/test_consent_guardian_submissions.py::test_guardian_portal_submission_is_pending_and_records_verified_contact_not_child_self
+          tests/test_consent_guardians.py::test_admin_can_revoke_contact_and_foreign_camp_contacts_are_hidden
 
   position-report-performance:
     name: Position report benchmark (${{ matrix.database }})

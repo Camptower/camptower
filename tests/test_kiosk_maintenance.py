@@ -3,7 +3,7 @@ from django.test import Client
 from django.urls import reverse
 
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME, KIOSK_PARTICIPANT_SESSION_KEY
-from billing.models import AccountRecoveryToken, CampKioskAccess
+from billing.models import AccountRecoveryToken, CampConsentDefinitionVersion, CampFeatureOverride, CampKioskAccess
 from billing.permissions import EDITOR_GROUP
 from billing.recovery_tokens import (
     activate_account_recovery_token,
@@ -112,3 +112,43 @@ def test_valid_kiosk_recovery_link_does_not_change_pin_during_maintenance(client
     participant.pin.refresh_from_db()
     assert recovery.used_at is None
     assert participant.pin.check_pin("173926")
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_maintenance_overrides_pending_consent_in_both_kiosk_modes(client, prefix):
+    camp = setup_camp()
+    participant = ParticipantFactory(camp=camp)
+    participant.pin.set_pin("173926")
+    participant.pin.save()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    rule = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="required",
+        version=1,
+        kind=CampConsentDefinitionVersion.Kind.RULE,
+        title="Synthetische Lagerregel",
+        text="Synthetischer Regeltext",
+        required=True,
+    )
+    rule.publish()
+    home = reverse(f"{prefix}-home")
+    consent = reverse(f"{prefix}-consent")
+    settings = reverse(f"{prefix}-consent-settings")
+    login = reverse(f"{prefix}-login")
+    assert client.post(reverse(f"{prefix}-access"), {"pin": "246810"}).status_code == 302
+    assert client.post(login, {"participant": f"participant-{participant.pk}", "pin": "173926"}).status_code == 302
+    assert client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participant.pk
+    assert client.get(home)["Location"] == consent
+    assert b"Synthetischer Regeltext" in client.get(consent).content
+    assert client.get(settings).status_code == 200
+
+    admin = Client()
+    admin.force_login(SuperUserFactory())
+    assert enable_maintenance(admin, camp).status_code == 302
+    for route in (home, consent, settings, reverse(f"{prefix}-consent-pdf", args=[rule.pk])):
+        assert client.get(route).status_code == 503
+    assert client.post(consent, {"version": str(rule.pk), "previous": "0", "accept": "yes"}).status_code == 503
+
+    assert admin.post(reverse("camp-kiosk-maintenance", args=[camp.pk]), {"action": "disable"}).status_code == 302
+    assert client.get(home)["Location"] == consent
+    assert b"Synthetischer Regeltext" in client.get(consent).content

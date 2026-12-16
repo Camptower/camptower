@@ -26,6 +26,7 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "AUTHELIA_SSO_ENABLED",
         "BACKUP_DIR",
         "CSRF_TRUSTED_ORIGINS",
+        "CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES",
         "DATABASE_URL",
         "DJANGO_ALLOWED_HOSTS",
         "DJANGO_DB_SSL_REQUIRE",
@@ -235,3 +236,14 @@ def test_django_services_use_explicit_secret_scoped_environment_allowlists(compo
         assert "env_file" not in service, service_name
         assert set(service["environment"]) == expected_keys
         assert not FORBIDDEN_NON_UPDATER_ENVIRONMENT_KEYS.intersection(service["environment"])
+
+
+@pytest.mark.parametrize("compose_path", ["docker-compose.yml", "deploy/docker-compose.example.yml"])
+def test_consent_attachment_quota_is_app_only(compose_path: str) -> None:
+    configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
+    services = configuration["services"]
+
+    assert "CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES" in services["app"]["environment"]
+    for service_name in EXPECTED_SERVICE_ENVIRONMENT_KEYS:
+        if service_name != "app":
+            assert "CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES" not in services[service_name]["environment"]

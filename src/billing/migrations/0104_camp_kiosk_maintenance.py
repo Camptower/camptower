@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("billing", "0088_finance_check_constraints"),
+        ("billing", "0103_merge_finance_and_consent"),
     ]
 
     operations = [

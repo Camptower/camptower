@@ -1,9 +1,12 @@
 from datetime import date, time
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+from pypdf import PdfWriter
 
 from billing.forms import (
     CampForm,
@@ -24,6 +27,18 @@ from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
 RECEIPT_ACCEPT = "application/pdf,image/jpeg,image/png,image/heic,.pdf,.jpg,.jpeg,.png,.heic"
 
 
+def _valid_pdf_bytes() -> bytes:
+    output = BytesIO()
+    PdfWriter().write(output)
+    return output.getvalue()
+
+
+def _valid_image_bytes(image_format: str) -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (2, 2), color="white").save(output, format=image_format)
+    return output.getvalue()
+
+
 @pytest.mark.parametrize("form_class", [ExpenseForm, SharedExpenseRequestForm])
 def test_receipt_widgets_allow_file_selection_without_forced_capture(form_class):
     widget = form_class().fields["receipt"].widget
@@ -35,8 +50,8 @@ def test_receipt_widgets_allow_file_selection_without_forced_capture(form_class)
 @pytest.mark.parametrize(
     ("form_class", "filename", "content_type", "content"),
     [
-        (ExpenseForm, "rechnung.pdf", "application/pdf", b"%PDF-1.7\n"),
-        (SharedExpenseRequestForm, "rechnung.jpg", "image/jpeg", b"\xff\xd8\xff\xe0"),
+        (ExpenseForm, "rechnung.pdf", "application/pdf", _valid_pdf_bytes()),
+        (SharedExpenseRequestForm, "rechnung.jpg", "image/jpeg", _valid_image_bytes("JPEG")),
     ],
 )
 def test_receipt_form_fields_accept_supported_pdf_and_image_uploads(form_class, filename, content_type, content):
@@ -60,11 +75,11 @@ def test_receipt_form_fields_reject_spoofed_uploads(form_class):
 @pytest.mark.parametrize(
     ("filename", "content_type", "content"),
     [
-        ("rechnung.pdf", "application/pdf", b"%PDF-1.7\n"),
-        ("rechnung.pdf", None, b"%PDF-1.7\n"),
-        ("rechnung.jpg", "image/jpeg", b"\xff\xd8\xff\xe0"),
-        ("rechnung.jpeg", "image/jpeg", b"\xff\xd8\xff\xe1"),
-        ("rechnung.png", "image/png", b"\x89PNG\r\n\x1a\n"),
+        ("rechnung.pdf", "application/pdf", _valid_pdf_bytes()),
+        ("rechnung.pdf", None, _valid_pdf_bytes()),
+        ("rechnung.jpg", "image/jpeg", _valid_image_bytes("JPEG")),
+        ("rechnung.jpeg", "image/jpeg", _valid_image_bytes("JPEG")),
+        ("rechnung.png", "image/png", _valid_image_bytes("PNG")),
         ("rechnung.heic", "image/heic", b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"),
         ("rechnung.heic", "image/heif", b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00heicmif1"),
         ("rechnung.heic", "image/heic", b"\x00\x00\x00\x50ftypheic\x00\x00\x00\x00" + b"mif1" * 16),
@@ -95,7 +110,7 @@ def test_validate_receipt_upload_rejects_spoofed_file_contents(filename, content
 
 
 def test_validate_receipt_upload_rejects_mime_type_mismatching_extension():
-    upload = SimpleUploadedFile("rechnung.pdf", b"%PDF-1.7\n", content_type="image/png")
+    upload = SimpleUploadedFile("rechnung.pdf", _valid_pdf_bytes(), content_type="image/png")
 
     with pytest.raises(ValidationError, match="Dateityp des Rechnungsbelegs wird nicht unterstützt"):
         validate_receipt_upload(upload)

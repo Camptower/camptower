@@ -75,6 +75,7 @@ Prozess benötigten Variablen:
 - `email-worker`: Django-Secret, Django-Host-Allowlist und Datenbank-URL. SMTP-Zugangsdaten liegen verschlüsselt in
   PostgreSQL; Web-Push-Schlüssel werden diesem Dienst nicht bereitgestellt.
 - `account-recovery-worker`: löst öffentliche Recovery-Anfragen nach der HTTP-Antwort in E-Mail- und Push-Outbox-Einträge auf.
+- `consent-publication-notice-worker`: optionaler, isolierter Worker für neutrale, metadatenbasierte Hinweise zu neuen erforderlichen Erklärungsfassungen. Er liest SMTP-Zugangsdaten nur aus der verschlüsselten Datenbankkonfiguration; keine Web-Push- oder öffentlichen Origin-Secrets werden injiziert.
 - `updater`: Update-Agent-Token, Datenbank-/Backup-Konfiguration, Portainer-Zugangsdaten, Registry-Allowlist und bei
   einem GHCR-App-Image `GHCR_TOKEN` mit ausschließlich `read:packages`.
 
@@ -90,6 +91,17 @@ nicht verwendet.
 App- und Account-Recovery-Worker zwingend aus `.env` gelesen und darf nicht aus Request- oder Proxy-Host-Headern
 abgeleitet werden.
 
+Der Consent-Publikationshinweis-Worker ist standardmäßig deaktiviert. Aktivierung erfolgt ausdrücklich mit
+`docker compose --profile consent-notices up -d consent-publication-notice-worker` (in Portainer den Compose-Profilnamen
+`consent-notices` setzen). Er läuft in fünfminütigen Abständen; jeder Pass bleibt auf fünf Jobs und 25 Empfänger
+begrenzt. Temporäre Datenbank-/Speicherfehler erzeugen nur eine redigierte Fehlermeldung und werden im nächsten
+Intervall erneut versucht. SMTP-Einzelfehler und unsichere Zustellfälle bleiben gemäß Outbox-Vertrag fehlgeschlagen
+und werden nicht automatisch erneut versandt. Der Container verwendet `restart: unless-stopped`; ein eigener
+Healthcheck ist deaktiviert, wie bei den bestehenden Worker-Containern, daher zeigt der Containerstatus nur den
+Prozesszustand und keinen fachlichen Zustellerfolg an. Logs enthalten ausschließlich Zähler oder generische Fehler,
+keine Empfänger, Camp-/Personennamen oder Dokumentinhalte. Das ist eine Betreiberaktivierung; sie wurde hier nicht
+ausgeführt.
+
 Optionale Variablen mit Defaults:
 
 - `UPDATER_IMAGE`: Updater-Container-Image; Default ist `ghcr.io/camptower/camptower-updater:prod`.
@@ -101,6 +113,7 @@ Optionale Variablen mit Defaults:
 - `MAX_AGENT_BODY_BYTES`: maximales JSON-Request-Body-Limit des Update-Agents; Default `1048576` Bytes.
 - `AGENT_READ_TIMEOUT_SECONDS`: maximale Lesedauer für einen Request-Body; Default `10` Sekunden.
 - `MAX_AGENT_CONCURRENT_REQUESTS`: maximale Zahl paralleler Update-Agent-Requests; Default `8`.
+- `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`: kumulatives Limit für private Consent-Dateien pro Lager, einschließlich aller unveränderlichen Revisionen; Default `536870912` Bytes (512 MiB). Das Limit betrifft Anhänge, nicht PDF-Vorlagen. Bei bestehenden Lagern bleiben alle Daten lesbar; liegt ein Bestand über dem Limit, werden weitere Anhänge abgewiesen, bis der Betreiber den Grenzwert anhebt. Vor dem Rollout den vorhandenen Datenbestand und die verfügbare Datenbankkapazität prüfen. Retention oder Löschen alter Revisionen ist eine separate Betreiberentscheidung; die Anwendung löscht keine vorhandenen Daten.
 - `PERSISTENCE_DIR`: absoluter Host-Pfad für alle persistenten Daten; für Portainer wird `/srv/fliegerlager` empfohlen.
 - `BACKUP_DIR`: bisheriger Host-Pfad der Backups; dient nur als Quelle bei der einmaligen Speichermigration.
 - `PORTAINER_VERIFY_SSL`: Portainer-Zertifikatsprüfung; Default `true`. Für interne Portainer-Instanzen mit Self-Signed-Zertifikat `false` setzen.
@@ -212,6 +225,10 @@ proxy_set_header X-Forwarded-For $remote_addr;
 
 Angehängte Weiterleitungsketten wie bei `$proxy_add_x_forwarded_for` werden absichtlich nicht vertraut. Der App-Port
 darf für Clients nicht unter Umgehung des konfigurierten Proxys erreichbar sein.
+
+Guardian-Einladungslinks enthalten ein Zugangstoken im URL-Pfad. Externe Reverse-Proxys dürfen diesen Pfad und
+`Referer`-Werte nicht ungefiltert protokollieren; redigiere `/guardian/access/<ticket-id>/link/<token>/` oder
+deaktiviere die Protokollierung des vollständigen Request-Ziels für diese Route.
 
 ### Rate Limiting & Härtung für Go-Live (Fail2ban / Reverse Proxy)
 

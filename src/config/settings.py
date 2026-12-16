@@ -119,6 +119,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 FILE_UPLOAD_PERMISSIONS = 0o600
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
+CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES = int(os.getenv("CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES", str(512 * 1024 * 1024)))
+if CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES <= 0:
+    raise ImproperlyConfigured("CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES must be positive.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -136,6 +139,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "billing.middleware.ConsentRequestBodyLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "config.middleware.AutheliaSSOMiddleware",

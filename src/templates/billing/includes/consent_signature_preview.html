@@ -1,0 +1,9 @@
+{% if attempt.signature_strokes %}
+{% with signature_id=attempt.pk|stringformat:"s" %}
+{% with data_id="signature-data-"|add:signature_id %}
+{{ attempt.signature_strokes|json_script:data_id }}
+<figure class="consent-review-signature"><figcaption>Gezeichnete Unterschrift · Einreichung {{ attempt.revision }}</figcaption>
+<canvas width="600" height="180" data-signature-source="{{ data_id }}" role="img" aria-label="Gespeicherte Unterschrift zur Einreichung {{ attempt.revision }}"></canvas>
+<noscript>Zur Anzeige der gezeichneten Unterschrift ist JavaScript erforderlich.</noscript></figure>
+{% endwith %}{% endwith %}
+{% else %}<p>Per ausdrücklicher Bestätigung eingereicht, ohne gezeichnete Unterschrift.</p>{% endif %}
