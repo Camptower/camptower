@@ -47,7 +47,7 @@ test("administration footer stays at the end of short and long pages", async ({ 
       await expect(page.locator("body > .site-footer")).toHaveCount(0);
       await signInApplicationAdmin(page);
     }
-    await page.goto(viewport.width === 390 ? "/passkeys/" : "/users/");
+    await page.goto("/camps/");
     const footer = page.locator("body > .site-footer");
     await expect(footer).toBeVisible();
     const box = await footer.boundingBox();

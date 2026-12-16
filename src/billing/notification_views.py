@@ -10,6 +10,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
+from .consent_access_gate import consent_gate_transaction
 from .feature_controls import feature_enabled
 from .kiosk_access import KIOSK_MODE_SESSION_KEY, clear_kiosk_identity_session
 from .models import AccountRecoveryToken, Participant, ParticipantFamilyMember, PushSubscription
@@ -91,12 +92,12 @@ def _category_selection(payload: dict[str, Any] | None, allowed: dict[str, str])
     return list(dict.fromkeys(categories))
 
 
-def _settings_response(request: HttpRequest, owner: Any, *, participant_owner: bool) -> HttpResponse:
+def _notification_settings_context(owner: Any, *, participant_owner: bool) -> dict[str, Any]:
     subscriptions = [
         _device_payload(subscription)
         for subscription in PushSubscription.objects.filter(**_owner_filter(owner, participant_owner))
     ]
-    context = {
+    return {
         "subscriptions": subscriptions,
         "notification_categories": allowed_categories(participant_owner=participant_owner),
         "web_push_public_key": settings.WEB_PUSH_VAPID_PUBLIC_KEY,
@@ -108,15 +109,25 @@ def _settings_response(request: HttpRequest, owner: Any, *, participant_owner: b
         ),
         "participant_notifications_enabled": True,
     }
-    if participant_owner:
-        participant = owner.guardian if isinstance(owner, ParticipantFamilyMember) else owner
-        context["participant_notifications_enabled"] = feature_enabled(participant.camp, "notifications")
-        return render(
-            request,
-            "billing/kiosk_notification_settings.html",
-            {**context, **_kiosk_context("private", camp=participant.camp), "participant": participant},
-        )
-    return render(request, "billing/notification_settings.html", {**context, **pwa_template_context("admin")})
+
+
+def account_notification_context(user: Any) -> dict[str, Any]:
+    """Build the existing push settings for the current authenticated account."""
+    return {**_notification_settings_context(user, participant_owner=False), **pwa_template_context("admin")}
+
+
+def _settings_response(request: HttpRequest, owner: Any, *, participant_owner: bool) -> HttpResponse:
+    if not participant_owner:
+        return render(request, "billing/notification_settings.html", account_notification_context(owner))
+
+    participant = owner.guardian if isinstance(owner, ParticipantFamilyMember) else owner
+    context = _notification_settings_context(owner, participant_owner=True)
+    context["participant_notifications_enabled"] = feature_enabled(participant.camp, "notifications")
+    return render(
+        request,
+        "billing/kiosk_notification_settings.html",
+        {**context, **_kiosk_context("private", camp=participant.camp), "participant": participant},
+    )
 
 
 @login_required
@@ -237,6 +248,7 @@ def notification_subscribe(request: HttpRequest) -> JsonResponse:
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_subscribe(request: HttpRequest) -> JsonResponse:
     """Create or update a private participant browser subscription."""
     participant = _private_participant(request)
@@ -261,6 +273,7 @@ def notification_revoke(request: HttpRequest, subscription_id: int) -> JsonRespo
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_revoke(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Revoke one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -299,6 +312,7 @@ def notification_rename(request: HttpRequest, subscription_id: int) -> JsonRespo
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_rename(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Rename one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -348,6 +362,7 @@ def notification_preferences(request: HttpRequest, subscription_id: int) -> Json
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_preferences(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Update notification categories for one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -400,6 +415,7 @@ def notification_test(request: HttpRequest, subscription_id: int) -> JsonRespons
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_test(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Queue a test message for one push device owned by the private participant."""
     participant = _private_participant(request)

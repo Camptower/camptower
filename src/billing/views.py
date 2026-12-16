@@ -33,6 +33,7 @@ from .attendance import (
     target_attendance_records,
     target_stay_for,
 )
+from .consent_access_gate import consent_gate_transaction
 from .daily_settlement_backups import update_daily_backup_settings
 from .deployment_updates import (
     UpdateAgentError,
@@ -680,6 +681,8 @@ def _kiosk_context(kiosk_mode: str, *, camp: Camp | None = None) -> dict[str, An
             "home": reverse(_kiosk_route(kiosk_mode, "home")),
             "login": reverse(_kiosk_route(kiosk_mode, "login")),
             "logout": reverse(_kiosk_route(kiosk_mode, "logout")),
+            "consent": reverse(_kiosk_route(kiosk_mode, "consent")),
+            "consent_settings": reverse(_kiosk_route(kiosk_mode, "consent-settings")),
             "partner_activity": reverse(_kiosk_route(kiosk_mode, "partner-activity")),
             "shifts": reverse(_kiosk_route(kiosk_mode, "shifts")),
             "shared_expense_request": reverse(_kiosk_route(kiosk_mode, "shared-expense-request")),
@@ -1261,7 +1264,9 @@ def reject_participant_registration(request, camp_id, participant_id):
         archived_at__isnull=True,
     )
     name = participant.full_name
-    participant.delete()
+    from .consent_retention import delete_participant_with_consent_data
+
+    delete_participant_with_consent_data(participant, camp_id=camp.pk)
     messages.info(request, f"Die Registrierungsanfrage von {name} wurde abgelehnt und entfernt.")
     return redirect("camp-detail", camp_id=camp.pk)
 
@@ -3095,6 +3100,7 @@ def _notify_kiosk_partner_action_by_id(audit_log_id: int) -> None:
     )
 
 
+@consent_gate_transaction
 def kiosk_partner_activity(request, kiosk_mode="private"):
     """Show current-camp partner permissions and the shared activity trail."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -4537,6 +4543,7 @@ def meal_booking_override(request, camp_id):
     return redirect("camp-meal-overview", camp_id=camp.pk)
 
 
+@consent_gate_transaction
 def kiosk_home(request, kiosk_mode="private"):
     """Render and process participant kiosk workflows for the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -5658,6 +5665,7 @@ def kiosk_home(request, kiosk_mode="private"):
     return render(request, "billing/kiosk_home.html", context)
 
 
+@consent_gate_transaction
 def kiosk_shared_expense_request(request, kiosk_mode="private"):
     """Create a shared-expense request from the selected kiosk mode."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -5705,6 +5713,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
     )
 
 
+@consent_gate_transaction
 def kiosk_shifts(request, kiosk_mode="private"):
     """Render and process the shift exchange flow in the selected kiosk mode."""
     _activate_kiosk_mode(request, kiosk_mode)

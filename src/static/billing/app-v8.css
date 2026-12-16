@@ -2409,6 +2409,41 @@ input[placeholder="DD.MM.YYYY"] {
   place-items: center;
 }
 
+.kiosk-maintenance {
+  display: grid;
+  justify-items: center;
+}
+
+.kiosk-maintenance__notice {
+  width: min(100%, 36rem);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 901px) {
+  /* Keep the header and footer in flow even if the notice is taller than the viewport. */
+  .kiosk-shell:has(.kiosk-maintenance) {
+    display: grid;
+    grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+  }
+
+  .kiosk-shell:has(.kiosk-maintenance) > .kiosk-page {
+    margin-block: 0;
+    padding-block: 1rem;
+    box-sizing: border-box;
+  }
+
+  .kiosk-shell:has(.kiosk-maintenance) > .kiosk-topbar {
+    align-self: start;
+  }
+
+  .kiosk-shell:has(.kiosk-maintenance) > .kiosk-site-footer {
+    align-self: end;
+  }
+}
+
 .kiosk-login-shell--pre-camp {
   min-height: auto;
   padding-top: 8px;

@@ -474,12 +474,56 @@ body:has(.admin-shell) {
   cursor: pointer;
 }
 .admin-shell .camp-feature-toggle input[type="checkbox"] {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
   margin: 0;
   margin-left: auto;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  --camp-feature-checkbox-accent: #004480;
+  --camp-feature-checkbox-outline: #727782;
+  --camp-feature-checkbox-surface: #fff;
+  --camp-feature-checkbox-mark: #fff;
+  border: 1px solid var(--camp-feature-checkbox-outline);
+  border-radius: 6px;
+  background-color: var(--camp-feature-checkbox-surface);
+  accent-color: var(--camp-feature-checkbox-accent);
+}
+.admin-shell .camp-feature-toggle input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid var(--camp-feature-checkbox-mark);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+}
+.admin-shell .camp-feature-toggle input[type="checkbox"]:checked {
+  border-color: var(--camp-feature-checkbox-accent);
+  background-color: var(--camp-feature-checkbox-accent);
+}
+.admin-shell .camp-feature-toggle input[type="checkbox"]:checked::before { transform: translateY(-1px) rotate(-45deg) scale(1); }
+:root[data-theme="dark"] .admin-shell .camp-feature-toggle input[type="checkbox"] {
+  --camp-feature-checkbox-accent: #a5c8ff;
+  --camp-feature-checkbox-outline: #8b919c;
+  --camp-feature-checkbox-surface: #191c21;
+  --camp-feature-checkbox-mark: #00315e;
+}
+@media (forced-colors: active) {
+  .admin-shell .camp-feature-toggle input[type="checkbox"] { border-color: ButtonText; background: Canvas; forced-color-adjust: none; }
+  .admin-shell .camp-feature-toggle input[type="checkbox"]:checked { border-color: Highlight; background: Highlight; }
+  .admin-shell .camp-feature-toggle input[type="checkbox"]:checked::before { border-color: HighlightText; }
+  .admin-shell .camp-feature-toggle input[type="checkbox"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+}
+@supports not (forced-color-adjust: none) {
+  @media (forced-colors: active) {
+    .admin-shell .camp-feature-toggle input[type="checkbox"] { appearance: auto; }
+    .admin-shell .camp-feature-toggle input[type="checkbox"]::before { display: none; }
+  }
 }
 .admin-shell .settings-table td label { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .admin-shell .settings-table td input[type="number"] { width: min(11rem, 100%); min-width: 0; max-width: 100%; }

@@ -6,6 +6,8 @@ const {
   requestFailureDetails,
 } = require("./requestFailureFilter");
 
+const { syntheticPdfBuffer } = require("./syntheticPdf");
+
 test.use({ serviceWorkers: "block" });
 
 function trackBrowserIssues(page) {
@@ -85,7 +87,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
     await page.locator("#id_receipt").setInputFiles({
       name: "beleg-beispiel.pdf",
       mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"),
+      buffer: syntheticPdfBuffer(),
     });
   }
   await page.getByRole("button", { name: "Speichern" }).click();

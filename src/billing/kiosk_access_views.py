@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import CampKioskAccessAdminForm, KioskCampAccessForm
+from .forms import CampKioskAccessAdminForm, CampKioskMaintenanceForm, KioskCampAccessForm
 from .kiosk_access import (
     KIOSK_ACCESS_COOKIE_NAME,
     PUBLIC_KIOSK_ROUTES,
@@ -178,6 +178,59 @@ def kiosk_access_prompt(request: HttpRequest, kiosk_mode: str) -> HttpResponse:
     return response
 
 
+def _render_camp_kiosk_access_settings(
+    request: HttpRequest,
+    camp: Camp,
+    form: CampKioskAccessAdminForm,
+    maintenance_form: CampKioskMaintenanceForm | None = None,
+    *,
+    status: int = 200,
+) -> HttpResponse:
+    configured_access = CampKioskAccess.objects.filter(camp=camp).exclude(pin_hash="").first()
+    if maintenance_form is None:
+        maintenance_form = CampKioskMaintenanceForm(
+            initial={
+                "action": "enable",
+                "maintenance_message": camp.kiosk_maintenance_message,
+                "maintenance_until": camp.kiosk_maintenance_until,
+            }
+        )
+    return render(
+        request,
+        "billing/camp_kiosk_access.html",
+        {
+            "camp": camp,
+            "form": form,
+            "maintenance_form": maintenance_form,
+            "is_configured": configured_access is not None,
+            "rotated_at": configured_access.rotated_at if configured_access is not None else None,
+        },
+        status=status,
+    )
+
+
+@admin_required
+@require_POST
+def camp_kiosk_maintenance(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """Enable/update or manually end maintenance with existing kiosk admin permissions."""
+    camp = get_object_or_404(Camp, pk=camp_id)
+    form = CampKioskMaintenanceForm(request.POST)
+    if not form.is_valid():
+        return _render_camp_kiosk_access_settings(request, camp, CampKioskAccessAdminForm(), form, status=400)
+
+    if form.cleaned_data["action"] == "disable":
+        Camp.objects.filter(pk=camp.pk).update(kiosk_maintenance_enabled=False)
+        messages.success(request, "Wartungsmodus beendet. Der Kiosk ist wieder freigegeben.")
+    else:
+        Camp.objects.filter(pk=camp.pk).update(
+            kiosk_maintenance_enabled=True,
+            kiosk_maintenance_message=form.cleaned_data["maintenance_message"],
+            kiosk_maintenance_until=form.cleaned_data["maintenance_until"],
+        )
+        messages.success(request, "Wartungsmodus aktiv. Der Kiosk ist gesperrt.")
+    return redirect("camp-kiosk-access-settings", camp_id=camp.pk)
+
+
 @admin_required
 def camp_kiosk_access_settings(request: HttpRequest, camp_id: int) -> HttpResponse:
     """Configure the shared kiosk PIN for one camp."""
@@ -192,17 +245,7 @@ def camp_kiosk_access_settings(request: HttpRequest, camp_id: int) -> HttpRespon
         messages.success(request, "Lager-PIN gespeichert. Alle bisherigen Lagerzugänge wurden widerrufen.")
         return redirect("camp-kiosk-access-settings", camp_id=camp.pk)
 
-    configured_access = CampKioskAccess.objects.filter(camp=camp).exclude(pin_hash="").first()
-    return render(
-        request,
-        "billing/camp_kiosk_access.html",
-        {
-            "camp": camp,
-            "form": form,
-            "is_configured": configured_access is not None,
-            "rotated_at": configured_access.rotated_at if configured_access is not None else None,
-        },
-    )
+    return _render_camp_kiosk_access_settings(request, camp, form)
 
 
 @admin_required

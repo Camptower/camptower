@@ -1,0 +1,18 @@
+/* CampTower Design System: gutter-xs = 4 px, gutter-md = 16 px. */
+.own-profile-form {
+  display: grid;
+  gap: 16px;
+}
+
+.own-profile-form > p {
+  gap: 4px;
+  margin: 0;
+}
+
+.own-profile-form > p > label {
+  min-height: 0;
+}
+
+.own-profile-form > .form-actions {
+  margin-block-start: 0;
+}

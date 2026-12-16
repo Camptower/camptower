@@ -38,4 +38,22 @@
       </div>
     {% endif %}
   </section>
+  <section class="panel stack" aria-labelledby="kiosk-maintenance-heading">
+    <h2 id="kiosk-maintenance-heading">Kiosk-Wartungsmodus</h2>
+    <p>{% if camp.kiosk_maintenance_enabled %}Aktiv: Der Kiosk ist geschlossen.{% else %}Nicht aktiv.{% endif %}</p>
+    <p>Die Wartung sperrt den privaten und zentralen Kiosk. Die Verwaltung bleibt erreichbar.</p>
+    <form method="post" class="form-grid" action="{% url 'camp-kiosk-maintenance' camp.pk %}">
+      {% csrf_token %}
+      {{ maintenance_form.as_p }}
+      <div class="form-actions">
+        <button type="submit">{% if camp.kiosk_maintenance_enabled %}Hinweis aktualisieren{% else %}Wartungsmodus aktivieren{% endif %}</button>
+      </div>
+    </form>
+    {% if camp.kiosk_maintenance_enabled %}
+      <form method="post" action="{% url 'camp-kiosk-maintenance' camp.pk %}">
+        {% csrf_token %}
+        <button name="action" value="disable" type="submit" class="button button-secondary">Wartungsmodus beenden</button>
+      </form>
+    {% endif %}
+  </section>
 {% endblock %}

@@ -8,7 +8,7 @@
 >
   <div class="section-heading">
     <div>
-      <h1>Benachrichtigungen</h1>
+      {% if embedded_profile %}<h2>Benachrichtigungen</h2>{% else %}<h1>Benachrichtigungen</h1>{% endif %}
       <p class="hint">Richte Push-Benachrichtigungen für dieses Gerät ein.</p>
     </div>
     <span class="status-badge" data-notification-status aria-live="polite">Wird geprüft</span>

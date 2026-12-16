@@ -7,13 +7,16 @@ from typing import Any
 
 from gunicorn.glogging import Logger
 
-_RECOVERY_SECRET_PATTERN = re.compile(r"(?P<prefix>/(?:account/recovery|central/kiosk/pin/recovery)/confirm/)[^/?#]+")
+_SENSITIVE_PATH_SECRET_PATTERN = re.compile(
+    r"(?P<prefix>/(?:account/recovery|central/kiosk/pin/recovery)/confirm/"
+    r"|/guardian/access/[0-9a-fA-F-]{36}/link/)[^/?#]+"
+)
 _SENSITIVE_ENVIRONMENT_KEYS = ("RAW_URI", "PATH_INFO", "HTTP_REFERER")
 
 
 def redact_recovery_secrets(value: str) -> str:
-    """Replace a recovery capability embedded in a URL while preserving its route."""
-    return _RECOVERY_SECRET_PATTERN.sub(r"\g<prefix>[REDACTED]", value)
+    """Replace recovery or guardian-link capabilities embedded in URLs."""
+    return _SENSITIVE_PATH_SECRET_PATTERN.sub(r"\g<prefix>[REDACTED]", value)
 
 
 class RecoverySecretFilter:
