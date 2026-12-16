@@ -8,6 +8,7 @@ from . import (
     kjfp_views,
     legal_views,
     notification_views,
+    own_profile_views,
     passkey_views,
     profile_views,
     pwa_views,
@@ -15,6 +16,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("account/profile/", own_profile_views.own_profile, name="own-profile"),
     path("account/recovery/", account_recovery.account_recovery_request, name="account-recovery-request"),
     path("account/recovery/sent/", account_recovery.account_recovery_sent, name="account-recovery-sent"),
     path(

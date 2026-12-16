@@ -1,0 +1,33 @@
+const { expect, test } = require("./fixtures");
+
+test("back-office account identity opens and saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/setup/");
+  await page.locator("#id_username").fill("demo");
+  await page.locator("#id_email").fill("demo@example.test");
+  await page.locator("#id_password1").fill("synthetic-profile-password-42");
+  await page.locator("#id_password2").fill("synthetic-profile-password-42");
+  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  const header = page.getByRole("navigation", { name: "Kopfzeile" });
+  await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).click();
+  await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
+  await page.getByLabel("Vorname").fill("Mara");
+  await page.getByLabel("Nachname").fill("Muster");
+  await page.getByLabel("Telefon").fill("0123 4567");
+  await page.getByRole("button", { name: "Stammdaten speichern" }).click();
+  await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
+  await expect(page.getByLabel("Telefon")).toHaveValue("0123 4567");
+  await expect(header.getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Passkeys verwalten" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("profile-desktop.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/camps/");
+  const identity = header.getByRole("link", { name: "Mara Muster: Profileinstellungen" });
+  await expect(identity).toBeHidden();
+  await header.locator(".admin-global-menu > summary").press("Enter");
+  await identity.press("Enter");
+  await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath("profile-mobile.png"), fullPage: true });
+});
