@@ -3,9 +3,7 @@
   <summary>Einstellungen</summary>
   <nav class="camp-task-nav__groups" aria-label="Einstellungen">
     <section>
-      <a href="{% url 'email-settings' %}"{% if current_route == 'email-settings' %} aria-current="page"{% endif %}>{% if current_route == 'email-settings' %}<strong>E-Mail</strong>{% else %}E-Mail{% endif %}</a>
-      <a href="{% url 'user-list' %}"{% if current_route == 'user-list' %} aria-current="page"{% elif current_section == 'user-list' %} aria-current="location"{% endif %}>{% if current_section == 'user-list' %}<strong>Nutzer</strong>{% else %}Nutzer{% endif %}</a>
-      <a href="{% url 'legal-page-settings' %}"{% if current_route == 'legal-page-settings' %} aria-current="page"{% endif %}>{% if current_route == 'legal-page-settings' %}<strong>Rechtliches verwalten</strong>{% else %}Rechtliches verwalten{% endif %}</a>
+      {% include "includes/global_settings_links.html" %}
     </section>
   </nav>
 </details>

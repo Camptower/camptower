@@ -80,7 +80,14 @@
           {% include "includes/camp_task_nav.html" with active_camp=participant.camp current_participant=participant %}
         {% endif %}
       {% elif user|can_manage_users %}
-        {% global_settings_navigation request.resolver_match.url_name %}
+        {% with current_route=request.resolver_match.url_name %}
+          {% settings_sidebar_camp current_route as sidebar_camp %}
+          {% if sidebar_camp %}
+            {% include "includes/camp_task_nav.html" with active_camp=sidebar_camp current_section=current_route|settings_sidebar_section %}
+          {% else %}
+            {% global_settings_navigation current_route %}
+          {% endif %}
+        {% endwith %}
       {% endif %}
       <div class="admin-content">
         {% for message in messages %}
