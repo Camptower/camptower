@@ -47,7 +47,8 @@ test("administration footer stays at the end of short and long pages", { tag: "@
       await expect(page.locator("body > .site-footer")).toHaveCount(0);
       await signInApplicationAdmin(page);
     }
-    await page.goto("/camps/");
+    // A public-text page stays short even after other tests add camps to this worker's database.
+    await page.goto("/legal/impressum/");
     const footer = page.locator("body > .site-footer");
     await expect(footer).toBeVisible();
     const box = await footer.boundingBox();
@@ -131,7 +132,8 @@ test("administrators can reach camp rules from the desktop and mobile settings m
     await page.goto(campUrl);
     const menuToggle = page.locator(".admin-global-menu > summary");
     if (viewport.width === 390) await menuToggle.press("Enter");
-    const rules = page.locator("#admin-sidebar-items").getByRole("link", { name: "Lagerregeln und Unterlagen", exact: true });
+    const rules = page.locator("#admin-sidebar-items").getByRole("link", { name: "Regeln einstellen", exact: true });
+    await expect(page.locator("#admin-sidebar-items").getByRole("link", { name: "Einreichungen kontrollieren" })).toHaveCount(0);
     await rules.click();
     await expect(page).toHaveURL(/\/consent\/rules\/$/);
     if (viewport.width === 390) await menuToggle.press("Enter");
@@ -139,6 +141,21 @@ test("administrators can reach camp rules from the desktop and mobile settings m
     await rules.focus();
     await expect(rules).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(viewport.width === 390 ? "camp-rules-mobile.png" : "camp-rules-desktop.png") });
+  }
+  await page.goto(`${campUrl}edit/`);
+  await page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" }).check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(campUrl);
+  await page.locator(".admin-global-menu > summary").press("Enter");
+  const ruleMenu = page.locator("#admin-sidebar-items section").filter({ has: page.getByRole("heading", { name: "Regeln", exact: true }) });
+  for (const [label, route] of [
+    ["Regeln einstellen", "rules"],
+    ["Einreichungen kontrollieren", "submissions"],
+    ["Elternkontakte zuordnen", "guardians"],
+  ]) {
+    const link = ruleMenu.getByRole("link", { name: label, exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", new RegExp(`/consent/${route}/$`));
   }
 });
 
