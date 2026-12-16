@@ -1,5 +1,13 @@
 const { expect, test } = require("./fixtures");
 
+async function expectProfileFieldSpacing(page) {
+  for (const name of ["Vorname", "Nachname", "Telefon"]) {
+    const row = page.getByLabel(name, { exact: true }).locator("..");
+    await expect(row).toHaveCSS("display", "grid");
+    await expect(row).toHaveCSS("margin-bottom", "16px");
+  }
+}
+
 test("back-office account identity opens and saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/setup/");
@@ -9,6 +17,8 @@ test("back-office account identity opens and saves personal settings on desktop 
   await page.locator("#id_password2").fill("synthetic-profile-password-42");
   await page.getByRole("button", { name: "Admin anlegen" }).click();
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
+  await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
   await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).click();
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   await page.getByLabel("Vorname").fill("Mara");
@@ -19,6 +29,7 @@ test("back-office account identity opens and saves personal settings on desktop 
   await expect(page.getByLabel("Telefon")).toHaveValue("0123 4567");
   await expect(header.getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Passkeys verwalten" })).toBeVisible();
+  await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-desktop.png"), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,5 +40,6 @@ test("back-office account identity opens and saves personal settings on desktop 
   await identity.press("Enter");
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-mobile.png"), fullPage: true });
 });

@@ -37,11 +37,7 @@
           <details class="admin-global-menu" open>
             <summary>Verwaltung und Konto</summary>
             <div class="admin-global-menu__items">
-              <button class="button button-secondary nav-link" type="button" data-pwa-install hidden>Installieren</button>
               <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'admin-guide' %} is-active{% endif %}" href="{% url 'admin-guide' %}"{% if request.resolver_match.url_name == 'admin-guide' %} aria-current="page"{% endif %}>Hilfe</a>
-              {% if passkey_enabled %}
-                <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'passkey-manage' %} is-active{% endif %}" href="{% url 'passkey-manage' %}"{% if request.resolver_match.url_name == 'passkey-manage' %} aria-current="page"{% endif %}>Passkeys</a>
-              {% endif %}
               {% if web_push_enabled %}
                 <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'notification-settings' %} is-active{% endif %}" href="{% url 'notification-settings' %}"{% if request.resolver_match.url_name == 'notification-settings' %} aria-current="page"{% endif %}>Benachrichtigungen</a>
               {% endif %}

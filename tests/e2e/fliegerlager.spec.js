@@ -721,7 +721,9 @@ test("Admin registers and signs in with a passkey", async ({ context, page }) =>
   await context.credentials.install();
   await setupFirstAdmin(page);
 
-  await page.getByRole("link", { name: "Passkeys" }).click();
+  const profileHeader = page.getByRole("navigation", { name: "Kopfzeile" });
+  await profileHeader.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+  await page.getByRole("link", { name: "Passkeys verwalten", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
   await page.getByLabel("Bezeichnung").fill("Playwright Passkey");
   await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
