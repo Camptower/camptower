@@ -3,10 +3,11 @@ from decimal import Decimal
 from time import sleep
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
 from django.core.management.base import BaseCommand, CommandError
-from django.db import OperationalError, transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import Model
 from django.utils import timezone
 
@@ -14,8 +15,13 @@ from billing.models import (
     AttendanceDay,
     BookingAuditLog,
     Camp,
+    CampConsentDefinitionVersion,
+    CampFeatureOverride,
     CampKioskAccess,
     Charge,
+    ConsentGuardianContact,
+    ConsentProfile,
+    ConsentSubmission,
     Expense,
     ExpenseAllocation,
     FirstAdminBootstrapLock,
@@ -50,6 +56,7 @@ INACTIVE_PASSWORD = "LocalInactive-417-Only!"
 SHARED_KIOSK_PIN = "864208"
 SEED_LOCK_RETRY_DELAYS = (0.05, 0.15, 0.35, 0.75, 1.5, 2.5, 4.0, 5.0)
 SEED_KEY = "local-test-v1"
+CONSENT_DEMO_SEED_KEY = "local-test-consent-v1"
 
 
 def _mark_owned(instance: Model) -> None:
@@ -112,9 +119,16 @@ def _owned_row[SeedModel: Model](
 class Command(BaseCommand):
     """Create the deterministic, synthetic local development data set."""
 
+    consent_demo = False
     help = "Seedet eine idempotente, synthetische lokale Testdatenbank."
 
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument("--consent-demo", action="store_true", help="Zusätzliche lokale Demo für Lagerunterlagen.")
+
     def handle(self, *args: Any, **options: Any) -> None:
+        self.consent_demo = bool(options.get("consent_demo"))
+        if self.consent_demo and (not settings.DEBUG or connection.vendor != "sqlite"):
+            raise CommandError("Die Unterlagen-Demo ist nur für lokale SQLite-Testinstanzen mit DEBUG vorgesehen.")
         for _attempt, delay in enumerate((*SEED_LOCK_RETRY_DELAYS, None)):
             try:
                 self._seed_once()
@@ -141,6 +155,145 @@ class Command(BaseCommand):
             self._seed_attendance(camps[ACTIVE_CAMP_NAME], participants)
             self._seed_meals(camps[ACTIVE_CAMP_NAME], participants, users["admin"])
             self._seed_financials(camps[ACTIVE_CAMP_NAME], participants, users["admin"])
+            if self.consent_demo:
+                self._seed_consent_demo(users["admin"])
+
+    @staticmethod
+    def _seed_consent_demo(admin: Any) -> None:
+        """Create worked examples once, without replaying local operator edits."""
+        if (admin.first_name, admin.last_name) == ("Local", "Admin"):
+            admin.first_name = "Adam"
+            admin.save(update_fields=["first_name"])
+
+        if LocalSeedOwnership.objects.filter(
+            seed_key=CONSENT_DEMO_SEED_KEY, model_label=Camp._meta.label_lower
+        ).exists():
+            return
+
+        camp, created = _owned_row(
+            Camp,
+            name="Demo: Lagerregeln und Unterlagen",
+            year=2027,
+            defaults={"starts_on": date(2027, 7, 10), "ends_on": date(2027, 7, 18), "is_active": False},
+            update=False,
+        )
+        if not created:
+            raise CommandError("Mehrdeutige Ausgangslage für die lokale Unterlagen-Demo.")
+        _owned_row(CampFeatureOverride, camp=camp, feature_id="consent", defaults={"enabled": True})
+        now = timezone.now()
+        profiles = {}
+        for first_name, last_name, birth_year in (
+            ("Lea", "Vater", 2012),
+            ("Tina", "Teilnahme", 2001),
+            ("Oskar", "Offen", 2000),
+        ):
+            participant, _ = _owned_row(
+                Participant,
+                camp=camp,
+                first_name=first_name,
+                last_name=last_name,
+                defaults={
+                    "email": f"{first_name.lower()}.{last_name.lower()}@example.test",
+                    "birth_date": date(birth_year, 6, 10),
+                    "is_child": birth_year == 2012,
+                    "status": Participant.Status.ACTIVE,
+                    "arrival_date": camp.starts_on,
+                    "departure_date": camp.ends_on,
+                },
+                update=False,
+            )
+            profiles[first_name], _ = _owned_row(ConsentProfile, participant=participant, update=False)
+        guardian, _ = _owned_row(
+            ConsentGuardianContact,
+            profile=profiles["Lea"],
+            email="viktor.vater@example.test",
+            defaults={
+                "name": "Viktor Vater",
+                "status": ConsentGuardianContact.Status.VERIFIED,
+                "verification_basis": "Synthetischer Prüfvermerk für die lokale Demo. Keine echte Vertretungsprüfung.",
+                "verified_by": admin,
+                "verified_at": now,
+            },
+            update=False,
+        )
+        definition_model = CampConsentDefinitionVersion
+        rule, _ = _owned_row(
+            definition_model,
+            camp=camp,
+            key="demo-lagerregeln",
+            version=1,
+            defaults={
+                "kind": definition_model.Kind.RULE,
+                "title": "Lagerregeln: Treffpunkte und Nachtruhe",
+                "text": "Melde dich bei der Lagerleitung an. Ab 22 Uhr gilt Nachtruhe. "
+                "Der Sammelpunkt ist am Vereinsheim.",
+            },
+            update=False,
+        )
+        rule.publish()
+        guardian_form, _ = _owned_row(
+            definition_model,
+            camp=camp,
+            key="demo-ausflug",
+            version=1,
+            defaults={
+                "kind": definition_model.Kind.DECLARATION,
+                "title": "Einverständnis für den Ausflug",
+                "text": "Beispiel für die Zustimmung einer vertretungsberechtigten Person.",
+                "target_group": definition_model.TargetGroup.MINORS,
+                "declarant_role": definition_model.DeclarantRole.GUARDIAN,
+                "form_schema": [
+                    {"key": "ausflug", "type": "checkbox", "label": "Ich stimme der Teilnahme zu.", "required": True}
+                ],
+            },
+            update=False,
+        )
+        guardian_form.publish()
+        _owned_row(
+            definition_model,
+            camp=camp,
+            key="demo-material",
+            version=1,
+            defaults={
+                "kind": definition_model.Kind.DECLARATION,
+                "title": "Materialbedarf (Entwurf)",
+                "text": "Beispiel für eine noch nicht veröffentlichte Online-Erklärung.",
+                "required": False,
+                "form_schema": [
+                    {"key": "bedarf", "type": "textarea", "label": "Welches Material brauchst du?", "required": False}
+                ],
+            },
+            update=False,
+        )
+
+        for name, status in [("Tina", ConsentSubmission.Status.APPROVED), ("Lea", ConsentSubmission.Status.REJECTED)]:
+            _owned_row(
+                ConsentSubmission,
+                profile=profiles[name],
+                definition=rule,
+                revision=1,
+                defaults={
+                    "status": status,
+                    "reviewed_by": admin,
+                    "reviewed_at": now,
+                    "rejection_reason": "Die Bestätigung bitte noch einmal vollständig ausfüllen."
+                    if status == ConsentSubmission.Status.REJECTED
+                    else "",
+                    "signature_strokes": [[[10, 20], [30, 40]]],
+                },
+                update=False,
+            )
+        _owned_row(
+            ConsentSubmission,
+            profile=profiles["Lea"],
+            definition=guardian_form,
+            revision=1,
+            defaults={"guardian_contact": guardian, "answers": {"ausflug": True}},
+            update=False,
+        )
+        LocalSeedOwnership.objects.create(
+            seed_key=CONSENT_DEMO_SEED_KEY, model_label=camp._meta.label_lower, object_id=str(camp.pk)
+        )
 
     @staticmethod
     def _acquire_seed_lock() -> None:
@@ -202,8 +355,9 @@ class Command(BaseCommand):
             user.set_password(password)
 
         user.email = email
-        user.first_name = first_name
-        user.last_name = last_name
+        if created or username != "local-admin":
+            user.first_name = first_name
+            user.last_name = last_name
         user.is_staff = is_staff
         user.is_active = is_active
         user.save()
