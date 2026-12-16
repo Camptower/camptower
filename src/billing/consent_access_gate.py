@@ -114,17 +114,25 @@ def consent_gate_transaction(view: Callable[..., HttpResponse]) -> Callable[...,
         if identity is None:
             return view(request, *args, **kwargs)
         participant, subject = identity
+        if not feature_enabled(participant.camp, "consent"):
+            return view(request, *args, **kwargs)
         with transaction.atomic():
-            camp = Camp.objects.select_for_update().get(pk=participant.camp_id)
+            try:
+                camp = Camp.objects.select_for_update().get(pk=participant.camp_id, is_active=True)
+            except Camp.DoesNotExist:
+                return HttpResponseForbidden("Das Lager ist nicht mehr aktiv.")
             # Reload the subject after locking the shared camp publication boundary.
-            if isinstance(subject, ParticipantFamilyMember):
-                subject = ParticipantFamilyMember.objects.select_related("guardian", "guardian__camp").get(
-                    pk=subject.pk, guardian_id=participant.pk, is_active=True
-                )
-            else:
-                subject = Participant.objects.select_related("camp").get(
-                    pk=participant.pk, camp_id=camp.pk, camp__is_active=True, archived_at__isnull=True
-                )
+            try:
+                if isinstance(subject, ParticipantFamilyMember):
+                    subject = ParticipantFamilyMember.objects.select_related("guardian", "guardian__camp").get(
+                        pk=subject.pk, guardian_id=participant.pk, is_active=True
+                    )
+                else:
+                    subject = Participant.objects.select_related("camp").get(
+                        pk=participant.pk, camp_id=camp.pk, camp__is_active=True, archived_at__isnull=True
+                    )
+            except (Participant.DoesNotExist, ParticipantFamilyMember.DoesNotExist):
+                return HttpResponseForbidden("Die eingeloggte Lageridentität ist nicht mehr aktiv.")
             if participant_consent_is_pending(subject):
                 return HttpResponseForbidden("Bitte erledige zuerst die erforderlichen Lagerregeln und Unterlagen.")
             return view(request, *args, **kwargs)

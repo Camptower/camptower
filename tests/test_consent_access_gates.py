@@ -209,6 +209,7 @@ def test_disabled_consent_feature_does_not_change_existing_kiosk_access(kiosk_cl
 )
 def test_separate_write_handlers_recheck_consent_after_camp_lock(kiosk_client, monkeypatch, route_name, mode):
     participant = MakeParticipant()
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
     calls = 0
 
     def changes_after_request_precheck(_subject):
