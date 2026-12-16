@@ -486,7 +486,7 @@ def test_profile_links_to_passkey_management_only_when_enabled(client):
 
     camps = client.get("/camps/")
     enabled_profile = client.get("/account/profile/")
-    assert b'href="/account/profile/"' in camps.content
+    assert b'href="/account/profile/?next=%2Fcamps%2F"' in camps.content
     assert b'href="/passkeys/"' not in camps.content
     assert enabled_profile.status_code == 200
     assert b'href="/passkeys/"' in enabled_profile.content

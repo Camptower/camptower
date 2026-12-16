@@ -10,12 +10,55 @@ from django.contrib.auth.models import User
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import Resolver404, resolve, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .models import UserProfile
 from .notification_views import account_notification_context
 from .pwa_views import pwa_template_context
+
+PROFILE_RETURN_VIEWS = {
+    "admin-guide",
+    "camp-attendance-overview",
+    "camp-detail",
+    "camp-downloads",
+    "camp-edit",
+    "camp-kiosk-access-settings",
+    "camp-list",
+    "camp-meal-overview",
+    "camp-position-report",
+    "consent-overview",
+    "consent-rules-manage",
+    "deployment-update",
+    "email-settings",
+    "legal-page-settings",
+    "notification-settings",
+    "participant-detail",
+    "participant-edit",
+    "passkey-manage",
+    "price-rules-manage",
+    "shift-manage",
+    "user-edit",
+    "user-list",
+}
+
+
+def _profile_return_path(request: HttpRequest) -> str:
+    """Accept an origin-relative path to an established administration page."""
+    target = request.GET.get("next", "")
+    if (
+        not target.startswith("/")
+        or len(target) > 256
+        or any(character in target for character in "?#\\")
+        or not url_has_allowed_host_and_scheme(target, allowed_hosts=set(), require_https=request.is_secure())
+    ):
+        return ""
+    try:
+        return target if resolve(target).url_name in PROFILE_RETURN_VIEWS else ""
+    except Resolver404:
+        return ""
 
 
 class OwnProfileForm(forms.ModelForm):
@@ -38,6 +81,7 @@ class OwnProfileForm(forms.ModelForm):
 def own_profile(request: HttpRequest) -> HttpResponse:
     """Display or update only the signed-in user's profile."""
     user = cast(User, request.user)
+    return_path = _profile_return_path(request)
     phone = UserProfile.objects.filter(user=user).values_list("phone", flat=True).first() or ""
     form = OwnProfileForm(request.POST if request.method == "POST" else None, instance=user, initial={"phone": phone})
     if request.method == "POST" and form.is_valid():
@@ -47,9 +91,13 @@ def own_profile(request: HttpRequest) -> HttpResponse:
             if form.cleaned_data["phone"] != phone:
                 UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
         messages.success(request, "Profileinstellungen gespeichert.")
-        return redirect("own-profile")
+        return redirect(reverse("own-profile", query={"next": return_path} if return_path else None))
 
     notification_context = (
         account_notification_context(user) if settings.WEB_PUSH_ENABLED else pwa_template_context("admin")
     )
-    return render(request, "billing/own_profile.html", {"form": form, **notification_context})
+    return render(
+        request,
+        "billing/own_profile.html",
+        {"form": form, "close_url": return_path or reverse("camp-list"), **notification_context},
+    )

@@ -5,7 +5,10 @@
 {% endblock %}
 {% block title %}Profileinstellungen | Fliegerlager{% endblock %}
 {% block content %}
-  <h1>Profileinstellungen</h1>
+  <div class="toolbar">
+    <div><h1>Profileinstellungen</h1></div>
+    <a class="button button-secondary" href="{{ close_url }}">Schließen</a>
+  </div>
   <section class="card" aria-labelledby="own-contact-heading">
     <h2 id="own-contact-heading">Meine Stammdaten</h2>
     <p>E-Mail-Adresse für die Anmeldung: {{ user.email|default:"Nicht hinterlegt" }}</p>
