@@ -242,6 +242,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                             "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
                         )
                 if guardian_upload:
+                    if guardian_signer_contact is None:
+                        return HttpResponse("Die Vertretungszuordnung hat sich geändert. Bitte neu laden.", status=409)
                     locked_owner = (
                         {"family_member": locked_member} if locked_member else {"participant": locked_participant}
                     )
