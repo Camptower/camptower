@@ -18,7 +18,7 @@ def test_admin_can_open_guardian_assignment_page_for_camp_identity():
     response = client.get(f"/camps/{participant.camp_id}/consent/guardians/")
 
     assert response.status_code == 200
-    assert "Vertretungszuordnungen" in response.content.decode()
+    assert "Elternkontakte zuordnen" in response.content.decode()
 
 
 @pytest.mark.django_db

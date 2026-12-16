@@ -2,7 +2,7 @@
 {% block title %}Elternkontakte und Vertretung · Leitung{% endblock %}
 {% block content %}
 <main class="panel stack">
-  <header><p>{{ camp.name }} · Leitung</p><h1>Vertretungszuordnungen</h1></header>
+  <header><p>{{ camp.name }} · Leitung</p><h1>Elternkontakte zuordnen</h1></header>
   <p>Eine Kontaktperson kann Unterlagen von zu Hause erledigen. Eine Einladung oder E-Mail-Adresse bestätigt keine Vertretungsberechtigung. Familien- und Buchungsbeziehungen werden nicht automatisch übernommen.</p>
   <section aria-labelledby="contact-add"><h2 id="contact-add">Kontaktperson hinzufügen</h2>
     <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<button class="button" type="submit">Kontakt ungeprüft speichern</button></form>

@@ -467,12 +467,15 @@ def test_camp_admin_review_shows_the_guardian_submitter_for_a_pending_revision()
     client = Client()
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+    response = client.get(reverse("consent-submissions", args=[camp.pk]))
 
     assert response.status_code == 200
     body = response.content.decode()
     assert "Einreichende Vertretung: Guardian Synthetic" in body
     assert "guardian@example.test" in body
+    settings = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+    assert settings.status_code == 200
+    assert b"guardian@example.test" not in settings.content
 
 
 @pytest.mark.django_db

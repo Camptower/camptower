@@ -56,6 +56,7 @@ urlpatterns = [
     ),
     path("camps/<int:camp_id>/consent/overview/", consent_admin.requirements_overview, name="consent-overview"),
     path("camps/<int:camp_id>/consent/paper/", consent_admin.paper_intake, name="consent-paper-intake"),
+    path("camps/<int:camp_id>/consent/submissions/", consent_admin.submissions_review, name="consent-submissions"),
     path("camps/<int:camp_id>/consent/rules/", consent_admin.rules_manage, name="consent-rules-manage"),
     path(
         "camps/<int:camp_id>/consent/definitions/<int:definition_id>/preview/",

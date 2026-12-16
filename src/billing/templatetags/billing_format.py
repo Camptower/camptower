@@ -64,3 +64,11 @@ def can_manage_meals(user: Any) -> bool:
 def is_huebers_user(user: Any) -> bool:
     """Return whether a template user has the Huebers-only role."""
     return is_huebers(user)
+
+
+@register.filter
+def consent_enabled(camp):
+    """Show operational rules links only for camps with consent enabled."""
+    from billing.feature_controls import feature_enabled
+
+    return feature_enabled(camp, "consent")
