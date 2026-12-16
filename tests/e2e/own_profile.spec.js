@@ -1,8 +1,34 @@
-const { expect, test } = require("./fixtures");
+const { expect, test: base } = require("./fixtures");
+
+// Use a separate worker pool so profile edits cannot change other specs' accounts.
+const test = base.extend({
+  djangoServer: [async ({ djangoServer }, use) => {
+    await use(djangoServer);
+  }, { scope: "worker" }],
+});
+
+async function openProfileTestAccount(page) {
+  const email = "demo@example.test";
+  const password = "synthetic-profile-password-42";
+  await page.goto("/setup/");
+  if (new URL(page.url()).pathname === "/login/") {
+    await page.locator("#id_username").fill(email);
+    await page.locator("#id_password").fill(password);
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  } else {
+    await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
+    await page.locator("#id_username").fill("demo");
+    await page.locator("#id_email").fill(email);
+    await page.locator("#id_password1").fill(password);
+    await page.locator("#id_password2").fill(password);
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  }
+  await expect(page).toHaveURL(/\/camps\/?$/);
+}
 
 async function expectProfileFieldSpacing(page) {
   for (const name of ["Vorname", "Nachname", "Telefon"]) {
-    const row = page.getByLabel(name, { exact: true }).locator("..");
+    const row = page.getByLabel(new RegExp(`^${name}:?$`)).locator("..");
     await expect(row).toHaveCSS("display", "grid");
     await expect(row).toHaveCSS("margin-bottom", "16px");
   }
@@ -10,12 +36,7 @@ async function expectProfileFieldSpacing(page) {
 
 test("back-office account identity opens and saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/setup/");
-  await page.locator("#id_username").fill("demo");
-  await page.locator("#id_email").fill("demo@example.test");
-  await page.locator("#id_password1").fill("synthetic-profile-password-42");
-  await page.locator("#id_password2").fill("synthetic-profile-password-42");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  await openProfileTestAccount(page);
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
@@ -49,12 +70,7 @@ test("the profile opens the iOS installation guide and hides installation in sta
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "iPhone Safari" });
   });
-  await page.goto("/setup/");
-  await page.locator("#id_username").fill("demo");
-  await page.locator("#id_email").fill("demo@example.test");
-  await page.locator("#id_password1").fill("synthetic-profile-password-42");
-  await page.locator("#id_password2").fill("synthetic-profile-password-42");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  await openProfileTestAccount(page);
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await header.getByRole("link", { name: /: Profileinstellungen$/ }).click();
