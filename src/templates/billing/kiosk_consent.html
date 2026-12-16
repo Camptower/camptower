@@ -25,7 +25,7 @@
     {% if rows %}
       <div class="kiosk-consent-list">
         {% for row in rows %}
-          <article class="kiosk-consent-card{% if not row.submitted_at %} kiosk-consent-card--open{% endif %}" aria-labelledby="consent-title-{{ row.definition.pk }}">
+          <article class="kiosk-consent-card{% if not row.submitted_at and row.status != "submitted" %} kiosk-consent-card--open{% endif %}" aria-labelledby="consent-title-{{ row.definition.pk }}">
             <header class="kiosk-consent-card__header">
               <div>
                 <h2 id="consent-title-{{ row.definition.pk }}">{{ row.definition.title }}</h2>
@@ -36,7 +36,7 @@
               {% elif row.status == "pending" %}<span role="status">Vertretungsnachweis ausstehend</span>
               {% elif row.status == "unresolved" %}<span role="status">Alter oder Lagerbeginn ungeklärt</span>
               {% elif row.status == "not_required" %}<span role="status">Freiwillig</span>
-              {% elif row.submitted_at %}
+              {% elif row.status == "submitted" or row.submitted_at %}
                 <span class="kiosk-consent-status kiosk-consent-status--submitted" role="status">In Prüfung</span>
               {% else %}
                 <span class="kiosk-consent-status kiosk-consent-status--open" role="status">Offen</span>
@@ -57,7 +57,7 @@
                 <input type="hidden" name="previous" value="{{ row.previous }}">
                 <input type="hidden" name="version" value="{{ row.definition.pk }}">
                 {% if row.form_errors %}<p role="alert">{{ row.form_errors|join:" " }}</p>{% endif %}
-                {% if row.answer_fields and row.definition.input_mode != "upload" %}
+                {% if row.answer_fields and row.definition.input_mode != "upload" and row.definition.declarant_role != "guardian" %}
                   <fieldset>
                     <legend>Online-Formular · Version {{ row.definition.version }}</legend>
                     {% if row.definition.input_mode == "either" %}<p>Du kannst online antworten oder stattdessen eine Unterlage hochladen.</p>{% endif %}
@@ -85,21 +85,21 @@
                   </fieldset>
                 {% endif %}
                 {% if row.can_upload %}
-                  <p>{% if row.definition.input_mode == "either" %}Oder lade statt der Online-Antworten eine Unterlage hoch.{% else %}Lade eine Unterlage zu dieser Fassung hoch.{% endif %} PDF, JPEG oder PNG bis 10 MiB. Bei einer erneuten Einreichung muss die Datei erneut ausgewählt werden.</p>
+                  <p>{% if row.definition.input_mode == "either" and row.definition.declarant_role != "guardian" %}Oder lade statt der Online-Antworten eine Unterlage hoch.{% else %}Lade eine Unterlage zu dieser Fassung hoch.{% endif %} PDF, JPEG oder PNG bis 10 MiB. Bei einer erneuten Einreichung muss die Datei erneut ausgewählt werden.</p>
                   {% if row.definition.declarant_role == "guardian" %}
                     <p>Du reichst eine offline unterschriebene Unterlage ein. Das ist keine Online-Unterschrift deinerseits als Vertretung.</p>
                     <label for="guardian-signer-{{ row.definition.pk }}">Name der unterschreibenden Vertretung</label>
                     <input id="guardian-signer-{{ row.definition.pk }}" type="text" name="guardian_signer_name" maxlength="160" autocomplete="off" required>
                   {% endif %}
-                  <label for="consent-attachment-{{ row.definition.pk }}">Unterlage {% if row.definition.input_mode == "upload" %}· erforderlich{% endif %}</label>
-                  <input id="consent-attachment-{{ row.definition.pk }}" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"{% if row.definition.input_mode == "upload" %} required{% endif %}>
+                  <label for="consent-attachment-{{ row.definition.pk }}">Unterlage {% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %}· erforderlich{% endif %}</label>
+                  <input id="consent-attachment-{{ row.definition.pk }}" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"{% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %} required{% endif %}>
                   {% if row.upload_error %}<p role="alert">{{ row.upload_error }} Bitte wähle die Datei erneut aus.</p>{% endif %}
                 {% endif %}
                 <label class="kiosk-consent-check" for="accept-{{ row.definition.pk }}">
                   <input id="accept-{{ row.definition.pk }}" type="checkbox" name="accept" value="yes" required>
                   <span>{% if row.definition.declarant_role == "guardian" %}Ich reiche die offline unterschriebene Unterlage zu Version {{ row.definition.version }} zur Prüfung ein.{% elif row.definition.kind == "rule" %}Ich habe diese Fassung gelesen und akzeptiere die Lagerregel.{% else %}Ich habe diese Fassung gelesen und bestätige die Erklärung.{% endif %}{% if row.definition.declarant_role != "guardian" %} Version {{ row.definition.version }}{% endif %}</span>
                 </label>
-                <button class="button kiosk-consent-submit" type="submit">{% if row.can_upload and row.definition.input_mode == "upload" %}Unterlage einreichen{% elif row.answer_fields %}Antworten oder Unterlage einreichen{% else %}Bestätigung einreichen{% endif %}</button>
+                <button class="button kiosk-consent-submit" type="submit">{% if row.definition.declarant_role == "guardian" %}Unterlage einreichen{% elif row.can_upload and row.definition.input_mode == "upload" %}Unterlage einreichen{% elif row.answer_fields %}Antworten oder Unterlage einreichen{% else %}Bestätigung einreichen{% endif %}</button>
               </form>
             {% elif row.submitted_at %}
               <p class="kiosk-consent-note">{% if row.definition.declarant_role == "guardian" %}Die offline unterschriebene Vertretungsunterlage wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> zur Prüfung eingereicht.{% else %}Deine Bestätigung wurde am <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:'j. F Y, H:i' }}</time> eingereicht.{% endif %}</p>
