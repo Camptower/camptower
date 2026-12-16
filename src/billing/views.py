@@ -2467,6 +2467,14 @@ def participant_import(request, camp_id):
 
 
 @editor_required
+@require_GET
+def camp_downloads(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """List available downloads for a single camp without generating files."""
+    camp = get_object_or_404(Camp, pk=camp_id)
+    return render(request, "billing/camp_downloads.html", {"camp": camp})
+
+
+@editor_required
 def export_settlements_csv(request, camp_id):
     return camp_settlement_csv(get_object_or_404(Camp, pk=camp_id))
 
