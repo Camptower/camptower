@@ -69,3 +69,23 @@ def test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_edi
     denied = client.get(reverse("user-create"))
     assert denied.status_code == 302
     assert denied["Location"].startswith(reverse("login") + "?next=")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("camp_context", [False, True])
+def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
+    admin = UserFactory()
+    admin.groups.add(Group.objects.create(name=ADMIN_GROUP))
+    client.force_login(admin)
+    path = reverse("camp-detail", kwargs={"camp_id": CampFactory().pk}) if camp_context else reverse("camp-list")
+    response = client.get(path)
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    footer = html.split('<footer class="site-footer">', 1)[1].split("</footer>", 1)[0]
+    for slug in ("impressum", "datenschutz"):
+        assert f'href="{reverse("legal-page", kwargs={"page_slug": slug})}"' in footer
+    assert f'href="{reverse("legal-page-settings")}"' not in footer
+    marker = '<details class="camp-task-nav"' if camp_context else 'aria-label="Einstellungen"'
+    sidebar = html.split(marker, 1)[1].split("</details>", 1)[0]
+    assert f'href="{reverse("legal-page-settings")}"' in sidebar
