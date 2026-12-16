@@ -83,6 +83,28 @@ def test_camp_task_navigation_links_kjfp_export_under_finances_for_admins(client
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
+def test_camp_task_navigation_links_global_legal_settings_for_admins(client, role):
+    camp = CampFactory()
+    user = SuperUserFactory() if role == "superuser" else UserFactory()
+    if role != "superuser":
+        group_name = ADMIN_GROUP if role == "admin" else EDITOR_GROUP
+        user.groups.add(Group.objects.get_or_create(name=group_name)[0])
+    client.force_login(user)
+
+    response = client.get(reverse("camp-detail", args=[camp.pk]))
+
+    assert response.status_code == 200
+    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    url = reverse("legal-page-settings")
+    if role == "editor":
+        assert url not in sidebar
+    else:
+        section = sidebar.split("<h2>Berichte und Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
+        assert f'<a href="{url}">Rechtliches verwalten</a>' in section
+
+
+@pytest.mark.django_db
 def test_participant_detail_has_one_current_context_and_section_navigation(client):
     participant = ParticipantFactory()
     participant.arrival_date = date(2026, 6, 1)

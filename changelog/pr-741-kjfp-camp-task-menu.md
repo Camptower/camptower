@@ -1,6 +1,6 @@
 ## Zusammenfassung
 
-Der vorhandene KJFP-Export ist für Admins auch über Lageraufgaben → Finanzen erreichbar. Der bestehende Link auf der Lagerübersicht bleibt erhalten.
+Der vorhandene KJFP-Export ist für Admins auch über Lageraufgaben → Finanzen erreichbar. Der bestehende Link auf der Lagerübersicht bleibt erhalten. Unter Berichte und Einstellungen führt ein zusätzlicher Admin-Link zur bestehenden globalen Verwaltung für Rechtstexte.
 
 ## Geänderte Dateien
 
@@ -10,7 +10,7 @@ Der vorhandene KJFP-Export ist für Admins auch über Lageraufgaben → Finanzen
 ## Tests
 
 - Django: Menüposition und Sichtbarkeit für Admins, Superuser und Bearbeitende.
-- Bestehende Tests des KJFP-Exports.
+- Bestehende Tests des KJFP-Exports und der Rechtsseiten.
 
 ## Offene Punkte
 
