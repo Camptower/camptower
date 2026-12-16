@@ -10,6 +10,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+import billing.consent_publication_notifications as notices
 from billing.models import (
     CampConsentDefinitionVersion,
     ConsentGuardianContact,
@@ -248,9 +249,7 @@ def test_publish_notice_skips_unbound_or_inapplicable_guardian_submission(
         "newer_old_revision",
         "superseded_after_collection",
     }:
-        from billing.consent_publication_notifications import process_consent_publication_notices
-
-        process_consent_publication_notices()
+        notices.process_consent_publication_notices()
         if case == "changed_after_collection":
             contact.email = "changed@example.test"
             contact.save(update_fields=["email"])
@@ -277,9 +276,7 @@ def test_publish_notice_skips_unbound_or_inapplicable_guardian_submission(
             )
             later.publish()
     for _ in range(3):
-        from billing.consent_publication_notifications import process_consent_publication_notices
-
-        process_consent_publication_notices()
+        notices.process_consent_publication_notices()
     assert mail.outbox == []
 
 
@@ -287,8 +284,6 @@ def test_publish_notice_skips_unbound_or_inapplicable_guardian_submission(
 def test_worker_claim_lease_skips_active_claim_and_fails_abandoned_sending_item(
     client, django_capture_on_commit_callbacks
 ):
-    from billing.consent_publication_notifications import process_consent_publication_notices
-
     camp = CampFactory(name="Synthetic Lease Camp")
     camp.starts_on = date(2027, 7, 1)
     camp.save(update_fields=["starts_on"])
@@ -335,11 +330,11 @@ def test_worker_claim_lease_skips_active_claim_and_fails_abandoned_sending_item(
 
     job.claimed_at = timezone.now()
     job.save(update_fields=["claimed_at", "updated_at"])
-    assert process_consent_publication_notices().jobs_claimed == 0
+    assert notices.process_consent_publication_notices().jobs_claimed == 0
     job.claimed_at = timezone.now() - timedelta(minutes=6)
     job.save(update_fields=["claimed_at", "updated_at"])
-    assert process_consent_publication_notices().jobs_claimed == 1
-    process_consent_publication_notices()
+    assert notices.process_consent_publication_notices().jobs_claimed == 1
+    notices.process_consent_publication_notices()
     recipient = ConsentPublicationNoticeRecipient.objects.get(job=job)
     ConsentPublicationNoticeRecipient.objects.filter(pk=recipient.pk).update(
         status=ConsentPublicationNoticeRecipient.Status.SENDING,
@@ -350,7 +345,7 @@ def test_worker_claim_lease_skips_active_claim_and_fails_abandoned_sending_item(
     job.claimed_at = timezone.now() - timedelta(minutes=6)
     job.save(update_fields=["status", "claimed_at", "updated_at"])
 
-    result = process_consent_publication_notices()
+    result = notices.process_consent_publication_notices()
 
     recipient.refresh_from_db()
     job.refresh_from_db()
@@ -393,8 +388,6 @@ def test_publish_rollback_does_not_leave_notice_job():
 
 @pytest.mark.django_db
 def test_publication_worker_rotates_old_collecting_jobs_with_batch_size_one(monkeypatch):
-    import billing.consent_publication_notifications as notices
-
     camp = CampFactory()
     jobs = []
     for key in ("older", "newer"):

@@ -157,3 +157,8 @@
 
 - The saved definition preview counts the current camp audience affected by a draft and indicates unresolved age, optional declarations and outdated drafts. It covers required rules and declarations without saving or publishing any changes. Current approval counts are derived from the shared requirements resolver. Attachment contents remain deferred.
 - The [design acceptance record](../docs/design/consent/acceptance.md) lists the design system and Stitch references, observed behavior and synthetic desktop and mobile evidence.
+
+## Integrationskorrekturen
+
+- Billing-Migration 0103 führt den Finanz- und den Consent-Zweig ohne Schemaoperationen zusammen und erhält die bisherigen Migrationsnamen.
+- Die Tests zu Veröffentlichungshinweisen verwenden einen einheitlichen Modulimport.
