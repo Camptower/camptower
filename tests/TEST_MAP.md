@@ -16,6 +16,7 @@ Bestand auf `main` vor der Konsolidierung: **119 pytest-Module, 19 Playwright-Sp
 
 - [GitHub-Lauf 49814425703](https://github.com/Camptower/camptower/actions/runs/49814425703): historische Referenz mit 136 bestandenen Browserfällen je Engine.
 - [GitHub-Lauf 49816216672](https://github.com/Camptower/camptower/actions/runs/49816216672): größere historische Stichprobe zu #746, rund 139 Browserfälle je Engine; Python rund 2.880 Fälle plus 19 übersprungene. Rund 15 Minuten Laufzeit in der Ausführungsstichprobe. Diese Werte sind keine Messung der konsolidierten Suite.
+- Nach Integration per Sammlung geprüft: **2.891 Python-Fälle** (2.867 parallel, 24 seriell, ohne Überschneidung) und **134 Browserfälle je Engine**. Die engere PR-Auswahl umfasst **60** Fälle je Firefox und WebKit, unverändert in der vollständigen Matrix enthalten. Vor der Konsolidierung wurden lokal 141 vollständige Browserfälle je Engine gesammelt. Sammlung bedeutet keine Testausführung.
 - PWA-Modul auf identischem Ausgangsstand lokal: **23 → 21** bestandene Fälle; beide Läufe rund **6,8 s**. Vier redundante HTTP-Anfragen entfallen; daraus wurde kein messbarer Laufzeitgewinn abgeleitet.
 
 Ergebnisse vergleichen erst bei gleicher Engine, gleichem Runner und gleicher Auswahl. Jobdauer (inkl. Setup) und reine Testdauer getrennt angeben.
@@ -28,6 +29,7 @@ Ergebnisse vergleichen erst bei gleicher Engine, gleichem Runner und gleicher Au
 | Zweiter anonymer zentraler Login-GET | `test_login_shell_pwa_contract` prüft Installationshinweis und den nicht gestarteten Timer an derselben Antwort. Der ungültige POST und beide angemeldeten Sitzungsarten bleiben separat. |
 | Sieben unabhängige Erzeugungen derselben befüllten Teilnehmer-Arbeitsmappe | Eine Erzeugung und Prüfung in `test_attendance_workbook_round_trip_preserves_matrix_summary_and_security`; separate Assertions für Matrix, Zusammenfassung und sichere Zellinhalte, separate HTTP-Berechtigung, MIME-Typ, Jahresdateiname und leere/andere Datensätze bleiben erhalten. Lokal 17 → 11 Fälle, jeweils rund 5,2 s. |
 | Zweite vollständige Einrichtung eines befüllten Essens-Dashboards | Ein befüllter Browserablauf prüft Kiosk-PIN, Frühstück und Abendessen, Speicherung nach Schließen des Kiosks sowie Name, Detailansicht, Überlauf, Fokus und Request-/Konsolenfehler. Übrige fachliche Randfälle bleiben getrennt. |
+| Sieben Admin-Viewport-Tests mit eigenem Setup | Ein Chromium-Ablauf mit einer Lagereinrichtung, denselben sieben Viewports und 14 Überlaufprüfungen. Stichprobe dieses Tests: 18,6 → 10,0 s lokal; kein Rückschluss auf die gesamte CI. |
 
 ## Schutzregeln
 
