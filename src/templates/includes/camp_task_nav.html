@@ -22,6 +22,7 @@
       <a href="{% url 'price-rules-manage' active_camp.pk %}">Preise verwalten</a>
       <a href="{% url 'expense-create' active_camp.pk %}">Auslage erfassen</a>
       <a href="{% url 'export-settlements-csv' active_camp.pk %}">Abrechnung exportieren</a>
+      {% if user|can_manage_users %}<a href="{% url 'camp-kjfp-export' active_camp.pk %}">KJFP-Export öffnen</a>{% endif %}
       <a href="{% url 'export-workbook' active_camp.pk %}">Arbeitsmappe</a>
     </section>
     {% if user|can_manage_users %}<section><h2>Berichte und Einstellungen</h2>
@@ -29,6 +30,7 @@
       <a href="{% url 'attendance-workbook' active_camp.pk %}">Anwesenheitsmappe</a>
       <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
       <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>
+      <a href="{% url 'legal-page-settings' %}">Rechtliches verwalten</a>
     </section>{% endif %}
   </div>
 </details>

@@ -93,6 +93,36 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   await expect(globalMenu).toHaveAttribute("open", "");
 });
 
+test("camp task menu follows desktop scrolling but stays in document flow on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const { campUrl } = await setupAdminWithCamp(page);
+  const taskNav = page.locator(".camp-task-nav");
+  const adminContent = page.locator(".admin-content");
+  await adminContent.evaluate((content) => { content.style.minHeight = "1600px"; });
+  await expect(taskNav).toHaveAttribute("open", "");
+  await page.evaluate(() => window.scrollTo(0, 360));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeLessThan(32);
+
+  const lastLink = taskNav.getByRole("link", { name: "Rechtliches verwalten" });
+  await lastLink.focus();
+  await expect(lastLink).toBeFocused();
+  await expect.poll(() => taskNav.evaluate((nav) => nav.scrollTop)).toBeGreaterThan(0);
+  await expect(lastLink).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(campUrl);
+  await adminContent.evaluate((content) => { content.style.minHeight = "1600px"; });
+  await expect(taskNav).toHaveCSS("position", "static");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const mobileTop = (await taskNav.boundingBox()).y;
+  await page.evaluate(() => window.scrollTo(0, 360));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeLessThan(mobileTop - 300);
+});
+
 test("camp overview groups finance figures and keeps wide tables inside the page", async ({ page }) => {
   const { campUrl } = await setupAdminWithCamp(page);
   await createParticipant(page, campUrl, "Alexandria-Maria-Longname", "Rheinhausen-Wesel-Fliegerlager-Teilnehmende");

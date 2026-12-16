@@ -754,6 +754,14 @@ body.admin-redesign-root textarea { border-color: var(--border-color); border-ra
 body.admin-redesign-root select { background-color: var(--body-bg); color: var(--body-fg); }
 body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+@media (min-width: 1101px) {
+  /* Horizontal clipping must not turn the body into the sidebar's scroll container. */
+  body:has(.admin-shell .camp-task-nav) { overflow-x: clip; }
+  .admin-shell .camp-task-nav {
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
 @media (max-width: 1100px) {
   .admin-shell:has(.camp-task-nav) { grid-template-columns: 1fr; }
   .admin-shell:has(.camp-task-nav) .camp-context-nav,
