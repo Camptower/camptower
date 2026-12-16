@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from .models import UserProfile
 from .notification_views import account_notification_context
+from .pwa_views import pwa_template_context
 
 
 class OwnProfileForm(forms.ModelForm):
@@ -48,5 +49,7 @@ def own_profile(request: HttpRequest) -> HttpResponse:
         messages.success(request, "Profileinstellungen gespeichert.")
         return redirect("own-profile")
 
-    notification_context = account_notification_context(user) if settings.WEB_PUSH_ENABLED else {}
+    notification_context = (
+        account_notification_context(user) if settings.WEB_PUSH_ENABLED else pwa_template_context("admin")
+    )
     return render(request, "billing/own_profile.html", {"form": form, **notification_context})

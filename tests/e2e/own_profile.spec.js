@@ -43,3 +43,31 @@ test("back-office account identity opens and saves personal settings on desktop 
   await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-mobile.png"), fullPage: true });
 });
+
+test("the profile opens the iOS installation guide and hides installation in standalone mode", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "iPhone Safari" });
+  });
+  await page.goto("/setup/");
+  await page.locator("#id_username").fill("demo");
+  await page.locator("#id_email").fill("demo@example.test");
+  await page.locator("#id_password1").fill("synthetic-profile-password-42");
+  await page.locator("#id_password2").fill("synthetic-profile-password-42");
+  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  const header = page.getByRole("navigation", { name: "Kopfzeile" });
+  await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
+  await header.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /manifest\.webmanifest$/);
+  const app = page.getByRole("region", { name: "App", exact: true });
+  await app.getByRole("button", { name: "Installieren", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "App installieren" });
+  await expect(dialog.getByText("Zum Home-Bildschirm", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { get: () => true });
+  });
+  await page.reload();
+  await expect(app.getByText("Installiert", { exact: true })).toBeVisible();
+  await expect(app.locator("[data-pwa-install]")).toBeHidden();
+});

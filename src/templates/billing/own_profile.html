@@ -22,4 +22,9 @@
       <a class="button button-secondary" href="{% url 'passkey-manage' %}">Passkeys verwalten</a>
     </section>
   {% endif %}
+  <section class="card" aria-labelledby="own-app-heading">
+    <h2 id="own-app-heading">App</h2>
+    <p class="hint" data-pwa-install-state aria-live="polite"></p>
+    <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+  </section>
 {% endblock %}

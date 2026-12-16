@@ -4,3 +4,4 @@
 - Vorname, Nachname und Telefon lassen sich für das eigene Konto ändern. Anmelde-E-Mail und Berechtigungen bleiben unverändert.
 - Aktive Push-Einstellungen sind direkt eingebunden. Passkeys werden über das Profil verwaltet. In der angemeldeten Kopfzeile entfallen „Passkeys“ und „Installieren“.
 - Das Profil nutzt dieselben Feldabstände wie die übrigen Verwaltungsformulare.
+- Die App lässt sich über das Profil installieren, auch wenn Push-Benachrichtigungen deaktiviert sind.
