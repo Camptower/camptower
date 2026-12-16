@@ -383,7 +383,7 @@ async function createParticipant(page, firstName, lastName, email = "", pin = nu
   }
 }
 
-test("Admin completes setup, login, camp workflow and logout", async ({ page }) => {
+test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page);
 
@@ -718,7 +718,7 @@ test("Pre-camp kiosk stays compact and exposes preparation areas with check-in",
   }
 });
 
-test("Admin registers and signs in with a passkey", async ({ context, page }) => {
+test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, async ({ context, page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   await context.credentials.install();
   await setupFirstAdmin(page);
@@ -986,7 +986,7 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   expect(failedRequests).toEqual([]);
 });
 
-test("expense PDF receipts allow only same-origin internal preview framing", async ({ page }) => {
+test("expense PDF receipts allow only same-origin internal preview framing", { tag: "@cross-browser" }, async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   await setupFirstAdmin(page);
   await createCamp(page, "PDF-Beleg Vorschau");
@@ -1341,7 +1341,7 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
 }
 
-test("Kiosk login and basic booking", async ({ page }) => {
+test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Login Grundbuchung");
 
   // Now in Kiosk Home
@@ -1672,7 +1672,7 @@ test("Breakfast calendar returns to the food dialog", async ({ page }) => {
   await expect(breakfastQuickDialog).toBeHidden();
 });
 
-test("Closing breakfast dialogs releases scroll lock", async ({ page }) => {
+test("Closing breakfast dialogs releases scroll lock", { tag: "@cross-browser" }, async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Frühstück Dialog Schließen");
   await page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
   const breakfastQuickDialog = page.locator("dialog#food-dialog");
@@ -2220,7 +2220,7 @@ test("Theme switch persists across kiosk and admin layouts", async ({ page }) =>
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("Theme follows the system preference without a saved selection", async ({ page, browserName }) => {
+test("Theme follows the system preference without a saved selection", { tag: "@cross-browser" }, async ({ page, browserName }) => {
   test.skip(browserName === "firefox", "Firefox does not support Playwright color-scheme emulation.");
   await page.emulateMedia({ colorScheme: "dark" });
   await openKiosk(page, "/kiosk/login/");
@@ -2339,7 +2339,7 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
   expect(xlsxResponse.headers()['content-disposition']).toContain('.xlsx');
 });
 
-test("Role flow: editor cannot see admin functions", async ({ page }) => {
+test("Role flow: editor cannot see admin functions", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
 
   await page.getByRole("navigation", { name: "Einstellungen", exact: true }).getByRole("link", { name: "Nutzer", exact: true }).click();
@@ -2534,7 +2534,7 @@ for (const viewport of [
   { name: "mobile portrait", width: 430, height: 932 },
   { name: "mobile landscape", width: 932, height: 430 },
 ]) {
-  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, async ({ page }) => {
+  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await setupFirstAdmin(page);
     const campName = await createCamp(page, "Sommerlager Kiosk Mobile", 0, 4);
@@ -2906,7 +2906,7 @@ test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted
   expect(Math.round(checkBox.width)).toBe(32);
 });
 
-test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mobile", async ({ page }) => {
+test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mobile", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
   await createCamp(page, "Bottom Nav Mobile Camp", 0, 4);

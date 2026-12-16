@@ -7,7 +7,7 @@ const { syntheticPdfBuffer } = require("./syntheticPdf");
 test.use({ serviceWorkers: "block" });
 
 for (const mode of ["private", "central"]) {
-  test(`required rules remain reachable in the locked ${mode} kiosk`, async ({ page }, testInfo) => {
+  test(`required rules remain reachable in the locked ${mode} kiosk`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
     const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
     const ids = execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
 from base64 import b64decode

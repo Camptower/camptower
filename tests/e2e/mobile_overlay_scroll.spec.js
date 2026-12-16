@@ -70,7 +70,7 @@ async function openDialog(page, id) {
 
 test.describe("Mobile native dialog scroll locking", () => {
   for (const viewport of MOBILE_VIEWPORTS) {
-    test(`locks background and preserves dialog scroll in ${viewport.name}`, async ({ page }) => {
+    test(`locks background and preserves dialog scroll in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
       await loadOverlayHarness(page, viewport);
       await addDialogs(page);
 
@@ -98,7 +98,7 @@ test.describe("Mobile native dialog scroll locking", () => {
     });
   }
 
-  test("keeps the lock across dialog replacement and unlocks only after the last close", async ({ page }) => {
+  test("keeps the lock across dialog replacement and unlocks only after the last close", { tag: "@cross-browser" }, async ({ page }) => {
     await loadOverlayHarness(page, MOBILE_VIEWPORTS[0]);
     await addDialogs(page);
     await openDialog(page, "kiosk-menu-dialog");
@@ -129,7 +129,7 @@ test.describe("Mobile native dialog scroll locking", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(420);
   });
 
-  test("waits for native modal teardown before making the replacement actionable", async ({ page }) => {
+  test("waits for native modal teardown before making the replacement actionable", { tag: "@cross-browser" }, async ({ page }) => {
     await loadOverlayHarness(page, MOBILE_VIEWPORTS[0]);
     await addDialogs(page);
     await openDialog(page, "kiosk-menu-dialog");
@@ -177,7 +177,7 @@ test.describe("Mobile native dialog scroll locking", () => {
   });
 
   for (const closeMethod of ["escape", "backdrop", "button", "programmatic"]) {
-    test(`unlocks reliably through ${closeMethod}`, async ({ page }) => {
+    test(`unlocks reliably through ${closeMethod}`, { tag: "@cross-browser" }, async ({ page }) => {
       await loadOverlayHarness(page, MOBILE_VIEWPORTS[0]);
       await addDialogs(page);
       await openDialog(page, "compact-dialog");
@@ -194,7 +194,7 @@ test.describe("Mobile native dialog scroll locking", () => {
 test.describe("Mobile bottom navigation touch safety", () => {
   for (const viewport of MOBILE_VIEWPORTS) {
     for (const colorScheme of ["light", "dark"]) {
-      test(`keeps ${colorScheme} navigation targets above the safe area in ${viewport.name}`, async ({ page }) => {
+      test(`keeps ${colorScheme} navigation targets above the safe area in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
         await loadOverlayHarness(page, viewport, colorScheme);
         await page.evaluate(({ bottom, left, right }) => {
           document.documentElement.style.setProperty("--test-safe-area-bottom", `${bottom}px`);
