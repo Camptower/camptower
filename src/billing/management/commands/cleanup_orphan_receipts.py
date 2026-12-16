@@ -87,7 +87,8 @@ class Command(BaseCommand):
                             resolved_entry.unlink()
                             deleted += 1
                         except FileNotFoundError:
-                            pass
+                            # The file disappeared during the scan; this run did not delete it.
+                            continue
 
         mode = "apply" if apply_changes else "dry_run"
         self.stdout.write(

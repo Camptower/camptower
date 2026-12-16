@@ -292,11 +292,10 @@ def test_deferred_receipt_cleanup_on_delete_replace_clear_cascade_and_rollback(s
     rollback_pk = exp_rollback.pk
     rollback_path = Path(exp_rollback.receipt.path)
     assert rollback_path.exists()
-    with pytest.raises(RuntimeError):
-        with transaction.atomic():
-            exp_rollback.delete()
-            assert rollback_path.exists()  # Must not delete before commit!
-            raise RuntimeError("abort delete")
+    with transaction.atomic():
+        exp_rollback.delete()
+        assert rollback_path.exists()  # Must not delete before commit!
+        transaction.set_rollback(True)
     assert rollback_path.exists()
 
     Expense.objects.get(pk=rollback_pk).delete()
@@ -305,16 +304,15 @@ def test_deferred_receipt_cleanup_on_delete_replace_clear_cascade_and_rollback(s
     # 2. Replacing receipt deletes old file only on commit and keeps new file.
     exp_replace = _create_expense(camp=base_camp, participant=base_participant, payload=b"%PDF-1.7\nold\n")
     old_path = Path(exp_replace.receipt.path)
-    with pytest.raises(RuntimeError):
-        with transaction.atomic():
-            exp_replace.receipt = SimpleUploadedFile(
-                "neu.pdf",
-                b"%PDF-1.7\nnew-rollback\n",
-                content_type="application/pdf",
-            )
-            exp_replace.save()
-            assert old_path.exists()
-            raise RuntimeError("abort replace")
+    with transaction.atomic():
+        exp_replace.receipt = SimpleUploadedFile(
+            "neu.pdf",
+            b"%PDF-1.7\nnew-rollback\n",
+            content_type="application/pdf",
+        )
+        exp_replace.save()
+        assert old_path.exists()
+        transaction.set_rollback(True)
     assert old_path.exists()
     exp_replace.refresh_from_db()
 

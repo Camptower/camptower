@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import tempfile
+from contextlib import suppress
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
@@ -280,9 +281,8 @@ def reencrypt_receipt_file(
     except Exception:
         if fd_open:
             os.close(fd)
-        try:
+        # Cleanup is best effort. Preserve the original storage error.
+        with suppress(OSError):
             os.unlink(tmp_name)
-        except OSError:
-            pass
         raise
     return status
