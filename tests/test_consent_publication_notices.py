@@ -392,6 +392,47 @@ def test_publish_rollback_does_not_leave_notice_job():
 
 
 @pytest.mark.django_db
+def test_publication_worker_rotates_old_collecting_jobs_with_batch_size_one(monkeypatch):
+    import billing.consent_publication_notifications as notices
+
+    camp = CampFactory()
+    jobs = []
+    for key in ("older", "newer"):
+        previous = CampConsentDefinitionVersion.objects.create(
+            camp=camp,
+            key=key,
+            version=1,
+            kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+            title="Old synthetic declaration",
+            text="Old synthetic content",
+        )
+        current = CampConsentDefinitionVersion.objects.create(
+            camp=camp,
+            key=key,
+            version=2,
+            kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+            title="New synthetic declaration",
+            text="New synthetic content",
+        )
+        jobs.append(
+            ConsentPublicationNoticeJob.objects.create(
+                camp=camp, previous_definition=previous, current_definition=current
+            )
+        )
+    processed = []
+
+    def leave_collecting(job):
+        processed.append(job.pk)
+
+    monkeypatch.setattr(notices, "_collect_recipient_page", leave_collecting)
+
+    assert notices.process_consent_publication_notices(job_batch_size=1).jobs_claimed == 1
+    assert notices.process_consent_publication_notices(job_batch_size=1).jobs_claimed == 1
+
+    assert processed == [job.pk for job in jobs]
+
+
+@pytest.mark.django_db
 def test_notice_worker_loop_uses_bounded_interval_and_redacts_database_errors(monkeypatch, capsys):
     from django.db import DatabaseError
 

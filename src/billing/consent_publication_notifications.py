@@ -422,7 +422,7 @@ def process_consent_publication_notices(
             status__in=[ConsentPublicationNoticeJob.Status.COLLECTING, ConsentPublicationNoticeJob.Status.SENDING]
         )
         .filter(available)
-        .order_by("pk")
+        .order_by("updated_at", "pk")
         .values_list("pk", flat=True)[:job_batch_size]
     )
     sent = failed = skipped = claimed = 0
