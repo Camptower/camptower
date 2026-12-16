@@ -9,7 +9,7 @@ from django.contrib.sessions.models import Session
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management import call_command
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .models import (
@@ -25,6 +25,7 @@ from .models import (
     ParticipantPin,
     PushMessage,
     PushSubscription,
+    Settlement,
 )
 from .recovery_tokens import RECOVERY_ARTIFACT_RETENTION
 
@@ -125,6 +126,17 @@ def cleanup_email_deliveries(
         )
 
     with transaction.atomic():
+        # Also capture legacy SENT rows that might have been written by an older worker.
+        latest_expired_send = Subquery(
+            expired_deliveries_qs.filter(settlement_id=OuterRef("pk"), status=EmailDelivery.Status.SENT)
+            .order_by("-pk")
+            .values("pk")[:1]
+        )
+        Settlement.objects.annotate(latest_expired_send=latest_expired_send).filter(
+            latest_expired_send__isnull=False,
+        ).filter(
+            Q(last_sent_email_delivery_id__isnull=True) | Q(last_sent_email_delivery_id__lt=latest_expired_send)
+        ).update(last_sent_email_delivery_id=latest_expired_send)
         _, deleted_delivery_counts = expired_deliveries_qs.delete()
         deleted_deliveries = deleted_delivery_counts.get(EmailDelivery._meta.label, 0)
         cleared_attachments = EmailDelivery.objects.filter(

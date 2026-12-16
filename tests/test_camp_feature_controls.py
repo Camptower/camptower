@@ -298,8 +298,8 @@ def test_kiosk_feature_override_changed_after_precheck_denies_mutation(
         "family_member_pin_set": {
             "action": "family_member_pin_set",
             "family_member_id": member.pk,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
         "family_member_deactivate": {"action": "family_member_deactivate", "family_member_id": member.pk},
     }
@@ -335,12 +335,12 @@ def test_own_pin_change_remains_available_when_family_feature_disabled(kiosk_cli
 
     response = kiosk_client.post(
         reverse(route_name),
-        {"action": "pin_change", "pin-current_pin": "2468", "pin-pin": "8642", "pin-pin_repeat": "8642"},
+        {"action": "pin_change", "pin-current_pin": "2468", "pin-pin": "864297", "pin-pin_repeat": "864297"},
     )
 
     assert response.status_code == 302
     participant.refresh_from_db()
-    assert participant.pin.check_pin("8642")
+    assert participant.pin.check_pin("864297")
 
 
 @pytest.mark.django_db
@@ -377,8 +377,8 @@ def test_self_registration_override_changed_after_precheck_prevents_participant_
                 "last_name": "Neumann",
                 "email": "lukas@example.com",
                 "phone": "0170123456",
-                "pin": "2468",
-                "pin_repeat": "2468",
+                "pin": "246813",
+                "pin_repeat": "246813",
             },
         )
 

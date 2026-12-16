@@ -15,6 +15,7 @@ Lokale Entwicklung nutzt standardmaessig `DJANGO_DEBUG=1`, damit `runserver` sta
 Unterstuetzte Umgebungsvariablen:
 
 - `DJANGO_SECRET_KEY`: Django Secret Key; bei `DJANGO_DEBUG=0` sind mindestens 50 Zeichen Pflicht.
+- `DJANGO_SECRET_KEY_FALLBACKS`: optionale kommaseparierte Liste frueherer `DJANGO_SECRET_KEY`-Werte fuer die Rotation (bei `DJANGO_DEBUG=0` ebenfalls mindestens 50 Zeichen je Eintrag), bis Belege per `manage.py encrypt_receipts` umgeschluesselt wurden.
 - `DJANGO_DEBUG`: `1` aktiviert Debug-Modus, jeder andere Wert deaktiviert ihn.
 - `DJANGO_ALLOWED_HOSTS`: kommaseparierte Hostliste; bei `DJANGO_DEBUG=0` ist ein Wert Pflicht.
 - `ACCOUNT_RECOVERY_PUBLIC_ORIGIN`: exakter öffentlicher HTTPS-Origin für Passwort-Recovery-Links; HTTP ist ausschließlich für localhost zulässig.

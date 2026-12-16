@@ -58,6 +58,16 @@ ADMIN_CATEGORIES: dict[str, str] = {
 }
 ALL_CATEGORIES = {**PARTICIPANT_CATEGORIES, **ADMIN_CATEGORIES}
 SECURITY_CATEGORY = "account_security"
+WEBPUSH_MINIMIZED_CATEGORY_BODIES: dict[str, str] = {
+    "expenses_admin": "Eine neue Auslage wartet in CampTower auf Prüfung.",
+    "enrollments_admin": "Eine neue Lager-Anmeldung wartet in CampTower auf Freigabe.",
+    "expense_status": "Der Status deiner Auslage wurde in CampTower aktualisiert.",
+    "booking_links": "Es gibt eine neue Aktivität zu deiner Partner-Vollmacht in CampTower.",
+    "shifts": "Es gibt eine Aktualisierung zu deinen Diensten in CampTower.",
+    "open_shifts_admin": "Mindestens ein Dienst in CampTower ist noch nicht vollständig besetzt.",
+    "meal_deadlines": "Bitte prüfe deine Essensbuchungen in CampTower.",
+    "meal_orders_admin": "Eine Essensbestellung in CampTower wartet auf Bearbeitung.",
+}
 PARTICIPANT_FEATURES = {
     "shifts": "shifts",
     "booking_links": "partners",
@@ -69,6 +79,16 @@ RETRY_DELAYS = (60, 300, 1800, 7200, 21600)
 PROCESSING_LEASE = timedelta(minutes=15)
 PUSH_DELIVERY_TIMEOUT_SECONDS = 5
 User = get_user_model()
+
+
+def _webpush_wire_payload(message: PushMessage, *, target_url: str) -> dict[str, str]:
+    """Build the minimized WebPush wire payload without altering the stored PushMessage body."""
+    return {
+        "title": message.title,
+        "body": WEBPUSH_MINIMIZED_CATEGORY_BODIES.get(message.category, message.body),
+        "url": target_url,
+        "tag": message.dedupe_key,
+    }
 
 
 class _NoRedirectSession(requests.Session):
@@ -707,12 +727,7 @@ def send_due_push_messages(*, batch_size: int = 50) -> PushDeliveryResult:
                         "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth},
                     },
                     data=json.dumps(
-                        {
-                            "title": message.title,
-                            "body": message.body,
-                            "url": target_url,
-                            "tag": message.dedupe_key,
-                        },
+                        _webpush_wire_payload(message, target_url=target_url),
                         ensure_ascii=False,
                     ),
                     vapid_private_key=settings.WEB_PUSH_VAPID_PRIVATE_KEY,

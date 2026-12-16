@@ -236,6 +236,10 @@ def participant_import_template_response():
         "Jugendgruppe",
         "Begleitperson",
         "Notizen",
+        "Geburtsdatum",
+        "PLZ",
+        "Geschlecht",
+        "KJFP-Rolle",
     ]
     sheet.append(headers)
 
@@ -255,6 +259,10 @@ def participant_import_template_response():
             "Nein",
             "Nein",
             "Standard Flieger",
+            "12.04.1995",
+            "12345",
+            "m",
+            "",
         ]
     )
 
@@ -274,6 +282,10 @@ def participant_import_template_response():
             "Ja",
             "Nein",
             "Vegetarisch",
+            "15.05.2010",
+            "12345",
+            "w",
+            "",
         ]
     )
 
@@ -293,6 +305,10 @@ def participant_import_template_response():
             "Nein",
             "Ja",
             "Begleitperson von Lisa",
+            "20.08.1985",
+            "54321",
+            "w",
+            "L",
         ]
     )
 
@@ -312,6 +328,10 @@ def participant_import_template_response():
             "Nein",
             "Nein",
             "Studentenrabatt",
+            "03.11.2002",
+            "23456",
+            "m",
+            "",
         ]
     )
 

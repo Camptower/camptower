@@ -15,6 +15,11 @@ DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-change-me")
 if not DEBUG and (SECRET_KEY == "dev-only-change-me" or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must contain at least 50 characters when DJANGO_DEBUG=0.")
+SECRET_KEY_FALLBACKS = [key.strip() for key in os.getenv("DJANGO_SECRET_KEY_FALLBACKS", "").split(",") if key.strip()]
+if not DEBUG and any(key == "dev-only-change-me" or len(key) < 50 for key in SECRET_KEY_FALLBACKS):
+    raise ImproperlyConfigured(
+        "Each DJANGO_SECRET_KEY_FALLBACKS entry must contain at least 50 characters when DJANGO_DEBUG=0."
+    )
 
 default_hosts = "localhost,127.0.0.1" if DEBUG else ""
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", default_hosts).split(",") if host.strip()]
@@ -112,6 +117,8 @@ if WEB_PUSH_ENABLED and not (WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVAT
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+FILE_UPLOAD_PERMISSIONS = 0o600
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
 
 INSTALLED_APPS = [
     "django.contrib.admin",

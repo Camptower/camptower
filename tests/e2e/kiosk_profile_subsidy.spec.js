@@ -67,7 +67,7 @@ test("youth profile shows its own effective subsidy, never guardian rates", asyn
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-  await page.getByLabel("Neue PIN").fill("2468");
+  await page.getByLabel("Neue PIN").fill("246813");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
@@ -78,7 +78,7 @@ test("youth profile shows its own effective subsidy, never guardian rates", asyn
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Mira Jugendgruppe" });
-  await page.getByLabel("PIN:", { exact: true }).fill("2468");
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   const familyDialog = page.locator("#family-dialog");

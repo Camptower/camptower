@@ -140,9 +140,12 @@ def test_family_member_admin_preserves_list_usability():
         "first_name",
         "guardian",
         "role",
+        "kjfp_role",
         "email",
         "phone",
         "birth_date",
+        "postal_code",
+        "gender",
         "is_active",
     )
     assert model_admin.list_filter == ("role", "is_active", "guardian__camp")
@@ -199,6 +202,7 @@ def test_expense_admin_allows_metadata_update_with_legacy_receipt(client, settin
         allocation_method=Expense.AllocationMethod.NONE,
     )
     expense.receipt.save("legacy.pdf", ContentFile(b"legacy receipt without signature"))
+    original_receipt_name = expense.receipt.name
     client.force_login(SuperUserFactory())
 
     response = client.post(
@@ -218,7 +222,8 @@ def test_expense_admin_allows_metadata_update_with_legacy_receipt(client, settin
     assert response.status_code == 302
     expense.refresh_from_db()
     assert expense.description == "Aktualisierte Metadaten"
-    assert expense.receipt.name.endswith("legacy.pdf")
+    assert expense.receipt.name == original_receipt_name
+    assert original_receipt_name.endswith(".pdf")
 
 
 @pytest.mark.django_db

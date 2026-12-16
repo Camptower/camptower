@@ -1,6 +1,7 @@
 from datetime import time
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -181,7 +182,9 @@ def test_expense_receipt_download_sets_safe_preview_headers(
         response = client.get(reverse("expense-receipt", args=[expense.pk]))
 
         assert response.status_code == 200
-        assert response["Content-Disposition"].startswith(f'{expected_disposition}; filename="rechnung')
+        stored_basename = Path(expense.receipt.name).name
+        assert response["Content-Disposition"] == f'{expected_disposition}; filename="{stored_basename}"'
+        assert "rechnung" not in response["Content-Disposition"]
         assert response["Content-Type"] == content_type
         if content_type == "application/pdf":
             assert response["X-Frame-Options"] == "SAMEORIGIN"
@@ -821,14 +824,14 @@ def test_admin_pin_post_views_reject_editor_and_allow_admin(client, editor_user,
     participant = permission_dataset["participant"]
 
     client.force_login(editor_user)
-    _login_redirect(client.post(reverse("pin-set", args=[participant.pk]), {"pin": "1234"}))
+    _login_redirect(client.post(reverse("pin-set", args=[participant.pk]), {"pin": "246813"}))
     _login_redirect(client.post(reverse("pin-reset", args=[participant.pk])))
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("1234") is False
+    assert participant.pin.check_pin("246813") is False
     assert participant.pin.must_set_pin is True
 
     client.force_login(admin_user)
-    set_response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "1234"})
+    set_response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "246813"})
     reset_response = client.post(reverse("pin-reset", args=[participant.pk]))
     participant.pin.refresh_from_db()
 

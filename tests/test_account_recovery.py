@@ -638,12 +638,12 @@ def test_kiosk_recovery_queues_both_channels_and_sets_a_new_pin(kiosk_client, se
     _send_recovery_emails()
     path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
 
-    reset_response = kiosk_client.post(path, {"pin": "8642", "pin_repeat": "8642"}, follow=True)
+    reset_response = kiosk_client.post(path, {"pin": "864297", "pin_repeat": "864297"}, follow=True)
 
     assert reset_response.status_code == 200
     assert "PIN wurde geändert" in reset_response.content.decode()
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("8642") is True
+    assert participant.pin.check_pin("864297") is True
     assert kiosk_client.get(path).status_code == 400
 
 
@@ -741,7 +741,7 @@ def test_kiosk_recovery_revokes_existing_kiosk_session(kiosk_client, owner_kind)
     kiosk_client.post(reverse("kiosk-pin-recovery-request"), {"email": owner.email})
     _send_recovery_emails()
     path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
-    kiosk_client.post(path, {"pin": "8642", "pin_repeat": "8642"})
+    kiosk_client.post(path, {"pin": "864297", "pin_repeat": "864297"})
 
     home_response = kiosk_client.get(reverse("kiosk-home"))
     assert home_response.status_code == 302
@@ -856,7 +856,7 @@ def test_central_kiosk_recovery_keeps_central_routes_and_session_semantics(kiosk
     assert "/central/kiosk/pin/recovery/confirm/ACCOUNT_RECOVERY_TOKEN/" in delivery.body_text
     _send_recovery_emails()
     path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
-    reset = kiosk_client.post(path, {"pin": "8642", "pin_repeat": "8642"}, follow=True)
+    reset = kiosk_client.post(path, {"pin": "864297", "pin_repeat": "864297"}, follow=True)
 
     assert reset.status_code == 200
     assert reset.redirect_chain[-1][0] == reverse("central-kiosk-login")
@@ -910,7 +910,7 @@ def test_central_recovery_confirm_is_public_across_browsers(settings):
 
     other_browser = Client()
     assert other_browser.get(path).status_code == 200
-    response = other_browser.post(path, {"pin": "8642", "pin_repeat": "8642"})
+    response = other_browser.post(path, {"pin": "864297", "pin_repeat": "864297"})
 
     assert response.status_code == 302
     assert response.url == reverse("central-kiosk-login")
@@ -1498,7 +1498,7 @@ def test_recovery_confirm_marks_all_new_credentials_as_sensitive(monkeypatch):
     monkeypatch.setattr(account_recovery, "_invalid_token_response", capture_invalid)
     request = RequestFactory().post(
         "/account/recovery/token/",
-        {"new_password1": "secret", "new_password2": "secret", "pin": "1234", "pin_repeat": "1234"},
+        {"new_password1": "secret", "new_password2": "secret", "pin": "123456", "pin_repeat": "123456"},
     )
 
     account_recovery.account_recovery_confirm(request, "token")
@@ -1614,13 +1614,13 @@ def test_companion_can_recover_own_pin_and_message_identifies_account(kiosk_clie
     _send_recovery_emails()
     companion_message = next(message for message in mail.outbox if companion.full_name in message.body)
     path = urlsplit(companion_message.body.splitlines()[-1]).path
-    response = kiosk_client.post(path, {"pin": "8642", "pin_repeat": "8642"}, follow=True)
+    response = kiosk_client.post(path, {"pin": "864297", "pin_repeat": "864297"}, follow=True)
 
     assert response.status_code == 200
     companion.pin.refresh_from_db()
-    assert companion.pin.check_pin("8642") is True
+    assert companion.pin.check_pin("864297") is True
     guardian.pin.refresh_from_db()
-    assert guardian.pin.check_pin("8642") is False
+    assert guardian.pin.check_pin("864297") is False
 
 
 @pytest.mark.django_db
@@ -1653,7 +1653,7 @@ def test_successful_recovery_revokes_or_requires_reverification_for_only_owner_d
             own_kwargs, foreign_kwargs = {"family_member": owner}, {"family_member": foreign_owner}
         owner.pin.set_pin("2468")
         owner.pin.save()
-        replacement = {"pin": "8642", "pin_repeat": "8642"}
+        replacement = {"pin": "864297", "pin_repeat": "864297"}
 
     own = PushSubscription.objects.create(endpoint=f"https://push.example.test/{owner_kind}-own", **own_kwargs)
     foreign = PushSubscription.objects.create(

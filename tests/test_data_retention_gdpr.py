@@ -1,4 +1,3 @@
-import hashlib
 import logging
 import smtplib
 from datetime import date, timedelta
@@ -171,98 +170,67 @@ def test_permanent_smtp_failure_clears_attachment_content():
 
 
 @pytest.mark.django_db
-def test_admin_retry_restores_cleared_settlement_pdf_attachment_for_delivery(client):
-    admin = SuperUserFactory()
-    participant = ParticipantFactory(first_name="Ada", last_name="Lovelace", email="ada@example.test")
-    ChargeFactory(participant=participant, unit_price=Decimal("25.00"))
-    run = create_settlement_run(participant.camp, admin)
-    snapshot = run.settlements.get()
-    _enable_smtp_configuration()
-    batch = queue_settlement_email_batch(
-        run=run,
-        settlement_ids=[snapshot.pk],
-        subject="Abrechnung",
-        body="Im Anhang findest du deine Abrechnung.",
-        created_by=admin,
-    )
-    delivery = batch.deliveries.get()
-    expected_filename = delivery.attachment_filename
+def test_admin_retry_without_original_pdf_requires_new_preview(client):
+    delivery = _queue_settlement_delivery()
+    admin = delivery.batch.created_by
+    assert admin is not None
+    original_hash = delivery.attachment_sha256
 
     with patch(
         "billing.email_delivery._send_delivery",
         side_effect=smtplib.SMTPResponseException(550, b"recipient rejected"),
     ):
-        failed_result = send_due_email_deliveries(connection=object())
+        assert send_due_email_deliveries(connection=object()).failed == 1
 
     delivery.refresh_from_db()
-    assert failed_result == EmailDeliveryResult(sent=0, retried=0, failed=1)
-    assert delivery.status == EmailDelivery.Status.FAILED
     assert delivery.attachment_content is None
-
     client.force_login(admin)
-    response = client.post(reverse("email-delivery-retry", args=[delivery.pk]))
 
-    assert response.status_code == 302
-    assert response["Location"] == reverse("email-batch-detail", args=[batch.pk])
-
+    with patch("billing.email_delivery.settlement_snapshot_pdf_bytes", return_value=b"%PDF-1.7 changed") as regenerate:
+        response = client.post(reverse("email-delivery-retry", args=[delivery.pk]), follow=True)
+    regenerate.assert_not_called()
     delivery.refresh_from_db()
-    restored_attachment = bytes(delivery.attachment_content or b"")
-    assert delivery.status == EmailDelivery.Status.PENDING
-    assert delivery.attempts == 0
-    assert delivery.last_error_code == ""
-    assert restored_attachment.startswith(b"%PDF-")
-    assert delivery.attachment_filename == expected_filename
-    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
-
-    retry_result = send_due_email_deliveries(
-        connection=get_connection("django.core.mail.backends.locmem.EmailBackend"),
-    )
-
-    delivery.refresh_from_db()
-    assert retry_result == EmailDeliveryResult(sent=1, retried=0, failed=0)
-    assert len(mail.outbox) == 1
-    attachment = mail.outbox[0].attachments[0]
-    assert attachment.filename == expected_filename
-    assert attachment.mimetype == "application/pdf"
-    assert attachment.content == restored_attachment
-    assert delivery.status == EmailDelivery.Status.SENT
+    assert delivery.status == EmailDelivery.Status.FAILED
+    assert delivery.attempts == 1
+    assert delivery.last_error_code == "550"
     assert delivery.attachment_content is None
-    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
+    assert delivery.attachment_sha256 == original_hash
+    assert "Bitte eine neue Versandvorschau" in response.content.decode()
+    assert delivery.settlement is not None
+    assert reverse("settlement-email-compose", args=[delivery.settlement.run_id]) in response.content.decode()
 
 
 @pytest.mark.django_db
-def test_admin_retry_restores_blank_settlement_attachment_filename(client):
-    admin = SuperUserFactory()
-    participant = ParticipantFactory(first_name="Grace", last_name="Hopper", email="grace@example.test")
-    ChargeFactory(participant=participant, unit_price=Decimal("30.00"))
-    run = create_settlement_run(participant.camp, admin)
-    snapshot = run.settlements.get()
-    _enable_smtp_configuration()
-    batch = queue_settlement_email_batch(
-        run=run,
-        settlement_ids=[snapshot.pk],
-        subject="Abrechnung",
-        body="Im Anhang findest du deine Abrechnung.",
-        created_by=admin,
+@pytest.mark.parametrize("legacy_send", [False, True])
+def test_retention_preserves_explicit_resend_confirmation(client, legacy_send):
+    delivery = _queue_settlement_delivery()
+    assert delivery.settlement is not None
+    run = delivery.settlement.run
+    assert run is not None
+    admin = delivery.batch.created_by
+    assert admin is not None
+    assert (
+        send_due_email_deliveries(connection=get_connection("django.core.mail.backends.locmem.EmailBackend")).sent == 1
     )
-    delivery = batch.deliveries.get()
-    EmailDelivery.objects.filter(pk=delivery.pk).update(
-        status=EmailDelivery.Status.FAILED,
-        attachment_content=None,
-        attachment_filename="",
-        attachment_sha256="",
-    )
+    delivery.settlement.refresh_from_db()
+    assert delivery.settlement.last_sent_email_delivery_id == delivery.pk
+    if legacy_send:
+        Settlement.objects.filter(pk=delivery.settlement_id).update(last_sent_email_delivery_id=None)
+    cleanup_email_deliveries(now=timezone.now() + timedelta(days=2), retention_days=1)
+    delivery.settlement.refresh_from_db()
+    assert delivery.settlement.last_sent_email_delivery_id == delivery.pk
+    assert not EmailDelivery.objects.filter(pk=delivery.pk).exists()
+
     client.force_login(admin)
-
-    response = client.post(reverse("email-delivery-retry", args=[delivery.pk]))
-
-    assert response.status_code == 302
-    delivery.refresh_from_db()
-    restored_attachment = bytes(delivery.attachment_content or b"")
-    assert delivery.status == EmailDelivery.Status.PENDING
-    assert restored_attachment.startswith(b"%PDF-")
-    assert delivery.attachment_filename == f"abrechnung-{snapshot.pk}-v{run.version}.pdf"
-    assert delivery.attachment_sha256 == hashlib.sha256(restored_attachment).hexdigest()
+    url = reverse("settlement-email-compose", args=[run.pk])
+    data = {"subject": "Abrechnung", "body": "Deine Abrechnung.", "settlements": [str(delivery.settlement_id)]}
+    preview = client.post(url, {**data, "action": "preview"})
+    assert b"Bereits versendete Rechnungen erneut senden" in preview.content
+    confirmation = {**data, "action": "confirm", "preview_token": preview.context["preview_token"]}
+    assert client.post(url, confirmation).status_code == 200
+    assert EmailDelivery.objects.count() == 0
+    assert client.post(url, {**confirmation, "confirm_resend": "yes"}).status_code == 302
+    assert EmailDelivery.objects.filter(status=EmailDelivery.Status.PENDING).count() == 1
 
 
 @pytest.mark.django_db
