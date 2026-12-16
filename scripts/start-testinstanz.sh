@@ -31,5 +31,5 @@ local_env=(
 )
 
 "${local_env[@]}" "$venv_python" src/manage.py migrate --noinput
-"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db
+"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db --consent-demo
 exec "${local_env[@]}" "$venv_python" src/manage.py runserver "127.0.0.1:$port" --noreload
