@@ -39,6 +39,35 @@ async function createParticipant(page, campUrl, firstName, lastName) {
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
 }
 
+test("administration footer stays at the end of short and long pages", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    if (viewport.width === 1440) {
+      await page.goto("/login/");
+      await expect(page.locator("body > .site-footer")).toHaveCount(0);
+      await signInApplicationAdmin(page);
+    }
+    await page.goto(viewport.width === 390 ? "/passkeys/" : "/users/");
+    const footer = page.locator("body > .site-footer");
+    await expect(footer).toBeVisible();
+    const box = await footer.boundingBox();
+    expect(viewport.height - (box.y + box.height), "Footer uses the bottom of a short page").toBeLessThanOrEqual(32);
+    expect(box.y + box.height, "Footer is fully inside the short page").toBeLessThanOrEqual(viewport.height);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", viewport.width);
+  }
+
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/settings/legal/");
+  const footer = page.locator("body > .site-footer");
+  expect((await footer.boundingBox()).y).toBeGreaterThan(500);
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  const main = await page.locator("main").boundingBox();
+  expect((await footer.boundingBox()).y).toBeGreaterThanOrEqual(main.y + main.height);
+});
+
 test("camp task menu is keyboard accessible on mobile and becomes a desktop sidebar", async ({ page }) => {
   await signInApplicationAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });

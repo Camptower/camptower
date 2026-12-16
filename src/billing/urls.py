@@ -216,6 +216,7 @@ urlpatterns = [
     path("camps/", views.camp_list, name="camp-list"),
     path("camps/new/", views.camp_create, name="camp-create"),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
+    path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
         "camps/<int:camp_id>/attendance/",
         attendance_views.camp_attendance_overview,
