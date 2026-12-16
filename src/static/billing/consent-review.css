@@ -1,0 +1,17 @@
+/* Stitch leadership reference: node_10419971919089171800. */
+.consent-review { display: grid; gap: 1.25rem; min-width: 0; }
+.consent-review-item { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow-wrap: anywhere; }
+.consent-review-heading, .consent-review-actions, .consent-review-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.consent-review-heading { justify-content: space-between; align-items: start; }
+.consent-review h3, .consent-review h4 { margin-block: 0 .5rem; }
+.consent-review details { margin-block: 1rem; }
+.consent-review summary { cursor: pointer; padding-block: .7rem; font-weight: 600; }
+.consent-review textarea, .consent-review input, .consent-review select { max-width: 100%; box-sizing: border-box; }
+.consent-review-body, .consent-review-history { padding-block: 1rem; border-top: 1px solid var(--line); }
+.consent-review-signature { margin: 1rem 0; }
+.consent-review-signature canvas { display: block; width: min(100%, 600px); height: auto; border: 1px solid var(--line); background: white; }
+.consent-review-signature figcaption { margin-bottom: .5rem; }
+@media (max-width: 600px) {
+  .consent-review-filter, .consent-review-actions { align-items: stretch; flex-direction: column; }
+  .consent-review-item { padding: .85rem; }
+}

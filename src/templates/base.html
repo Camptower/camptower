@@ -1,4 +1,4 @@
-{% load billing_format static %}
+{% load billing_format settings_navigation static %}
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
@@ -43,8 +43,6 @@
                 <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'notification-settings' %} is-active{% endif %}" href="{% url 'notification-settings' %}"{% if request.resolver_match.url_name == 'notification-settings' %} aria-current="page"{% endif %}>Benachrichtigungen</a>
               {% endif %}
               {% if user|can_manage_users %}
-                <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'email-settings' %} is-active{% endif %}" href="{% url 'email-settings' %}"{% if request.resolver_match.url_name == 'email-settings' %} aria-current="page"{% endif %}>E-Mail</a>
-                <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'user-list' %} is-active{% endif %}" href="{% url 'user-list' %}"{% if request.resolver_match.url_name == 'user-list' %} aria-current="page"{% endif %}>Nutzer</a>
                 <details class="admin-legal-menu">
                   <summary class="button button-secondary nav-link">Rechtliches</summary>
                   <div>
@@ -78,6 +76,8 @@
         {% elif participant %}
           {% include "includes/camp_task_nav.html" with active_camp=participant.camp current_participant=participant %}
         {% endif %}
+      {% elif user|can_manage_users %}
+        {% global_settings_navigation request.resolver_match.url_name %}
       {% endif %}
       <div class="admin-content">
         {% for message in messages %}
@@ -93,7 +93,6 @@
         <nav aria-label="Rechtliches">
           <a href="{% url 'legal-page' page_slug='impressum' %}">Impressum</a>
           <a href="{% url 'legal-page' page_slug='datenschutz' %}">Datenschutz</a>
-          <a href="{% url 'legal-page-settings' %}">Rechtliches verwalten</a>
         </nav>
       </footer>
     {% endif %}

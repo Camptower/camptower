@@ -3,6 +3,11 @@ from django.urls import path
 from . import (
     account_recovery,
     attendance_views,
+    consent_admin,
+    consent_guardian_portal,
+    consent_guardians,
+    consent_uploads,
+    consent_views,
     email_views,
     kiosk_access_views,
     kjfp_views,
@@ -17,6 +22,76 @@ from . import (
 
 urlpatterns = [
     path("account/profile/", own_profile_views.own_profile, name="own-profile"),
+    path("guardian/access/code/", consent_guardian_portal.guardian_code_redemption, name="consent-guardian-code"),
+    path(
+        "guardian/access/confirm/", consent_guardian_portal.guardian_link_confirmation, name="consent-guardian-confirm"
+    ),
+    path(
+        "guardian/access/<uuid:ticket_id>/link/<str:token>/",
+        consent_guardian_portal.guardian_link_redemption,
+        name="consent-guardian-link",
+    ),
+    path("guardian/portal/", consent_guardian_portal.guardian_portal, name="consent-guardian-portal"),
+    path("guardian/portal/submit/", consent_guardian_portal.guardian_submit, name="consent-guardian-submit"),
+    path(
+        "guardian/portal/pdf/<int:version_id>/",
+        consent_guardian_portal.guardian_definition_pdf,
+        name="consent-guardian-pdf",
+    ),
+    path(
+        "guardian/portal/pdf/<int:version_id>/download/",
+        consent_guardian_portal.guardian_definition_pdf,
+        {"download": True},
+        name="consent-guardian-pdf-download",
+    ),
+    path(
+        "camps/<int:camp_id>/consent/guardians/",
+        consent_guardians.guardian_contacts,
+        name="consent-guardian-contacts",
+    ),
+    path(
+        "camps/<int:camp_id>/consent/review/<int:submission_id>/",
+        consent_admin.review_submission,
+        name="consent-review",
+    ),
+    path("camps/<int:camp_id>/consent/overview/", consent_admin.requirements_overview, name="consent-overview"),
+    path("camps/<int:camp_id>/consent/paper/", consent_admin.paper_intake, name="consent-paper-intake"),
+    path("camps/<int:camp_id>/consent/rules/", consent_admin.rules_manage, name="consent-rules-manage"),
+    path(
+        "camps/<int:camp_id>/consent/definitions/<int:definition_id>/preview/",
+        consent_admin.definition_preview,
+        name="consent-definition-preview",
+    ),
+    path("consent/rules/<int:version_id>/pdf/", consent_admin.rules_pdf, name="consent-rules-pdf"),
+    path(
+        "camps/<int:camp_id>/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        name="consent-submission-attachment",
+    ),
+    path(
+        "kiosk/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        {"kiosk_mode": "private"},
+        name="kiosk-consent-submission-attachment",
+    ),
+    path(
+        "central/kiosk/consent/submissions/<int:submission_id>/attachment/",
+        consent_uploads.submission_attachment,
+        {"kiosk_mode": "central"},
+        name="central-kiosk-consent-submission-attachment",
+    ),
+    path(
+        "kiosk/consent/rules/<int:version_id>/pdf/",
+        consent_admin.rules_pdf,
+        {"kiosk_mode": "private"},
+        name="kiosk-consent-pdf",
+    ),
+    path(
+        "central/kiosk/consent/rules/<int:version_id>/pdf/",
+        consent_admin.rules_pdf,
+        {"kiosk_mode": "central"},
+        name="central-kiosk-consent-pdf",
+    ),
     path("account/recovery/", account_recovery.account_recovery_request, name="account-recovery-request"),
     path("account/recovery/sent/", account_recovery.account_recovery_sent, name="account-recovery-sent"),
     path(
@@ -143,6 +218,7 @@ urlpatterns = [
     path("camps/", views.camp_list, name="camp-list"),
     path("camps/new/", views.camp_create, name="camp-create"),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
+    path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
         "camps/<int:camp_id>/attendance/",
         attendance_views.camp_attendance_overview,
@@ -158,6 +234,11 @@ urlpatterns = [
         "camps/<int:camp_id>/kiosk-access/",
         kiosk_access_views.camp_kiosk_access_settings,
         name="camp-kiosk-access-settings",
+    ),
+    path(
+        "camps/<int:camp_id>/kiosk-access/maintenance/",
+        kiosk_access_views.camp_kiosk_maintenance,
+        name="camp-kiosk-maintenance",
     ),
     path(
         "camps/<int:camp_id>/kiosk-access/revoke/",
@@ -346,6 +427,30 @@ urlpatterns = [
         "camps/<int:camp_id>/participants/<int:participant_id>/reject/",
         views.reject_participant_registration,
         name="participant-reject-registration",
+    ),
+    path(
+        "central/kiosk/consent/settings/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "central", "settings_page": True},
+        name="central-kiosk-consent-settings",
+    ),
+    path(
+        "central/kiosk/consent/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "central", "settings_page": False},
+        name="central-kiosk-consent",
+    ),
+    path(
+        "kiosk/consent/settings/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "private", "settings_page": True},
+        name="kiosk-consent-settings",
+    ),
+    path(
+        "kiosk/consent/",
+        consent_views.consent_menu,
+        {"kiosk_mode": "private", "settings_page": False},
+        name="kiosk-consent",
     ),
     path("kiosk/", views.kiosk_home, {"kiosk_mode": "private"}, name="kiosk-home"),
     path(

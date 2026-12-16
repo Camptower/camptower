@@ -1,7 +1,7 @@
 import datetime
 import re
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import date, time, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -520,6 +520,10 @@ class Camp(TimeStampedModel):
         help_text="Steuert, ob Teilnehmer ihre Abrechnungen im Kiosk einsehen und herunterladen können.",
     )
 
+    kiosk_maintenance_enabled = models.BooleanField(default=False)
+    kiosk_maintenance_message = models.CharField(max_length=500, blank=True)
+    kiosk_maintenance_until = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         verbose_name = "Lager"
         verbose_name_plural = "Lager"
@@ -589,6 +593,199 @@ class Camp(TimeStampedModel):
 
     def __str__(self):
         return f"{self.name} ({self.year})"
+
+
+class CampConsentDefinitionQuerySet(models.QuerySet["CampConsentDefinitionVersion"]):
+    """Prevent bulk operations from bypassing published-version immutability."""
+
+    def update(self, **kwargs: Any) -> int:
+        if "status" in kwargs:
+            raise ValidationError("Den Status einer Definition darf nur über publish() geändert werden.")
+        if self.filter(status=CampConsentDefinitionVersion.Status.PUBLISHED).exists():
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen sind unveränderlich.")
+        return super().update(**kwargs)
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        if self.filter(status=CampConsentDefinitionVersion.Status.PUBLISHED).exists():
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen können nicht gelöscht werden.")
+        return super().delete()
+
+    def bulk_create(
+        self,
+        objs: Iterable[Any],
+        batch_size: int | None = None,
+        ignore_conflicts: bool = False,
+        update_conflicts: bool = False,
+        update_fields: Collection[str] | None = None,
+        unique_fields: Collection[str] | None = None,
+    ) -> Any:
+        objects = list(objs)
+        if any(obj.status != CampConsentDefinitionVersion.Status.DRAFT for obj in objects):
+            raise ValidationError("Neue Einwilligungsdefinitionen müssen als Entwurf angelegt werden.")
+        return super().bulk_create(
+            objects,
+            batch_size=batch_size,
+            ignore_conflicts=ignore_conflicts,
+            update_conflicts=update_conflicts,
+            update_fields=update_fields,
+            unique_fields=unique_fields,
+        )
+
+
+class CampConsentDefinitionVersion(TimeStampedModel):
+    """A camp-scoped, immutable-after-publication rule or declaration version."""
+
+    class Kind(models.TextChoices):
+        RULE = "rule", "Regel"
+        DECLARATION = "declaration", "Erklärung"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Entwurf"
+        PUBLISHED = "published", "Veröffentlicht"
+
+    class TargetGroup(models.TextChoices):
+        ALL = "all", "Alle"
+        MINORS = "minors", "Minderjährige"
+
+    class DeclarantRole(models.TextChoices):
+        SELF = "self", "Teilnehmende Person"
+        GUARDIAN = "guardian", "Vertretungsberechtigte Person"
+
+    class InputMode(models.TextChoices):
+        ONLINE = "online", "Online"
+        UPLOAD = "upload", "Upload"
+        EITHER = "either", "Online oder Upload"
+
+    camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="consent_definitions")
+    key = models.CharField(max_length=80)
+    version = models.PositiveIntegerField()
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    title = models.CharField(max_length=160)
+    text = models.TextField(blank=True)
+    pdf_data = models.BinaryField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    target_group = models.CharField(max_length=12, choices=TargetGroup.choices, default=TargetGroup.ALL)
+    declarant_role = models.CharField(max_length=12, choices=DeclarantRole.choices, default=DeclarantRole.SELF)
+    required = models.BooleanField(default=True)
+    input_mode = models.CharField(max_length=8, choices=InputMode.choices, default=InputMode.ONLINE)
+    form_schema = models.JSONField(default=list, blank=True)
+
+    objects = CampConsentDefinitionQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["camp", "key", "version"], name="unique_camp_consent_def_version"),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="camp_consent_version_positive"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "published"]), name="camp_consent_status_valid"
+            ),
+        ]
+        ordering = ["key", "version"]
+
+    def clean(self) -> None:
+        super().clean()
+        if not self.text.strip() and not self.pdf_data:
+            raise ValidationError("Bitte Regeltext oder PDF hinterlegen.")
+        errors: dict[str, str] = {}
+        if self.kind != self.Kind.DECLARATION:
+            if self.form_schema:
+                errors["form_schema"] = "Nur Erklärungen dürfen Eingabefelder haben."
+            if self.target_group != self.TargetGroup.ALL:
+                errors["target_group"] = "Regeln gelten für alle Teilnehmenden."
+            if self.declarant_role != self.DeclarantRole.SELF:
+                errors["declarant_role"] = "Für Regeln ist keine Vertretungsrolle vorgesehen."
+            if not self.required:
+                errors["required"] = "Regeln sind immer verpflichtend."
+            if self.input_mode != self.InputMode.ONLINE:
+                errors["input_mode"] = "Für Regeln ist kein Upload-Einreichungsweg vorgesehen."
+        schema = self.form_schema
+        if not isinstance(schema, list) or len(schema) > 20:
+            errors["form_schema"] = "Das Formular darf höchstens 20 Felder enthalten."
+        else:
+            keys: set[str] = set()
+            for field in schema:
+                if not isinstance(field, dict) or set(field) != {"key", "type", "label", "required"}:
+                    errors["form_schema"] = "Jedes Feld braucht key, type, label und required."
+                    break
+                key, field_type, label = field["key"], field["type"], field["label"]
+                if (
+                    not isinstance(key, str)
+                    or not key.isascii()
+                    or not key.replace("_", "").isalnum()
+                    or not key[:1].isalpha()
+                    or len(key) > 40
+                    or key in keys
+                    or not isinstance(field_type, str)
+                    or field_type not in {"text", "textarea", "date", "checkbox"}
+                    or not isinstance(label, str)
+                    or not label.strip()
+                    or len(label) > 120
+                    or not isinstance(field["required"], bool)
+                ):
+                    errors["form_schema"] = "Ungültiges oder doppeltes Formularfeld."
+                    break
+                keys.add(key)
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save drafts while rejecting status changes outside publish()."""
+        if not self._state.adding:
+            existing = type(self).objects.filter(pk=self.pk).values("status").first()
+            if existing is None:
+                raise ValidationError("Die Einwilligungsdefinition existiert nicht mehr.")
+            if existing["status"] == self.Status.PUBLISHED:
+                raise ValidationError("Veröffentlichte Einwilligungsdefinitionen sind unveränderlich.")
+            if self.status != existing["status"]:
+                raise ValidationError("Den Status einer Definition darf nur über publish() geändert werden.")
+        elif self.status != self.Status.DRAFT:
+            raise ValidationError("Neue Einwilligungsdefinitionen müssen als Entwurf angelegt werden.")
+        super().save(*args, **kwargs)
+
+    def publish(self) -> None:
+        """Explicitly publish this draft; published versions cannot be edited."""
+        with transaction.atomic():
+            # Serialize publication with kiosk submissions that verify the current version.
+            Camp.objects.select_for_update().filter(pk=self.camp_id).first()
+            try:
+                current = type(self).objects.select_for_update().get(pk=self.pk)
+            except type(self).DoesNotExist as exc:
+                raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.") from exc
+            if current.status != self.Status.DRAFT:
+                raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.")
+            current.full_clean()
+            previous_current = (
+                type(self)
+                .objects.filter(camp_id=current.camp_id, key=current.key, status=self.Status.PUBLISHED)
+                .order_by("-version")
+                .values("pk", "version")
+                .first()
+            )
+            if previous_current and previous_current["version"] > current.version:
+                raise ValidationError("Eine neuere Fassung ist bereits veröffentlicht.")
+            current.status = self.Status.PUBLISHED
+            super(CampConsentDefinitionVersion, current).save(update_fields=["status", "updated_at"])
+            self.refresh_from_db()
+            if (
+                previous_current is not None
+                and current.kind == self.Kind.DECLARATION
+                and current.declarant_role == self.DeclarantRole.GUARDIAN
+                and current.required
+            ):
+                ConsentPublicationNoticeJob.objects.create(
+                    camp_id=current.camp_id,
+                    previous_definition_id=previous_current["pk"],
+                    current_definition_id=current.pk,
+                )
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Delete a draft, never a published version."""
+        if self.status == self.Status.PUBLISHED:
+            raise ValidationError("Veröffentlichte Einwilligungsdefinitionen können nicht gelöscht werden.")
+        return super().delete(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.camp}: {self.key} v{self.version}"
 
 
 class CampFeatureOverride(TimeStampedModel):
@@ -2682,3 +2879,534 @@ class CampAnnouncement(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.camp.name}: {self.title}"
+
+
+class ConsentProfile(models.Model):
+    """Own reading preferences and submissions for exactly one kiosk identity."""
+
+    participant = models.OneToOneField(Participant, on_delete=models.CASCADE, null=True, blank=True)
+    family_member = models.OneToOneField(ParticipantFamilyMember, on_delete=models.CASCADE, null=True, blank=True)
+    large_text = models.BooleanField(default=False)
+    compact = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return f"Unterlagenprofil {self.pk}"
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(participant__isnull=False, family_member__isnull=True)
+                    | models.Q(participant__isnull=True, family_member__isnull=False)
+                ),
+                name="consent_profile_single_owner",
+            ),
+        ]
+
+
+class ConsentSubmission(models.Model):
+    """Record one immutable revision of the subject's declaration submission."""
+
+    profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE)
+    definition = models.ForeignKey(CampConsentDefinitionVersion, on_delete=models.PROTECT)
+    guardian_contact = models.ForeignKey(
+        "ConsentGuardianContact",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="submissions",
+    )
+    guardian_recipient_digest = models.CharField(max_length=64, null=True, blank=True, editable=False)
+    signature_strokes = models.JSONField(default=list, blank=True)
+    answers = models.JSONField(default=dict, blank=True)
+    attachment_data = models.BinaryField(null=True, blank=True)
+    attachment_size = models.PositiveBigIntegerField(default=0)
+    attachment_content_type = models.CharField(max_length=32, blank=True)
+
+    class IntakeSource(models.TextChoices):
+        ONLINE = "online", "Online"
+        PAPER = "paper", "Papiernachweis durch Leitung erfasst"
+        KIOSK_UPLOAD = "kiosk_upload", "Offline unterschrieben, durch Teilnehmende hochgeladen"
+
+    guardian_signer_contact = models.ForeignKey(
+        "ConsentGuardianContact",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="offline_signed_submissions",
+    )
+    guardian_signer_name = models.CharField(max_length=160, blank=True)
+    intake_source = models.CharField(max_length=12, choices=IntakeSource.choices, default=IntakeSource.ONLINE)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="received_consent_submissions",
+    )
+    paper_declarant_role = models.CharField(
+        max_length=8, choices=[("self", "Selbst"), ("guardian", "Vertretung")], blank=True
+    )
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "In Prüfung"
+        APPROVED = "approved", "Freigegeben"
+        REJECTED = "rejected", "Korrektur erforderlich"
+
+    revision = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, max_length=2000)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Bestätigung {self.pk}"
+
+    def clean(self) -> None:
+        super().clean()
+        if self.intake_source == self.IntakeSource.PAPER:
+            if self.received_by_id is None or self.paper_declarant_role != self.definition.declarant_role:
+                raise ValidationError(
+                    {"intake_source": "Für einen Papiernachweis sind erfassende Leitung und Rolle erforderlich."}
+                )
+            if not self.attachment_data or not self.attachment_content_type:
+                raise ValidationError({"attachment_data": "Ein Papiernachweis benötigt den tatsächlichen Scan."})
+            if (
+                self.paper_declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                and self.guardian_contact_id is None
+            ):
+                raise ValidationError(
+                    {"guardian_contact": "Für eine Vertretung ist ein geprüfter Kontakt erforderlich."}
+                )
+            if (
+                self.paper_declarant_role == CampConsentDefinitionVersion.DeclarantRole.SELF
+                and self.guardian_contact_id is not None
+            ):
+                raise ValidationError(
+                    {"guardian_contact": "Eigene Erklärungen dürfen keinen Vertretungskontakt tragen."}
+                )
+        elif self.intake_source == self.IntakeSource.KIOSK_UPLOAD:
+            contact = self.guardian_signer_contact
+            profile = self.profile
+            participant = profile.participant if profile.participant_id is not None else None
+            family_member = profile.family_member if profile.family_member_id is not None else None
+            guardian = family_member.guardian if family_member is not None else None
+            camp_id = (
+                participant.camp_id if participant is not None else guardian.camp_id if guardian is not None else None
+            )
+            if (
+                self.paper_declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                or self.received_by_id is not None
+                or self.guardian_contact_id is not None
+                or contact is None
+                or contact.profile_id != self.profile_id
+                or contact.status != ConsentGuardianContact.Status.VERIFIED
+                or contact.verified_at is None
+                or contact.verified_by_id is None
+                or not contact.verification_basis.strip()
+                or not self.guardian_signer_name.strip()
+                or self.guardian_signer_name.strip().casefold() != contact.name.strip().casefold()
+                or self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+                or self.definition.input_mode == CampConsentDefinitionVersion.InputMode.ONLINE
+                or bool(self.answers)
+                or bool(self.signature_strokes)
+                or camp_id != self.definition.camp_id
+                or not self.attachment_data
+                or not self.attachment_content_type
+            ):
+                raise ValidationError(
+                    {
+                        "guardian_signer_contact": "Für den Offline-Nachweis ist eine passende "
+                        "geprüfte Vertretung erforderlich."
+                    }
+                )
+        elif self.guardian_signer_contact_id is not None or self.guardian_signer_name:
+            raise ValidationError(
+                {"guardian_signer_contact": "Vertretungsattribution passt nicht zur Einreichungsart."}
+            )
+        elif self.received_by_id is not None or self.paper_declarant_role:
+            raise ValidationError({"intake_source": "Papierprovenienz passt nicht zu einer Online-Einreichung."})
+        contact = self.guardian_contact
+        if contact is None:
+            return
+        if contact.profile_id != self.profile_id:
+            raise ValidationError({"guardian_contact": "Kontakt und Einreichung müssen zur selben Person gehören."})
+        if self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
+            raise ValidationError({"guardian_contact": "Nur Vertretungserklärungen können so eingereicht werden."})
+        if self._state.adding and (
+            contact.status != ConsentGuardianContact.Status.VERIFIED
+            or contact.verified_at is None
+            or contact.verified_by_id is None
+            or not contact.verification_basis.strip()
+        ):
+            raise ValidationError({"guardian_contact": "Eine geprüfte Vertretung ist erforderlich."})
+        profile = self.profile
+        if profile.participant_id is not None:
+            participant = profile.participant
+            camp_id = participant.camp_id if participant is not None else None
+        elif profile.family_member_id is not None:
+            family_member = profile.family_member
+            camp_id = (
+                family_member.guardian.camp_id
+                if family_member is not None and family_member.guardian_id and family_member.guardian is not None
+                else None
+            )
+        else:
+            camp_id = None
+        if camp_id != self.definition.camp_id:
+            raise ValidationError(
+                {"guardian_contact": "Kontakt, Person und Erklärung müssen zum selben Lager gehören."}
+            )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["profile", "definition", "revision"], name="consent_submission_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1), name="consent_revision_positive"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="submitted", reviewed_at__isnull=True, rejection_reason="")
+                    | models.Q(status="approved", reviewed_at__isnull=False, rejection_reason="")
+                    | (models.Q(status="rejected", reviewed_at__isnull=False) & ~models.Q(rejection_reason=""))
+                ),
+                name="consent_review_consistent",
+            ),
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Keep submission data and submitter provenance fixed during review."""
+        if self._state.adding:
+            self.attachment_size = len(bytes(self.attachment_data or b""))
+        if self._state.adding and (
+            self.guardian_contact_id is not None
+            or self.intake_source in (self.IntakeSource.PAPER, self.IntakeSource.KIOSK_UPLOAD)
+        ):
+            self.full_clean()
+        if self._state.adding and self.guardian_contact_id is not None:
+            from .consent_email_binding import consent_recipient_digest
+
+            contact = self.guardian_contact
+            if contact is None:
+                raise ValidationError({"guardian_contact": "Einreichender Kontakt fehlt."})
+            self.guardian_recipient_digest = consent_recipient_digest(contact.email) if contact.email.strip() else None
+        elif self._state.adding:
+            self.guardian_recipient_digest = None
+        if not self._state.adding:
+            update_fields = kwargs.get("update_fields")
+            review_fields = {"status", "reviewed_by", "reviewed_at", "rejection_reason"}
+            review_only_update = update_fields is not None and set(update_fields) <= review_fields
+            if review_only_update:
+                super().save(*args, **kwargs)
+                return
+            previous = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values(
+                    "profile_id",
+                    "definition_id",
+                    "revision",
+                    "signature_strokes",
+                    "answers",
+                    "attachment_data",
+                    "attachment_size",
+                    "attachment_content_type",
+                    "guardian_contact_id",
+                    "guardian_recipient_digest",
+                    "submitted_at",
+                    "intake_source",
+                    "received_by_id",
+                    "paper_declarant_role",
+                    "guardian_signer_contact_id",
+                    "guardian_signer_name",
+                )
+                .first()
+            )
+            if previous is not None:
+                if previous["profile_id"] != self.profile_id or previous["definition_id"] != self.definition_id:
+                    raise ValidationError({"profile": "Eine Einreichung kann nicht neu zugeordnet werden."})
+                if previous["revision"] != self.revision:
+                    raise ValidationError(
+                        {"revision": "Die Nummer einer Einreichungsfassung kann nicht geändert werden."}
+                    )
+                if previous["signature_strokes"] != self.signature_strokes:
+                    raise ValidationError(
+                        {"signature_strokes": "Eine eingereichte Unterschrift kann nicht geändert werden."}
+                    )
+                if previous["submitted_at"] != self.submitted_at:
+                    raise ValidationError(
+                        {"submitted_at": "Der Zeitpunkt einer Einreichung kann nicht geändert werden."}
+                    )
+                if previous["answers"] != self.answers:
+                    raise ValidationError({"answers": "Antworten einer Einreichung können nicht geändert werden."})
+                old_attachment = bytes(previous["attachment_data"]) if previous["attachment_data"] is not None else None
+                new_attachment = bytes(self.attachment_data) if self.attachment_data is not None else None
+                if (
+                    old_attachment != new_attachment
+                    or previous["attachment_size"] != self.attachment_size
+                    or previous["attachment_content_type"] != self.attachment_content_type
+                ):
+                    raise ValidationError(
+                        {"attachment_data": "Eine eingereichte Unterlage kann nicht geändert werden."}
+                    )
+                if previous["guardian_contact_id"] != self.guardian_contact_id:
+                    raise ValidationError(
+                        {"guardian_contact": "Die einreichende Vertretung kann nicht geändert werden."}
+                    )
+                if any(
+                    previous[name] != getattr(self, name)
+                    for name in ("guardian_signer_contact_id", "guardian_signer_name")
+                ):
+                    raise ValidationError({"guardian_signer_contact": "Benannte Vertretung ist unveränderlich."})
+                if previous["guardian_recipient_digest"] != self.guardian_recipient_digest:
+                    raise ValidationError(
+                        {"guardian_recipient_digest": "Die Empfängerbindung kann nicht geändert werden."}
+                    )
+                if any(
+                    previous[name] != getattr(self, name)
+                    for name in ("intake_source", "received_by_id", "paper_declarant_role")
+                ):
+                    raise ValidationError(
+                        {"intake_source": "Die Herkunft einer Einreichung kann nicht geändert werden."}
+                    )
+        super().save(*args, **kwargs)
+
+
+class ConsentGuardianContact(models.Model):
+    """One camp identity's explicitly reviewed external guardian contact."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ungeprüft"
+        VERIFIED = "verified", "Bestätigt"
+        REVOKED = "revoked", "Widerrufen"
+
+    profile = models.ForeignKey(ConsentProfile, on_delete=models.CASCADE, related_name="guardian_contacts")
+    name = models.CharField(max_length=160)
+    email = models.EmailField(max_length=254, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    verification_basis = models.TextField(blank=True, max_length=2000)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                "profile",
+                models.functions.Lower("email"),
+                name="unique_guardian_contact_profile_email_ci",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "verified", "revoked"]),
+                name="consent_guardian_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status="pending",
+                        verified_at__isnull=True,
+                        verification_basis="",
+                        verified_by__isnull=True,
+                    )
+                    | models.Q(status__in=["verified", "revoked"], verified_at__isnull=False, verified_by__isnull=False)
+                ),
+                name="consent_guardian_review_consistent",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_status_display()})"
+
+    def clean(self) -> None:
+        super().clean()
+        self.email = self.email.strip().casefold()
+        if self.status == self.Status.VERIFIED and not self.verification_basis.strip():
+            raise ValidationError({"verification_basis": "Für die Bestätigung ist eine Prüfgrundlage erforderlich."})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.email = self.email.strip().casefold()
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).values("status").first()
+            if previous and previous["status"] == self.Status.REVOKED:
+                raise ValidationError("Widerrufene Vertretungszuordnungen können nicht reaktiviert werden.")
+        super().save(*args, **kwargs)
+
+
+class ConsentPublicationNoticeJob(TimeStampedModel):
+    """Metadata-only work item for notices caused by one published version."""
+
+    class Status(models.TextChoices):
+        COLLECTING = "collecting", "Empfänger werden ermittelt"
+        SENDING = "sending", "Benachrichtigungen werden versandt"
+        COMPLETED = "completed", "Abgeschlossen"
+
+    camp = models.ForeignKey(Camp, on_delete=models.PROTECT, related_name="consent_notice_jobs")
+    previous_definition = models.ForeignKey(
+        CampConsentDefinitionVersion, on_delete=models.PROTECT, related_name="notice_jobs_from"
+    )
+    current_definition = models.ForeignKey(
+        CampConsentDefinitionVersion, on_delete=models.PROTECT, related_name="notice_jobs_for"
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.COLLECTING)
+    last_submission_id = models.PositiveBigIntegerField(default=0)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    failed_deliveries = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["current_definition"], name="unique_consent_publication_notice_job"),
+        ]
+        indexes = [models.Index(fields=["status", "claimed_at"], name="consent_notice_job_due_idx")]
+
+    def __str__(self) -> str:
+        return f"Consent publication notice job {self.pk} ({self.get_status_display()})"
+
+
+class ConsentPublicationNoticeRecipient(TimeStampedModel):
+    """One deduplicated address binding, stored as metadata without an email address."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ausstehend"
+        SENDING = "sending", "Wird versandt"
+        SENT = "sent", "Gesendet"
+        FAILED = "failed", "Fehlgeschlagen"
+        SKIPPED = "skipped", "Nicht mehr zutreffend"
+
+    job = models.ForeignKey(ConsentPublicationNoticeJob, on_delete=models.CASCADE, related_name="recipients")
+    submission = models.ForeignKey(ConsentSubmission, on_delete=models.PROTECT, related_name="publication_notices")
+    contact = models.ForeignKey(ConsentGuardianContact, on_delete=models.PROTECT, related_name="publication_notices")
+    recipient_digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["job", "recipient_digest"], name="unique_consent_notice_job_digest"),
+        ]
+        indexes = [models.Index(fields=["job", "status", "id"], name="cons_notice_recipient_due")]
+
+    def __str__(self) -> str:
+        return f"Consent publication notice recipient {self.pk} ({self.get_status_display()})"
+
+
+class ConsentGuardianInvite(models.Model):
+    """One short-lived, single-use credential pair for one guardian definition."""
+
+    MAX_FAILED_ATTEMPTS = 5
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    contact = models.ForeignKey(ConsentGuardianContact, on_delete=models.CASCADE, related_name="access_invites")
+    definition = models.ForeignKey(
+        CampConsentDefinitionVersion,
+        on_delete=models.PROTECT,
+        related_name="guardian_invites",
+    )
+    link_digest = models.CharField(max_length=64)
+    code_digest = models.CharField(max_length=64)
+    recipient_digest = models.CharField(max_length=64, null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    invalidated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contact", "definition"],
+                condition=models.Q(
+                    consumed_at__isnull=True,
+                    revoked_at__isnull=True,
+                    invalidated_at__isnull=True,
+                ),
+                name="consent_guardian_invite_active_scope",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(failed_attempts__lte=5),
+                name="consent_guardian_invite_attempts_bounded",
+            ),
+            models.CheckConstraint(
+                condition=~(models.Q(consumed_at__isnull=False) & models.Q(revoked_at__isnull=False)),
+                name="consent_guardian_invite_terminal_state",
+            ),
+        ]
+        indexes = [models.Index(fields=["contact", "created_at"], name="cons_guard_inv_contact_idx")]
+
+    def clean(self) -> None:
+        super().clean()
+        errors: dict[str, str] = {}
+        if self.contact_id and self.contact.status != ConsentGuardianContact.Status.VERIFIED:
+            errors["contact"] = "Nur bestätigte Vertretungszuordnungen dürfen eingeladen werden."
+        if self.definition_id and (
+            self.definition.kind != CampConsentDefinitionVersion.Kind.DECLARATION
+            or self.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            or self.definition.status != CampConsentDefinitionVersion.Status.PUBLISHED
+        ):
+            errors["definition"] = "Nur veröffentlichte Vertretungserklärungen dürfen eingeladen werden."
+        if self.contact_id and self.definition_id:
+            profile = self.contact.profile
+            camp_id: int | None = None
+            participant = profile.participant if profile.participant_id else None
+            family_member = profile.family_member if profile.family_member_id else None
+            if participant is not None:
+                camp_id = participant.camp_id
+            elif family_member is not None and family_member.guardian_id:
+                camp_id = family_member.guardian.camp_id
+            if camp_id != self.definition.camp_id:
+                errors["definition"] = "Kontakt und Erklärung müssen zum selben Camp gehören."
+        if self.failed_attempts > self.MAX_FAILED_ATTEMPTS:
+            errors["failed_attempts"] = "Das Versuchslimit ist überschritten."
+        if self.consumed_at and self.revoked_at:
+            errors["revoked_at"] = "Ein Ticket kann nur einen Endzustand haben."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).values("recipient_digest", "delivered_at").first()
+            if previous and (
+                previous["recipient_digest"] != self.recipient_digest
+                or (previous["delivered_at"] is not None and previous["delivered_at"] != self.delivered_at)
+            ):
+                raise ValidationError("Die Empfängerbindung und Zustellbestätigung sind unveränderlich.")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Vertretungszugang {self.pk}"
+
+
+class ConsentReminderDelivery(TimeStampedModel):
+    """One-off reminder ledger for a verified guardian requirement and address."""
+
+    camp = models.ForeignKey(
+        Camp, on_delete=models.SET_NULL, null=True, blank=True, related_name="consent_reminder_deliveries"
+    )
+    definition = models.ForeignKey(
+        CampConsentDefinitionVersion,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reminder_deliveries",
+    )
+    profile = models.ForeignKey(
+        ConsentProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="reminder_deliveries"
+    )
+    recipient_digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, default="sending")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["camp", "definition", "profile"], name="unique_consent_reminder_scope"),
+            models.UniqueConstraint(
+                fields=["camp", "definition", "recipient_digest"], name="unique_consent_reminder_address"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["sending", "sent", "failed", "skipped"]),
+                name="consent_reminder_status_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["camp", "created_at"], name="consent_reminder_camp_created")]
+
+    def __str__(self) -> str:
+        return f"Consent reminder {self.pk} ({self.status})"

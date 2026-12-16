@@ -48,6 +48,36 @@ def test_recovery_secret_is_redacted_from_request_targets_and_referrers(recovery
     assert atoms["f"] == f"https://example.test{redacted_path}"
 
 
+def test_guardian_link_token_is_redacted_from_request_targets_and_referrers() -> None:
+    ticket_id = "00000000-0000-0000-0000-000000000001"
+    route = f"/guardian/access/{ticket_id}/link/"
+    synthetic_token = "synthetic-link-token-not-a-credential"
+    raw_path = f"{route}{synthetic_token}/"
+    logger = RecoverySafeLogger(Config())
+
+    atoms = logger.atoms(
+        SimpleNamespace(status="200 OK", sent=42, headers=[]),
+        {"Referer": f"https://example.test{raw_path}"},
+        {
+            "REMOTE_ADDR": "127.0.0.1",
+            "REQUEST_METHOD": "GET",
+            "RAW_URI": raw_path,
+            "PATH_INFO": raw_path,
+            "QUERY_STRING": "",
+            "SERVER_PROTOCOL": "HTTP/1.1",
+            "HTTP_REFERER": f"https://example.test{raw_path}",
+        },
+        timedelta(milliseconds=12),
+    )
+
+    rendered_atoms = " ".join(str(value) for value in atoms.values())
+    redacted_path = f"{route}[REDACTED]/"
+    assert synthetic_token not in rendered_atoms
+    assert atoms["r"] == f"GET {redacted_path} HTTP/1.1"
+    assert atoms["U"] == redacted_path
+    assert atoms["f"] == f"https://example.test{redacted_path}"
+
+
 def test_redaction_preserves_non_recovery_urls() -> None:
     url = "/kiosk/?next=%2Fbilling%2F"
 
@@ -74,6 +104,28 @@ def test_gunicorn_error_log_redacts_recovery_secret() -> None:
     rendered = stream.getvalue()
     assert raw_token not in rendered
     assert "/account/recovery/confirm/[REDACTED]/" in rendered
+
+
+def test_gunicorn_error_log_redacts_guardian_link_token() -> None:
+    stream = StringIO()
+    handler = logging.StreamHandler(stream)
+    logger = RecoverySafeLogger(Config())
+    logger.error_log.addHandler(handler)
+    logger.error_log.setLevel(logging.ERROR)
+    ticket_id = "00000000-0000-0000-0000-000000000001"
+    synthetic_token = "synthetic-error-token-not-a-credential"
+    try:
+        logger.error(
+            "Invalid HTTP request: %s",
+            f"GET /guardian/access/{ticket_id}/link/{synthetic_token}/ HTTP/1.1",
+        )
+    finally:
+        logger.error_log.removeHandler(handler)
+        handler.close()
+
+    rendered = stream.getvalue()
+    assert synthetic_token not in rendered
+    assert f"/guardian/access/{ticket_id}/link/[REDACTED]/" in rendered
 
 
 def test_django_server_logger_uses_recovery_filter() -> None:

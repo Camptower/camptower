@@ -21,16 +21,26 @@
     <section><h2>Finanzen</h2>
       <a href="{% url 'price-rules-manage' active_camp.pk %}">Preise verwalten</a>
       <a href="{% url 'expense-create' active_camp.pk %}">Auslage erfassen</a>
-      <a href="{% url 'export-settlements-csv' active_camp.pk %}">Abrechnung exportieren</a>
-      {% if user|can_manage_users %}<a href="{% url 'camp-kjfp-export' active_camp.pk %}">KJFP-Export öffnen</a>{% endif %}
-      <a href="{% url 'export-workbook' active_camp.pk %}">Arbeitsmappe</a>
     </section>
-    {% if user|can_manage_users %}<section><h2>Berichte und Einstellungen</h2>
-      <a href="{% url 'camp-position-report' active_camp.pk %}">Positionsauswertung</a>
-      <a href="{% url 'attendance-workbook' active_camp.pk %}">Anwesenheitsmappe</a>
+    {% if user|can_access_camp_downloads %}
+    <section><h2>Berichte und Downloads</h2>
+      <a href="{% url 'camp-downloads' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-downloads' %} aria-current="page"{% endif %}>Downloads</a>
+      {% if user|can_manage_users %}
+        <a href="{% url 'camp-position-report' active_camp.pk %}">Positionsauswertung</a>
+        <a href="{% url 'camp-kjfp-export' active_camp.pk %}">KJFP-Export öffnen</a>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if user|can_manage_users %}
+    <section><h2>Einstellungen</h2>
       <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
-      <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>
+      <a href="{% url 'email-settings' %}">E-Mail</a>
+      <a href="{% url 'user-list' %}">Nutzer</a>
       <a href="{% url 'legal-page-settings' %}">Rechtliches verwalten</a>
-    </section>{% endif %}
+    </section>
+    <section><h2>Kommunikation</h2>
+      <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>
+    </section>
+    {% endif %}
   </div>
 </details>

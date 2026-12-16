@@ -22,6 +22,8 @@ Domain-App fuer die Fliegerlager-Abrechnung.
 - `admin.py`: Django-Admin-Registrierungen.
 - `management/commands/bootstrap_roles.py`: CLI-Command zum Anlegen/Aktualisieren der Rollen.
 - `management/commands/run_email_worker.py`: verarbeitet ausschliesslich manuell bestaetigte E-Mail-Auftraege.
+- `management/commands/run_consent_publication_notice_worker.py` verarbeitet in begrenzten Schritten Versandaufträge für neutrale Hinweise bei neuen Erklärungsfassungen. Das Compose-Profil `consent-notices` aktiviert den separaten Worker.
+- `management/commands/send_consent_reminders.py`: operator-triggered, one-camp neutral reminders for currently missing required guardian declarations; invoke with `--camp-id <id>`. Batches are limited to 500 invitations; continue with `--after-invite-id <uuid>` when the command prints a cursor. No scheduler is configured.
 
 Wichtige Modelle:
 

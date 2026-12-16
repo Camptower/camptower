@@ -9,6 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.utils.cache import patch_cache_control, patch_vary_headers
 
+from .kiosk_maintenance import active_maintenance, maintenance_response
 from .models import CampKioskAccess
 from .permissions import is_admin, is_editor
 
@@ -146,14 +147,25 @@ class KioskAccessMiddleware:
         protects_kiosk_receipt = route_name == "expense-receipt" and not is_editor(request.user)
         if protects_kiosk_route or protects_kiosk_receipt or route_name in KIOSK_ACCESS_PROMPT_ROUTES:
             request._kiosk_access_response_private = True  # type: ignore[attr-defined]
-        if not protects_kiosk_route and not protects_kiosk_receipt:
+        access_prompt = route_name in KIOSK_ACCESS_PROMPT_ROUTES
+        if not protects_kiosk_route and not protects_kiosk_receipt and not access_prompt:
             return None
         if route_name in ADMIN_ACCESSIBLE_KIOSK_ROUTES and is_admin(request.user):
             return None
         access = kiosk_access_from_request(request)
+        maintenance = (
+            (access.camp if access.camp.kiosk_maintenance_enabled else None) if access else active_maintenance()
+        )
+        if maintenance is not None:
+            kiosk_mode = "central" if (route_name or "").startswith("central-kiosk-") else "private"
+            return maintenance_response(request, maintenance, kiosk_mode)
+        if access_prompt:
+            return None
         if access is not None:
             request.kiosk_access = access  # type: ignore[attr-defined]
-            return None
+            from .consent_access_gate import restricted_kiosk_response
+
+            return restricted_kiosk_response(request, route_name)
         clear_kiosk_identity_session(request)
         response: HttpResponse
         if request.method in {"GET", "HEAD"} and not protects_kiosk_receipt:
