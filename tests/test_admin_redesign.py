@@ -20,6 +20,20 @@ def test_anonymous_application_login_keeps_the_unscoped_public_shell(client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_mobile_header_is_available_without_camp_context(client, admin):
+    account = SuperUserFactory() if admin else UserFactory()
+    client.force_login(account)
+    response = client.get(reverse("camp-list"))
+    assert response.status_code == 200
+    assert b"data-admin-mobile-trigger" in response.content
+    if admin:
+        response = client.get(reverse("legal-page", kwargs={"page_slug": "impressum"}))
+        assert response.status_code == 200
+        assert b"data-admin-mobile-trigger" not in response.content
+
+
+@pytest.mark.django_db
 def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gated(client):
     camp = CampFactory()
     editor = UserFactory()

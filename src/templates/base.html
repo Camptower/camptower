@@ -36,7 +36,7 @@
       <nav aria-label="Kopfzeile">
         {% include "includes/theme_toggle.html" %}
         {% if user.is_authenticated %}
-          <details class="admin-global-menu" open>
+          <details class="admin-global-menu"{% if request.resolver_match.url_name != 'legal-page' and request.resolver_match.url_name != 'user-guide' and request.resolver_match.url_name != 'login' and request.resolver_match.url_name != 'pwa-offline' %} data-admin-mobile-trigger{% endif %} open>
             <summary>
               <svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
               <span class="admin-menu-label">Verwaltung und Konto</span>
