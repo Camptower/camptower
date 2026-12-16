@@ -89,3 +89,33 @@ def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
     marker = '<details class="camp-task-nav"' if camp_context else 'aria-label="Einstellungen"'
     sidebar = html.split(marker, 1)[1].split("</details>", 1)[0]
     assert f'href="{reverse("legal-page-settings")}"' in sidebar
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("route", "active_route", "active_kind"),
+    [
+        ("email-settings", "email-settings", "page"),
+        ("legal-page-settings", "legal-page-settings", "page"),
+        ("user-list", "user-list", "page"),
+        ("user-create", "user-list", "location"),
+        ("user-edit", "user-list", "location"),
+        ("user-password-reset", "user-list", "location"),
+    ],
+)
+def test_global_settings_use_full_sidebar_for_active_camp(client, route, active_route, active_kind):
+    account = UserFactory()
+    account.groups.add(Group.objects.create(name=ADMIN_GROUP))
+    client.force_login(account)
+    CampFactory(name="Archivlager")
+    camp = CampFactory(is_active=True)
+    kwargs = {"user_id": UserFactory().pk} if route in {"user-edit", "user-password-reset"} else {}
+    response = client.get(reverse(route, kwargs=kwargs))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert html.count('aria-label="Lagerbereich"') == 1
+    assert 'aria-label="Einstellungen"' not in html
+    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    assert f'href="{reverse("camp-downloads", kwargs={"camp_id": camp.pk})}"' in sidebar
+    assert f'href="{reverse(active_route)}" aria-current="{active_kind}"' in sidebar

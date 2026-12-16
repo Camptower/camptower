@@ -47,7 +47,7 @@ test("administration footer stays at the end of short and long pages", { tag: "@
       await expect(page.locator("body > .site-footer")).toHaveCount(0);
       await signInApplicationAdmin(page);
     }
-    await page.goto(viewport.width === 390 ? "/passkeys/" : "/users/");
+    await page.goto("/camps/");
     const footer = page.locator("body > .site-footer");
     await expect(footer).toBeVisible();
     const box = await footer.boundingBox();
@@ -68,7 +68,7 @@ test("administration footer stays at the end of short and long pages", { tag: "@
   expect((await footer.boundingBox()).y).toBeGreaterThanOrEqual(main.y + main.height);
 });
 
-test("camp task menu is keyboard accessible on mobile and becomes a desktop sidebar", { tag: "@cross-browser" }, async ({ page }) => {
+test("camp task menu is keyboard accessible on mobile and stays sticky on desktop", { tag: "@cross-browser" }, async ({ page }) => {
   await signInApplicationAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/camps/");
@@ -78,29 +78,28 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   expect(primaryAction.y - heading.y - heading.height, "Die Hauptaktion folgt mobil unmittelbar auf den Titel").toBeLessThanOrEqual(100);
   const globalMenu = page.locator(".admin-global-menu");
   const globalSummary = globalMenu.locator(":scope > summary");
-  await expect(globalSummary).toBeVisible();
-  await expect(globalMenu).not.toHaveAttribute("open", "");
-  await globalSummary.focus();
-  await page.keyboard.press("Enter");
-  await expect(globalMenu).toHaveAttribute("open", "");
-  await expect(globalMenu.getByRole("link", { name: "Hilfe" })).toBeVisible();
-  await expect(globalMenu.getByRole("link", { name: "Nutzer", exact: true })).toHaveCount(0);
-  await expect(globalMenu.getByRole("link", { name: "E-Mail", exact: true })).toHaveCount(0);
-  await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(globalMenu).not.toHaveAttribute("open", "");
-  await expect(page.locator("[data-theme-toggle]")).toBeVisible();
-
   const taskNav = page.locator(".camp-task-nav");
-  const summary = taskNav.locator("summary");
-  await expect(taskNav).toBeVisible();
-  await expect(taskNav).not.toHaveAttribute("open", "");
-  await summary.focus();
-  await page.keyboard.press("Enter");
-  await expect(taskNav).toHaveAttribute("open", "");
-  await expect(taskNav.getByRole("link", { name: "Nutzer", exact: true })).toBeVisible();
-  await expect(taskNav.getByRole("link", { name: "E-Mail", exact: true })).toBeVisible();
-  await expect(taskNav.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
+  await expect(globalSummary).toBeVisible();
+  await expect(globalSummary).toHaveAttribute("aria-controls", "admin-header-menu");
+  await expect(taskNav.locator(":scope > summary")).toBeHidden();
+  await expect(taskNav).toBeHidden();
+  const header = page.locator(".admin-topbar");
+  const content = page.locator(".admin-content");
+  const before = [(await header.boundingBox()).height, (await content.boundingBox()).y];
+  await globalSummary.press("Enter");
+  await expect(globalMenu).toHaveAttribute("open", "");
+  expect([(await header.boundingBox()).height, (await content.boundingBox()).y]).toEqual(before);
+  const mobileNav = page.locator("#admin-sidebar-items");
+  await expect(globalMenu.getByRole("link", { name: "Hilfe" })).toBeVisible();
+  await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await expect(mobileNav.getByRole("link", { name: "Nutzer", exact: true })).toBeVisible();
+  await expect(mobileNav.getByRole("link", { name: "E-Mail", exact: true })).toBeVisible();
+  await expect(mobileNav.getByRole("link", { name: "Downloads", exact: true })).toBeVisible();
+  await expect(mobileNav.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
+  await mobileNav.getByRole("link", { name: "Nutzer", exact: true }).press("Escape");
+  await expect(globalSummary).toBeFocused();
+  await expect(taskNav).toBeHidden();
+  await expect(page.locator("[data-theme-toggle]")).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
   await page.reload();
@@ -125,7 +124,25 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   await expect(globalMenu).toHaveAttribute("open", "");
 });
 
-test("camp task menu follows desktop scrolling but stays in document flow on mobile", { tag: "@cross-browser" }, async ({ page }) => {
+test("administrators can reach camp rules from the desktop and mobile settings menus", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(campUrl);
+    const menuToggle = page.locator(".admin-global-menu > summary");
+    if (viewport.width === 390) await menuToggle.press("Enter");
+    const rules = page.locator("#admin-sidebar-items").getByRole("link", { name: "Lagerregeln und Unterlagen", exact: true });
+    await rules.click();
+    await expect(page).toHaveURL(/\/consent\/rules\/$/);
+    if (viewport.width === 390) await menuToggle.press("Enter");
+    await expect(rules).toHaveAttribute("aria-current", "page");
+    await rules.focus();
+    await expect(rules).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(viewport.width === 390 ? "camp-rules-mobile.png" : "camp-rules-desktop.png") });
+  }
+});
+
+test("camp task menu follows desktop scrolling and is replaced by the header control on mobile", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const { campUrl } = await setupAdminWithCamp(page);
   const taskNav = page.locator(".camp-task-nav");
@@ -146,13 +163,11 @@ test("camp task menu follows desktop scrolling but stays in document flow on mob
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(campUrl);
   await adminContent.evaluate((content) => { content.style.minHeight = "1600px"; });
-  await expect(taskNav).toHaveCSS("position", "static");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  const mobileTop = (await taskNav.boundingBox()).y;
-  await page.evaluate(() => window.scrollTo(0, 360));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
-  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeLessThan(mobileTop - 300);
+  await expect(taskNav).toBeHidden();
+  const toggle = page.locator(".admin-global-menu > summary");
+  await toggle.press("Enter");
+  await expect(page.locator("#admin-sidebar-items")).toBeVisible();
+  await expect(page.locator("#admin-header-menu")).toHaveCSS("position", "absolute");
 });
 
 test("camp overview groups finance figures and keeps wide tables inside the page", async ({ page }) => {

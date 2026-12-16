@@ -3,6 +3,14 @@ const { expect } = require("@playwright/test");
 const KIOSK_ACCESS_PIN = "864208";
 
 async function openCampNavigation(page) {
+  const global = page.locator("html[data-admin-mobile-menu] .admin-global-menu");
+  if (await global.count()) {
+    if (!(await global.evaluate(menu => menu.open))) {
+      await global.locator(":scope > summary").click();
+    }
+    await expect(global).toHaveAttribute("open", "");
+    return;
+  }
   const navigation = page.locator(".camp-task-nav");
   if (await navigation.count() && !(await navigation.evaluate(menu => menu.open))) {
     await navigation.locator("summary").click();

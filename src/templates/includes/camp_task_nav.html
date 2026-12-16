@@ -4,9 +4,9 @@
   <span>{{ active_camp.name }} · {{ active_camp.year }}</span>
   {% if current_participant %}<span aria-current="page">{{ current_participant.full_name }}</span>{% endif %}
 </nav>
-<details class="camp-task-nav" open>
+<details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>
-  <div class="camp-task-nav__groups">
+  <div class="camp-task-nav__groups" id="admin-sidebar-items">
     <section><h2>Lager</h2>
       <a href="{% url 'camp-detail' active_camp.pk %}">Übersicht</a>
       <a href="{% url 'camp-edit' active_camp.pk %}">Lager bearbeiten</a>
@@ -34,9 +34,8 @@
     {% if user|can_manage_users %}
     <section><h2>Einstellungen</h2>
       <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
-      <a href="{% url 'email-settings' %}">E-Mail</a>
-      <a href="{% url 'user-list' %}">Nutzer</a>
-      <a href="{% url 'legal-page-settings' %}">Rechtliches verwalten</a>
+      <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-rules-manage' %} aria-current="page"{% endif %}>{% if request.resolver_match.url_name == 'consent-rules-manage' %}<strong>Lagerregeln und Unterlagen</strong>{% else %}Lagerregeln und Unterlagen{% endif %}</a>
+      {% include "includes/global_settings_links.html" %}
     </section>
     <section><h2>Kommunikation</h2>
       <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>

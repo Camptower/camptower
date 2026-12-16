@@ -3,13 +3,21 @@ const { expect, test } = require("./fixtures");
 test("maintenance shows the public notice instead of either kiosk login until manual release", { tag: "@cross-browser" }, async ({ page, browser, baseURL }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/setup/");
-  await page.locator("#id_username").fill("demo");
-  await page.locator("#id_email").fill("demo@example.test");
-  await page.locator("#id_password1").fill("synthetic-profile-password-42");
-  await page.locator("#id_password2").fill("synthetic-profile-password-42");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  await page.locator("#id_username").fill("admin");
+  if (page.url().includes("/login/")) {
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  } else {
+    await page.locator("#id_email").fill("admin@example.test");
+    await page.locator("#id_password1").fill("strong-test-pass-123");
+    await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  }
   await expect(page).toHaveURL(/\/camps\/$/);
-  await page.goto("/camps/1/kiosk-access/");
+  const activeCamp = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Aktiv", exact: true }) });
+  await expect(activeCamp).toHaveCount(1);
+  await activeCamp.getByRole("link").click();
+  await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
   await page.getByLabel("Öffentlicher Hinweis").fill("Die Testinstanz wird aktualisiert.");
   await page.getByLabel("Voraussichtliches Ende").fill("2030-07-12T14:30");
   await page.getByRole("button", { name: "Wartungsmodus aktivieren" }).click();

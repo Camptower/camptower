@@ -14,8 +14,10 @@
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
+    <script src="{% static 'billing/admin-mobile-menu.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
     {% block profile_styles %}{% endblock %}
   </head>
   <body>
@@ -35,9 +37,12 @@
       <nav aria-label="Kopfzeile">
         {% include "includes/theme_toggle.html" %}
         {% if user.is_authenticated %}
-          <details class="admin-global-menu" open>
-            <summary>Verwaltung und Konto</summary>
-            <div class="admin-global-menu__items">
+          <details class="admin-global-menu"{% if request.resolver_match.url_name != 'legal-page' and request.resolver_match.url_name != 'user-guide' and request.resolver_match.url_name != 'login' and request.resolver_match.url_name != 'pwa-offline' %} data-admin-mobile-trigger{% endif %} open>
+            <summary>
+              <svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+              <span class="admin-menu-label">Verwaltung und Konto</span>
+            </summary>
+            <div class="admin-global-menu__items" id="admin-header-menu">
               <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'admin-guide' %} is-active{% endif %}" href="{% url 'admin-guide' %}"{% if request.resolver_match.url_name == 'admin-guide' %} aria-current="page"{% endif %}>Hilfe</a>
               {% if web_push_enabled %}
                 <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'notification-settings' %} is-active{% endif %}" href="{% url 'notification-settings' %}"{% if request.resolver_match.url_name == 'notification-settings' %} aria-current="page"{% endif %}>Benachrichtigungen</a>
@@ -77,7 +82,14 @@
           {% include "includes/camp_task_nav.html" with active_camp=participant.camp current_participant=participant %}
         {% endif %}
       {% elif user|can_manage_users %}
-        {% global_settings_navigation request.resolver_match.url_name %}
+        {% with current_route=request.resolver_match.url_name %}
+          {% settings_sidebar_camp current_route as sidebar_camp %}
+          {% if sidebar_camp %}
+            {% include "includes/camp_task_nav.html" with active_camp=sidebar_camp current_section=current_route|settings_sidebar_section %}
+          {% else %}
+            {% global_settings_navigation current_route %}
+          {% endif %}
+        {% endwith %}
       {% endif %}
       <div class="admin-content">
         {% for message in messages %}

@@ -20,6 +20,20 @@ def test_anonymous_application_login_keeps_the_unscoped_public_shell(client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_mobile_header_is_available_without_camp_context(client, admin):
+    account = SuperUserFactory() if admin else UserFactory()
+    client.force_login(account)
+    response = client.get(reverse("camp-list"))
+    assert response.status_code == 200
+    assert b"data-admin-mobile-trigger" in response.content
+    if admin:
+        response = client.get(reverse("legal-page", kwargs={"page_slug": "impressum"}))
+        assert response.status_code == 200
+        assert b"data-admin-mobile-trigger" not in response.content
+
+
+@pytest.mark.django_db
 def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gated(client):
     camp = CampFactory()
     editor = UserFactory()
@@ -191,3 +205,24 @@ def test_technical_admin_uses_native_theme_and_mobile_controls(client):
         assert b"admin-redesign-root" in response.content
         assert b"billing/theme.js" not in response.content
     assert b"admin-mobile-menu-toggle" in changelist.content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
+def test_camp_sidebar_rules_link_preserves_access_and_marks_current_page(client, role):
+    camp = CampFactory()
+    user = SuperUserFactory() if role == "superuser" else UserFactory()
+    if role != "superuser":
+        group_name = ADMIN_GROUP if role == "admin" else EDITOR_GROUP
+        user.groups.add(Group.objects.get_or_create(name=group_name)[0])
+    client.force_login(user)
+    path = reverse("consent-rules-manage", args=[camp.pk])
+    overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</details>", 1)[0]
+    assert (f'href="{path}"' in sidebar) == (role != "editor")
+    response = client.get(path)
+    if role != "editor":
+        assert response.status_code == 200
+        assert f'href="{path}" aria-current="page"' in response.content.decode()
+    else:
+        assert response.status_code == 302
