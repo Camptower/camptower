@@ -4,11 +4,21 @@ test.use({ serviceWorkers: "block" });
 
 test("camp consent toggle follows the compact design and keeps a large label target", async ({ page }, testInfo) => {
   await page.goto("/setup/");
-  await page.locator("#id_username").fill("admin");
-  await page.locator("#id_email").fill("admin@example.test");
-  await page.locator("#id_password1").fill("strong-test-pass-123");
-  await page.locator("#id_password2").fill("strong-test-pass-123");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  if (page.url().includes("/login/")) {
+    await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+    await page.locator("#id_username").fill("admin@example.test");
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  } else {
+    await expect(page).toHaveURL(/\/setup\/?$/);
+    await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_email").fill("admin@example.test");
+    await page.locator("#id_password1").fill("strong-test-pass-123");
+    await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  }
+  await expect(page).toHaveURL(/\/camps\/?$/);
   await expect(page).toHaveURL(/\/camps\/?$/);
 
   await page.getByRole("link", { name: "Lager anlegen" }).click();
