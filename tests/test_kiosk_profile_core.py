@@ -32,25 +32,39 @@ def test_participant_profile_form_whitelists_and_normalizes_contact_fields():
             "email": "ada@example.test",
             "phone": "+49 111",
             "birth_date": "1990-01-02",
+            "postal_code": "  12345  ",
+            "gender": "w",
+            "kjfp_role": "L",
             "status": Participant.Status.CANCELLED,
             "notes": "forged",
         },
         instance=participant,
     )
 
-    assert set(form.fields) == {"first_name", "last_name", "email", "phone", "birth_date"}
+    assert set(form.fields) == {"first_name", "last_name", "email", "phone", "birth_date", "postal_code", "gender"}
     assert form.is_valid(), form.errors
     saved = form.save()
     saved.refresh_from_db()
-    assert (saved.first_name, saved.last_name, saved.email, saved.phone, saved.birth_date) == (
+    assert (
+        saved.first_name,
+        saved.last_name,
+        saved.email,
+        saved.phone,
+        saved.birth_date,
+        saved.postal_code,
+        saved.gender,
+    ) == (
         "Ada",
         "Lovelace",
         "ada@example.test",
         "+49 111",
         date(1990, 1, 2),
+        "12345",
+        "w",
     )
     assert saved.status != Participant.Status.CANCELLED
     assert saved.notes != "forged"
+    assert saved.kjfp_role == ""
 
 
 @pytest.mark.django_db

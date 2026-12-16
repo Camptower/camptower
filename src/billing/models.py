@@ -691,6 +691,22 @@ class CampKioskRegistrationAttempt(TimeStampedModel):
         return f"Kiosk-Registrierungsversuche {self.access.camp}"
 
 
+class KjfpRole(models.TextChoices):
+    """Define KJFP role classifications for camp funding exports."""
+
+    LEADER = "L", "Leiter/in"
+    STAFF = "M", "Mitarbeiter/in"
+    INTERN = "H", "Hospitant/in"
+
+
+class Gender(models.TextChoices):
+    """Define gender options used for KJFP participant exports."""
+
+    MALE = "m", "Männlich (m)"
+    FEMALE = "w", "Weiblich (w)"
+    DIVERSE = "d", "Divers (d)"
+
+
 class Participant(TimeStampedModel):
     class Status(models.TextChoices):
         PENDING_APPROVAL = "pending_approval", "Ausstehende Freigabe"
@@ -727,6 +743,16 @@ class Participant(TimeStampedModel):
     arrival_date = models.DateField(null=True, blank=True)
     departure_date = models.DateField(null=True, blank=True)
     birth_date = models.DateField(null=True, blank=True)
+    postal_code = models.CharField(max_length=20, blank=True, default="", verbose_name="PLZ")
+    gender = models.CharField(max_length=1, choices=Gender.choices, blank=True, default="", verbose_name="Geschlecht")
+    kjfp_role = models.CharField(
+        max_length=1,
+        choices=KjfpRole.choices,
+        blank=True,
+        default="",
+        verbose_name="KJFP-Rolle",
+        help_text="Leer = Teilnehmer/in; L = Leiter/in, M = Mitarbeiter/in, H = Hospitant/in.",
+    )
     attendance_tracking_enabled = models.BooleanField(default=False, editable=False)
     booked_nights = models.PositiveIntegerField(default=0)
     actual_nights = models.PositiveIntegerField(default=0, verbose_name="Tatsächliche Nächte")
@@ -759,8 +785,9 @@ class Participant(TimeStampedModel):
         super().save(*args, **kwargs)
 
     def clean(self) -> None:
-        """Reject profile dates that cannot represent an already-born person."""
+        """Normalize optional profile fields and reject invalid birth dates."""
         super().clean()
+        self.postal_code = (self.postal_code or "").strip()
         if self.birth_date is not None and self.birth_date > timezone.localdate():
             raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
 
@@ -898,6 +925,16 @@ class ParticipantFamilyMember(TimeStampedModel):
     arrival_date = models.DateField(null=True, blank=True)
     departure_date = models.DateField(null=True, blank=True)
     birth_date = models.DateField(null=True, blank=True)
+    postal_code = models.CharField(max_length=20, blank=True, default="", verbose_name="PLZ")
+    gender = models.CharField(max_length=1, choices=Gender.choices, blank=True, default="", verbose_name="Geschlecht")
+    kjfp_role = models.CharField(
+        max_length=1,
+        choices=KjfpRole.choices,
+        blank=True,
+        default="",
+        verbose_name="KJFP-Rolle",
+        help_text="Leer = Teilnehmer/in; L = Leiter/in, M = Mitarbeiter/in, H = Hospitant/in.",
+    )
     attendance_tracking_enabled = models.BooleanField(default=False, editable=False)
     is_active = models.BooleanField(default=True)
 
@@ -910,8 +947,9 @@ class ParticipantFamilyMember(TimeStampedModel):
         return f"{self.first_name} {self.last_name}".strip()
 
     def clean(self) -> None:
-        """Reject profile dates that cannot represent an already-born person."""
+        """Normalize optional profile fields and reject invalid birth dates."""
         super().clean()
+        self.postal_code = (self.postal_code or "").strip()
         if self.birth_date is not None and self.birth_date > timezone.localdate():
             raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
 
@@ -1735,6 +1773,7 @@ class Expense(TimeStampedModel):
         TRAVEL = "travel", "Fahrtkosten"
         MATERIALS = "materials", "Verbrauchsmaterial"
         RENT_OTHER = "rent_other", "Miete/sonstiges"
+        LEADER_COMPENSATION = "leader_compensation", "Leiter/innen-Vergütung"
 
     camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="expenses")
     participant = models.ForeignKey(

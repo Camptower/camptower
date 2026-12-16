@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from django import forms
 from django.utils import timezone
 
-from .models import Participant, ParticipantFamilyMember
+from .models import Gender, Participant, ParticipantFamilyMember
 
-PROFILE_FIELDS = ("first_name", "last_name", "email", "phone", "birth_date")
+PROFILE_FIELDS = ("first_name", "last_name", "email", "phone", "birth_date", "postal_code", "gender")
 
 
 class _ProfileForm(forms.ModelForm):
@@ -17,7 +17,21 @@ class _ProfileForm(forms.ModelForm):
 
     class Meta:
         fields = PROFILE_FIELDS
-        widgets = {"birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
+        labels = {
+            "postal_code": "PLZ",
+            "gender": "Geschlecht",
+        }
+        widgets = {
+            "birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "postal_code": forms.TextInput(
+                attrs={"autocomplete": "postal-code", "inputmode": "text", "maxlength": "20"}
+            ),
+        }
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        gender_field = cast(forms.ChoiceField, self.fields["gender"])
+        gender_field.choices = [("", "Keine Angabe"), *Gender.choices]
 
     def add_error(self, field: str | None, error: Any) -> None:
         """Expose server-side field errors to assistive technologies."""
@@ -32,7 +46,7 @@ class _ProfileForm(forms.ModelForm):
         )
 
     def clean(self) -> dict[str, Any]:
-        """Normalize names and reject invalid dates and participant-name collisions."""
+        """Normalize names and postal code, and reject invalid dates and participant-name collisions."""
         cleaned_data = super().clean() or {}
         for field_name in ("first_name", "last_name"):
             value = cleaned_data.get(field_name)
@@ -41,6 +55,8 @@ class _ProfileForm(forms.ModelForm):
                 cleaned_data[field_name] = normalized
                 if not normalized:
                     self.add_error(field_name, "Dieses Feld darf nicht leer sein.")
+
+        cleaned_data["postal_code"] = (cleaned_data.get("postal_code") or "").strip()
 
         birth_date = cleaned_data.get("birth_date")
         if birth_date is not None and birth_date > timezone.localdate():

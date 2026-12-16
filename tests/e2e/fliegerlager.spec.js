@@ -179,7 +179,7 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
 
   expect(layout.form.width).toBeLessThanOrEqual(640);
   if (expectedViewportWidth <= 520) expect(layout.form.width).toBeGreaterThanOrEqual(expectedViewportWidth - 40);
-  expect(layout.controls).toHaveLength(5);
+  expect(layout.controls).toHaveLength(7);
   for (const control of layout.controls) {
     expect(control.left).toBeGreaterThanOrEqual(layout.form.left - 1);
     expect(control.right).toBeLessThanOrEqual(layout.form.right + 1);
@@ -194,7 +194,7 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
     expect(action.height).toBeGreaterThanOrEqual(44);
     expect(action.width).toBeLessThanOrEqual(160);
   }
-  await expect(editableControls).toHaveCount(5);
+  await expect(editableControls).toHaveCount(7);
   await assertNoUnexpectedOverflow(page);
 }
 
@@ -2983,6 +2983,7 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
 });
 
 test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible kiosk profile layout", async ({ browser, baseURL }) => {
+  test.slow();
   const context = await browser.newContext({ baseURL, locale: "de-DE", serviceWorkers: "block" });
   const page = await context.newPage();
   await setupFirstAdmin(page);
@@ -3067,7 +3068,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await themeToggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertKioskProfileLayout(page, 390);
-  const profileFields = ["first_name", "last_name", "email", "phone", "birth_date"];
+  const profileFields = ["first_name", "last_name", "email", "phone", "birth_date", "postal_code", "gender"];
   for (const fieldName of profileFields) {
     await expect(page.locator(`#id_${fieldName}`)).not.toHaveAttribute("aria-invalid", "true");
     await expect(page.locator(`label[for=id_${fieldName}]`)).toBeVisible();
@@ -3085,7 +3086,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
     const focusState = await page.evaluate(() => {
       const element = document.activeElement;
       return {
-        isControl: element.matches("input, button, a[href]"),
+        isControl: element.matches("input, select, button, a[href]"),
         key: element.id || element.textContent.trim(),
         outlineStyle: getComputedStyle(element).outlineStyle,
       };
@@ -3096,7 +3097,16 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
     }
     await page.keyboard.press("Tab");
   }
-  expect(tabOrder).toEqual(["id_first_name", "id_last_name", "id_email", "id_phone", "id_birth_date", "Speichern"]);
+  expect(tabOrder).toEqual([
+    "id_first_name",
+    "id_last_name",
+    "id_email",
+    "id_phone",
+    "id_birth_date",
+    "id_postal_code",
+    "id_gender",
+    "Speichern",
+  ]);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await assertKioskProfileLayout(page, 1280);

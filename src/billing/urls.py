@@ -5,6 +5,7 @@ from . import (
     attendance_views,
     email_views,
     kiosk_access_views,
+    kjfp_views,
     legal_views,
     notification_views,
     passkey_views,
@@ -261,6 +262,17 @@ urlpatterns = [
     path("camps/<int:camp_id>/export/settlements.csv", views.export_settlements_csv, name="export-settlements-csv"),
     path("camps/<int:camp_id>/export/drinks.csv", views.export_drinks_csv, name="export-drinks-csv"),
     path("camps/<int:camp_id>/export/workbook.xlsx", views.export_workbook, name="export-workbook"),
+    path("camps/<int:camp_id>/export/kjfp/", kjfp_views.camp_kjfp_export_overview, name="camp-kjfp-export"),
+    path(
+        "camps/<int:camp_id>/export/kjfp/workbook.xlsx",
+        kjfp_views.camp_kjfp_export_workbook,
+        name="camp-kjfp-workbook",
+    ),
+    path(
+        "camps/<int:camp_id>/export/kjfp/paket.zip",
+        kjfp_views.camp_kjfp_export_bundle,
+        name="camp-kjfp-bundle",
+    ),
     path(
         "participants/<int:participant_id>/export/settlement.pdf",
         views.export_participant_pdf,

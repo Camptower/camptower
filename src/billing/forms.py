@@ -21,6 +21,8 @@ from .models import (
     DailySettlementBackupSettings,
     DailyShiftTemplate,
     Expense,
+    Gender,
+    KjfpRole,
     LegalPageContent,
     MealPlanEntry,
     MealSignup,
@@ -526,6 +528,27 @@ class MealCutoffForm(forms.ModelForm):
 
 
 class ParticipantForm(forms.ModelForm):
+    ADMIN_ONLY_FIELDS: tuple[str, ...] = (
+        "email",
+        "phone",
+        "birth_date",
+        "postal_code",
+        "gender",
+        "kjfp_role",
+    )
+
+    def __init__(self, *args: Any, include_admin_fields: bool = True, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if not include_admin_fields:
+            for field_name in self.ADMIN_ONLY_FIELDS:
+                self.fields.pop(field_name, None)
+        if "gender" in self.fields:
+            gender_field = cast(forms.ChoiceField, self.fields["gender"])
+            gender_field.choices = [("", "Keine Angabe"), *Gender.choices]
+        if "kjfp_role" in self.fields:
+            kjfp_role_field = cast(forms.ChoiceField, self.fields["kjfp_role"])
+            kjfp_role_field.choices = [("", "Teilnehmer/in (Standard)"), *KjfpRole.choices]
+
     class Meta:
         model = Participant
         fields = [
@@ -534,6 +557,9 @@ class ParticipantForm(forms.ModelForm):
             "email",
             "phone",
             "birth_date",
+            "postal_code",
+            "gender",
+            "kjfp_role",
             "status",
             "is_child",
             "is_youth_group",
@@ -552,6 +578,9 @@ class ParticipantForm(forms.ModelForm):
             "email": "E-Mail-Adresse",
             "phone": "Telefon",
             "birth_date": "Geburtsdatum",
+            "postal_code": "PLZ",
+            "gender": "Geschlecht",
+            "kjfp_role": "KJFP-Rolle",
             "status": "Status",
             "is_child": "Kind",
             "is_youth_group": "Jugendgruppe",
@@ -569,6 +598,9 @@ class ParticipantForm(forms.ModelForm):
             "last_name": forms.TextInput(attrs={"autocomplete": "family-name", "spellcheck": "false"}),
             "email": forms.EmailInput(attrs={"autocomplete": "email", "inputmode": "email", "spellcheck": "false"}),
             "phone": forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}),
+            "postal_code": forms.TextInput(
+                attrs={"autocomplete": "postal-code", "inputmode": "text", "maxlength": "20"}
+            ),
             "hilfssatz": forms.NumberInput(attrs={"step": "0.0001", "min": "0", "max": "1", "inputmode": "decimal"}),
             "berufssatz": forms.NumberInput(attrs={"step": "0.0001", "min": "0", "max": "1", "inputmode": "decimal"}),
             "notes": forms.Textarea(attrs={"spellcheck": "true", "autocapitalize": "sentences"}),
@@ -578,8 +610,10 @@ class ParticipantForm(forms.ModelForm):
         }
 
     def clean(self) -> dict[str, Any]:
-        """Validate that the departure date is after the arrival date."""
+        """Normalize postal code and validate that the departure date is after the arrival date."""
         cleaned_data = super().clean() or {}
+        if "postal_code" in self.fields:
+            cleaned_data["postal_code"] = (cleaned_data.get("postal_code") or "").strip()
         arrival_date = cleaned_data.get("arrival_date")
         departure_date = cleaned_data.get("departure_date")
         if arrival_date and departure_date and departure_date <= arrival_date:
@@ -590,6 +624,13 @@ class ParticipantForm(forms.ModelForm):
 class ParticipantFamilyMemberForm(forms.ModelForm):
     """Validate administrative updates to one guardian-owned family member."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        gender_field = cast(forms.ChoiceField, self.fields["gender"])
+        gender_field.choices = [("", "Keine Angabe"), *Gender.choices]
+        kjfp_role_field = cast(forms.ChoiceField, self.fields["kjfp_role"])
+        kjfp_role_field.choices = [("", "Teilnehmer/in (Standard)"), *KjfpRole.choices]
+
     class Meta:
         model = ParticipantFamilyMember
         fields = [
@@ -598,6 +639,9 @@ class ParticipantFamilyMemberForm(forms.ModelForm):
             "email",
             "phone",
             "birth_date",
+            "postal_code",
+            "gender",
+            "kjfp_role",
             "role",
             "is_youth_group",
             "arrival_date",
@@ -610,6 +654,9 @@ class ParticipantFamilyMemberForm(forms.ModelForm):
             "email": "E-Mail-Adresse",
             "phone": "Telefon",
             "birth_date": "Geburtsdatum",
+            "postal_code": "PLZ",
+            "gender": "Geschlecht",
+            "kjfp_role": "KJFP-Rolle",
             "role": "Rolle",
             "is_youth_group": "Jugendgruppe",
             "arrival_date": "Anreise",
@@ -621,13 +668,18 @@ class ParticipantFamilyMemberForm(forms.ModelForm):
             "last_name": forms.TextInput(attrs={"autocomplete": "family-name", "spellcheck": "false"}),
             "email": forms.EmailInput(attrs={"autocomplete": "email", "inputmode": "email", "spellcheck": "false"}),
             "phone": forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}),
+            "postal_code": forms.TextInput(
+                attrs={"autocomplete": "postal-code", "inputmode": "text", "maxlength": "20"}
+            ),
             "arrival_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "departure_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         }
 
     def clean(self) -> dict[str, Any]:
+        """Normalize postal code and validate that the departure date is after the arrival date."""
         cleaned_data = super().clean() or {}
+        cleaned_data["postal_code"] = (cleaned_data.get("postal_code") or "").strip()
         arrival_date = cleaned_data.get("arrival_date")
         departure_date = cleaned_data.get("departure_date")
         if arrival_date and departure_date and departure_date <= arrival_date:
