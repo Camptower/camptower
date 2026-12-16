@@ -1049,6 +1049,7 @@ def test_admin_can_requeue_confirmed_resend_after_older_delivery_was_sent(client
         subject="Erneute Abrechnung",
         body="Deine Abrechnung.",
         created_by=admin,
+        confirm_resend=True,
     )
     resend_delivery = resend_batch.deliveries.get()
     resend_delivery.status = EmailDelivery.Status.FAILED

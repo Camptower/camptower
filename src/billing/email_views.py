@@ -4,6 +4,7 @@ import smtplib
 from django.contrib import messages
 from django.core import signing
 from django.db.models import Count, Q
+from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -346,6 +347,7 @@ def settlement_email_compose(request, run_id):
                             body=form.cleaned_data["body"],
                             created_by=request.user,
                             expected_recipient_mapping=recipient_mapping,
+                            confirm_resend=request.POST.get("confirm_resend") == "yes",
                         )
                     except ValueError as error:
                         form.add_error(None, str(error))
@@ -382,7 +384,11 @@ def email_batch_detail(request, batch_id):
         EmailBatch.objects.exclude(kind=EmailBatch.Kind.ACCOUNT_RECOVERY).select_related("camp", "created_by"),
         pk=batch_id,
     )
-    deliveries = batch.deliveries.select_related("settlement", "settlement__run").defer("attachment_content")
+    deliveries = (
+        batch.deliveries.select_related("settlement", "settlement__run")
+        .defer("attachment_content")
+        .annotate(attachment_size=Length("attachment_content"))
+    )
     counts = deliveries.aggregate(
         pending=Count("pk", filter=Q(status=EmailDelivery.Status.PENDING)),
         processing=Count("pk", filter=Q(status=EmailDelivery.Status.PROCESSING)),
