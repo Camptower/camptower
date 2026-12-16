@@ -85,3 +85,47 @@ def test_embedded_notifications_obey_the_feature_flag_and_use_only_own_devices(c
     assert (b"Device sample" in section.content) is enabled
     assert b"Device other" not in section.content
     assert b"https://push.example.test" not in section.content
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("", "/camps/"),
+        ("/users/", "/users/"),
+        ("/camps/37/", "/camps/37/"),
+        ("/settings/email/", "/settings/email/"),
+        ("/account/profile/", "/camps/"),
+        ("/missing/", "/camps/"),
+        ("/logout/", "/camps/"),
+        ("https://attacker.example.test/", "/camps/"),
+        ("//attacker.example.test/", "/camps/"),
+        ("/\\attacker.example.test/", "/camps/"),
+        ("/users/?next=//attacker.example.test/", "/camps/"),
+    ],
+)
+def test_profile_close_uses_only_allowed_local_views(client, target, expected):
+    user = get_user_model().objects.create(username="sample")
+    client.force_login(user)
+
+    page = client.get(PROFILE, {"next": target})
+
+    assert page.status_code == 200
+    assert f'href="{expected}">Schließen</a>'.encode() in page.content
+
+
+def test_profile_close_target_survives_invalid_and_successful_saves(client):
+    user = get_user_model().objects.create(username="sample", first_name="Before")
+    client.force_login(user)
+    path = f"{PROFILE}?next=%2Fusers%2F"
+
+    invalid = client.post(path, {"first_name": "Invalid", "phone": "1" * 81})
+    assert invalid.status_code == 200
+    assert invalid.context["form"].has_error("phone", "max_length")
+    assert b'href="/users/">Schlie\xc3\x9fen</a>' in invalid.content
+
+    saved = client.post(path, {"first_name": "Changed"}, follow=True)
+    assert saved.status_code == 200
+    assert saved.redirect_chain == [(path, 302)]
+    assert b'href="/users/">Schlie\xc3\x9fen</a>' in saved.content
+    user.refresh_from_db()
+    assert user.first_name == "Changed"

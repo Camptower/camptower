@@ -104,3 +104,30 @@ test("the profile opens the iOS installation guide and hides installation in sta
   await expect(app.getByText("Installiert", { exact: true })).toBeVisible();
   await expect(app.locator("[data-pwa-install]")).toBeHidden();
 });
+
+test("Close returns to the previous admin page on desktop and mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openProfileTestAccount(page);
+  const header = page.getByRole("navigation", { name: "Kopfzeile" });
+  const account = header.getByRole("link", { name: /: Profileinstellungen$/ });
+  const close = page.getByRole("link", { name: "Schließen", exact: true });
+
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await test.step(`${viewport.width}px`, async () => {
+      await page.setViewportSize(viewport);
+      await page.goto("/users/");
+      if (viewport.width < 600) {
+        await header.locator(".admin-global-menu > summary").press("Enter");
+      }
+      await account.press("Enter");
+      await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
+      await expect(close).toHaveAttribute("href", "/users/");
+      await close.focus();
+      await close.press("Enter");
+      await expect(page).toHaveURL(/\/users\/$/);
+    });
+  }
+
+  await page.goto("/account/profile/");
+  await expect(close).toHaveAttribute("href", "/camps/");
+});
