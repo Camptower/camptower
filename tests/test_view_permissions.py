@@ -1,6 +1,7 @@
 from datetime import time
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -181,7 +182,9 @@ def test_expense_receipt_download_sets_safe_preview_headers(
         response = client.get(reverse("expense-receipt", args=[expense.pk]))
 
         assert response.status_code == 200
-        assert response["Content-Disposition"].startswith(f'{expected_disposition}; filename="rechnung')
+        stored_basename = Path(expense.receipt.name).name
+        assert response["Content-Disposition"] == f'{expected_disposition}; filename="{stored_basename}"'
+        assert "rechnung" not in response["Content-Disposition"]
         assert response["Content-Type"] == content_type
         if content_type == "application/pdf":
             assert response["X-Frame-Options"] == "SAMEORIGIN"

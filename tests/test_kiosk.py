@@ -1233,8 +1233,10 @@ def test_kiosk_shared_expense_upload_shows_receipt_link_and_serves_file(kiosk_cl
     assert response.status_code == 302
     expense = Expense.objects.get(participant=participant, description="Schrauben")
     try:
-        assert expense.receipt.name.startswith("receipts/rechnung")
-        assert expense.receipt.url.startswith("/media/receipts/")
+        from billing.receipt_storage import is_encrypted_receipt_payload
+
+        assert re.fullmatch(r"receipts/[0-9a-f]{32}\.pdf", expense.receipt.name)
+        assert "rechnung" not in expense.receipt.name
 
         receipt_url = reverse("expense-receipt", args=[expense.pk])
         home_response = kiosk_client.get(reverse("kiosk-home"))
@@ -1242,7 +1244,12 @@ def test_kiosk_shared_expense_upload_shows_receipt_link_and_serves_file(kiosk_cl
         assert b"Beleg" in home_response.content
         assert receipt_url.encode() in home_response.content
 
-        assert Path(expense.receipt.path).exists()
+        receipt_path = Path(expense.receipt.path)
+        assert receipt_path.exists()
+        raw_disk_bytes = receipt_path.read_bytes()
+        assert is_encrypted_receipt_payload(raw_disk_bytes)
+        assert receipt_content not in raw_disk_bytes
+
         file_response = kiosk_client.get(receipt_url)
         assert file_response.status_code == 200
         assert b"".join(file_response.streaming_content) == receipt_content

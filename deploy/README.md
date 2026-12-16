@@ -255,6 +255,31 @@ Empfängervorschau ausdrücklich bestätigt hat. Er benötigt ausgehenden Zugrif
 veröffentlicht aber keinen Port. Betriebs- und Sicherheitshinweise stehen in
 [`../docs/email-delivery.md`](../docs/email-delivery.md).
 
+## Hochgeladene Belege und Encryption at Rest
+
+Hochgeladene Auslagen-Belege werden unter `PERSISTENCE_DIR/media/receipts/` mit zufälligen Dateinamen, restriktiven
+Dateirechten (`0600`/`0700`) und immer aktiver AES-256-GCM-Verschlüsselung abgelegt (abgeleitet via HKDF-SHA256 aus
+`DJANGO_SECRET_KEY`). Ein direkter `/media/`-Endpunkt ist nicht aktiv; der Abruf erfolgt ausschließlich autorisiert über
+die Beleg-Ansichten und den KJFP-Export.
+
+- **Bestandsbelege & Schlüsselrotation:** Nach einem Upgrade oder vor dem Entfernen eines alten `DJANGO_SECRET_KEY` den
+  vorherigen Schlüssel vorübergehend in `DJANGO_SECRET_KEY_FALLBACKS` eintragen und die Umschluesselung ausführen:
+  ```bash
+  docker compose exec app python manage.py encrypt_receipts --dry-run
+  docker compose exec app python manage.py encrypt_receipts
+  ```
+  Danach kann der alte Schlüssel aus `DJANGO_SECRET_KEY_FALLBACKS` entfernt werden.
+- **Verwaiste Belegdateien bereinigen:** Beim Löschen von Auslagen, Teilnehmenden oder Lagern sowie beim Ersetzen von
+  Belegen werden veraltete Dateien nach erfolgreichem DB-Commit automatisch entfernt. Ältere Altlasten lassen sich mit
+  Probelauf prüfen und gezielt bereinigen:
+  ```bash
+  docker compose exec app python manage.py cleanup_orphan_receipts
+  docker compose exec app python manage.py cleanup_orphan_receipts --apply
+  ```
+- **Host- und Backup-Schutz:** Die App-Verschlüsselung der Belege schützt `PERSISTENCE_DIR/media/` isoliert (z. B. bei
+  einzelnem Dateileak). Da PostgreSQL-Datenbank, Backups und `.env` jedoch gemeinsam betrieben werden, ersetzt dies keine
+  Volume-/Datenträgerverschlüsselung (z. B. LUKS) und keine verschlüsselten Offsite-Backups auf dem Host.
+
 ## Fehlerdiagnose bei Passwort- und PIN-Wiederherstellung
 
 Eine erfolgreiche Anfrage bestätigt nur, dass die App sie angenommen hat. Danach verarbeitet `account-recovery-worker`

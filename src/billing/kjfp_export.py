@@ -26,6 +26,7 @@ from .kjfp import (
     build_kjfp_report,
 )
 from .models import Camp, Expense
+from .receipt_storage import ReceiptDecryptionError
 
 logger = logging.getLogger(__name__)
 
@@ -877,7 +878,7 @@ def _write_kjfp_bundle(report: KjfpReport, target_file: IO[bytes]) -> None:
                 try:
                     with expense.receipt.storage.open(expense.receipt.name, "rb") as receipt_file:
                         shutil.copyfileobj(receipt_file, staged_receipt, length=65536)
-                except (OSError, FileNotFoundError, SuspiciousOperation):
+                except (OSError, FileNotFoundError, SuspiciousOperation, ReceiptDecryptionError):
                     failed_expense_ids.add(row.expense_id)
                     logger.warning(
                         "kjfp_bundle_receipt_read_failed",

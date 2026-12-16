@@ -18,6 +18,7 @@ from django.db.models.functions import Round
 from django.utils import timezone
 
 from .push_endpoints import PUSH_ENDPOINT_ERROR, is_allowed_push_endpoint
+from .receipt_storage import get_receipt_storage, receipt_upload_to
 
 
 class TimeStampedModel(models.Model):
@@ -1787,7 +1788,13 @@ class Expense(TimeStampedModel):
     category = models.CharField(max_length=120)
     description = models.CharField(max_length=180)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    receipt = models.FileField(upload_to="receipts/", blank=True, null=True, verbose_name="Rechnungsbeleg")
+    receipt = models.FileField(
+        upload_to=receipt_upload_to,
+        storage=get_receipt_storage,
+        blank=True,
+        null=True,
+        verbose_name="Rechnungsbeleg",
+    )
     paid_on = models.DateField(null=True, blank=True)
     reimbursable = models.BooleanField(default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
