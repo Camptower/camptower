@@ -74,17 +74,32 @@ async function checkFeatureMode({ page, browser, baseURL }, mode) {
     const layout = await page.locator(".camp-feature-toggle").evaluateAll((rows) =>
       rows.map((row) => {
         const input = row.querySelector('input[type="checkbox"]');
+        const label = input.labels?.[0];
         const inputRect = input.getBoundingClientRect();
+        const labelRect = label?.getBoundingClientRect();
         return {
           rowHeight: row.getBoundingClientRect().height,
           inputHeight: inputRect.height,
           inputWidth: inputRect.width,
           inputRight: inputRect.right,
+          labelHeight: labelRect?.height ?? 0,
+          labelWidth: labelRect?.width ?? 0,
+          hasAssociatedLabel: Boolean(label && label.contains(input)),
         };
       }),
     );
     expect(layout).toHaveLength(12);
-    expect(layout.every(({ rowHeight, inputHeight, inputWidth }) => rowHeight >= 52 && inputHeight >= 44 && inputWidth >= 44)).toBe(true);
+    expect(
+      layout.every(
+        ({ rowHeight, inputHeight, inputWidth, labelHeight, labelWidth, hasAssociatedLabel }) =>
+          rowHeight >= 52 &&
+          inputHeight === 20 &&
+          inputWidth === 20 &&
+          labelHeight >= 44 &&
+          labelWidth >= 44 &&
+          hasAssociatedLabel,
+      ),
+    ).toBe(true);
     expect(Math.max(...layout.map(({ inputRight }) => inputRight)) - Math.min(...layout.map(({ inputRight }) => inputRight))).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
