@@ -28,52 +28,46 @@ def test_central_kiosk_keeps_central_route_prefix(kiosk_client):
     assert response["Location"] == reverse("central-kiosk-login")
 
 
-@pytest.mark.django_db
-def test_private_kiosk_exposes_install_guide_and_apple_touch_icon(kiosk_client):
-    response = kiosk_client.get(reverse("kiosk-login"))
-
-    assert response.status_code == 200
-    assert b"/static/billing/app-v8.css" in response.content
-    assert b"data-pwa-install" in response.content
-    assert b"data-pwa-install-dialog" in response.content
-    assert b'rel="apple-touch-icon"' in response.content
-    assert b"viewport-fit=cover" in response.content
-    assert b"dialog-scroll-lock.js" in response.content
-    assert b"/static/billing/icons/kiosk-icon-192.png" in response.content
-    assert b'type="image/png"' in response.content
-
-
-@pytest.mark.django_db
-def test_admin_login_busts_stylesheet_cache(client):
-    UserFactory()
-
-    response = client.get(reverse("login"))
-
-    assert response.status_code == 200
-    assert b"/static/billing/app-v8.css" in response.content
-    assert b"viewport-fit=cover" in response.content
-    assert b"dialog-scroll-lock.js" in response.content
-
-
-@pytest.mark.django_db
-def test_central_kiosk_hides_install_guide(kiosk_client):
-    response = kiosk_client.get(reverse("central-kiosk-login"))
-
-    assert response.status_code == 200
-    assert b"data-pwa-install" not in response.content
-    assert b"data-pwa-install-dialog" not in response.content
-
-
-@pytest.mark.parametrize("request_method", ["get", "post"])
-@pytest.mark.django_db
-def test_central_kiosk_login_does_not_start_autologout_timer(kiosk_client, request_method):
-    response = getattr(kiosk_client, request_method)(reverse("central-kiosk-login"), data={})
-
-    assert response.status_code == 200
+def _assert_no_kiosk_autologout(response):
     assert response.context["kiosk_autologout"] is False
     assert b"data-kiosk-countdown-root" not in response.content
     assert b'data-timeout-ms="120000"' not in response.content
     assert b"Abmeldung in" not in response.content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("surface", ["admin", "private", "central"])
+def test_login_shell_pwa_contract(client, kiosk_client, surface):
+    if surface == "admin":
+        UserFactory()
+        response = client.get(reverse("login"))
+    else:
+        route = "kiosk-login" if surface == "private" else "central-kiosk-login"
+        response = kiosk_client.get(reverse(route))
+
+    assert response.status_code == 200
+    if surface in {"admin", "private"}:
+        assert b"/static/billing/app-v8.css" in response.content
+        assert b"viewport-fit=cover" in response.content
+        assert b"dialog-scroll-lock.js" in response.content
+    if surface == "private":
+        assert b"data-pwa-install" in response.content
+        assert b"data-pwa-install-dialog" in response.content
+        assert b'rel="apple-touch-icon"' in response.content
+        assert b"/static/billing/icons/kiosk-icon-192.png" in response.content
+        assert b'type="image/png"' in response.content
+    if surface == "central":
+        assert b"data-pwa-install" not in response.content
+        assert b"data-pwa-install-dialog" not in response.content
+        _assert_no_kiosk_autologout(response)
+
+
+@pytest.mark.django_db
+def test_invalid_central_kiosk_login_does_not_start_autologout_timer(kiosk_client):
+    response = kiosk_client.post(reverse("central-kiosk-login"), data={})
+
+    assert response.status_code == 200
+    _assert_no_kiosk_autologout(response)
 
 
 @pytest.mark.parametrize("path", ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"])
@@ -164,15 +158,10 @@ def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, 
     assert {icon["sizes"] for icon in manifest["icons"]} >= {"192x192", "512x512"}
     assert next(icon for icon in manifest["icons"] if icon["sizes"] == "192x192")["purpose"] == "any"
     assert all(expected_icon in icon["src"] for icon in manifest["icons"])
-
-
-def test_pwa_surfaces_use_distinct_install_icons(client):
-    icon_sources = []
-    for route_name in ("pwa-manifest-admin", "pwa-manifest-kiosk", "pwa-manifest-central"):
-        manifest = client.get(reverse(route_name)).json()
-        icon_sources.append(next(icon["src"] for icon in manifest["icons"] if icon["sizes"] == "512x512"))
-
-    assert len(set(icon_sources)) == 3
+    for size in (192, 512):
+        assert {icon["src"] for icon in manifest["icons"] if icon["sizes"] == f"{size}x{size}"} == {
+            static(f"billing/icons/{expected_icon}-{size}.png")
+        }
 
 
 def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surfaces():

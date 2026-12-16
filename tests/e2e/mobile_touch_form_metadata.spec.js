@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 test.describe("Mobile Touch Targets & Form Metadata", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("Theme toggle has at least 44x44px touch target size on mobile", async ({ page }) => {
+  test("Theme toggle has at least 44x44px touch target size on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
     const themeToggle = page.locator(".theme-toggle");
     await expect(themeToggle).toBeVisible();
@@ -17,7 +17,7 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     expect(box.height).toBeGreaterThanOrEqual(44);
   });
 
-  test("Buttons and inputs have at least 44px height on mobile", async ({ page }) => {
+  test("Buttons and inputs have at least 44px height on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
     const loginButton = page.getByRole("button", { name: "Anmelden" });
     await expect(loginButton).toBeVisible();
@@ -34,7 +34,7 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     expect(selectBox.height).toBeGreaterThanOrEqual(44);
   });
 
-  test("Checkbox/radio label touch targets are at least 44px high on mobile", async ({ page }) => {
+  test("Checkbox/radio label touch targets are at least 44px high on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
     const label = page.locator("label").first();
     await expect(label).toBeVisible();

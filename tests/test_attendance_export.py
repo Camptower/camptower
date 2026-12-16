@@ -116,19 +116,24 @@ def attendance_dataset():
     return camp, participant, family_member, legacy_participant, archived, cancelled, inactive_family_member
 
 
-def test_attendance_workbook_response_core_returns_workbook(attendance_dataset):
-    camp, *_ = attendance_dataset
-
+def test_attendance_workbook_round_trip_preserves_matrix_summary_and_security(attendance_dataset):
+    camp, participant, family_member, *_ = attendance_dataset
     response = attendance_workbook_response(camp)
+    with BytesIO(response.content) as artifact:
+        workbook = load_workbook(artifact, data_only=False)
+    try:
+        assert workbook.sheetnames == ["Anwesenheit", "Tagesübersicht", "Legende"]
+        assert_sorted_matrix_and_typed_dates(workbook, attendance_dataset)
+        assert_present_absent_totals_and_visible_comments(workbook)
+        assert_formula_like_names_and_comments_are_escaped(workbook)
+        assert_compact_colored_statuses_and_matching_status_logic(workbook, participant, family_member)
+        assert_other_camp_records_are_excluded(workbook)
+    finally:
+        workbook.close()
 
-    assert response["Content-Type"] == XLSX_CONTENT_TYPE
-    assert response["Content-Disposition"] == 'attachment; filename="anwesenheit-2026.xlsx"'
-    workbook = load_workbook(BytesIO(response.content), data_only=False)
-    assert workbook.sheetnames == ["Anwesenheit", "Tagesübersicht", "Legende"]
 
-
-def test_attendance_workbook_requires_admin_and_allows_admin(client, attendance_dataset):
-    camp, *_ = attendance_dataset
+def test_attendance_workbook_requires_admin_and_allows_admin(client):
+    camp = CampFactory(year=2026)
     url = reverse("attendance-workbook", args=[camp.pk])
 
     assert client.get(url).status_code == 302
@@ -142,21 +147,15 @@ def test_attendance_workbook_requires_admin_and_allows_admin(client, attendance_
     assert client.get(url).status_code == 302
 
     client.force_login(SuperUserFactory(username="admin"))
-    assert client.get(url).status_code == 200
-
-
-def test_attendance_workbook_response_has_xlsx_mime_and_year_filename(client, attendance_dataset):
-    camp, *_ = attendance_dataset
-
-    response = attendance_workbook_response(camp)
-
+    response = client.get(url)
+    assert response.status_code == 200
     assert response["Content-Type"] == XLSX_CONTENT_TYPE
     assert response["Content-Disposition"] == 'attachment; filename="anwesenheit-2026.xlsx"'
 
 
-def test_attendance_sheet_contains_sorted_matrix_and_typed_dates(client, attendance_dataset):
+def assert_sorted_matrix_and_typed_dates(workbook, attendance_dataset):
     (
-        camp,
+        _camp,
         participant,
         family_member,
         legacy_participant,
@@ -164,10 +163,6 @@ def test_attendance_sheet_contains_sorted_matrix_and_typed_dates(client, attenda
         cancelled,
         inactive_family_member,
     ) = attendance_dataset
-    workbook = load_workbook(
-        BytesIO(attendance_workbook_response(camp).content),
-        data_only=False,
-    )
     sheet = workbook["Anwesenheit"]
 
     expected_days = [date(2026, 6, 27) + timedelta(days=offset) for offset in range(12)]
@@ -324,10 +319,7 @@ def test_attendance_sheet_classifies_direct_participants_with_child_precedence()
     ]
 
 
-def test_attendance_summary_has_present_absent_totals_and_visible_comments(client, attendance_dataset):
-    camp, *_ = attendance_dataset
-
-    workbook = load_workbook(BytesIO(attendance_workbook_response(camp).content))
+def assert_present_absent_totals_and_visible_comments(workbook):
     sheet = workbook["Tagesübersicht"]
 
     assert [cell.value for cell in sheet[1]] == ["Datum", "Anwesend", "Abwesend", "Kommentare"]
@@ -341,10 +333,7 @@ def test_attendance_summary_has_present_absent_totals_and_visible_comments(clien
     assert isinstance(sheet.cell(2, 1).value, date)
 
 
-def test_attendance_workbook_escapes_formula_like_names_and_comments(client, attendance_dataset):
-    camp, *_ = attendance_dataset
-
-    workbook = load_workbook(BytesIO(attendance_workbook_response(camp).content))
+def assert_formula_like_names_and_comments_are_escaped(workbook):
     values = [cell.value for sheet in workbook.worksheets for row in sheet.iter_rows() for cell in row]
 
     assert "=SUM(1,1)" not in values
@@ -352,10 +341,7 @@ def test_attendance_workbook_escapes_formula_like_names_and_comments(client, att
     assert all(not isinstance(value, str) or not value.startswith(UNSAFE_FORMULA_PREFIXES) for value in values)
 
 
-def test_attendance_workbook_uses_compact_colored_statuses_and_matching_status_logic(attendance_dataset):
-    camp, participant, family_member, *_ = attendance_dataset
-
-    workbook = load_workbook(BytesIO(attendance_workbook_response(camp).content))
+def assert_compact_colored_statuses_and_matching_status_logic(workbook, participant, family_member):
     sheet = workbook["Anwesenheit"]
     legend = workbook["Legende"]
     date_columns = {sheet.cell(1, column).value: column for column in range(4, sheet.max_column + 1)}
@@ -397,10 +383,7 @@ def test_attendance_workbook_uses_compact_colored_statuses_and_matching_status_l
     assert workbook["Tagesübersicht"].auto_filter.ref == "A1:D13"
 
 
-def test_attendance_workbook_isolated_from_other_camps(client, attendance_dataset):
-    camp, *_ = attendance_dataset
-
-    workbook = load_workbook(BytesIO(attendance_workbook_response(camp).content))
+def assert_other_camp_records_are_excluded(workbook):
     exported_text = "\n".join(
         str(cell.value) for sheet in workbook.worksheets for row in sheet.iter_rows() for cell in row if cell.value
     )

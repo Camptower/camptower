@@ -4,7 +4,7 @@ const { openKiosk } = require("./kioskAccess");
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
 
-test("Skip-Link is keyboard accessible and focuses main content", async ({ page }) => {
+test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
   const skipLink = page.locator(".skip-link");
   await skipLink.focus();
@@ -16,7 +16,7 @@ test("Skip-Link is keyboard accessible and focuses main content", async ({ page 
   await expect(mainContent).toBeFocused();
 });
 
-test("Kiosk self-registration wizard manages step focus and announcements", async ({ page }) => {
+test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
   const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
   await expect(registerButton).toBeVisible();
@@ -54,7 +54,7 @@ test("Kiosk self-registration wizard manages step focus and announcements", asyn
   await expect(announcer).toHaveText(/Schritt 1 von 4/);
 });
 
-test("Kiosk dialog sets initial focus and restores focus to trigger on close", async ({ page }) => {
+test("Kiosk dialog sets initial focus and restores focus to trigger on close", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
   const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
   await expect(registerButton).toBeVisible();

@@ -51,8 +51,29 @@ def test_browser_matrix_runs_all_supported_playwright_projects() -> None:
 
     assert matrix["browser"] == SUPPORTED_BROWSERS
     assert strategy["fail-fast"] == "false"
-    run_commands = [step["run"] for step in job["steps"] if isinstance(step, dict) and "run" in step]
-    assert "npx playwright test --project=${{ matrix.browser }}" in run_commands
+    browser_step = next(step for step in job["steps"] if step.get("name") == "Browser UI tests")
+    assert browser_step["env"]["BROWSER_PROJECT"] == "${{ matrix.browser }}"
+    assert browser_step["env"]["CI_EVENT_NAME"] == "${{ github.event_name }}"
+    fake_npx = """npx() {
+  printf 'CALL:%s\n' "$*"
+  return 37
+}
+"""
+    for event in ("pull_request", "push"):
+        for browser in SUPPORTED_BROWSERS:
+            subset = event == "pull_request" and browser != "chromium"
+            result = subprocess.run(
+                ["sh", "-ec", fake_npx + browser_step["run"]],
+                env={**os.environ, "BROWSER_PROJECT": browser, "CI_EVENT_NAME": event},
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            expected = f"CALL:playwright test --project={browser}"
+            if subset:
+                expected += " --grep @cross-browser"
+            assert [line for line in result.stdout.splitlines() if line.startswith("CALL:")] == [expected]
+            assert result.returncode == 37
 
 
 def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_caches() -> None:
