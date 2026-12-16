@@ -49,7 +49,7 @@ async function createCampAndParticipant(page) {
 
 test.use({ serviceWorkers: "block" });
 
-test("global admin edits escaped legal pages and gets an explicit template action", async ({ page }, testInfo) => {
+test("global admin edits escaped legal pages and gets an explicit template action", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await setupFirstAdmin(page);
@@ -129,7 +129,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   expect(pageErrors).toEqual([]);
 });
 
-test("private and central kiosk menus link to the same protected legal pages", async ({ page }) => {
+test("private and central kiosk menus link to the same protected legal pages", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await page.goto("/settings/legal/");
   await page.locator("#id_imprint_text").fill("Gemeinsamer globaler Rechtstext");
@@ -218,7 +218,7 @@ test("private and central kiosk menus link to the same protected legal pages", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test("global settings sidebar keeps the selected section on desktop and mobile", async ({ page }, testInfo) => {
+test("global settings sidebar keeps the selected section on desktop and mobile", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/settings/legal/");

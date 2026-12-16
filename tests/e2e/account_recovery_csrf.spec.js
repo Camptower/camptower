@@ -3,7 +3,7 @@ const { expect, test } = require("./fixtures");
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
 
-test("Recovery-Seite behält Origin für CSRF-POST ohne Token im Referer", async ({ page, baseURL }) => {
+test("Recovery-Seite behält Origin für CSRF-POST ohne Token im Referer", { tag: "@cross-browser" }, async ({ page, baseURL }) => {
   await page.goto("/account/recovery/");
   const csrfToken = await page.locator('input[name="csrfmiddlewaretoken"]').inputValue();
 

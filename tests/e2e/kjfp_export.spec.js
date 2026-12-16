@@ -112,7 +112,7 @@ async function setTheme(page, targetTheme) {
   await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
 }
 
-test("KJFP export and pre-check view supports desktop, mobile, light/dark themes, keyboard focus, and valid downloads", async ({ page }) => {
+test("KJFP export and pre-check view supports desktop, mobile, light/dark themes, keyboard focus, and valid downloads", { tag: "@cross-browser" }, async ({ page }) => {
   test.slow();
   const issues = trackBrowserIssues(page);
   await setupFirstAdmin(page);

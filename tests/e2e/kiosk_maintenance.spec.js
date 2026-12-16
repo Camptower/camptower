@@ -1,6 +1,6 @@
 const { expect, test } = require("./fixtures");
 
-test("maintenance shows the public notice instead of either kiosk login until manual release", async ({ page, browser, baseURL }, testInfo) => {
+test("maintenance shows the public notice instead of either kiosk login until manual release", { tag: "@cross-browser" }, async ({ page, browser, baseURL }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/setup/");
   await page.locator("#id_username").fill("demo");
