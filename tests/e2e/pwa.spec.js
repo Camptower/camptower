@@ -15,7 +15,7 @@ async function expectInstallGuide(browser, baseURL, userAgent, expectedInstructi
   await context.close();
 }
 
-test("Private kiosk installs its scoped PWA and serves the offline fallback", async ({
+test("Private kiosk installs its scoped PWA and serves the offline fallback", { tag: "@cross-browser" }, async ({
   browserName,
   context,
   page,
@@ -48,7 +48,7 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", as
   }
 });
 
-test("Central kiosk exposes a distinct scope without a public login timer", async ({ page, request }) => {
+test("Central kiosk exposes a distinct scope without a public login timer", { tag: "@cross-browser" }, async ({ page, request }) => {
   const manifestResponse = await request.get("/central/kiosk/manifest.webmanifest");
   expect(manifestResponse.ok()).toBeTruthy();
   const manifest = await manifestResponse.json();
@@ -66,7 +66,7 @@ test("Central kiosk exposes a distinct scope without a public login timer", asyn
   expect((await request.get("/central/kiosk/notifications/")).status()).toBe(404);
 });
 
-test("Install guide adapts to iOS and Android", async ({ baseURL, browser }) => {
+test("Install guide adapts to iOS and Android", { tag: "@cross-browser" }, async ({ baseURL, browser }) => {
   await expectInstallGuide(
     browser,
     baseURL,
@@ -81,7 +81,7 @@ test("Install guide adapts to iOS and Android", async ({ baseURL, browser }) => 
   );
 });
 
-test("Notification enrollment updates the current page without reload", async ({ page }) => {
+test("Notification enrollment updates the current page without reload", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setContent(`
     <section
       data-notification-settings
@@ -224,7 +224,7 @@ test("Notification enrollment updates the current page without reload", async ({
   await expect(page.locator("[data-notification-device-list]")).toContainText("Noch kein Gerät registriert.");
 });
 
-test("A revoked current notification device stays inactive until it is registered again", async ({ page }) => {
+test("A revoked current notification device stays inactive until it is registered again", { tag: "@cross-browser" }, async ({ page }) => {
   const endpoint = "https://push.example.test/revoked-browser-device";
   const fingerprint = createHash("sha256").update(endpoint).digest("hex");
   await page.setContent(`
@@ -296,7 +296,7 @@ test("A revoked current notification device stays inactive until it is registere
   await expect(page.locator("[data-notification-device-list]")).not.toContainText("bitte erneut registrieren");
 });
 
-test("Notification setup guidance distinguishes desktop and iOS installation state", async ({ browser }) => {
+test("Notification setup guidance distinguishes desktop and iOS installation state", { tag: "@cross-browser" }, async ({ browser }) => {
   const scenarios = [
     {
       name: "desktop",

@@ -39,7 +39,7 @@ async function createParticipant(page, campUrl, firstName, lastName) {
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
 }
 
-test("administration footer stays at the end of short and long pages", async ({ page }) => {
+test("administration footer stays at the end of short and long pages", { tag: "@cross-browser" }, async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     await page.setViewportSize(viewport);
     if (viewport.width === 1440) {
@@ -68,7 +68,7 @@ test("administration footer stays at the end of short and long pages", async ({ 
   expect((await footer.boundingBox()).y).toBeGreaterThanOrEqual(main.y + main.height);
 });
 
-test("camp task menu is keyboard accessible on mobile and becomes a desktop sidebar", async ({ page }) => {
+test("camp task menu is keyboard accessible on mobile and becomes a desktop sidebar", { tag: "@cross-browser" }, async ({ page }) => {
   await signInApplicationAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/camps/");
@@ -125,7 +125,7 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   await expect(globalMenu).toHaveAttribute("open", "");
 });
 
-test("camp task menu follows desktop scrolling but stays in document flow on mobile", async ({ page }) => {
+test("camp task menu follows desktop scrolling but stays in document flow on mobile", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const { campUrl } = await setupAdminWithCamp(page);
   const taskNav = page.locator(".camp-task-nav");
@@ -307,7 +307,7 @@ test("pending registration review wraps long identity and date fields without hi
   }
 });
 
-test("camp navigation and tables remain available without JavaScript", async ({ browser, page }) => {
+test("camp navigation and tables remain available without JavaScript", { tag: "@cross-browser" }, async ({ browser, page }) => {
   const { campUrl } = await setupAdminWithCamp(page);
   const cookies = await page.context().cookies();
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });

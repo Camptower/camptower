@@ -54,7 +54,7 @@ for (const viewport of [
   { name: "portrait", width: 390, height: 844 },
   { name: "landscape", width: 844, height: 390 },
 ]) {
-  test(`Django Admin mobile navigation and table remain usable in ${viewport.name}`, async ({ page }) => {
+  test(`Django Admin mobile navigation and table remain usable in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
     await signInAdmin(page);
     await createParticipant(page, viewport.name);
     await page.waitForLoadState("networkidle");
@@ -106,7 +106,7 @@ for (const viewport of [
   });
 }
 
-test("Django Admin keeps the desktop navigation layout outside the mobile breakpoint", async ({ page }) => {
+test("Django Admin keeps the desktop navigation layout outside the mobile breakpoint", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAdmin(page);
   await page.waitForLoadState("networkidle");
@@ -172,7 +172,7 @@ for (const viewport of [
   });
 }
 
-test("mobile admin navigation keeps modal focus inside the drawer", async ({ page }) => {
+test("mobile admin navigation keeps modal focus inside the drawer", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAdmin(page);
   await page.goto("/admin/billing/participant/");
@@ -198,7 +198,7 @@ test("mobile admin navigation keeps modal focus inside the drawer", async ({ pag
   await expect(drawer).toHaveAttribute("aria-hidden", "true");
 });
 
-test("mobile navigation focus trap skips links hidden by the sidebar filter", async ({ page }) => {
+test("mobile navigation focus trap skips links hidden by the sidebar filter", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAdmin(page);
   await page.goto("/admin/billing/participant/");
@@ -232,7 +232,7 @@ test("desktop changelists keep the filter sidebar visible without active filters
   await expect(page.locator("#changelist-filter")).toBeVisible();
 });
 
-test("mobile changelist results expose a named focusable horizontal scroll region", async ({ page }) => {
+test("mobile changelist results expose a named focusable horizontal scroll region", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAdmin(page);
   await createParticipant(page, "scroll-region");
@@ -289,7 +289,7 @@ test("desktop shift forms preserve overflow for inline tables", async ({ page })
 test.describe("mobile admin navigation without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("keeps the persistent navigation reachable", async ({ page }) => {
+  test("keeps the persistent navigation reachable", { tag: "@cross-browser" }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAdmin(page);
     await page.goto("/admin/billing/participant/");

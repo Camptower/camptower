@@ -52,7 +52,7 @@ async function collectAriaViolations(page) {
   });
 }
 
-test("Participant-Admin-DOM has no dangling ARIA references", async ({ page }) => {
+test("Participant-Admin-DOM has no dangling ARIA references", { tag: "@cross-browser" }, async ({ page }) => {
   const browserErrors = [];
   const failedRequests = [];
   page.on("console", (message) => { if (message.type() === "error") browserErrors.push(message.text()); });
@@ -92,13 +92,13 @@ test("Participant-Admin-DOM has no dangling ARIA references", async ({ page }) =
   expect(failedRequests).toEqual([]);
 });
 
-test("Participant-Admin axe aria-valid-attr-value regression stays clean", async ({ page }) => {
+test("Participant-Admin axe aria-valid-attr-value regression stays clean", { tag: "@cross-browser" }, async ({ page }) => {
   await signInAdmin(page);
   await openParticipantChangePage(page);
   expect(await collectAriaViolations(page)).toEqual([]);
 });
 
-test("Participant-Admin date form submits through keyboard focus", async ({ page }) => {
+test("Participant-Admin date form submits through keyboard focus", { tag: "@cross-browser" }, async ({ page }) => {
   await signInAdmin(page);
   await openParticipantChangePage(page);
   await page.locator("#id_arrival_date").fill("2026-07-01");

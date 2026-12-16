@@ -2,7 +2,7 @@ const { expect, test } = require("./fixtures");
 
 test.use({ serviceWorkers: "block" });
 
-test("camp consent toggle follows the compact design and keeps a large label target", async ({ page }, testInfo) => {
+test("camp consent toggle follows the compact design and keeps a large label target", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
     await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();

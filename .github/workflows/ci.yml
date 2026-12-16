@@ -119,7 +119,12 @@ jobs:
         run: python src/manage.py check
 
       - name: Python tests
-        run: pytest
+        run: |
+          # Match the local runner's isolation boundary for schema-mutating tests.
+          status=0
+          pytest -n 2 --dist=loadfile --ignore=tests/test_migrations.py --durations=20 || status=$?
+          pytest tests/test_migrations.py || status=$?
+          exit "$status"
 
   browser_matrix:
     name: Browser UI tests (${{ matrix.browser }})
@@ -164,7 +169,18 @@ jobs:
         env:
           # Firefox requires HOME to belong to the container's current user.
           HOME: /root
-        run: npx playwright test --project=${{ matrix.browser }}
+          BROWSER_PROJECT: ${{ matrix.browser }}
+          CI_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          echo "Browser project: $BROWSER_PROJECT"
+          if [ "$CI_EVENT_NAME" = "pull_request" ] && [ "$BROWSER_PROJECT" != "chromium" ]; then
+            echo "Browser tier: cross-browser regression tests (@cross-browser)"
+            # Playwright fails with exit 1 if no tests match. Do not mask that failure.
+            npx playwright test --project="$BROWSER_PROJECT" --grep @cross-browser
+          else
+            echo "Browser tier: full suite"
+            npx playwright test --project="$BROWSER_PROJECT"
+          fi
 
       - name: Upload Playwright report
         if: ${{ failure() || cancelled() }}
