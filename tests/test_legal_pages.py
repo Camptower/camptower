@@ -236,3 +236,19 @@ def test_legal_page_slug_is_restricted_and_content_cannot_be_changed_by_get(clie
     assert client.get(reverse("legal-page", kwargs={"page_slug": "impressum"})).status_code == 200
     assert client.get(reverse("legal-page", kwargs={"page_slug": "impressum"})).status_code == 200
     assert LegalPageContent.objects.get(pk=1).imprint_text == "Gespeichert"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["email-settings", "user-list", "legal-page-settings"])
+def test_global_admin_settings_show_current_page_in_shared_sidebar(client, route):
+    client.force_login(SuperUserFactory())
+    response = client.get(reverse(route))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'aria-label="Einstellungen"' in html
+    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    for destination in ("email-settings", "user-list", "legal-page-settings"):
+        href = f'href="{reverse(destination)}"'
+        assert href in sidebar
+        assert (f'{href} aria-current="page"' in sidebar) is (route == destination)
+    assert 'aria-label="Lagerbereich"' not in html
