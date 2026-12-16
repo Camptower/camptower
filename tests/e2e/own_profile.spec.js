@@ -27,11 +27,28 @@ async function openProfileTestAccount(page) {
 }
 
 async function expectProfileFieldSpacing(page) {
-  for (const name of ["Vorname", "Nachname", "Telefon"]) {
-    const row = page.getByLabel(new RegExp(`^${name}:?$`)).locator("..");
-    await expect(row).toHaveCSS("display", "grid");
-    await expect(row).toHaveCSS("margin-bottom", "16px");
+  const section = page.getByRole("region", { name: "Meine Stammdaten" });
+  await expect(section.getByRole("button", { name: "Stammdaten speichern" })).toBeVisible();
+
+  const fields = ["first_name", "last_name", "phone"];
+  const boxes = await section.evaluate((region, names) => {
+    const fieldRects = names.map((name) => {
+      const field = region.querySelector(`input[name="${name}"]`);
+      const label = field.labels[0];
+      return { input: field.getBoundingClientRect().toJSON(), label: label.getBoundingClientRect().toJSON() };
+    });
+    return { fieldRects, save: region.querySelector("button[type=submit]").getBoundingClientRect().toJSON() };
+  }, fields);
+
+  for (const { input, label } of boxes.fieldRects) {
+    expect(input.top - label.bottom).toBeCloseTo(4, 0);
   }
+  for (let i = 1; i < boxes.fieldRects.length; i++) {
+    expect(boxes.fieldRects[i].label.top - boxes.fieldRects[i - 1].input.bottom).toBeCloseTo(16, 0);
+  }
+  const last = boxes.fieldRects.at(-1).input;
+  expect(boxes.save.top - last.bottom).toBeCloseTo(16, 0);
+  expect(boxes.save.right).toBeCloseTo(last.right, 0);
 }
 
 test("back-office account identity opens and saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
