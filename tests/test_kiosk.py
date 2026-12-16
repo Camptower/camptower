@@ -1,6 +1,7 @@
 import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
+from reportlab.pdfgen.canvas import Canvas
 
 from billing.kiosk_access import (
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
@@ -61,6 +63,14 @@ def _checkin_state_tokens(kiosk_client):
 def _rendered_quick_booking_token(kiosk_client):
     response = kiosk_client.get(reverse("kiosk-home"))
     return re.search(rb'name="quick-booking-token" value="([^"]+)"', response.content).group(1).decode()
+
+
+def _synthetic_receipt_pdf() -> bytes:
+    output = BytesIO()
+    pdf = Canvas(output)
+    pdf.drawString(40, 100, "Synthetic receipt")
+    pdf.save()
+    return output.getvalue()
 
 
 @pytest.mark.django_db
@@ -1167,7 +1177,7 @@ def test_kiosk_shared_expense_upload_storage_failure_is_a_form_error(kiosk_clien
             "description": "Schrauben",
             "amount": "12.50",
             "paid_on": "2026-07-01",
-            "receipt": SimpleUploadedFile("rechnung.pdf", b"%PDF-1.7\ntest receipt", content_type="application/pdf"),
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
         },
     )
 
@@ -1217,7 +1227,7 @@ def test_kiosk_shared_expense_upload_shows_receipt_link_and_serves_file(kiosk_cl
     authenticate_kiosk_session(session, participant)
     session.save()
 
-    receipt_content = b"%PDF-1.7\ntest receipt"
+    receipt_content = _synthetic_receipt_pdf()
     receipt = SimpleUploadedFile("rechnung.pdf", receipt_content, content_type="application/pdf")
     response = kiosk_client.post(
         reverse("kiosk-shared-expense-request"),
