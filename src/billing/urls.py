@@ -32,6 +32,17 @@ urlpatterns = [
     path("guardian/portal/", consent_guardian_portal.guardian_portal, name="consent-guardian-portal"),
     path("guardian/portal/submit/", consent_guardian_portal.guardian_submit, name="consent-guardian-submit"),
     path(
+        "guardian/portal/pdf/<int:version_id>/",
+        consent_guardian_portal.guardian_definition_pdf,
+        name="consent-guardian-pdf",
+    ),
+    path(
+        "guardian/portal/pdf/<int:version_id>/download/",
+        consent_guardian_portal.guardian_definition_pdf,
+        {"download": True},
+        name="consent-guardian-pdf-download",
+    ),
+    path(
         "camps/<int:camp_id>/consent/guardians/",
         consent_guardians.guardian_contacts,
         name="consent-guardian-contacts",

@@ -749,3 +749,92 @@ def test_revoking_approved_guardian_allows_verified_replacement_same_version(kio
     original.refresh_from_db()
     assert original.status == ConsentSubmission.Status.APPROVED
     assert original.guardian_contact_id == contact.pk
+
+
+@pytest.mark.django_db
+def test_guardian_reads_downloads_and_submits_a_published_pdf_only_declaration():
+    camp, _, profile, contact, original = _guardian_setup(input_mode="upload")
+    document = _valid_pdf()
+    version = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key=original.key,
+        version=2,
+        kind=original.kind,
+        declarant_role=original.declarant_role,
+        title="Synthetische PDF-Erklärung",
+        text="",
+        input_mode="upload",
+        pdf_data=document,
+    )
+    version.publish()
+    client, _ = _portal_client(contact, version)
+    preview = f"/guardian/portal/pdf/{version.pk}/"
+    download = f"/guardian/portal/pdf/{version.pk}/download/"
+    html = client.get("/guardian/portal/").content
+    assert preview.encode() in html and b'data-pdf-preview="true"' in html
+    assert download.encode() in html
+    for url, mode in [(preview, "inline"), (download, "attachment")]:
+        result = client.get(url)
+        assert result.status_code == 200
+        assert result.content == document
+        assert result["Content-Type"] == "application/pdf"
+        assert result["Content-Disposition"] == f'{mode}; filename="erklaerung-v2.pdf"'
+        assert "no-store" in result["Cache-Control"]
+        assert result["Referrer-Policy"] == "no-referrer"
+        assert result["X-Content-Type-Options"] == "nosniff"
+    inline = client.get(preview)
+    assert inline["X-Frame-Options"] == "SAMEORIGIN"
+    assert inline["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'self'"
+    assert type(client)().get(preview).status_code == 404
+    another = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key="another_guardian_declaration",
+        version=1,
+        kind=version.kind,
+        declarant_role=version.declarant_role,
+        title="Andere synthetische Erklärung",
+        text="",
+        input_mode="upload",
+        pdf_data=document,
+    )
+    another.publish()
+    assert client.get(f"/guardian/portal/pdf/{another.pk}/").status_code == 404
+    assert client.get(f"/guardian/portal/pdf/{another.pk}/download/").status_code == 404
+    assert (
+        client.post(
+            "/guardian/portal/submit/",
+            {
+                "version": str(version.pk),
+                "previous": "0",
+                "accept": "yes",
+                "attachment": SimpleUploadedFile("erklaerung.pdf", document, content_type="application/pdf"),
+            },
+        ).status_code
+        == 302
+    )
+    assert (
+        ConsentSubmission.objects.get(profile=profile, definition=version).status == ConsentSubmission.Status.SUBMITTED
+    )
+
+    override = CampFeatureOverride.objects.get(camp=camp, feature_id="consent")
+    override.enabled = False
+    override.save(update_fields=["enabled"])
+    assert client.get(preview).status_code == 404
+    override.enabled = True
+    override.save(update_fields=["enabled"])
+    replacement = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key=version.key,
+        version=3,
+        kind=version.kind,
+        declarant_role=version.declarant_role,
+        title=version.title,
+        text="",
+        input_mode="upload",
+        pdf_data=document,
+    )
+    replacement.publish()
+    assert client.get(preview).status_code == 404
+    client, issued = _portal_client(contact, replacement)
+    ConsentGuardianInvite.objects.filter(pk=issued.ticket_id).update(invalidated_at=timezone.now())
+    assert client.get(f"/guardian/portal/pdf/{replacement.pk}/download/").status_code == 404
