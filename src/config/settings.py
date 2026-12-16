@@ -196,9 +196,14 @@ DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
-        ssl_require=DJANGO_DB_SSL_REQUIRE,
     )
 }
+
+# Apply a TLS minimum without overwriting stronger libpq modes from DATABASE_URL.
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql" and DJANGO_DB_SSL_REQUIRE:
+    database_options = DATABASES["default"].setdefault("OPTIONS", {})
+    if database_options.get("sslmode") in (None, "disable", "allow", "prefer"):
+        database_options["sslmode"] = "require"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

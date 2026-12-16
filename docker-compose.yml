@@ -138,7 +138,7 @@ services:
   daily-settlement-backup:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/worker-entrypoint"]
+    entrypoint: []
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       BACKUP_DIR: /backups
@@ -166,7 +166,7 @@ services:
   push-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/worker-entrypoint"]
+    entrypoint: []
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
@@ -198,7 +198,7 @@ services:
   email-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/worker-entrypoint"]
+    entrypoint: []
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
@@ -221,7 +221,7 @@ services:
   account-recovery-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
-    entrypoint: ["/usr/local/bin/worker-entrypoint"]
+    entrypoint: []
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}

@@ -6,7 +6,6 @@ import importlib
 import io
 import os
 import re
-import shutil
 import stat
 import struct
 import subprocess
@@ -68,13 +67,32 @@ def test_settings_django_db_ssl_require_enables_and_disables_postgres_sslmode() 
         assert reloaded.DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql"
         assert reloaded.DATABASES["default"]["OPTIONS"]["sslmode"] == "require"
 
+        for configured_mode, expected_mode in (
+            ("disable", "require"),
+            ("allow", "require"),
+            ("prefer", "require"),
+            ("require", "require"),
+            ("verify-ca", "verify-ca"),
+            ("verify-full", "verify-full"),
+        ):
+            os.environ["DATABASE_URL"] = (
+                f"postgres://user:pass@db.example.test:5432/appdb?sslmode={configured_mode}&sslrootcert=/certs/root.crt"
+            )
+            reloaded = importlib.reload(settings_module)
+            assert reloaded.DATABASES["default"]["OPTIONS"] == {
+                "sslmode": expected_mode,
+                "sslrootcert": "/certs/root.crt",
+            }
+
         os.environ["DJANGO_DB_SSL_REQUIRE"] = "0"
+        os.environ["DATABASE_URL"] = "postgres://user:pass@db.example.test:5432/appdb"
         reloaded = importlib.reload(settings_module)
 
         assert reloaded.DJANGO_DB_SSL_REQUIRE is False
         assert "sslmode" not in reloaded.DATABASES["default"].get("OPTIONS", {})
 
         os.environ.pop("DATABASE_URL", None)
+        os.environ["DJANGO_DB_SSL_REQUIRE"] = "1"
         reloaded = importlib.reload(settings_module)
 
         assert reloaded.DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3"
@@ -541,33 +559,6 @@ def test_updater_requirements_and_dockerfile_enforce_non_root_and_cryptography_p
     assert chown_pos < user_pos < cmd_pos
 
 
-def test_worker_entrypoint_and_dockerfile_install_non_migrating_entrypoint() -> None:
-    entrypoint_path = PROJECT_ROOT / "docker/worker-entrypoint.sh"
-    assert entrypoint_path.is_file()
-    assert stat.S_IMODE(entrypoint_path.stat().st_mode) == 0o755
-
-    entrypoint_text = entrypoint_path.read_text(encoding="utf-8")
-    assert entrypoint_text.startswith("#!/usr/bin/env sh\n") or entrypoint_text.startswith("#!/bin/sh\n")
-    assert "set -eu" in entrypoint_text
-    assert 'exec "$@"' in entrypoint_text
-    for forbidden in ("migrate", "bootstrap_roles", "collectstatic", "webpush_keys"):
-        assert forbidden not in entrypoint_text
-
-    sh_bin = shutil.which("sh") or "/bin/sh"
-    subprocess.run([sh_bin, "-n", str(entrypoint_path)], check=True)
-    run_res = subprocess.run(
-        [str(entrypoint_path), sh_bin, "-c", "printf '%s' worker-ok"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    assert run_res.stdout == "worker-ok"
-
-    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "docker/worker-entrypoint.sh /usr/local/bin/worker-entrypoint" in dockerfile
-    assert re.search(r"chmod\s+0755\b.*\/usr\/local\/bin\/worker-entrypoint", dockerfile)
-
-
 @pytest.mark.parametrize("compose_path", ["docker-compose.yml", "deploy/docker-compose.example.yml"])
 def test_compose_hardens_worker_mounts_entrypoints_ssl_encryption_and_role_urls(compose_path: str) -> None:
     configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
@@ -577,9 +568,17 @@ def test_compose_hardens_worker_mounts_entrypoints_ssl_encryption_and_role_urls(
     assert not any("/app/src/media" in volume for volume in daily_volumes)
     assert any(":/backups" in volume for volume in daily_volumes)
 
-    workers = ("daily-settlement-backup", "push-worker", "email-worker", "account-recovery-worker")
-    for worker_name in workers:
-        assert services[worker_name]["entrypoint"] == ["/usr/local/bin/worker-entrypoint"]
+    workers = {
+        "daily-settlement-backup": "run_daily_settlement_backup",
+        "push-worker": "run_push_worker",
+        "email-worker": "run_email_worker",
+        "account-recovery-worker": "run_account_recovery_worker",
+    }
+    for worker_name, command in workers.items():
+        worker = services[worker_name]
+        assert worker["entrypoint"] == []
+        assert worker["command"] == ["python", "manage.py", command, "--loop"]
+        assert worker["depends_on"]["app"]["condition"] == "service_healthy"
         assert (
             services[worker_name]["environment"]["DATABASE_URL"]
             == "${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}"
