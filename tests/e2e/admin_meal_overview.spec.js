@@ -164,9 +164,9 @@ test("Admin meal overview locks a dynamic dinner day without breakfast controls"
 test("persisted breakfast and dinner bookings retain accessible mobile details for long names @cross-browser", async ({ page, browser, baseURL }) => {
   const longName = "Alexandra MitEinemSehrLangenNachnamenFuerOverflow";
 
-  const browserErrors = [];
-  const failedRequests = [];
   const trackPageIssues = (trackedPage) => {
+    const browserErrors = [];
+    const failedRequests = [];
     trackedPage.on("console", (message) => {
       if (message.type() === "error") browserErrors.push(message.text());
     });
@@ -182,8 +182,12 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
         failedRequests.push(`${details.method} ${details.url}`);
       }
     });
+    return () => {
+      expect(browserErrors).toEqual([]);
+      expect(failedRequests).toEqual([]);
+    };
   };
-  trackPageIssues(page);
+  const assertAdminPageClean = trackPageIssues(page);
 
   await setupFirstAdmin(page);
   const campName = `E2E Meal Overview Long Names ${Date.now()}`;
@@ -195,7 +199,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     serviceWorkers: "block",
   });
   const kioskPage = await kioskContext.newPage();
-  trackPageIssues(kioskPage);
+  const assertKioskPageClean = trackPageIssues(kioskPage);
 
   try {
     await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
@@ -236,9 +240,11 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     await kioskPage.getByRole("link", { name: "Abmelden" }).first().click();
     await expect(kioskPage).toHaveURL(/\/kiosk\/login\/?$/);
 
-    expect(browserErrors).toEqual([]);
-    expect(failedRequests).toEqual([]);
+    assertAdminPageClean();
+    assertKioskPageClean();
   } finally {
+    // WebKit can report browser teardown diagnostics as this context closes.
+    // Keep them separate from the admin page, which has its own live assertions.
     await kioskContext.close();
   }
   await page.goto(campPath);
@@ -275,6 +281,5 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
   await expect(dinnerDialog).toContainText("Bestellungen: 1");
   await dinnerDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(dinnerDay).toBeFocused();
-  expect(browserErrors).toEqual([]);
-  expect(failedRequests).toEqual([]);
+  assertAdminPageClean();
 });
