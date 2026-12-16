@@ -34,6 +34,8 @@
     {% if user|can_manage_users %}
     <section><h2>Einstellungen</h2>
       <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
+      <a href="{% url 'email-settings' %}">E-Mail</a>
+      <a href="{% url 'user-list' %}">Nutzer</a>
       <a href="{% url 'legal-page-settings' %}">Rechtliches verwalten</a>
     </section>
     <section><h2>Kommunikation</h2>
