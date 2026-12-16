@@ -1,0 +1,21 @@
+{% extends "billing/kiosk_base.html" %}
+{% block title %}Kiosk vorübergehend geschlossen{% endblock %}
+{% block content %}
+  <section class="kiosk-login-shell">
+    <article class="panel kiosk-login-card__form" aria-labelledby="maintenance-title">
+      <div class="kiosk-card__header-main">
+        <span class="kiosk-card__eyebrow">Wartung</span>
+        <h1 id="maintenance-title">Kiosk vorübergehend geschlossen</h1>
+        {% if maintenance_message %}
+          <p>{{ maintenance_message|linebreaksbr }}</p>
+        {% else %}
+          <p>Der Kiosk ist wegen Wartungsarbeiten vorübergehend nicht verfügbar.</p>
+        {% endif %}
+        {% if maintenance_until %}
+          <p>Voraussichtliches Ende: <time datetime="{{ maintenance_until|date:'c' }}">{{ maintenance_until|date:"j. F Y, H:i" }} Uhr</time></p>
+        {% endif %}
+        <p>Die Lagerleitung gibt den Kiosk nach Abschluss der Wartung wieder frei.</p>
+      </div>
+    </article>
+  </section>
+{% endblock %}

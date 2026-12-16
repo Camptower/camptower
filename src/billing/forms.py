@@ -1190,6 +1190,26 @@ class KioskCampAccessForm(forms.Form):
     )
 
 
+class CampKioskMaintenanceForm(forms.Form):
+    """Validate the explicitly public kiosk maintenance notice."""
+
+    action = forms.ChoiceField(choices=(("enable", "enable"), ("disable", "disable")), widget=forms.HiddenInput)
+    maintenance_message = forms.CharField(
+        label="Öffentlicher Hinweis",
+        required=False,
+        max_length=500,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Schon vor der Anmeldung sichtbar. Bitte keine Namen oder vertraulichen Angaben eintragen.",
+    )
+    maintenance_until = forms.DateTimeField(
+        label="Voraussichtliches Ende",
+        required=False,
+        input_formats=("%Y-%m-%dT%H:%M",),
+        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+        help_text="Nur ein Hinweis in Lagerzeit. Der Kiosk muss manuell wieder freigegeben werden.",
+    )
+
+
 class CampKioskAccessAdminForm(forms.Form):
     """Validate a new shared kiosk PIN entered by an administrator."""
 

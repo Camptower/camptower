@@ -520,6 +520,10 @@ class Camp(TimeStampedModel):
         help_text="Steuert, ob Teilnehmer ihre Abrechnungen im Kiosk einsehen und herunterladen können.",
     )
 
+    kiosk_maintenance_enabled = models.BooleanField(default=False)
+    kiosk_maintenance_message = models.CharField(max_length=500, blank=True)
+    kiosk_maintenance_until = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         verbose_name = "Lager"
         verbose_name_plural = "Lager"

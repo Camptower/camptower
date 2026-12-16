@@ -20,6 +20,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from .email_delivery import has_valid_recipient_email, is_email_configuration_usable, queue_account_recovery_email
 from .forms import KioskLoginForm, _is_trivial_personal_pin, validate_personal_kiosk_pin
 from .kiosk_access import KIOSK_MODE_SESSION_KEY, clear_kiosk_identity_session
+from .kiosk_maintenance import maintenance_response
 from .kiosk_security import _recent_attempts, clear_login_rate_limit, kiosk_client_key
 from .models import (
     AccountRecoveryAttempt,
@@ -467,8 +468,12 @@ def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str =
     recovery = find_valid_account_recovery(token)
     if recovery is None:
         return _invalid_token_response(request)
-    if recovery.kind != AccountRecoveryToken.Kind.USER_PASSWORD and recovery.kiosk_mode != kiosk_mode:
-        return _invalid_token_response(request)
+    if recovery.kind != AccountRecoveryToken.Kind.USER_PASSWORD:
+        if recovery.kiosk_mode != kiosk_mode:
+            return _invalid_token_response(request)
+        participant = recovery.participant or (recovery.family_member.guardian if recovery.family_member else None)
+        if participant is not None and participant.camp.kiosk_maintenance_enabled:
+            return _protect_token_response(maintenance_response(request, participant.camp, kiosk_mode))
     if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL:
         clear_kiosk_identity_session(request)
         request.session[KIOSK_MODE_SESSION_KEY] = kiosk_mode

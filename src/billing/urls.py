@@ -158,6 +158,11 @@ urlpatterns = [
         name="camp-kiosk-access-settings",
     ),
     path(
+        "camps/<int:camp_id>/kiosk-access/maintenance/",
+        kiosk_access_views.camp_kiosk_maintenance,
+        name="camp-kiosk-maintenance",
+    ),
+    path(
         "camps/<int:camp_id>/kiosk-access/revoke/",
         kiosk_access_views.camp_kiosk_access_revoke,
         name="camp-kiosk-access-revoke",
