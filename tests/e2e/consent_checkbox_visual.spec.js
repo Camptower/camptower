@@ -34,6 +34,12 @@ test("camp consent toggle follows the compact design and keeps a large label tar
 
   const checkbox = page.locator("#id_feature_consent");
   const label = checkbox.locator("xpath=..");
+  const focusWithKeyboard = async () => {
+    await page.keyboard.press("Shift+Tab");
+    await expect(checkbox).not.toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(checkbox).toBeFocused();
+  };
   const screenshotDirectory = testInfo.outputPath("checkbox-only");
   require("fs").mkdirSync(screenshotDirectory, { recursive: true });
 
@@ -63,7 +69,8 @@ test("camp consent toggle follows the compact design and keeps a large label tar
     await label.click();
     await expect(checkbox).toBeChecked();
     await page.screenshot({ path: `${screenshotDirectory}/${viewport.name}-checked.png`, fullPage: true });
-    await checkbox.press("Space");
+    await focusWithKeyboard();
+    await page.keyboard.press("Space");
     await expect(checkbox).not.toBeChecked();
     const focusStyle = await checkbox.evaluate((element) => ({
       focused: element.matches(":focus-visible"),
@@ -94,7 +101,8 @@ test("camp consent toggle follows the compact design and keeps a large label tar
   await label.click();
   await expect(checkbox).toBeChecked();
   await page.screenshot({ path: `${screenshotDirectory}/desktop-checked-dark.png`, fullPage: true });
-  await checkbox.press("Space");
+  await focusWithKeyboard();
+  await page.keyboard.press("Space");
 
   const supportsForcedColorAdjust = await page.evaluate(() => CSS.supports("forced-color-adjust", "none"));
   if (!supportsForcedColorAdjust) {
