@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -2747,9 +2747,10 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   // Clear rate limits so we don't break subsequent tests on the same IP
   const fs = require("fs");
   const pythonBin = fs.existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  require("child_process").execSync(
-    `${pythonBin} src/manage.py shell -c "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()"`,
-    { env: { ...process.env, DATABASE_URL: `sqlite:////tmp/e2e_${testInfo.workerIndex}.sqlite3` } }
+  require("child_process").execFileSync(
+    pythonBin,
+    ["src/manage.py", "shell", "-c", "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()"],
+    { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex) } }
   );
 });
 
