@@ -96,6 +96,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     attachment_data: bytes | None = None
     attachment_content_type = ""
     guardian_signer_contact = None
+    guardian_signer_name = ""
     quota_exceeded = False
     if request.method == "POST":
         if settings_page and uploaded_file is not None:
@@ -153,8 +154,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     return HttpResponseBadRequest(
                         "Eine Vertretung kann in diesem Kioskweg nicht online unterschreiben."
                     )
-                signer_name = request.POST.get("guardian_signer_name", "").strip()
-                if not signer_name or len(signer_name) > 160:
+                guardian_signer_name = request.POST.get("guardian_signer_name", "").strip()
+                if not guardian_signer_name or len(guardian_signer_name) > 160:
                     return HttpResponseBadRequest("Die Vertretungsangabe passt nicht zu einer bestätigten Zuordnung.")
                 verified_contacts = ConsentGuardianContact.objects.filter(
                     profile__in=ConsentProfile.objects.filter(**owner),
@@ -165,7 +166,8 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                 matches = [
                     contact
                     for contact in verified_contacts
-                    if contact.name.strip().casefold() == signer_name.casefold() and contact.verification_basis.strip()
+                    if contact.name.strip().casefold() == guardian_signer_name.casefold()
+                    and contact.verification_basis.strip()
                 ]
                 if len(matches) != 1:
                     return HttpResponseBadRequest("Die Vertretungsangabe passt nicht zu einer bestätigten Zuordnung.")
@@ -239,6 +241,29 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                         return HttpResponseBadRequest(
                             "Diese Erklärung kann über den eigenen Kioskweg nicht eingereicht werden."
                         )
+                if guardian_upload:
+                    locked_owner = (
+                        {"family_member": locked_member} if locked_member else {"participant": locked_participant}
+                    )
+                    current_signer = (
+                        ConsentGuardianContact.objects.select_for_update()
+                        .filter(
+                            pk=guardian_signer_contact.pk,
+                            profile__in=ConsentProfile.objects.filter(**locked_owner),
+                            status=ConsentGuardianContact.Status.VERIFIED,
+                            verified_by_id__isnull=False,
+                            verified_at__isnull=False,
+                        )
+                        .only("pk", "name", "verification_basis")
+                        .first()
+                    )
+                    if (
+                        current_signer is None
+                        or not current_signer.verification_basis.strip()
+                        or current_signer.name.strip().casefold() != guardian_signer_name.casefold()
+                    ):
+                        return HttpResponse("Die Vertretungszuordnung hat sich geändert. Bitte neu laden.", status=409)
+                    guardian_signer_contact = current_signer
                 submission_profile, _ = ConsentProfile.objects.get_or_create(**owner)
                 last = (
                     ConsentSubmission.objects.filter(profile=submission_profile, definition=definition)

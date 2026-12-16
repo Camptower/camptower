@@ -226,6 +226,63 @@ def test_minor_can_upload_offline_guardian_signed_current_template_for_own_ident
     assert requirement.submission == submission
 
 
+@pytest.mark.parametrize("contact_change", ["revoke", "delete"])
+def test_minor_guardian_upload_rejects_signer_contact_changed_during_decode(kiosk_client, monkeypatch, contact_change):
+    import billing.consent_views as consent_views
+
+    participant = ParticipantFactory(birth_date=date(2010, 1, 1))
+    participant.camp.starts_on = date(2026, 8, 1)
+    participant.camp.save(update_fields=["starts_on"])
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = CampConsentDefinitionVersion.objects.create(
+        camp=participant.camp,
+        kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+        key="guardian_permission",
+        version=1,
+        title="Synthetische Unterlage",
+        text="Nur Testinhalt.",
+        target_group="minors",
+        declarant_role="guardian",
+        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+    )
+    definition.publish()
+    profile = ConsentProfile.objects.create(participant=participant)
+    signer = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Synthetische Vertretung",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Synthetischer Offline-Nachweis",
+        verified_by=SuperUserFactory(),
+        verified_at=timezone.now(),
+    )
+    original_validator = consent_views.validate_consent_payload
+
+    def validate_then_change_contact(*args, **kwargs):
+        payload = original_validator(*args, **kwargs)
+        if contact_change == "revoke":
+            ConsentGuardianContact.objects.filter(pk=signer.pk).update(status=ConsentGuardianContact.Status.REVOKED)
+        else:
+            ConsentGuardianContact.objects.filter(pk=signer.pk).delete()
+        return payload
+
+    monkeypatch.setattr(consent_views, "validate_consent_payload", validate_then_change_contact)
+    response = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "guardian_signer_name": signer.name,
+            "attachment": SimpleUploadedFile("signed-current-form.pdf", valid_pdf(), "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 409
+    assert "Vertretungszuordnung hat sich geändert" in response.content.decode()
+    assert not ConsentSubmission.objects.exists()
+
+
 @pytest.mark.parametrize(
     "filename,content_type,payload",
     [
