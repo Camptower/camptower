@@ -38,6 +38,7 @@ from .models import (
     validate_credit_payout_metadata,
 )
 from .roles import ROLE_ADMIN, ROLE_CHOICES, user_role
+from .upload_validation import validate_document_bytes
 
 PERCENT_PLACES = Decimal("0.01")
 MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024
@@ -154,16 +155,35 @@ def _read_receipt_header(upload: Any, extension: str) -> bytes:
     return header
 
 
-def validate_receipt_upload(upload: Any) -> Any:
+def validate_receipt_upload(
+    upload: Any,
+    *,
+    max_bytes: int = MAX_RECEIPT_FILE_SIZE,
+    allowed_extensions: set[str] = ALLOWED_RECEIPT_EXTENSIONS,
+) -> Any:
     """Validate uploaded expense receipts before they reach persistent storage."""
     if not upload:
         return upload
 
-    if upload.size > MAX_RECEIPT_FILE_SIZE:
+    read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    return upload
+
+
+def read_validated_receipt_upload(
+    upload: Any,
+    *,
+    max_bytes: int = MAX_RECEIPT_FILE_SIZE,
+    allowed_extensions: set[str] = ALLOWED_RECEIPT_EXTENSIONS,
+) -> bytes:
+    """Read and validate an upload once, returning the exact bounded bytes checked."""
+    if not upload:
+        raise ValidationError("Der Rechnungsbeleg konnte nicht gelesen werden.")
+
+    if upload.size > max_bytes:
         raise ValidationError("Der Rechnungsbeleg darf höchstens 5 MB groß sein.")
 
     extension = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
-    if extension not in ALLOWED_RECEIPT_EXTENSIONS:
+    if extension not in allowed_extensions:
         raise ValidationError("Erlaubte Dateitypen: PDF, JPG, PNG oder HEIC.")
 
     raw_content_type = getattr(upload, "content_type", "")
@@ -174,7 +194,18 @@ def validate_receipt_upload(upload: Any) -> Any:
     if not _matches_receipt_signature(extension, _read_receipt_header(upload, extension)):
         raise ValidationError("Der Dateiinhalt passt nicht zum Dateityp des Rechnungsbelegs.")
 
-    return upload
+    original_position = upload.tell()
+    try:
+        upload.seek(0)
+        data = upload.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValidationError("Der Rechnungsbeleg darf höchstens 5 MB groß sein.")
+        if extension in {"pdf", "jpg", "jpeg", "png"}:
+            validate_document_bytes(data, extension)
+    finally:
+        upload.seek(original_position)
+
+    return data
 
 
 def subsidy_percentage(value: Decimal) -> Decimal:
@@ -400,7 +431,7 @@ class CampForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["meal_booking_cutoff_time"].required = False
         self.fields["meal_booking_cutoff_time"].initial = time(12, 0)
-        states = feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
+        states = feature_states(self.instance if self.instance.pk else None)
         for feature_id, label in FEATURE_LABELS.items():
             field_name = f"feature_{feature_id}"
             self.fields[field_name] = forms.BooleanField(
@@ -408,6 +439,12 @@ class CampForm(forms.ModelForm):
                 required=False,
                 initial=states[feature_id],
             )
+            if feature_id == "consent":
+                self.fields[field_name].help_text = (
+                    "Bei Aktivierung ist der Kiosk für Personen mit fehlenden, ungeklärten, eingereichten oder "
+                    "zur Korrektur zurückgegebenen Pflicht-Erklärungen gesperrt, bis alle aktuellen Fassungen "
+                    "freigegeben sind. Der Teilnehmerstatus und bestehende Buchungen bleiben unverändert."
+                )
             self.fields[f"feature_present_{feature_id}"] = forms.CharField(
                 required=False,
                 initial="1",
@@ -461,7 +498,7 @@ class CampForm(forms.ModelForm):
     def clean(self):
         """Preserve defaults for older clients that do not submit feature fields."""
         cleaned_data = super().clean()
-        current_states = feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
+        current_states = feature_states(self.instance if self.instance.pk else None)
         for feature_id in FEATURE_LABELS:
             if cleaned_data.get(f"feature_present_{feature_id}") != "1":
                 cleaned_data[f"feature_{feature_id}"] = current_states[feature_id]
@@ -470,9 +507,7 @@ class CampForm(forms.ModelForm):
     def save(self, commit: bool = True):
         """Save camp settings and the complete known feature state together."""
         self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in FEATURE_LABELS}
-        self._previous_feature_values = (
-            feature_states(self.instance) if self.instance.pk else {key: True for key in FEATURE_LABELS}
-        )
+        self._previous_feature_values = feature_states(self.instance if self.instance.pk else None)
         if commit:
             with transaction.atomic():
                 if self.instance.pk:

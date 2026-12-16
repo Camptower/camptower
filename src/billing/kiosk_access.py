@@ -153,7 +153,9 @@ class KioskAccessMiddleware:
         access = kiosk_access_from_request(request)
         if access is not None:
             request.kiosk_access = access  # type: ignore[attr-defined]
-            return None
+            from .consent_access_gate import restricted_kiosk_response
+
+            return restricted_kiosk_response(request, route_name)
         clear_kiosk_identity_session(request)
         response: HttpResponse
         if request.method in {"GET", "HEAD"} and not protects_kiosk_receipt:

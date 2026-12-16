@@ -1,0 +1,39 @@
+{% extends "billing/kiosk_base.html" %}
+{% load static %}
+
+{% block title %}Unterlagen · Einstellungen{% endblock %}
+
+{% block content %}
+  <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
+  <div class="kiosk-consent-page kiosk-consent-page--settings">
+    <header class="kiosk-consent-heading kiosk-consent-heading--back">
+      <a class="kiosk-consent-back" href="{{ kiosk_urls.consent }}"><span aria-hidden="true">←</span> Zurück zu Lagerregeln</a>
+      <p class="kiosk-consent-eyebrow">{{ subject }}</p>
+      <h1>Darstellungseinstellungen</h1>
+      <p class="kiosk-consent-intro">Passe an, wie Lagerregeln und Erklärungen auf diesem Konto angezeigt werden.</p>
+    </header>
+
+    <form method="post" class="kiosk-consent-settings-form">
+      {% csrf_token %}
+      <section class="kiosk-consent-card" aria-labelledby="consent-settings-heading">
+        <h2 id="consent-settings-heading">Lesbarkeit</h2>
+        <label class="kiosk-consent-setting" for="setting-large-text">
+          <span>
+            <strong>Große Leseansicht</strong>
+            <small>Regeltexte mit größerer Schrift und mehr Zeilenabstand anzeigen.</small>
+          </span>
+          <input id="setting-large-text" type="checkbox" name="large_text"{% if large_text %} checked{% endif %}>
+        </label>
+        <label class="kiosk-consent-setting" for="setting-compact">
+          <span>
+            <strong>Kompakte Darstellung</strong>
+            <small>Weniger Abstand zwischen den einzelnen Erklärungen verwenden.</small>
+          </span>
+          <input id="setting-compact" type="checkbox" name="compact"{% if compact %} checked{% endif %}>
+        </label>
+      </section>
+      <button class="button kiosk-consent-submit" type="submit">Darstellung speichern</button>
+    </form>
+    {% include "billing/includes/consent_sign.html" %}
+  </div>
+{% endblock %}

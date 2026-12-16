@@ -26,6 +26,7 @@ services:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       BACKUP_DIR: /backups
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES: ${CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES:-536870912}
       DATABASE_URL: ${APP_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS must be set in .env}
       DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
@@ -236,6 +237,26 @@ services:
     volumes:
       - ${PERSISTENCE_DIR:-./data}/secrets/webpush:/run/secrets/webpush:ro
     networks: [backend]
+
+  consent-publication-notice-worker:
+    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    profiles: [consent-notices]
+    restart: unless-stopped
+    environment:
+      ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
+    command: ["python", "manage.py", "run_consent_publication_notice_worker", "--loop", "--interval", "300"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    networks: [frontend, backend]
 
 volumes:
   media_data:

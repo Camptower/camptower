@@ -21,6 +21,13 @@
                 {{ field.errors }}
                 <label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>
               </div>
+              {% if field.name == "feature_consent" %}
+                <section class="panel notice notice-warning" role="note" aria-labelledby="consent-activation-warning-title">
+                  <h3 id="consent-activation-warning-title">Auswirkungen der Aktivierung</h3>
+                  <p>{{ field.help_text }}</p>
+                  {% if camp %}<p><a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a></p>{% endif %}
+                </section>
+              {% endif %}
             {% endif %}
           {% endfor %}
         </section>

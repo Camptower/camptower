@@ -209,6 +209,12 @@
         <span>Partner &amp; Aktivitäten</span>
         <small>Vollmachten, Partnerabrechnungen und Änderungen einsehen.</small>
       </a>
+      {% if kiosk_features.consent %}
+        <a class="kiosk-menu__item" href="{{ kiosk_urls.consent }}">
+          <span>Lagerregeln und Unterlagen</span>
+          <small>Veröffentlichte Lagerregeln und Erklärungen ansehen und bestätigen.</small>
+        </a>
+      {% endif %}
       <a class="kiosk-menu__item" href="{% url 'user-guide' %}">
         <span>Hilfe</span>
         <small>Anleitungen zu den wichtigsten Kiosk-Abläufen öffnen.</small>

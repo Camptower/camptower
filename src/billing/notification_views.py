@@ -10,6 +10,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
+from .consent_access_gate import consent_gate_transaction
 from .feature_controls import feature_enabled
 from .kiosk_access import KIOSK_MODE_SESSION_KEY, clear_kiosk_identity_session
 from .models import AccountRecoveryToken, Participant, ParticipantFamilyMember, PushSubscription
@@ -237,6 +238,7 @@ def notification_subscribe(request: HttpRequest) -> JsonResponse:
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_subscribe(request: HttpRequest) -> JsonResponse:
     """Create or update a private participant browser subscription."""
     participant = _private_participant(request)
@@ -261,6 +263,7 @@ def notification_revoke(request: HttpRequest, subscription_id: int) -> JsonRespo
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_revoke(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Revoke one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -299,6 +302,7 @@ def notification_rename(request: HttpRequest, subscription_id: int) -> JsonRespo
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_rename(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Rename one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -348,6 +352,7 @@ def notification_preferences(request: HttpRequest, subscription_id: int) -> Json
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_preferences(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Update notification categories for one push device owned by the private participant."""
     participant = _private_participant(request)
@@ -400,6 +405,7 @@ def notification_test(request: HttpRequest, subscription_id: int) -> JsonRespons
 
 
 @require_POST
+@consent_gate_transaction
 def kiosk_notification_test(request: HttpRequest, subscription_id: int) -> JsonResponse:
     """Queue a test message for one push device owned by the private participant."""
     participant = _private_participant(request)
