@@ -480,16 +480,24 @@ def test_passkey_browser_module_is_discoverable_by_staticfiles():
 
 @PASSKEY_SETTINGS
 @pytest.mark.django_db
-def test_authenticated_navigation_links_to_passkey_management_only_when_enabled(client):
+def test_profile_links_to_passkey_management_only_when_enabled(client):
     user = UserFactory()
     client.force_login(user)
 
-    enabled_response = client.get("/camps/")
-    with override_settings(PASSKEY_ENABLED=False):
-        disabled_response = client.get("/camps/")
+    camps = client.get("/camps/")
+    enabled_profile = client.get("/account/profile/")
+    assert b'href="/account/profile/"' in camps.content
+    assert b'href="/passkeys/"' not in camps.content
+    assert enabled_profile.status_code == 200
+    assert b'href="/passkeys/"' in enabled_profile.content
+    assert client.get("/passkeys/").status_code == 200
 
-    assert b'href="/passkeys/"' in enabled_response.content
-    assert b'href="/passkeys/"' not in disabled_response.content
+    with override_settings(PASSKEY_ENABLED=False):
+        disabled_profile = client.get("/account/profile/")
+        assert client.get("/passkeys/").status_code == 404
+
+    assert disabled_profile.status_code == 200
+    assert b'href="/passkeys/"' not in disabled_profile.content
 
 
 @PASSKEY_SETTINGS
