@@ -28,7 +28,7 @@ def validate_historical_finance_rows(apps: Apps, schema_editor: BaseDatabaseSche
     details = "; ".join(f"{rule} ({count} invalid)" for count, rule in violations if count)
     if details:
         raise RuntimeError(
-            f"Finance migration 0087 preflight failed: {details}. "
+            f"Finance migration 0088 preflight failed: {details}. "
             "Review and correct the affected rows, including soft-deleted records, before retrying migrate. "
             "No rows were changed."
         )
@@ -36,7 +36,7 @@ def validate_historical_finance_rows(apps: Apps, schema_editor: BaseDatabaseSche
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("billing", "0086_encrypt_and_randomize_expense_receipts"),
+        ("billing", "0087_settlement_last_sent_email_delivery_id"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

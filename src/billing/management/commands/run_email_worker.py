@@ -6,6 +6,9 @@ from django.core.management.base import BaseCommand
 
 from billing.email_credentials import EmailCredentialError
 from billing.email_delivery import send_due_email_deliveries
+from billing.retention import cleanup_email_deliveries
+
+RETENTION_CLEANUP_INTERVAL_SECONDS = 3600
 
 
 class Command(BaseCommand):
@@ -19,6 +22,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         interval = max(5, options["interval"])
+        last_cleanup_at: float | None = None
         while True:
             try:
                 result = send_due_email_deliveries()
@@ -32,6 +36,10 @@ class Command(BaseCommand):
                     f"{result.sent} gesendet, {result.retried} erneut eingeplant, "
                     f"{result.failed} fehlgeschlagen."
                 )
+            now_monotonic = time.monotonic()
+            if last_cleanup_at is None or now_monotonic - last_cleanup_at >= RETENTION_CLEANUP_INTERVAL_SECONDS:
+                cleanup_email_deliveries()
+                last_cleanup_at = now_monotonic
             if not options["loop"]:
                 return
             time.sleep(interval)

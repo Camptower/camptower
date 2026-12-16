@@ -128,6 +128,49 @@ UID/GID `10001:10001`. Danach verwenden alle Container denselben Host-Ordner:
   migration/
 ```
 
+## PostgreSQL-Rollen
+
+Das [Rollen-Template](postgres-roles.example.sql) richtet `camptower_app`, `camptower_worker` und
+`camptower_backup` ein. Bei einer leeren Datenbank kann der App-Container seine Tabellen direkt als
+`camptower_app` anlegen. Bei einer bestehenden Installation muss diese Rolle vor dem Wechsel von
+`APP_DATABASE_URL` Eigentümerin der vorhandenen CampTower-Tabellen werden, einschließlich `django_migrations`.
+Der App-Entrypoint führt bei jedem Start `manage.py migrate` aus.
+
+1. Sichere die vorhandene Datenbank, stoppe die CampTower-Dienste mit Datenbankzugriff und richte die Rollen mit
+   dem Template in der CampTower-Datenbank ein.
+2. Ersetze `bisherige_camptower_rolle` in der folgenden Abfrage durch die bisherige Eigentümerrolle und führe
+   die Abfrage in derselben Datenbank als PostgreSQL-Superuser aus. Sie erzeugt Anweisungen für Tabellen und
+   eigenständige Sequenzen in `public`. PostgreSQL überträgt tabellengebundene Sequenzen zusammen mit der Tabelle.
+
+   ```sql
+   SELECT format(
+       'ALTER %s %I.%I OWNER TO camptower_app;',
+       CASE WHEN c.relkind = 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
+       n.nspname, c.relname
+   )
+   FROM pg_catalog.pg_class AS c
+   JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND pg_catalog.pg_get_userbyid(c.relowner) = 'bisherige_camptower_rolle'
+     AND c.relkind IN ('r', 'p', 'S')
+     AND NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_depend AS d
+         WHERE d.classid = 'pg_catalog.pg_class'::regclass
+           AND d.objid = c.oid
+           AND (d.deptype = 'e'
+                OR (c.relkind = 'S'
+                    AND d.refclassid = 'pg_catalog.pg_class'::regclass
+                    AND d.refobjsubid > 0
+                    AND d.deptype IN ('a', 'i')))
+     )
+   ORDER BY c.relkind = 'S', c.relname;
+   ```
+
+3. Prüfe die Ausgabe und führe nur die Anweisungen für CampTower-Objekte in einer Transaktion aus. Wiederhole
+   die Abfrage für jede weitere bisherige CampTower-Eigentümerrolle, falls die Objekte mehreren Rollen gehören.
+   Setze anschließend `APP_DATABASE_URL` auf `camptower_app` und starte die Dienste mit den jeweils zugehörigen
+   Verbindungen. `camptower_worker` und `camptower_backup` brauchen keine Eigentumsrechte.
+
 ## Einmalige Migration bestehender Installationen
 
 Die erste Bereitstellung dieser Compose-Version benötigt ein Wartungsfenster. PostgreSQL-Dateien dürfen nicht kopiert

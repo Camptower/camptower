@@ -37,8 +37,8 @@ PUSH_DELIVERY_BOUND_TARGET = [("billing", "0079_recovery_push_delivery_bound")]
 RECOVERY_BINDING_ROLLBACK_TARGET = ACCOUNT_RECOVERY_NEW_TARGET
 KIOSK_MODE_OLD_TARGET = [("billing", "0080_accountrecoverydeliveryrequest")]
 KIOSK_MODE_NEW_TARGET = [("billing", "0081_accountrecoverytoken_kiosk_mode")]
-FINANCE_OLD_TARGET = [("billing", "0086_encrypt_and_randomize_expense_receipts")]
-FINANCE_NEW_TARGET = [("billing", "0087_finance_check_constraints")]
+FINANCE_OLD_TARGET = [("billing", "0087_settlement_last_sent_email_delivery_id")]
+FINANCE_NEW_TARGET = [("billing", "0088_finance_check_constraints")]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -130,11 +130,11 @@ def test_finance_constraints_preflight_preserves_invalid_rows_and_allows_correct
         )
         payment_pk = payment.pk
 
-        with pytest.raises(RuntimeError, match="Finance migration 0087 preflight failed") as exc_info:
+        with pytest.raises(RuntimeError, match="Finance migration 0088 preflight failed") as exc_info:
             MigrationExecutor(connection).migrate(FINANCE_NEW_TARGET)
 
         assert str(exc_info.value) == (
-            "Finance migration 0087 preflight failed: billing_charge.quantity must be > 0 (1 invalid); "
+            "Finance migration 0088 preflight failed: billing_charge.quantity must be > 0 (1 invalid); "
             "billing_charge.unit_price must be >= 0 (1 invalid); "
             "billing_charge.foerdersatz must be between 0 and 1 (1 invalid); "
             "billing_payment.amount must be >= 0 (1 invalid). "

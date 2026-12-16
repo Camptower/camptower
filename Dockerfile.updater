@@ -10,15 +10,21 @@ LABEL org.opencontainers.image.title="CampTower Updater" \
       org.opencontainers.image.created="${APP_BUILD_DATE}" \
       io.camptower.migrations="${MIGRATION_MANIFEST}"
 
-RUN apk add --no-cache postgresql-client
+RUN apk add --no-cache postgresql-client \
+    && addgroup -g 10001 -S updater \
+    && adduser -u 10001 -S -G updater -h /opt/updater -H updater
 
 COPY requirements-updater.txt /tmp/requirements-updater.txt
-RUN pip install --no-cache-dir -r /tmp/requirements-updater.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-updater.txt \
+    && rm -f /tmp/requirements-updater.txt
 
 WORKDIR /opt/updater
-COPY deployment_agent.py .
+COPY --chown=updater:updater deployment_agent.py .
+RUN chown -R updater:updater /opt/updater
 
 ENV PYTHONUNBUFFERED=1
+
+USER updater
 
 EXPOSE 8080
 CMD ["python", "deployment_agent.py"]

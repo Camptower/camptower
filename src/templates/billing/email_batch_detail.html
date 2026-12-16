@@ -34,7 +34,9 @@
             <td>{{ delivery.get_status_display }}</td>
             <td data-sort-value="{{ delivery.sent_at|date:'YmdHis' }}">{{ delivery.sent_at|default:"-" }}</td>
             <td>
-              {% if delivery.status == "failed" %}
+              {% if delivery.status == "failed" and delivery.settlement.run_id and not delivery.attachment_size %}
+                <a class="button button-secondary" href="{% url 'settlement-email-compose' delivery.settlement.run_id %}">Neue Versandvorschau</a>
+              {% elif delivery.status == "failed" %}
                 <form method="post" action="{% url 'email-delivery-retry' delivery.pk %}">
                   {% csrf_token %}
                   <button type="submit" class="button button-secondary">Erneut versuchen</button>

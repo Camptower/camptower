@@ -2208,6 +2208,8 @@ class Settlement(TimeStampedModel):
     total_payouts = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0"))
     balance = models.DecimalField(max_digits=10, decimal_places=2)
     data = models.JSONField(default=dict)
+    # Internal ordering marker only; the recipient and message are subject to retention.
+    last_sent_email_delivery_id = models.PositiveBigIntegerField(null=True, editable=False)
 
     class Meta:
         ordering = ["participant", "-created_at"]

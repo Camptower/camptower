@@ -70,6 +70,8 @@ ACCOUNT_RECOVERY_MAX_REQUESTS_PER_IDENTIFIER = ACCOUNT_RECOVERY_MAX_REQUESTS
 ACCOUNT_RECOVERY_MAX_IDENTIFIER_BUCKETS = 10_000
 ACCOUNT_RECOVERY_REQUEST_WINDOW_SECONDS = 15 * 60
 ACCOUNT_RECOVERY_TIMEOUT_SECONDS = 60 * 60
+EMAIL_DELIVERY_RETENTION_DAYS = max(1, int(os.getenv("EMAIL_DELIVERY_RETENTION_DAYS", "90")))
+ACCOUNT_RECOVERY_REQUEST_TTL_HOURS = max(1, int(os.getenv("ACCOUNT_RECOVERY_REQUEST_TTL_HOURS", "24")))
 KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES = frozenset(
     address.strip() for address in os.getenv("KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES", "").split(",") if address.strip()
 )
@@ -177,6 +179,21 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    """Parse a boolean environment flag with explicit truthy and falsy values."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} must be a boolean value (0/1 or true/false).")
+
+
+DJANGO_DB_SSL_REQUIRE = _env_bool("DJANGO_DB_SSL_REQUIRE", False)
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
@@ -184,6 +201,12 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+
+# Apply a TLS minimum without overwriting stronger libpq modes from DATABASE_URL.
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql" and DJANGO_DB_SSL_REQUIRE:
+    database_options = DATABASES["default"].setdefault("OPTIONS", {})
+    if database_options.get("sslmode") in (None, "disable", "allow", "prefer"):
+        database_options["sslmode"] = "require"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
