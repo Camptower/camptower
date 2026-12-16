@@ -97,6 +97,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     attachment_content_type = ""
     guardian_signer_contact = None
     guardian_signer_name = ""
+    guardian_upload = False
     quota_exceeded = False
     if request.method == "POST":
         if settings_page and uploaded_file is not None:
