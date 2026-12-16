@@ -274,7 +274,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
                     .order_by("-revision")
                     .first()
                 )
-                if last is None or last.status == "rejected":
+                if guardian_upload or last is None or last.status == "rejected":
                     if request.POST.get("previous", "0") != str(last.pk if last else 0):
                         return HttpResponse("Der Stand wurde geändert. Bitte neu laden.", status=409)
                     try:

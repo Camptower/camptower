@@ -15,6 +15,7 @@ from billing.models import (
 from tests.factories import ParticipantFactory as MakeParticipant
 from tests.factories import SuperUserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
+from tests.test_consent_rules_pdf import pdf
 
 pytestmark = pytest.mark.django_db
 
@@ -138,6 +139,7 @@ def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_c
         version=1,
         title="Verbindliche Lagerregel",
         text="Synthetischer Regeltext.",
+        pdf_data=pdf(),
         required=True,
     )
     rule.publish()
@@ -151,6 +153,19 @@ def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_c
 
     assert kiosk_client.get(home_url).status_code == 302
     assert kiosk_client.get(home_url)["Location"] == consent_url
+
+    blocked_page = kiosk_client.get(consent_url)
+    assert blocked_page.status_code == 200
+    assert f'href="{consent_url}" class="button button-secondary kiosk-consent-nav-link"' in (
+        blocked_page.content.decode()
+    )
+    assert "Verbindliche Lagerregel" in blocked_page.content.decode()
+    download = kiosk_client.get(reverse(f"{prefix}-consent-pdf", args=[rule.pk]))
+    assert download.status_code == 200
+    assert download.content == bytes(rule.pdf_data)
+    profile = kiosk_client.get(reverse(f"{prefix}-profile", args=[participant.pk]))
+    assert profile.status_code == 200
+    assert "kiosk-consent-nav-link" in profile.content.decode()
 
     kiosk_response = kiosk_client.post(
         consent_url,

@@ -16,7 +16,12 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .consent_requirements import get_consent_requirements, get_consent_requirements_for_subjects
+from .consent_requirements import (
+    current_guardian_submission,
+    get_consent_requirements,
+    get_consent_requirements_for_subjects,
+    guardian_submission_is_effective,
+)
 from .consent_uploads import (
     ConsentCampAttachmentQuotaExceeded,
     enforce_camp_attachment_quota,
@@ -591,6 +596,12 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
         ).exists()
         if item.status != "submitted" or newer or later_attempt:
             return HttpResponse("Dieser Prüfstand ist veraltet. Bitte die Liste neu laden.", status=409)
+        if (
+            decision == "approved"
+            and item.definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
+            and not guardian_submission_is_effective(item)
+        ):
+            return HttpResponse("Die Vertretungszuordnung muss erneut geprüft werden.", status=409)
         if decision == "approved" and item.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD:
             signer = item.guardian_signer_contact
             profile = item.profile
@@ -825,13 +836,28 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
                     if current_id != definition.pk:
                         return HttpResponse("Die Fassung wurde geändert. Bitte neu laden.", status=409)
                     profile, _ = ConsentProfile.objects.get_or_create(**profile_owner)
-                    last = (
-                        ConsentSubmission.objects.filter(profile=profile, definition=definition)
-                        .defer("attachment_data")
-                        .order_by("-revision")
-                        .first()
-                    )
-                    if last is not None and last.status != ConsentSubmission.Status.REJECTED:
+                    submissions = ConsentSubmission.objects.filter(profile=profile, definition=definition)
+                    last = submissions.defer("attachment_data").order_by("-revision").first()
+                    effective_submission = last
+                    if contact is not None:
+                        contact = (
+                            ConsentGuardianContact.objects.select_for_update()
+                            .filter(
+                                pk=contact.pk,
+                                profile=profile,
+                                status=ConsentGuardianContact.Status.VERIFIED,
+                                verified_by__isnull=False,
+                                verified_at__isnull=False,
+                            )
+                            .first()
+                        )
+                        if contact is None or not contact.verification_basis.strip():
+                            return HttpResponse("Die Vertretungszuordnung wurde geändert. Bitte neu laden.", status=409)
+                        effective_submission = current_guardian_submission(submissions)
+                    if (
+                        effective_submission is not None
+                        and effective_submission.status != ConsentSubmission.Status.REJECTED
+                    ):
                         return HttpResponse("Für diese Fassung liegt bereits eine Einreichung vor.", status=409)
                     enforce_camp_attachment_quota(camp.pk, len(attachment_data))
                     ConsentSubmission.objects.create(

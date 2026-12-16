@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from .models import (
     CampConsentDefinitionVersion,
@@ -27,6 +27,35 @@ class ConsentRequirement:
     status: RequirementStatus
     submission: ConsentSubmission | None = None
     reason: str = ""
+
+
+def guardian_submission_is_effective(submission: ConsentSubmission) -> bool:
+    """Check that the historically recorded signer still represents this identity."""
+    contact = (
+        submission.guardian_signer_contact
+        if submission.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD
+        else submission.guardian_contact
+    )
+    return (
+        contact is not None
+        and contact.profile_id == submission.profile_id
+        and contact.status == "verified"
+        and contact.verified_at is not None
+        and contact.verified_by_id is not None
+        and bool(contact.verification_basis.strip())
+    )
+
+
+def current_guardian_submission(submissions: QuerySet[ConsentSubmission]) -> ConsentSubmission | None:
+    """Use only the latest guardian attempt; revoking it never revives older evidence."""
+    latest_guardian = (
+        submissions.filter(Q(guardian_contact_id__isnull=False) | Q(guardian_signer_contact_id__isnull=False))
+        .select_related("guardian_contact", "guardian_signer_contact")
+        .defer("attachment_data")
+        .order_by("-revision", "-pk")
+        .first()
+    )
+    return latest_guardian if latest_guardian and guardian_submission_is_effective(latest_guardian) else None
 
 
 def get_consent_requirements(
@@ -92,7 +121,7 @@ def get_consent_requirements_for_subjects(
         profile_ids = [profile.pk for profile in profiles_by_owner.values()]
         definition_ids = [definition.pk for definition in definitions]
         latest_any: dict[tuple[int, int], ConsentSubmission] = {}
-        latest_verified_guardian: dict[tuple[int, int], ConsentSubmission] = {}
+        latest_guardian: dict[tuple[int, int], ConsentSubmission] = {}
         if profile_ids and definition_ids:
             submissions = (
                 ConsentSubmission.objects.filter(profile_id__in=profile_ids, definition_id__in=definition_ids)
@@ -103,27 +132,10 @@ def get_consent_requirements_for_subjects(
             for loaded_submission in submissions:
                 submission_pair = (loaded_submission.profile_id, loaded_submission.definition_id)
                 latest_any.setdefault(submission_pair, loaded_submission)
-                contact = loaded_submission.guardian_contact
-                if (
-                    contact is not None
-                    and contact.profile_id == loaded_submission.profile_id
-                    and contact.status == "verified"
-                    and contact.verified_at is not None
-                    and contact.verified_by_id is not None
-                    and bool(contact.verification_basis.strip())
+                if loaded_submission.guardian_contact_id is not None or (
+                    loaded_submission.guardian_signer_contact_id is not None
                 ):
-                    latest_verified_guardian.setdefault(submission_pair, loaded_submission)
-                signer = loaded_submission.guardian_signer_contact
-                if (
-                    loaded_submission.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD
-                    and signer is not None
-                    and signer.profile_id == loaded_submission.profile_id
-                    and signer.status == "verified"
-                    and signer.verified_at is not None
-                    and signer.verified_by_id is not None
-                    and bool(signer.verification_basis.strip())
-                ):
-                    latest_verified_guardian.setdefault(submission_pair, loaded_submission)
+                    latest_guardian.setdefault(submission_pair, loaded_submission)
 
         for index, subject in indexed_subjects:
             owner_key = (
@@ -164,7 +176,9 @@ def get_consent_requirements_for_subjects(
                 elif not in_scope:
                     status = "not_required"
                 elif definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
-                    matched_submission = latest_verified_guardian.get(pair) if pair is not None else None
+                    matched_submission = latest_guardian.get(pair) if pair is not None else None
+                    if matched_submission is not None and not guardian_submission_is_effective(matched_submission):
+                        matched_submission = None
                     status = (
                         cast(RequirementStatus, matched_submission.status)
                         if matched_submission is not None

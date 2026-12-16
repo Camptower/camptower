@@ -14,6 +14,7 @@ from pypdf import PdfWriter
 
 from billing.consent_guardian_access import issue_guardian_access
 from billing.consent_requirements import get_consent_requirements
+from billing.kiosk_access import KIOSK_MODE_SESSION_KEY
 from billing.models import (
     CampConsentDefinitionVersion,
     CampFeatureOverride,
@@ -641,3 +642,110 @@ def test_camp_quota_is_shared_between_kiosk_and_guardian_uploads(kiosk_client):
     self_submission.refresh_from_db()
     assert bytes(self_submission.attachment_data) == payload
     assert not ConsentSubmission.objects.filter(guardian_contact=contact, definition=guardian_definition).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("channel", ["remote", "paper", "kiosk", "central-kiosk"])
+def test_revoking_approved_guardian_allows_verified_replacement_same_version(kiosk_client, client, channel):
+    camp, participant, profile, contact, definition = _guardian_setup(input_mode="either")
+    reviewer = SuperUserFactory()
+    original_portal, old_ticket = _portal_client(contact, definition)
+    original = ConsentSubmission.objects.create(
+        profile=profile,
+        definition=definition,
+        guardian_contact=contact,
+        status=ConsentSubmission.Status.APPROVED,
+        reviewed_by=reviewer,
+        reviewed_at=timezone.now(),
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = "central" if channel == "central-kiosk" else "private"
+    session.save()
+    prefix = "central-kiosk" if channel == "central-kiosk" else "kiosk"
+    home_url = reverse(f"{prefix}-home")
+    consent_url = reverse(f"{prefix}-consent")
+    assert kiosk_client.get(home_url).status_code == 200
+    client.force_login(reviewer)
+    revoke = client.post(
+        reverse("consent-guardian-contacts", args=[camp.pk]),
+        {
+            "action": "revoke",
+            "contact_id": str(contact.pk),
+        },
+    )
+    assert revoke.status_code == 302
+    assert ConsentGuardianInvite.objects.get(pk=old_ticket.ticket_id).invalidated_at is not None
+    assert original_portal.get(reverse("consent-guardian-portal")).status_code == 302
+    assert get_consent_requirements(participant)[0].status == "pending"
+    assert kiosk_client.get(home_url).url == consent_url
+    assert kiosk_client.get(consent_url).status_code == 200
+
+    reverification = client.post(
+        reverse("consent-guardian-contacts", args=[camp.pk]),
+        {
+            "action": "verify",
+            "contact_id": str(contact.pk),
+            "verification_basis": "Neue synthetische Prüfung",
+        },
+    )
+    assert reverification.status_code == 400
+    assert get_consent_requirements(participant)[0].status == "pending"
+
+    replacement = ConsentGuardianContact.objects.create(
+        profile=profile,
+        name="Andere synthetische Vertretung",
+        email="replacement@example.test",
+        status=ConsentGuardianContact.Status.VERIFIED,
+        verification_basis="Neue synthetische Zuordnung",
+        verified_by=reviewer,
+        verified_at=timezone.now(),
+    )
+    if channel == "remote":
+        replacement_portal, _ = _portal_client(replacement, definition)
+        portal_page = replacement_portal.get(reverse("consent-guardian-portal"))
+        assert portal_page.context["can_submit"] is True
+        assert portal_page.context["submission"] is None
+        assert portal_page.context["previous_submission"] == original.pk
+        submitted = replacement_portal.post(
+            reverse("consent-guardian-submit"),
+            {"version": str(definition.pk), "previous": str(original.pk), "accept": "yes"},
+        )
+    elif channel == "paper":
+        submitted = client.post(
+            reverse("consent-paper-intake", args=[camp.pk]),
+            {
+                "subject": f"participant:{participant.pk}",
+                "definition": definition.pk,
+                "declarant_role": "guardian",
+                "guardian_contact": replacement.pk,
+                "attachment": SimpleUploadedFile("signed.pdf", _valid_pdf(), "application/pdf"),
+            },
+        )
+    else:
+        submitted = kiosk_client.post(
+            consent_url,
+            {
+                "version": str(definition.pk),
+                "previous": str(original.pk),
+                "accept": "yes",
+                "guardian_signer_name": replacement.name,
+                "attachment": SimpleUploadedFile("signed.pdf", _valid_pdf(), "application/pdf"),
+            },
+        )
+    assert submitted.status_code == 302
+    new = ConsentSubmission.objects.get(profile=profile, definition=definition, revision=2)
+    if channel in {"kiosk", "central-kiosk"}:
+        assert new.guardian_signer_contact_id == replacement.pk
+        assert new.guardian_contact_id is None
+    else:
+        assert new.guardian_contact_id == replacement.pk
+    assert get_consent_requirements(participant)[0].status == "submitted"
+    assert kiosk_client.get(home_url).url == consent_url
+
+    approve = client.post(reverse("consent-review", args=[camp.pk, new.pk]), {"decision": "approved"})
+    assert approve.status_code == 302
+    assert kiosk_client.get(home_url).status_code == 200
+    original.refresh_from_db()
+    assert original.status == ConsentSubmission.Status.APPROVED
+    assert original.guardian_contact_id == contact.pk

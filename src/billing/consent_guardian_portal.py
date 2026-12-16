@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
+from .consent_requirements import current_guardian_submission
 from .consent_uploads import (
     ConsentCampAttachmentQuotaExceeded,
     enforce_camp_attachment_quota,
@@ -174,16 +175,11 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
     ):
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
-    latest_submission = (
-        ConsentSubmission.objects.filter(profile=contact.profile, definition=definition)
-        .defer("attachment_data")
-        .order_by("-revision")
-        .first()
-    )
-    status_submission = latest_submission if latest_submission and latest_submission.guardian_contact_id else None
-    same_contact_submission = bool(status_submission and status_submission.guardian_contact_id == contact.pk)
-    visible_submission = status_submission
-    submitted_answers = latest_submission.answers if same_contact_submission and latest_submission is not None else {}
+    submissions = ConsentSubmission.objects.filter(profile=contact.profile, definition=definition)
+    latest_submission = submissions.defer("attachment_data").order_by("-revision").first()
+    visible_submission = current_guardian_submission(submissions)
+    same_contact_submission = bool(visible_submission and visible_submission.guardian_contact_id == contact.pk)
+    submitted_answers = visible_submission.answers if same_contact_submission and visible_submission is not None else {}
     form_fields = [
         {
             "field": field,
@@ -191,8 +187,8 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
                 submitted_answers.get(field["key"], "")
                 if (
                     same_contact_submission
-                    and latest_submission is not None
-                    and latest_submission.status == ConsentSubmission.Status.REJECTED
+                    and visible_submission is not None
+                    and visible_submission.status == ConsentSubmission.Status.REJECTED
                 )
                 else ""
             ),
@@ -212,12 +208,12 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
         if same_contact_submission
     ]
     attachment_label = None
-    if same_contact_submission and latest_submission is not None:
+    if same_contact_submission and visible_submission is not None:
         attachment_label = {
             "application/pdf": "PDF",
             "image/jpeg": "JPEG",
             "image/png": "PNG",
-        }.get(latest_submission.attachment_content_type)
+        }.get(visible_submission.attachment_content_type)
     response = render(
         request,
         "billing/consent_guardian_portal.html",
@@ -227,9 +223,7 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
             "subject": participant or family_member,
             "submission": visible_submission,
             "same_contact_submission": same_contact_submission,
-            "can_submit": latest_submission is None
-            or latest_submission.guardian_contact_id is None
-            or latest_submission.status == ConsentSubmission.Status.REJECTED,
+            "can_submit": visible_submission is None or visible_submission.status == ConsentSubmission.Status.REJECTED,
             "previous_submission": latest_submission.pk if latest_submission else 0,
             "form_fields": form_fields,
             "submitted_fields": submitted_fields,
@@ -397,18 +391,12 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
             or request.POST.get("version") != str(locked_definition.pk)
         ):
             return HttpResponseNotFound()
+        submissions = ConsentSubmission.objects.filter(profile=locked_contact.profile, definition=locked_definition)
         last_submission = (
-            ConsentSubmission.objects.select_for_update()
-            .filter(profile=locked_contact.profile, definition=locked_definition)
-            .defer("attachment_data")
-            .order_by("-revision")
-            .first()
+            submissions.select_for_update(of=("self",)).defer("attachment_data").order_by("-revision").first()
         )
-        if (
-            last_submission is not None
-            and last_submission.guardian_contact_id is not None
-            and last_submission.status != ConsentSubmission.Status.REJECTED
-        ):
+        current_submission = current_guardian_submission(submissions)
+        if current_submission is not None and current_submission.status != ConsentSubmission.Status.REJECTED:
             return HttpResponse("Diese Erklärung wurde bereits eingereicht.", status=409)
         expected_previous = str(last_submission.pk if last_submission else 0)
         if request.POST.get("previous", "0") != expected_previous:

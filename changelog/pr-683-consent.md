@@ -162,3 +162,8 @@
 
 - Billing-Migration 0103 führt den Finanz- und den Consent-Zweig ohne Schemaoperationen zusammen und erhält die bisherigen Migrationsnamen.
 - Die Tests zu Veröffentlichungshinweisen verwenden einen einheitlichen Modulimport.
+
+## Wechsel einer Sorgeberechtigten-Zuordnung
+
+- Eine widerrufene Vertretung blockiert keine neue Einreichung derselben Fassung durch eine bestätigte andere Vertretung. Frühere Versuche und Prüfentscheidungen bleiben im Verlauf erhalten; ältere Genehmigungen werden nicht wieder aktiv.
+- Lagerregeln und Unterlagen bleiben im privaten und zentralen Kiosk über die Kopfzeile erreichbar, auch wenn Buchungen wegen offener Pflichtunterlagen gesperrt sind.
