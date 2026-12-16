@@ -1,4 +1,4 @@
-# Upload Storage Hardening und Beleg-Verschlüsselung at Rest
+# PR #725: Upload Storage Hardening und Beleg-Verschlüsselung at Rest
 
 ## Zusammenfassung
 
@@ -24,15 +24,17 @@
 - `docker-compose.yml`
 - `deploy/docker-compose.example.yml`
 - `.env.example`, `deploy/.env.example`, `deploy/README.md`
+- `changelog/pr-725-upload-storage-hardening.md`
 - `tests/test_upload_storage_hardening.py` (neu)
 - `tests/test_kiosk.py`, `tests/test_view_permissions.py`, `tests/test_admin_security.py`, `tests/test_compose_configuration.py`, `tests/test_kjfp_export.py`
 
 ## Tests
 
-- Fokussierte Python-Suites (`test_upload_storage_hardening.py` sowie alle betroffenen Upload-, Import-, Berechtigungs-, KJFP-, Kiosk- und Compose-Tests)
-- `manage.py check`, `makemigrations --check --dry-run`, `ruff check`, `ruff format --check` und `mypy src`
-- Browser-E2E-Specs für Beleg-Vorschau und KJFP-Export
+- **490/490 lokale Python-Tests** bestanden (`test_upload_storage_hardening.py`: 13; 9 betroffene Backend-Suites: 292; `test_kjfp_export.py` + `test_kiosk.py`: 183; `test_permissions.py`: 2)
+- `manage.py check` (inkl. `DJANGO_DEBUG=0` mit `DJANGO_SECRET_KEY_FALLBACKS`), `makemigrations --check --dry-run`, `ruff check .`, `ruff format --check .` (424 Dateien) und `mypy src` (160 Quelldateien): alle ohne Fehler bestanden
+- `node --test tests/requestFailureFilter.test.js`: 8/8 bestanden
+- Playwright E2E (`--workers=1`): `fliegerlager.spec.js -g "expense (image|PDF) receipts"` 6/6 bestanden; `kjfp_export.spec.js` 3/3 bestanden (jeweils Chromium, Firefox, WebKit)
 
 ## Offene Punkte
 
-- Vollständige CI-Matrix auf GitHub nach PR-Erstellung abwarten.
+- Vollständige CI-Matrix auf GitHub läuft für den gestackten PR #725.
