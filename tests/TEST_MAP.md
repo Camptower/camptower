@@ -16,7 +16,7 @@ Bestand auf `main` vor der Konsolidierung: **119 pytest-Module, 19 Playwright-Sp
 
 - [GitHub-Lauf 49814425703](https://github.com/Camptower/camptower/actions/runs/49814425703): historische Referenz mit 136 bestandenen Browserfällen je Engine.
 - [GitHub-Lauf 49816216672](https://github.com/Camptower/camptower/actions/runs/49816216672): größere historische Stichprobe zu #746, rund 139 Browserfälle je Engine; Python rund 2.880 Fälle plus 19 übersprungene. Rund 15 Minuten Laufzeit in der Ausführungsstichprobe. Diese Werte sind keine Messung der konsolidierten Suite.
-- Nach Integration per Sammlung geprüft: **2.891 Python-Fälle** (2.867 parallel, 24 seriell, ohne Überschneidung) und **134 Browserfälle je Engine**. Die engere PR-Auswahl umfasst **60** Fälle je Firefox und WebKit, unverändert in der vollständigen Matrix enthalten. Vor der Konsolidierung wurden lokal 141 vollständige Browserfälle je Engine gesammelt. Sammlung bedeutet keine Testausführung.
+- Nach Integration per Sammlung geprüft: **2.891 Python-Fälle** (2.867 parallel, 24 seriell, ohne Überschneidung) und **134 Browserfälle je Engine**. Die engere PR-Auswahl umfasst **61** Fälle je Firefox und WebKit, unverändert in der vollständigen Matrix enthalten. Vor der Konsolidierung wurden lokal 141 vollständige Browserfälle je Engine gesammelt. Sammlung bedeutet keine Testausführung.
 - PWA-Modul auf identischem Ausgangsstand lokal: **23 → 21** bestandene Fälle; beide Läufe rund **6,8 s**. Vier redundante HTTP-Anfragen entfallen; daraus wurde kein messbarer Laufzeitgewinn abgeleitet.
 
 Ergebnisse vergleichen erst bei gleicher Engine, gleichem Runner und gleicher Auswahl. Jobdauer (inkl. Setup) und reine Testdauer getrennt angeben.

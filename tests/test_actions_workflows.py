@@ -63,7 +63,7 @@ def test_browser_matrix_runs_all_supported_playwright_projects() -> None:
         for browser in SUPPORTED_BROWSERS:
             subset = event == "pull_request" and browser != "chromium"
             result = subprocess.run(
-                ["bash", "-c", fake_npx + browser_step["run"]],
+                ["sh", "-ec", fake_npx + browser_step["run"]],
                 env={**os.environ, "BROWSER_PROJECT": browser, "CI_EVENT_NAME": event},
                 check=False,
                 capture_output=True,

@@ -161,7 +161,7 @@ test("Admin meal overview locks a dynamic dinner day without breakfast controls"
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test("persisted breakfast and dinner bookings retain accessible mobile details for long names", async ({ page, browser, baseURL }) => {
+test("persisted breakfast and dinner bookings retain accessible mobile details for long names @cross-browser", async ({ page, browser, baseURL }) => {
   const longName = "Alexandra MitEinemSehrLangenNachnamenFuerOverflow";
 
   const browserErrors = [];

@@ -173,7 +173,7 @@ jobs:
           CI_EVENT_NAME: ${{ github.event_name }}
         run: |
           echo "Browser project: $BROWSER_PROJECT"
-          if [[ "$CI_EVENT_NAME" == "pull_request" && "$BROWSER_PROJECT" != "chromium" ]]; then
+          if [ "$CI_EVENT_NAME" = "pull_request" ] && [ "$BROWSER_PROJECT" != "chromium" ]; then
             echo "Browser tier: cross-browser regression tests (@cross-browser)"
             # Playwright fails with exit 1 if no tests match. Do not mask that failure.
             npx playwright test --project="$BROWSER_PROJECT" --grep @cross-browser
