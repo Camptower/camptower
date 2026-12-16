@@ -418,6 +418,10 @@ class BookingAuditLogAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None) -> bool:
         return False
 
+    def has_change_permission(self, request, obj=None) -> bool:
+        """Allow audit log details to be viewed, but never submitted for editing."""
+        return False
+
     @admin.action(description="Ausgewählte Buchungen aus Audit-Protokoll wiederherstellen")
     def restore_charges_from_audit_log(self, request, queryset):
         if not is_admin(request.user):
@@ -535,6 +539,10 @@ class PaymentAuditLogAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Allow audit log details to be viewed, but never submitted for editing."""
         return False
 
     @admin.action(description="Ausgewählte Zahlungen aus Audit-Protokoll wiederherstellen")

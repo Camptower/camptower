@@ -23,7 +23,7 @@ from billing.models import (
     PaymentAuditLog,
 )
 from billing.permissions import EDITOR_GROUP
-from billing.services import charge_audit_snapshot
+from billing.services import charge_audit_snapshot, payment_audit_snapshot
 from tests.factories import (
     ChargeFactory,
     ExpenseFactory,
@@ -337,8 +337,9 @@ def test_booking_audit_log_admin_permissions_and_readonly_fields():
     assert audit_admin.has_add_permission(request) is False
     assert audit_admin.has_delete_permission(request) is False
     assert audit_admin.has_delete_permission(request, audit_log) is False
-    assert audit_admin.has_change_permission(request) is True
-    assert audit_admin.has_change_permission(request, audit_log) is True
+    assert audit_admin.has_change_permission(request) is False
+    assert audit_admin.has_change_permission(request, audit_log) is False
+    assert "restore_charges_from_audit_log" in audit_admin.actions
     assert set(audit_admin.readonly_fields) >= {
         "participant",
         "charge",
@@ -348,6 +349,63 @@ def test_booking_audit_log_admin_permissions_and_readonly_fields():
         "after",
         "created_at",
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("model", "object_name", "restore_action", "relation", "factory", "snapshot"),
+    [
+        (
+            BookingAuditLog,
+            "bookingauditlog",
+            "restore_charges_from_audit_log",
+            "charge",
+            ChargeFactory,
+            charge_audit_snapshot,
+        ),
+        (
+            PaymentAuditLog,
+            "paymentauditlog",
+            "restore_payments_from_audit_log",
+            "payment",
+            PaymentFactory,
+            payment_audit_snapshot,
+        ),
+    ],
+)
+def test_audit_log_admin_details_are_view_only_and_restore_action_remains(
+    client, model, object_name, restore_action, relation, factory, snapshot
+):
+    admin_user = SuperUserFactory(username=f"{object_name}-view-admin")
+    deleted_entry = factory(deleted_at=timezone.now(), deleted_by=admin_user)
+    audit_log = model.objects.create(
+        participant=deleted_entry.participant,
+        changed_by=admin_user,
+        action=model.Action.DELETED,
+        before=snapshot(deleted_entry),
+        **{relation: deleted_entry},
+    )
+    client.force_login(admin_user)
+
+    change_url = reverse(f"admin:billing_{object_name}_change", args=[audit_log.pk])
+    get_response = client.get(change_url)
+    assert get_response.status_code == 200
+    assert b'name="_save"' not in get_response.content
+    assert b'name="_continue"' not in get_response.content
+
+    post_response = client.post(change_url, {"_save": "Save"})
+    assert post_response.status_code == 403
+    list_url = reverse(f"admin:billing_{object_name}_changelist")
+    list_response = client.get(list_url)
+    assert list_response.status_code == 200
+    assert f'value="{restore_action}"'.encode() in list_response.content
+    deleted_entry.refresh_from_db()
+    assert deleted_entry.deleted_at is not None
+    restore_response = client.post(list_url, {"action": restore_action, "_selected_action": audit_log.pk, "index": "0"})
+    assert restore_response.status_code == 302
+    deleted_entry.refresh_from_db()
+    assert deleted_entry.deleted_at is None
+    assert model.objects.filter(action=model.Action.RESTORED, **{relation: deleted_entry}).exists()
 
 
 @pytest.mark.django_db
