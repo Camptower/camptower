@@ -18,7 +18,12 @@
 
 1. **Explore:** inspect the relevant tree, contracts, tests, and history. For codebase questions, query Graphify first as described below.
 2. **Plan:** before editing, present a concrete plan and wait for explicit implementation approval unless the user already granted it.
-3. **Implement:** make the smallest coherent change. Add or update tests before or with behavioral code.
+3. **Implement (Strict TDD — Red → Green → Refactor):** follow strict Test-Driven Development for every behavioral change, bug fix, and pull request:
+   - **Red:** before editing production code under `src/`, write or update automated tests covering the intended behavior, edge cases, and failure modes using synthetic placeholder data only; run the targeted test suite against unmodified `src/` and observe the expected failures.
+   - **Green:** make the smallest coherent production change under `src/` needed to turn the failing tests green without weakening, skipping, or deleting tests.
+   - **Refactor:** clean up duplication, structure, typing, and docstrings while keeping all targeted tests green.
+   - **`/swarm` order:** never allow implementation workers to modify `src/` before failing tests exist — complete test authoring (**Phase 1 — Red**, posting `[red]`) before implementation (**Phase 2 — Green & Refactor**, posting `[green]`), followed by companion test/changelog updates (**Phase 3 — Done**) and read-only verification (**Phase 4 — Verify**).
+   - **Non-behavioral exceptions:** pure documentation, formatting, or configuration-only changes with no testable runtime contract do not require a Red step (explicitly note why in the PR summary).
 4. **Verify:** run focused checks first, then every required full check. Review the diff and observable behavior.
 5. **Commit:** publish one coherent task after verification using the Git workflow below.
 

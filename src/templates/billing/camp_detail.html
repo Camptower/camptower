@@ -86,8 +86,10 @@
         <thead role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">Name</th>
-            <th scope="col" role="columnheader">E-Mail</th>
-            <th scope="col" role="columnheader">Telefon</th>
+            {% if can_view_profile_pii %}
+              <th scope="col" role="columnheader">E-Mail</th>
+              <th scope="col" role="columnheader">Telefon</th>
+            {% endif %}
             <th scope="col" role="columnheader" data-sort-type="date">Anreise / Abreise</th>
             <th scope="col" role="columnheader" data-sort-type="date">Eingereicht am</th>
             <th scope="col" role="columnheader" data-sort="none">Prüfung und Aktionen</th>
@@ -98,8 +100,10 @@
             {% with p=row.participant approval_form=row.approval_form %}
             <tr role="row">
               <td role="cell" data-label="Name"><span class="responsive-record-table__label" aria-hidden="true">Name</span><strong>{{ p.full_name }}</strong></td>
-              <td role="cell" data-label="E-Mail"><span class="responsive-record-table__label" aria-hidden="true">E-Mail</span>{{ p.email|default:"-" }}</td>
-              <td role="cell" data-label="Telefon"><span class="responsive-record-table__label" aria-hidden="true">Telefon</span>{{ p.phone|default:"-" }}</td>
+              {% if can_view_profile_pii %}
+                <td role="cell" data-label="E-Mail"><span class="responsive-record-table__label" aria-hidden="true">E-Mail</span>{{ p.email|default:"-" }}</td>
+                <td role="cell" data-label="Telefon"><span class="responsive-record-table__label" aria-hidden="true">Telefon</span>{{ p.phone|default:"-" }}</td>
+              {% endif %}
               <td role="cell" data-label="Anreise / Abreise">
                 <span class="responsive-record-table__label" aria-hidden="true">Anreise / Abreise</span>
                 {% if p.arrival_date %}{{ p.arrival_date|date:"d.m.Y" }}{% else %}-{% endif %}

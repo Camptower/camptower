@@ -49,7 +49,7 @@ class InformationEmailForm(ManualEmailContentForm):
     def clean_channels(self) -> str:
         return self.cleaned_data.get("channels") or "email"
 
-    def __init__(self, *args: Any, camp: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, camp: Any, include_email_addresses: bool = False, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         participants = camp.participants.filter(
             archived_at__isnull=True,
@@ -58,7 +58,11 @@ class InformationEmailForm(ManualEmailContentForm):
         participant_field.choices = [
             (
                 str(participant.pk),
-                f"{participant.full_name} · {participant.email}"
+                (
+                    f"{participant.full_name} · {participant.email}"
+                    if include_email_addresses
+                    else f"{participant.full_name} (E-Mail hinterlegt)"
+                )
                 if has_valid_recipient_email(participant.email)
                 else f"{participant.full_name} (Keine E-Mail)",
             )

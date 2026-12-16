@@ -26,8 +26,9 @@ from billing.email_delivery import (
     send_due_email_deliveries,
     settlement_recipient_mapping,
 )
+from billing.email_forms import InformationEmailForm
 from billing.models import AccountRecoveryToken, EmailBatch, EmailConfiguration, EmailDelivery, EmailTestLog
-from billing.permissions import EDITOR_GROUP, HUEBERS_GROUP
+from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from billing.services import create_settlement_run
 from tests.factories import CampFactory, ChargeFactory, GroupFactory, ParticipantFactory, SuperUserFactory, UserFactory
 
@@ -519,6 +520,159 @@ def test_huebers_information_confirmation_returns_to_meal_overview(client):
     assert response.status_code == 302
     assert response["Location"] == reverse("camp-meal-overview", args=[participant.camp_id])
     assert EmailBatch.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_information_email_form_omits_email_addresses_by_default():
+    camp = CampFactory()
+    with_email = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace", email="ada@example.test")
+    without_email = ParticipantFactory(camp=camp, first_name="Ohne", last_name="Adresse", email="")
+
+    redacted_form = InformationEmailForm(camp=camp)
+    admin_form = InformationEmailForm(camp=camp, include_email_addresses=True)
+
+    assert dict(redacted_form.fields["participants"].choices) == {
+        str(without_email.pk): "Ohne Adresse (Keine E-Mail)",
+        str(with_email.pk): "Ada Lovelace (E-Mail hinterlegt)",
+    }
+    assert dict(admin_form.fields["participants"].choices) == {
+        str(without_email.pk): "Ohne Adresse (Keine E-Mail)",
+        str(with_email.pk): "Ada Lovelace · ada@example.test",
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("group_name", "expected_redirect_name"),
+    [
+        (EDITOR_GROUP, "email-batch-detail"),
+        (HUEBERS_GROUP, "camp-meal-overview"),
+    ],
+)
+def test_editor_and_huebers_compose_and_deliver_information_emails_without_leaking_addresses(
+    client,
+    group_name,
+    expected_redirect_name,
+):
+    mail.outbox.clear()
+    user = UserFactory(username=f"user-{group_name.lower()}")
+    user.groups.add(GroupFactory(name=group_name))
+    first = ParticipantFactory(first_name="Ada", last_name="Lovelace", email="Ada.Private@example.test")
+    second = ParticipantFactory(
+        camp=first.camp,
+        first_name="Grace",
+        last_name="Hopper",
+        email="grace.private@example.test",
+    )
+    ParticipantFactory(camp=first.camp, first_name="Ohne", last_name="Adresse", email="")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("smtp-secret")
+    configuration.save()
+    client.force_login(user)
+    url = reverse("information-email-compose", args=[first.camp_id])
+
+    get_response = client.get(url)
+
+    assert get_response.status_code == 200
+    get_html = get_response.content.decode()
+    assert "Ada Lovelace (E-Mail hinterlegt)" in get_html
+    assert "Grace Hopper (E-Mail hinterlegt)" in get_html
+    assert "Ohne Adresse (Keine E-Mail)" in get_html
+    for raw_email in ("Ada.Private@example.test", "ada.private@example.test", "grace.private@example.test"):
+        assert raw_email not in get_html
+
+    data = {
+        "subject": "Treffpunkt",
+        "body": "Wir treffen uns um 18 Uhr.",
+        "channels": "email",
+        "participants": [str(first.pk), str(second.pk)],
+    }
+    preview = client.post(url, {**data, "action": "preview"})
+
+    assert preview.status_code == 200
+    preview_html = preview.content.decode()
+    assert "Versandvorschau" in preview_html
+    assert "<th>Adresse</th>" not in preview_html
+    assert "<th>Empfängerstatus</th>" in preview_html
+    assert "E-Mail-Adresse geschützt" in preview_html
+    assert "Ada Lovelace" in preview_html
+    assert "Grace Hopper" in preview_html
+    for raw_email in ("Ada.Private@example.test", "ada.private@example.test", "grace.private@example.test"):
+        assert raw_email not in preview_html
+    assert EmailBatch.objects.count() == 0
+
+    confirmed = client.post(
+        url,
+        {
+            **data,
+            "action": "confirm",
+            "preview_token": preview.context["preview_token"],
+        },
+    )
+
+    batch = EmailBatch.objects.get()
+    expected_location = (
+        reverse(expected_redirect_name, args=[batch.pk])
+        if expected_redirect_name == "email-batch-detail"
+        else reverse(expected_redirect_name, args=[first.camp_id])
+    )
+    assert confirmed.status_code == 302
+    assert confirmed["Location"] == expected_location
+    assert sorted(batch.deliveries.values_list("recipient_email", flat=True)) == [
+        "ada.private@example.test",
+        "grace.private@example.test",
+    ]
+    batch_detail_response = client.get(reverse("email-batch-detail", args=[batch.pk]))
+    assert batch_detail_response.status_code == 302
+    assert reverse("login") in batch_detail_response["Location"]
+
+    result = send_due_email_deliveries(
+        connection=get_connection("django.core.mail.backends.locmem.EmailBackend"),
+    )
+
+    assert result.sent == 2
+    assert result.failed == 0
+    assert sorted(message.to for message in mail.outbox) == [
+        ["ada.private@example.test"],
+        ["grace.private@example.test"],
+    ]
+
+
+@pytest.mark.django_db
+def test_admin_group_user_retains_email_visibility_in_information_compose(client):
+    admin_group_user = UserFactory(username="admin-group-compose")
+    admin_group_user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    participant = ParticipantFactory(first_name="Ada", last_name="Lovelace", email="ada-admin@example.test")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("smtp-secret")
+    configuration.save()
+    client.force_login(admin_group_user)
+    url = reverse("information-email-compose", args=[participant.camp_id])
+
+    get_response = client.get(url)
+    preview_response = client.post(
+        url,
+        {
+            "action": "preview",
+            "subject": "Treffpunkt",
+            "body": "Wir treffen uns um 18 Uhr.",
+            "channels": "email",
+            "participants": [str(participant.pk)],
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert "Ada Lovelace · ada-admin@example.test" in get_response.content.decode()
+    assert preview_response.status_code == 200
+    preview_html = preview_response.content.decode()
+    assert "<th>Adresse</th>" in preview_html
+    assert "ada-admin@example.test" in preview_html
 
 
 @pytest.mark.django_db

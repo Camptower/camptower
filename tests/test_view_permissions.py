@@ -1,5 +1,6 @@
 from datetime import time
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -8,10 +9,22 @@ from django.http import HttpResponse
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME, set_kiosk_access_cookie
-from billing.models import BookingAuditLog, Camp, CampKioskAccess, Charge, Expense, Participant, Payment, PriceRule
-from billing.permissions import EDITOR_GROUP, HUEBERS_GROUP
+from billing.models import (
+    BookingAuditLog,
+    Camp,
+    CampKioskAccess,
+    Charge,
+    EmailBatch,
+    EmailConfiguration,
+    Expense,
+    Participant,
+    Payment,
+    PriceRule,
+)
+from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import (
     CampFactory,
     ChargeFactory,
@@ -41,6 +54,13 @@ def huebers_user():
 @pytest.fixture
 def admin_user():
     return SuperUserFactory(username="admin")
+
+
+@pytest.fixture
+def admin_group_user():
+    user = UserFactory(username="admin-group")
+    user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    return user
 
 
 @pytest.fixture
@@ -872,3 +892,168 @@ def test_admin_booking_restore_rejects_editor_and_allows_admin(client, editor_us
     assert response.status_code == 302
     assert deleted_log.charge == charge
     assert charge.deleted_at is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("user_fixture_name", "expects_pii"),
+    [
+        ("admin_user", True),
+        ("admin_group_user", True),
+        ("editor_user", False),
+    ],
+)
+def test_export_workbook_isolates_contact_pii_by_role(client, request, user_fixture_name, expects_pii):
+    camp = CampFactory(year=2026)
+    participant = ParticipantFactory(
+        camp=camp,
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada-private@example.test",
+        phone="+49 170 5550199",
+        actual_nights=4,
+    )
+    client.force_login(request.getfixturevalue(user_fixture_name))
+
+    response = client.get(reverse("export-workbook", args=[camp.pk]))
+
+    assert response.status_code == 200
+    workbook = load_workbook(BytesIO(response.content), data_only=True)
+    participants_sheet = workbook["Teilnehmer"]
+    headers = [cell.value for cell in participants_sheet[1]]
+
+    if expects_pii:
+        assert headers == ["Nachname", "Vorname", "E-Mail", "Telefon", "Status", "Hilfssatz", "Berufssatz", "Nächte"]
+        assert participants_sheet["C2"].value == participant.email
+        assert participants_sheet["D2"].value == f"'{participant.phone}"
+    else:
+        assert headers == ["Nachname", "Vorname", "Status", "Hilfssatz", "Berufssatz", "Nächte"]
+        assert "E-Mail" not in headers
+        assert "Telefon" not in headers
+        all_cells = "\n".join(
+            str(value)
+            for sheet in workbook.worksheets
+            for row in sheet.iter_rows(values_only=True)
+            for value in row
+            if value is not None
+        )
+        assert participant.email not in all_cells
+        assert participant.phone not in all_cells
+        assert "170 5550199" not in all_cells
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("user_fixture_name", "expects_pii"),
+    [
+        ("admin_user", True),
+        ("admin_group_user", True),
+        ("editor_user", False),
+    ],
+)
+def test_camp_detail_pending_registrations_isolate_contact_pii_by_role(client, request, user_fixture_name, expects_pii):
+    camp = CampFactory(year=2026)
+    pending = ParticipantFactory(
+        camp=camp,
+        first_name="Klara",
+        last_name="Antrag",
+        email="pending-applicant@example.test",
+        phone="+49 171 5550123",
+        status=Participant.Status.PENDING_APPROVAL,
+    )
+    client.force_login(request.getfixturevalue(user_fixture_name))
+
+    response = client.get(reverse("camp-detail", args=[camp.pk]))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    pending_start = content.index('id="pending-registrations"')
+    pending_section = content[pending_start : content.index("</section>", pending_start)]
+    assert pending.full_name in pending_section
+
+    if expects_pii:
+        assert "E-Mail" in pending_section
+        assert "Telefon" in pending_section
+        assert pending.email in pending_section
+        assert pending.phone in pending_section
+    else:
+        assert "E-Mail" not in pending_section
+        assert "Telefon" not in pending_section
+        assert pending.email not in content
+        assert pending.phone not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("user_fixture_name", "expects_pii"),
+    [
+        ("admin_user", True),
+        ("admin_group_user", True),
+        ("editor_user", False),
+        ("huebers_user", False),
+    ],
+)
+def test_information_email_compose_preserves_access_and_isolates_raw_emails(
+    client, request, user_fixture_name, expects_pii
+):
+    camp = CampFactory(year=2026)
+    with_email = ParticipantFactory(
+        camp=camp,
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada-secret@example.test",
+    )
+    without_email = ParticipantFactory(
+        camp=camp,
+        first_name="Ohne",
+        last_name="Adresse",
+        email="",
+    )
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("smtp-secret")
+    configuration.save()
+    url = reverse("information-email-compose", args=[camp.pk])
+    client.force_login(request.getfixturevalue(user_fixture_name))
+
+    get_response = client.get(url)
+
+    assert get_response.status_code == 200
+    get_content = get_response.content.decode()
+    choice_labels = dict(get_response.context["form"].fields["participants"].choices)
+    assert choice_labels[str(without_email.pk)] == f"{without_email.full_name} (Keine E-Mail)"
+
+    if expects_pii:
+        assert choice_labels[str(with_email.pk)] == f"{with_email.full_name} · {with_email.email}"
+        assert with_email.email in get_content
+    else:
+        assert choice_labels[str(with_email.pk)] == f"{with_email.full_name} (E-Mail hinterlegt)"
+        assert with_email.email not in get_content
+
+    preview_response = client.post(
+        url,
+        {
+            "action": "preview",
+            "subject": "Treffpunkt",
+            "body": "Wir treffen uns um 18 Uhr.",
+            "channels": "email",
+            "participants": [str(with_email.pk)],
+        },
+    )
+
+    assert preview_response.status_code == 200
+    preview_content = preview_response.content.decode()
+    assert "Versandvorschau" in preview_content
+    assert with_email.full_name in preview_content
+    assert EmailBatch.objects.count() == 0
+
+    if expects_pii:
+        assert "<th>Adresse</th>" in preview_content
+        assert with_email.email in preview_content
+    else:
+        assert "<th>Adresse</th>" not in preview_content
+        assert "<th>Empfängerstatus</th>" in preview_content
+        assert "E-Mail-Adresse geschützt" in preview_content
+        assert with_email.email not in preview_content

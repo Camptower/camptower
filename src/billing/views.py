@@ -285,6 +285,7 @@ GUARDIAN_ONLY_KIOSK_ACTIONS = frozenset(
         "family_member_create",
         "family_member_deactivate",
         "family_member_pin_set",
+        "update_attendance_dates",
     }
 )
 KIOSK_QUICK_BOOKING_CANCEL_WINDOW = timedelta(minutes=15)
@@ -1190,6 +1191,7 @@ def camp_detail(request, camp_id):
             "approved_expenses": approved_expenses,
             "pending_registration_rows": pending_registration_rows,
             "cost_centers": cost_centers,
+            "can_view_profile_pii": is_admin(request.user),
         },
     )
 
@@ -2289,7 +2291,10 @@ def expense_receipt_download(request: HttpRequest, expense_id: int) -> FileRespo
     """
     expense = get_object_or_404(Expense.objects.select_related("participant"), pk=expense_id)
     participant = _kiosk_participant(request)
-    can_view_own_receipt = participant is not None and expense.participant_id == participant.pk
+    active_family_member = _kiosk_family_member(request, participant) if participant is not None else None
+    can_view_own_receipt = (
+        participant is not None and active_family_member is None and expense.participant_id == participant.pk
+    )
     if not can_view_own_receipt and not is_editor(request.user):
         raise Http404("Rechnungsbeleg wurde nicht gefunden.")
     if not expense.receipt:
@@ -2447,7 +2452,10 @@ def export_drinks_csv(request, camp_id):
 
 @editor_required
 def export_workbook(request, camp_id):
-    return camp_workbook_response(get_object_or_404(Camp, pk=camp_id))
+    return camp_workbook_response(
+        get_object_or_404(Camp, pk=camp_id),
+        include_contact_pii=is_admin(request.user),
+    )
 
 
 @editor_required
@@ -2527,6 +2535,8 @@ def kiosk_settlement_pdf(request, settlement_id, kiosk_mode="private"):
     participant = _kiosk_participant(request)
     if participant is None:
         return redirect(_kiosk_route(kiosk_mode, "login"))
+    if _kiosk_family_member(request, participant) is not None:
+        return HttpResponseForbidden("Begleitpersonen dürfen keine Abrechnungen herunterladen.")
 
     if not participant.camp.show_kiosk_invoices:
         return HttpResponseForbidden("Rechnungen sind im Kiosk deaktiviert.")
@@ -2558,6 +2568,8 @@ def kiosk_current_settlement_pdf(request, kiosk_mode="private"):
     participant = _kiosk_participant(request)
     if participant is None:
         return redirect(_kiosk_route(kiosk_mode, "login"))
+    if _kiosk_family_member(request, participant) is not None:
+        return HttpResponseForbidden("Begleitpersonen dürfen keine Abrechnungen herunterladen.")
 
     if not participant.camp.show_kiosk_invoices:
         return HttpResponseForbidden("Rechnungen sind im Kiosk deaktiviert.")
@@ -2575,6 +2587,8 @@ def kiosk_participant_current_settlement_pdf(
     actor = _kiosk_participant(request)
     if actor is None:
         return redirect(_kiosk_route(kiosk_mode, "login"))
+    if _kiosk_family_member(request, actor) is not None:
+        return HttpResponseForbidden("Begleitpersonen dürfen keine Abrechnungen herunterladen.")
     if not actor.camp.show_kiosk_invoices:
         return HttpResponseForbidden("Rechnungen sind im Kiosk deaktiviert.")
 
@@ -2637,6 +2651,7 @@ def kiosk_login(request, kiosk_mode="private"):
 
     form = KioskLoginForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
+        request.session.cycle_key()
         request.session[KIOSK_PARTICIPANT_SESSION_KEY] = form.cleaned_data["participant"].pk
         family_member = form.cleaned_data.get("family_member")
         if family_member is not None:
@@ -2750,6 +2765,8 @@ def _kiosk_family_member(request, participant):
 
 
 def _accepted_booking_links(participant):
+    if not feature_enabled(participant.camp, "partners"):
+        return ParticipantBookingLink.objects.none()
     return ParticipantBookingLink.objects.select_related("inviter", "invitee").filter(
         Q(inviter=participant, invitee__camp_id=participant.camp_id)
         | Q(invitee=participant, inviter__camp_id=participant.camp_id),
@@ -2766,6 +2783,8 @@ def _accepted_booking_link_between(
     target: Participant,
 ) -> ParticipantBookingLink | None:
     """Return the current same-camp partner authorization between two accounts."""
+    if not feature_enabled(participant.camp, "partners"):
+        return None
     if participant.pk == target.pk or participant.camp_id != target.camp_id:
         return None
     links = ParticipantBookingLink.objects.select_related("inviter", "invitee").filter(
@@ -3281,7 +3300,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
     )
     accepted_links = list(_accepted_booking_links(participant))
     partner_invoice_accounts = []
-    if participant.camp.show_kiosk_invoices:
+    if participant.camp.show_kiosk_invoices and actor_family_member is None:
         partners_by_id = {}
         for booking_link in accepted_links:
             partner = booking_link.invitee if booking_link.inviter_id == participant.pk else booking_link.inviter
@@ -4154,17 +4173,23 @@ def _is_kiosk_quick_charge_cancelable(
     now=None,
     *,
     authorized_participant_ids: set[int] | None = None,
+    actor_family_member: ParticipantFamilyMember | None = None,
 ) -> bool:
     """Return whether a kiosk participant may cancel a quick charge."""
     current_time = now or timezone.now()
     has_meal_signup = getattr(charge, "has_meal_signup", None)
     if has_meal_signup is None:
         has_meal_signup = charge.meal_signups.exists()
-    account_authorized = charge.participant_id == participant.pk
-    if not account_authorized and authorized_participant_ids is not None:
-        account_authorized = charge.participant_id in authorized_participant_ids
-    elif not account_authorized:
-        account_authorized = _accepted_booking_link_between(participant, charge.participant) is not None
+    if actor_family_member is not None:
+        account_authorized = (
+            charge.participant_id == participant.pk and charge.family_member_id == actor_family_member.pk
+        )
+    else:
+        account_authorized = charge.participant_id == participant.pk
+        if not account_authorized and authorized_participant_ids is not None:
+            account_authorized = charge.participant_id in authorized_participant_ids
+        elif not account_authorized:
+            account_authorized = _accepted_booking_link_between(participant, charge.participant) is not None
     return (
         charge.deleted_at is None
         and not has_meal_signup
@@ -4574,12 +4599,18 @@ def kiosk_home(request, kiosk_mode="private"):
             if price_rule is not None:
                 feature_id = "drinks" if price_rule.kind == PriceRule.Kind.DRINK else "meals"
         elif action == "quick_cancel":
-            charge = Charge.objects.filter(
+            precheck_qs = Charge.objects.filter(
                 pk=_positive_int_or_none(request.POST.get("charge_id")),
                 participant__camp=participant.camp,
                 kind__in=[Charge.Kind.DRINK, Charge.Kind.FOOD],
                 deleted_at__isnull=True,
-            ).first()
+            )
+            if active_family_member is not None:
+                precheck_qs = precheck_qs.filter(
+                    participant=participant,
+                    family_member=active_family_member,
+                )
+            charge = precheck_qs.first()
             if charge is not None:
                 feature_id = "drinks" if charge.kind == Charge.Kind.DRINK else "meals"
         if feature_id and (denied := _feature_denied(participant.camp, feature_id)):
@@ -4599,6 +4630,8 @@ def kiosk_home(request, kiosk_mode="private"):
             messages.error(request, "Diese Funktion ist erst ab Lagerbeginn verfügbar.")
             return redirect(_kiosk_route(kiosk_mode, "home"))
         if active_family_member is not None and action in GUARDIAN_ONLY_KIOSK_ACTIONS:
+            if action == "update_attendance_dates":
+                return HttpResponseForbidden("Nur Hauptteilnehmer dürfen den Anmeldezeitraum ändern.")
             return HttpResponseForbidden("Nur Hauptteilnehmer dürfen Familienmitglieder verwalten.")
         if action == "pin_change":
             pin_model = ParticipantFamilyMemberPin if active_family_member is not None else ParticipantPin
@@ -4904,24 +4937,28 @@ def kiosk_home(request, kiosk_mode="private"):
             except ValueError:
                 charge_id = None
             with transaction.atomic():
-                submitted_charge = (
-                    Charge.objects.annotate(
-                        has_meal_signup=Exists(
-                            MealSignup.objects.filter(charge_id=OuterRef("pk")),
-                        )
+                submitted_charge_qs = Charge.objects.annotate(
+                    has_meal_signup=Exists(
+                        MealSignup.objects.filter(charge_id=OuterRef("pk")),
                     )
-                    .select_related("participant")
-                    .filter(
+                ).select_related("participant")
+                if active_family_member is not None:
+                    submitted_charge_qs = submitted_charge_qs.filter(
+                        participant=participant,
+                        family_member=active_family_member,
+                    )
+                else:
+                    submitted_charge_qs = submitted_charge_qs.filter(
                         Q(participant=participant)
                         | Q(kiosk_booked_by=participant)
                         | Q(participant_id__in=linked_participant_ids),
-                        pk=charge_id,
-                        kind__in=[Charge.Kind.DRINK, Charge.Kind.FOOD],
-                        deleted_at__isnull=True,
-                        has_meal_signup=False,
                     )
-                    .first()
-                )
+                submitted_charge = submitted_charge_qs.filter(
+                    pk=charge_id,
+                    kind__in=[Charge.Kind.DRINK, Charge.Kind.FOOD],
+                    deleted_at__isnull=True,
+                    has_meal_signup=False,
+                ).first()
                 if submitted_charge is None:
                     messages.error(request, "Diese Buchung kann nicht mehr storniert werden.")
                 else:
@@ -4966,7 +5003,7 @@ def kiosk_home(request, kiosk_mode="private"):
                         if submitted_target_family_member is not None
                         else None
                     )
-                    charge = (
+                    charge_qs = (
                         Charge.objects.select_for_update(of=("self",))
                         .annotate(
                             has_meal_signup=Exists(
@@ -4981,12 +5018,15 @@ def kiosk_home(request, kiosk_mode="private"):
                             deleted_at__isnull=True,
                             has_meal_signup=False,
                         )
-                        .first()
                     )
+                    if locked_actor_family_member is not None:
+                        charge_qs = charge_qs.filter(family_member_id=locked_actor_family_member.pk)
+                    charge = charge_qs.first()
                     if charge is None or not _is_kiosk_quick_charge_cancelable(
                         charge,
                         locked_actor,
                         authorized_participant_ids=linked_participant_id_set,
+                        actor_family_member=locked_actor_family_member,
                     ):
                         messages.error(request, "Diese Buchung kann nicht mehr storniert werden.")
                     else:
@@ -5428,15 +5468,22 @@ def kiosk_home(request, kiosk_mode="private"):
                 messages.error(request, "Ungültiger Betrag eingegeben.")
             return redirect(_kiosk_route(kiosk_mode, "home"))
 
-    recent_quick_charges = list(
-        Charge.objects.annotate(
-            has_meal_signup=Exists(
-                MealSignup.objects.filter(charge_id=OuterRef("pk")),
-            )
+    recent_quick_charges_qs = Charge.objects.annotate(
+        has_meal_signup=Exists(
+            MealSignup.objects.filter(charge_id=OuterRef("pk")),
         )
-        .select_related("participant", "kiosk_booked_by")
-        .filter(
+    ).select_related("participant", "kiosk_booked_by")
+    if active_family_member is not None:
+        recent_quick_charges_qs = recent_quick_charges_qs.filter(
+            participant=participant,
+            family_member=active_family_member,
+        )
+    else:
+        recent_quick_charges_qs = recent_quick_charges_qs.filter(
             Q(participant=participant) | Q(kiosk_booked_by=participant) | Q(participant_id__in=linked_participant_ids),
+        )
+    recent_quick_charges = list(
+        recent_quick_charges_qs.filter(
             kind__in=[Charge.Kind.DRINK, Charge.Kind.FOOD],
             deleted_at__isnull=True,
             kiosk_booked_by__isnull=False,
@@ -5452,6 +5499,7 @@ def kiosk_home(request, kiosk_mode="private"):
             participant,
             quick_cancel_now,
             authorized_participant_ids=linked_participant_id_set,
+            actor_family_member=active_family_member,
         )
     meal_signups = (
         MealSignup.objects.select_related("participant", "family_member", "charge")
@@ -5501,7 +5549,7 @@ def kiosk_home(request, kiosk_mode="private"):
         inviter__archived_at__isnull=True,
     )
     announcements = list(participant.camp.announcements.filter(is_active=True)[:3])
-    historic_settlements = list(_participant_historic_settlements(participant))
+    historic_settlements = list(_participant_historic_settlements(participant)) if active_family_member is None else []
     latest_settlement = historic_settlements[0] if historic_settlements else None
     archived_settlements = historic_settlements[1:] if len(historic_settlements) > 1 else []
     days_until_start = participant.camp.days_until_start()
@@ -5909,14 +5957,9 @@ def admin_guide(request: HttpRequest) -> HttpResponse:
     return render(request, "billing/admin_guide.html")
 
 
-@login_required
+@superuser_required
 def debug_ip(request: HttpRequest) -> HttpResponse:
     """Debug endpoint to check proxy IPs and headers."""
-    if not request.user.is_staff:
-        from django.http import HttpResponseForbidden
-
-        return HttpResponseForbidden("Only staff can view this.")
-
     import os
 
     headers_of_interest = [
