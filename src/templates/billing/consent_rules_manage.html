@@ -83,7 +83,7 @@
 <section class="panel stack">
 <h2>{% if editing %}Entwurf bearbeiten{% else %}Neue Fassung vorbereiten{% endif %}</h2>
 <form method="post" enctype="multipart/form-data" class="stack">
-{% csrf_token %}{% if editing %}<input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}
+{% csrf_token %}{% if editing %}<input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ editing.pk }}">{% endif %}{% include "billing/includes/consent_online_fields.html" %}
 <button class="button" type="submit">Als Entwurf speichern</button>
 </form>
 {% if editing and editing.form_schema %}<h3>Feldreihenfolge · gespeicherter Entwurf</h3>

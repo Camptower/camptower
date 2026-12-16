@@ -1,0 +1,17 @@
+<div data-consent-online-fields>
+  {{ form.non_field_errors }}
+  {% for field in form.general_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+  <noscript><p>Wenn du die Anzahl erhöhst, lade die zusätzlichen Felder mit „Als Entwurf speichern“. Eine unvollständige Fassung wird nicht gespeichert.</p></noscript>
+  <div data-consent-field-rows>
+    {% for row in form.online_rows %}
+      <fieldset data-consent-field-row><legend>Online-Feld {{ forloop.counter }}</legend>
+        {% for field in row %}<div>{{ field.as_field_group }}</div>{% endfor %}
+      </fieldset>
+    {% endfor %}
+  </div>
+  <template data-consent-field-template>
+    <fieldset data-consent-field-row><legend>Online-Feld __NUMBER__</legend>
+      {% for field in form.new_online_row %}<div>{{ field.as_field_group }}</div>{% endfor %}
+    </fieldset>
+  </template>
+</div>

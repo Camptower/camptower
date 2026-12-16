@@ -156,11 +156,26 @@ class ConsentDefinitionForm(RuleVersionForm):
         max_value=20,
         required=False,
         initial=1,
-        help_text=(
-            "Wähle die Anzahl und speichere. Danach kannst du Beschriftung, Typ und Pflichtstatus "
-            "jedes Feldes festlegen."
-        ),
+        help_text="So viele Online-Felder sollen in der Erklärung erscheinen.",
     )
+
+    @staticmethod
+    def _row_fields(index, number):
+        prefix = f"field_{index}"
+        return {
+            f"{prefix}_key": forms.CharField(label=f"Feld {number} · Schlüssel", max_length=40),
+            f"{prefix}_type": forms.ChoiceField(
+                label=f"Feld {number} · Typ",
+                choices=(
+                    ("text", "Text"),
+                    ("textarea", "Mehrzeiliger Text"),
+                    ("date", "Datum"),
+                    ("checkbox", "Checkbox"),
+                ),
+            ),
+            f"{prefix}_label": forms.CharField(label=f"Feld {number} · Beschriftung", max_length=120),
+            f"{prefix}_required": forms.BooleanField(label=f"Feld {number} · Pflichtfeld", required=False),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -170,23 +185,23 @@ class ConsentDefinitionForm(RuleVersionForm):
             count = int(raw_count or 0)
         except (TypeError, ValueError):
             count = 0
-        for index in range(min(max(count, 0), 20)):
-            self.fields[f"field_{index}_key"] = forms.CharField(label=f"Feld {index + 1} · Schlüssel", max_length=40)
-            self.fields[f"field_{index}_type"] = forms.ChoiceField(
-                label=f"Feld {index + 1} · Typ",
-                choices=(
-                    ("text", "Text"),
-                    ("textarea", "Mehrzeiliger Text"),
-                    ("date", "Datum"),
-                    ("checkbox", "Checkbox"),
-                ),
-            )
-            self.fields[f"field_{index}_label"] = forms.CharField(
-                label=f"Feld {index + 1} · Beschriftung", max_length=120
-            )
-            self.fields[f"field_{index}_required"] = forms.BooleanField(
-                label=f"Feld {index + 1} · Pflichtfeld", required=False
-            )
+        self.row_count = min(max(count, 0), self.fields["field_count"].max_value)
+        for index in range(self.row_count):
+            self.fields.update(self._row_fields(index, index + 1))
+
+    @property
+    def general_fields(self):
+        return [self[name] for name in self.fields if not name.startswith("field_") or name == "field_count"]
+
+    @property
+    def online_rows(self):
+        return [[self[name] for name in self._row_fields(index, index + 1)] for index in range(self.row_count)]
+
+    @property
+    def new_online_row(self):
+        form = forms.Form()
+        form.fields = self._row_fields("__INDEX__", "__NUMBER__")
+        return list(form)
 
     def clean(self):
         cleaned = super().clean()
