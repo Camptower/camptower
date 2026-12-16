@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import BooleanField, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
@@ -253,6 +254,13 @@ class ConsentDefinitionForm(RuleVersionForm):
 def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
     """Create drafts and explicitly publish a selected camp rule version."""
     camp = get_object_or_404(Camp, pk=camp_id)
+    if (
+        request.method == "GET"
+        and "edit" not in request.GET
+        and ({"status", "page", "history", "history_page"} & request.GET.keys())
+    ):
+        return redirect(f"{reverse('consent-submissions', args=[camp_id])}?{request.GET.urlencode()}")
+
     selected_version = request.POST.get("version") if request.method == "POST" else request.GET.get("edit")
     editing = None
     if selected_version:
@@ -355,6 +363,25 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         )
     )
 
+    return render(
+        request,
+        "billing/consent_rules_manage.html",
+        {
+            "camp": camp,
+            "form": form,
+            "editing": editing if editing and editing.status == CampConsentDefinitionVersion.Status.DRAFT else None,
+            "versions": versions,
+            "consent_enabled": feature_enabled(camp, "consent"),
+        },
+    )
+
+
+@never_cache
+@admin_required
+@require_GET
+def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """List current submissions and load their historical attempts only on demand."""
+    camp = get_object_or_404(Camp, pk=camp_id)
     latest_submission = (
         ConsentSubmission.objects.filter(profile_id=OuterRef("profile_id"), definition_id=OuterRef("definition_id"))
         .order_by("-revision")
@@ -419,14 +446,9 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         item.has_attachment = bool(item.attachment_content_type)  # type: ignore[attr-defined]
     return render(
         request,
-        "billing/consent_rules_manage.html",
+        "billing/consent_submissions.html",
         {
             "camp": camp,
-            "active_camp": camp,
-            "form": form,
-            "editing": editing if editing and editing.status == CampConsentDefinitionVersion.Status.DRAFT else None,
-            "versions": versions,
-            "consent_enabled": feature_enabled(camp, "consent"),
             "submissions": page_obj,
             "page_obj": page_obj,
             "history_page": history_page,
@@ -658,7 +680,7 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
 
             schedule_return_notice(item)
     messages.success(request, "Prüfentscheidung gespeichert.")
-    return redirect("consent-rules-manage", camp_id=camp_id)
+    return redirect("consent-submissions", camp_id=camp_id)
 
 
 @never_cache
@@ -900,7 +922,7 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
                 errors.append("Das Speicherbudget für Unterlagen dieses Lagers ist erreicht.")
             else:
                 messages.success(request, "Papiernachweis mit Scan zur Prüfung eingereicht.")
-                return redirect("consent-rules-manage", camp_id=camp_id)
+                return redirect("consent-submissions", camp_id=camp_id)
     return render(
         request,
         "billing/consent_paper_intake.html",

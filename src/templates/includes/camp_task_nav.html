@@ -32,11 +32,24 @@
     </section>
     {% endif %}
     {% if user|can_manage_users %}
+    {% with rules_enabled=active_camp|consent_enabled %}
     <section><h2>Einstellungen</h2>
       <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
-      <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-rules-manage' %} aria-current="page"{% endif %}>{% if request.resolver_match.url_name == 'consent-rules-manage' %}<strong>Lagerregeln und Unterlagen</strong>{% else %}Lagerregeln und Unterlagen{% endif %}</a>
+      {% if not rules_enabled %}
+      <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-rules-manage' %} aria-current="page"{% endif %}>{% if request.resolver_match.url_name == 'consent-rules-manage' %}<strong>Regeln einstellen</strong>{% else %}Regeln einstellen{% endif %}</a>
+      {% endif %}
       {% include "includes/global_settings_links.html" %}
     </section>
+    {% if rules_enabled %}
+    {% with route=request.resolver_match.url_name %}
+    <section><h2>Regeln</h2>
+      <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if route == 'consent-rules-manage' %} aria-current="page"{% endif %}>{% if route == 'consent-rules-manage' %}<strong>Regeln einstellen</strong>{% else %}Regeln einstellen{% endif %}</a>
+      <a href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>{% if route == 'consent-submissions' %}<strong>Einreichungen kontrollieren</strong>{% else %}Einreichungen kontrollieren{% endif %}</a>
+      <a href="{% url 'consent-guardian-contacts' active_camp.pk %}"{% if route == 'consent-guardian-contacts' %} aria-current="page"{% endif %}>{% if route == 'consent-guardian-contacts' %}<strong>Elternkontakte zuordnen</strong>{% else %}Elternkontakte zuordnen{% endif %}</a>
+    </section>
+    {% endwith %}
+    {% endif %}
+    {% endwith %}
     <section><h2>Kommunikation</h2>
       <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>
     </section>

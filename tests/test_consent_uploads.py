@@ -617,12 +617,12 @@ def test_rejected_upload_resubmission_keeps_each_revision_bytes_immutable(kiosk_
     first.attachment_size += 1
     with pytest.raises(ValidationError, match="Unterlage"):
         first.save()
-    review_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]))
+    review_page = client.get(reverse("consent-submissions", args=[participant.camp_id]))
     assert (
         reverse("consent-submission-attachment", args=[participant.camp_id, second.pk]) in review_page.content.decode()
     )
     assert "Frühere Einreichungen laden" in review_page.content.decode()
-    history_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]), {"history": str(second.pk)})
+    history_page = client.get(reverse("consent-submissions", args=[participant.camp_id]), {"history": str(second.pk)})
     assert (
         reverse("consent-submission-attachment", args=[participant.camp_id, first.pk]) in history_page.content.decode()
     )

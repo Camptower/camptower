@@ -607,7 +607,7 @@ def test_review_queue_paginates_latest_submissions_stably(client):
     for _ in range(51):
         make_submission(ParticipantFactory(camp=camp), definition)
     client.force_login(SuperUserFactory())
-    url = reverse("consent-rules-manage", args=[camp.pk])
+    url = reverse("consent-submissions", args=[camp.pk])
 
     first_page = client.get(url)
     second_page = client.get(url, {"page": "2"})
@@ -637,7 +637,7 @@ def test_submission_history_is_loaded_only_when_requested_and_paginated(client):
     client.force_login(SuperUserFactory())
 
     response = client.get(
-        reverse("consent-rules-manage", args=[camp.pk]),
+        reverse("consent-submissions", args=[camp.pk]),
         {"history": str(latest.pk), "history_page": "2"},
     )
 
@@ -760,12 +760,12 @@ def test_review_permissions_and_camp_isolation(client, role):
         assert item.status == "approved"
         other_camp = CampFactory(name="Anderes Lager", is_active=False)
         assert client.post(review_url(other_camp, item), {"decision": "approved"}).status_code == 404
-        assert not client.get(reverse("consent-rules-manage", args=[other_camp.pk])).context["submissions"]
+        assert not client.get(reverse("consent-submissions", args=[other_camp.pk])).context["submissions"]
     else:
         assert response.status_code == 302
         assert "/login/" in response.url
         assert item.status == "submitted"
-        assert client.get(reverse("consent-rules-manage", args=[camp.pk])).status_code == 302
+        assert client.get(reverse("consent-submissions", args=[camp.pk])).status_code == 302
 
 
 @pytest.mark.parametrize("route", ["kiosk", "central-kiosk"])
@@ -800,17 +800,15 @@ def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk
     # Repeated or stale requests cannot replace the reviewed record.
     assert kiosk_client.post(url, {"version": definition.pk, "accept": "yes", "previous": first.pk}).status_code == 302
     assert ConsentSubmission.objects.filter(profile=first.profile, definition=definition).count() == 2
-    page = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+    page = client.get(reverse("consent-submissions", args=[camp.pk]))
     assert page.status_code == 200
     assert page.context["submissions"][0].pk == second.pk
     assert page.context["submissions"][0].has_history
     assert "Frühere Einreichungen laden" in page.content.decode()
-    history = client.get(reverse("consent-rules-manage", args=[camp.pk]), {"history": str(second.pk)})
+    history = client.get(reverse("consent-submissions", args=[camp.pk]), {"history": str(second.pk)})
     assert [old.pk for old in history.context["submissions"][0].history] == [first.pk]
     assert "Bitte erneut bestätigen." in history.content.decode()
-    assert not client.get(reverse("consent-rules-manage", args=[camp.pk]), {"status": "rejected"}).context[
-        "submissions"
-    ]
+    assert not client.get(reverse("consent-submissions", args=[camp.pk]), {"status": "rejected"}).context["submissions"]
     make_published_definition(camp, version=2)
     rows = kiosk_client.get(url).context["rows"]
     assert rows[0]["definition"].version == 2

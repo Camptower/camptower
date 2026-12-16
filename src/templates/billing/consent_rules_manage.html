@@ -4,82 +4,11 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
-<header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Lagerregeln und Unterlagen</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
-<p><a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a></p>
-<p><a href="{% url 'consent-guardian-contacts' camp.pk %}">Elternkontakte und Vertretungszuordnungen verwalten</a></p>
-<section class="panel stack" aria-labelledby="review-heading">
-<h2 id="review-heading">Einreichungen prüfen</h2>
-<form method="get" class="consent-review-filter">
-<label for="review-status">Prüfstatus</label>
-<select name="status" id="review-status">
-<option value="">Alle Einreichungen</option>
-<option value="submitted"{% if status_filter == "submitted" %} selected{% endif %}>In Prüfung</option>
-<option value="rejected"{% if status_filter == "rejected" %} selected{% endif %}>Korrektur erforderlich</option>
-<option value="approved"{% if status_filter == "approved" %} selected{% endif %}>Freigegeben</option>
-</select><button class="button button-secondary" type="submit">Filtern</button>
-</form>
-<p>Prüfentscheidungen gelten nur für die angezeigte Person und Fassung. Frühere Einreichungen bleiben im Verlauf erhalten.</p>
-{% for item in submissions %}
-<article class="consent-review-item" id="submission-{{ item.pk }}">
-<header class="consent-review-heading"><div>
-<h3>{% if item.profile.participant %}{{ item.profile.participant }}{% else %}{{ item.profile.family_member }}{% endif %}</h3>
-<p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
-</div><strong>{{ item.get_status_display }}</strong></header>
-<p>Eingereicht am {{ item.submitted_at|date:"d.m.Y H:i" }}</p>
-{% if item.intake_source == 'paper' %}<p>Papiernachweis mit Scan · Rolle: {% if item.paper_declarant_role == 'guardian' %}Erziehungsberechtigte Vertretung{% else %}Selbst{% endif %} · durch {{ item.received_by|default:"ehemalige Leitung" }} erfasst</p>{% endif %}
-{% if item.intake_source == 'kiosk_upload' %}<p>Offline unterschriebene Vertretungsunterlage · durch die eingeloggte teilnehmende Person hochgeladen · als unterschreibende Vertretung benannt: {{ item.guardian_signer_name }} · Zuordnung separat geprüft</p>{% endif %}
-{% if item.guardian_contact %}<p>Einreichende Vertretung: {{ item.guardian_contact.name }} · {{ item.guardian_contact.email }}</p>{% endif %}
-{% if not item.is_current %}<p>Diese Fassung wurde abgelöst. Eine Prüfung ist hier nicht mehr möglich.</p>{% endif %}
-{% if item.reviewed_at %}<p>Geprüft am {{ item.reviewed_at|date:"d.m.Y H:i" }} · {{ item.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
-{% if item.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ item.rejection_reason }}</p>{% endif %}
-<details><summary>Fassung und Einreichung ansehen</summary>
-<div class="consent-review-body">{{ item.definition.text|linebreaksbr }}</div>
-{% if item.answer_fields %}<section aria-label="Online-Antworten"><h4>Antworten · Version {{ item.definition.version }}</h4>
-{% for answer in item.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
-</section>{% endif %}
-{% if item.has_attachment %}<p><a href="{% url 'consent-submission-attachment' camp.pk item.pk %}">Eingereichte Unterlage · Version {{ item.definition.version }} · Revision {{ item.revision }} herunterladen</a></p>{% endif %}
-{% if item.has_pdf %}<p><a href="{% url 'consent-rules-pdf' item.definition.pk %}">PDF der Fassung {{ item.definition.version }} lesen</a></p>{% endif %}
-{% include "billing/includes/consent_signature_preview.html" with attempt=item %}
-{% if item.status == "submitted" and item.is_current %}
-<form method="post" action="{% url 'consent-review' camp.pk item.pk %}" class="stack">
-{% csrf_token %}
-<label for="reason-{{ item.pk }}">Begründung bei Rückgabe</label>
-<textarea name="reason" id="reason-{{ item.pk }}" maxlength="2000" rows="3" aria-describedby="reason-help-{{ item.pk }}"></textarea>
-<p id="reason-help-{{ item.pk }}">Für eine Rückgabe ist eine Begründung erforderlich. Die betroffene Person kann sie lesen und erneut einreichen.</p>
-<div class="consent-review-actions">
-<button class="button" name="decision" value="approved" type="submit">Freigeben</button>
-<button class="button button-secondary" name="decision" value="rejected" type="submit">Mit Begründung zurückgeben</button>
-</div></form>
+<header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Regeln einstellen</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
+{% if not consent_enabled %}
+<p>Das Lagerfeature ist ausgeschaltet. Du kannst hier Entwürfe vorbereiten.</p>
+<p><a href="{% url 'camp-edit' camp.pk %}">Regeln aktivieren unter Lager bearbeiten → Nutzerfunktionen</a></p>
 {% endif %}
-</details>
-{% if item.has_history %}<p><a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}#submission-{{ item.pk }}-history">Frühere Einreichungen laden</a></p>{% endif %}
-{% if history_for_id == item.pk and history_page %}<details id="submission-{{ item.pk }}-history" open><summary>Verlauf · {{ history_page.paginator.count }} frühere Einreichungen · Seite {{ history_page.number }} von {{ history_page.paginator.num_pages }}</summary>
-{% for attempt in item.history %}<section class="consent-review-history">
-<h4>Einreichung {{ attempt.revision }} · {{ attempt.get_status_display }}</h4>
-<p>Eingereicht am {{ attempt.submitted_at|date:"d.m.Y H:i" }}</p>
-{% if attempt.intake_source == 'paper' %}<p>Papiernachweis mit Scan · Rolle: {% if attempt.paper_declarant_role == 'guardian' %}Erziehungsberechtigte Vertretung{% else %}Selbst{% endif %} · durch {{ attempt.received_by|default:"ehemalige Leitung" }} erfasst</p>{% endif %}
-{% if attempt.intake_source == 'kiosk_upload' %}<p>Offline unterschriebene Vertretungsunterlage · durch die eingeloggte teilnehmende Person hochgeladen · als unterschreibende Vertretung benannt: {{ attempt.guardian_signer_name }} · Zuordnung separat geprüft</p>{% endif %}
-{% if attempt.guardian_contact %}<p>Einreichende Vertretung: {{ attempt.guardian_contact.name }} · {{ attempt.guardian_contact.email }}</p>{% endif %}
-{% if attempt.reviewed_at %}<p>Geprüft am {{ attempt.reviewed_at|date:"d.m.Y H:i" }} · {{ attempt.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
-{% if attempt.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ attempt.rejection_reason }}</p>{% endif %}
-{% if attempt.answer_fields %}<section aria-label="Frühere Online-Antworten"><h5>Antworten · Version {{ item.definition.version }}</h5>
-{% for answer in attempt.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
-</section>{% endif %}
-{% if attempt.has_attachment %}<p><a href="{% url 'consent-submission-attachment' camp.pk attempt.pk %}">Eingereichte Unterlage · Revision {{ attempt.revision }} herunterladen</a></p>{% endif %}
-{% include "billing/includes/consent_signature_preview.html" %}
-</section>{% endfor %}
-<nav aria-label="Seiten im Einreichungsverlauf">
-{% if history_page.has_previous %}<a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}&amp;history_page={{ history_page.previous_page_number }}#submission-{{ item.pk }}-history">Neuere Einreichungen</a>{% endif %}
-{% if history_page.has_next %}<a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}&amp;history_page={{ history_page.next_page_number }}#submission-{{ item.pk }}-history">Ältere Einreichungen</a>{% endif %}
-</nav></details>{% endif %}
-</article>
-{% empty %}<p>Für diese Auswahl liegen noch keine Einreichungen vor.</p>{% endfor %}
-{% if page_obj.has_other_pages %}<nav aria-label="Seiten der Einreichungen">
-<span>Seite {{ page_obj.number }} von {{ page_obj.paginator.num_pages }}</span>
-{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">Neuere Einreichungen</a>{% endif %}
-{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">Weitere Einreichungen</a>{% endif %}
-</nav>{% endif %}
-</section>
 <section class="panel stack">
 <h2>{% if editing %}Entwurf bearbeiten{% else %}Neue Fassung vorbereiten{% endif %}</h2>
 <form method="post" enctype="multipart/form-data" class="stack">
@@ -125,5 +54,5 @@
 {% empty %}<p>Für dieses Lager wurden noch keine Lagerregeln angelegt.</p>{% endfor %}
 </section>
 </div>
-<script src="{% static 'billing/consent-review.js' %}" defer></script>
+<script src="{% static 'billing/consent-review.js' %}?v=2" defer></script>
 {% endblock %}
