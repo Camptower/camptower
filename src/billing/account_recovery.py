@@ -88,7 +88,7 @@ class RecoveryPinForm(forms.Form):
         strip=True,
         validators=[validate_personal_kiosk_pin],
         widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "4", "maxlength": "10"}
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
         ),
     )
     pin_repeat = forms.CharField(
@@ -96,7 +96,7 @@ class RecoveryPinForm(forms.Form):
         strip=True,
         validators=[validate_personal_kiosk_pin],
         widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "4", "maxlength": "10"}
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
         ),
     )
 

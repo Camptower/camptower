@@ -151,11 +151,11 @@ def test_kiosk_recovery_worker_pipeline(kiosk_client, settings, owner_kind, requ
     if confirm_paths:
         response = Client().post(
             confirm_paths[0],
-            {"pin": "9753", "pin_repeat": "9753"},
+            {"pin": "975319", "pin_repeat": "975319"},
         )
         assert response.status_code == 302
         owner.refresh_from_db()
-        assert owner.pin.check_pin("9753")
+        assert owner.pin.check_pin("975319")
         assert AccountRecoveryToken.objects.filter(used_at__isnull=False).exists()
         for path in confirm_paths:
             assert Client().get(path).status_code != 200

@@ -173,7 +173,7 @@ def test_pin_set_revokes_participant_devices_only_after_an_established_pin(clien
         participant=participant, endpoint="https://push.example.test/own", p256dh="key", auth="auth"
     )
 
-    response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "8642", "pin_repeat": "8642"})
+    response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "864297", "pin_repeat": "864297"})
 
     assert response.status_code == 302
     own.refresh_from_db()
@@ -192,7 +192,7 @@ def test_pin_set_keeps_device_verified_for_first_provisioning(client):
         participant=participant, endpoint="https://push.example.test/own", p256dh="key", auth="auth"
     )
 
-    response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "8642", "pin_repeat": "8642"})
+    response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "864297", "pin_repeat": "864297"})
 
     assert response.status_code == 302
     own.refresh_from_db()
@@ -249,8 +249,8 @@ def test_kiosk_pin_change_revokes_the_authenticated_owners_devices(kiosk_client,
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
@@ -286,8 +286,8 @@ def test_guardian_pin_rotation_revokes_companion_devices(kiosk_client):
         {
             "action": "family_member_pin_set",
             "family_member_id": family_member.pk,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
     )
 
