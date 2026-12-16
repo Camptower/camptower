@@ -7,6 +7,8 @@
 - **Container-, Mount- und Dateirechte-Härtung**: Der Updater-Container (`Dockerfile.updater`, `requirements-updater.txt` mit `cryptography>=51.0.1,<52`) läuft nun unprivilegiert als `updater` (`10001:10001`). Worker-Container (`daily-settlement-backup`, `push-worker`, `email-worker`, `account-recovery-worker`) starten über den neuen, nicht-migrierenden Entrypoint `docker/worker-entrypoint.sh` (`/usr/local/bin/worker-entrypoint` in `Dockerfile`), und `daily-settlement-backup` erhält keinen Mount auf `/app/src/media` mehr. `src/config/persistence_migration.py` härtet Eigentümer (`10001:10001`) und `0700`-Rechte auch für `media`, `backups` und `updater-state`; `scripts/postgres-backup.sh` setzt `umask 077`, `0700` für `$BACKUP_DIR` und `0600` für erzeugte Dumps.
 - **Least-Privilege-DB-Rollen & Secret-Isolation**: `docker-compose.yml`, `deploy/docker-compose.example.yml`, `.env.example`, `deploy/.env.example` und `deploy/postgres-roles.example.sql` führen rollengetrennte Datenbank-URLs (`APP_DATABASE_URL`, `WORKER_DATABASE_URL`, `BACKUP_DATABASE_URL` mit Fallback auf `DATABASE_URL`) sowie `DJANGO_DB_SSL_REQUIRE` ein und beschränken `BACKUP_ENCRYPTION_KEY` strikt auf den Service `updater`.
 
+- **Rollenwechsel bei Bestandsdatenbanken**: Die Deployment-Anleitung beschreibt, wie vorhandene CampTower-Tabellen und Sequenzen vor dem Wechsel der App-Verbindung an `camptower_app` übertragen werden. Damit kann der App-Container beim Start weiterhin Django-Migrationen ausführen.
+
 ## Geaenderte Dateien
 
 - `src/config/settings.py`
@@ -19,6 +21,7 @@
 - `docker-compose.yml`
 - `deploy/docker-compose.example.yml`
 - `deploy/postgres-roles.example.sql` (neu)
+- `deploy/README.md`
 - `.env.example`
 - `deploy/.env.example`
 - `scripts/postgres-backup.sh`

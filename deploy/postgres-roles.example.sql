@@ -11,6 +11,9 @@ GRANT CONNECT ON DATABASE fliegerlager TO camptower_worker;
 GRANT CONNECT ON DATABASE fliegerlager TO camptower_backup;
 
 -- App container: runs Django migrations and reads/writes application data.
+-- Before switching APP_DATABASE_URL on an existing installation, transfer
+-- ownership of the existing CampTower objects as described in deploy/README.md
+-- (PostgreSQL-Rollen). DML grants alone do not allow ALTER TABLE.
 GRANT USAGE, CREATE ON SCHEMA public TO camptower_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO camptower_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO camptower_app;
