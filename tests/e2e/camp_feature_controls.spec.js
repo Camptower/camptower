@@ -143,6 +143,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
       await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
       await kiosk.getByLabel("PIN:", { exact: true }).fill("1234");
       await kiosk.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await expect(kiosk).toHaveURL(new RegExp(`${mode.home.replaceAll("/", "\\/")}$`));
       for (const viewport of [
         { width: 1440, height: 900 },
         { width: 390, height: 844 },
