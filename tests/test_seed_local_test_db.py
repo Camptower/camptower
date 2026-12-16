@@ -12,15 +12,22 @@ from django.contrib.auth.models import Group
 from django.core.management import CommandError, call_command
 from django.db import OperationalError, close_old_connections
 from django.urls import reverse
+from django.utils import timezone
 from openpyxl import load_workbook
 
+from billing.feature_controls import feature_enabled
 from billing.management.commands import seed_local_test_db as seed_module
 from billing.management.commands.seed_local_test_db import Command
 from billing.models import (
     AttendanceDay,
     Camp,
+    CampConsentDefinitionVersion,
     CampKioskAccess,
     Charge,
+    ConsentGuardianContact,
+    ConsentGuardianInvite,
+    ConsentPublicationNoticeJob,
+    ConsentSubmission,
     EmailDelivery,
     Expense,
     ExpenseAllocation,
@@ -232,6 +239,7 @@ def test_seed_does_not_create_outbound_or_authentication_side_effects():
     assert EmailDelivery.objects.count() == 0
     assert PushSubscription.objects.count() == 0
     assert PasskeyCredential.objects.count() == 0
+    assert not CampConsentDefinitionVersion.objects.exists()
 
 
 @pytest.mark.django_db
@@ -515,3 +523,73 @@ def test_ambiguous_seed_lookup_refuses_both_matching_records(fast_seed_hashing):
     with pytest.raises(CommandError, match="Mehrdeutiger"):
         seed()
     assert _database_snapshot() == before
+
+
+@pytest.mark.django_db
+def test_seed_populates_isolated_consent_demo_and_preserves_edits(client, fast_seed_hashing, settings):
+    settings.DEBUG = True
+    call_command("seed_local_test_db", "--consent-demo", verbosity=0)
+    camp = Camp.objects.get(name="Demo: Lagerregeln und Unterlagen")
+    active = Camp.objects.get(is_active=True)
+    assert active.name == "Local Testlager Active"
+    assert not feature_enabled(active, "consent")
+    assert feature_enabled(camp, "consent")
+
+    definitions = CampConsentDefinitionVersion.objects.filter(camp=camp)
+    assert definitions.filter(kind="rule", status="published").exists()
+    draft = definitions.get(status="draft")
+    assert draft.form_schema
+    submissions = ConsentSubmission.objects.filter(definition__camp=camp)
+    assert set(submissions.values_list("status", flat=True)) == {"approved", "submitted", "rejected"}
+    guardian = ConsentGuardianContact.objects.get(profile__participant__camp=camp, name="Viktor Vater")
+    assert guardian.email.endswith(".test")
+    assert guardian.profile.participant.first_name == "Lea"
+    assert guardian.status == "verified"
+    pending = submissions.get(guardian_contact=guardian, status="submitted")
+    admin = User.objects.get(username="local-admin")
+    assert admin.get_full_name() == "Adam Admin"
+
+    client.force_login(admin)
+    for route, label in [
+        ("consent-rules-manage", draft.title),
+        ("consent-overview", "Korrektur erforderlich"),
+        ("consent-guardian-contacts", "Viktor Vater"),
+    ]:
+        response = client.get(reverse(route, kwargs={"camp_id": camp.pk}))
+        assert response.status_code == 200
+        assert label in response.content.decode()
+
+    draft.title = "Von Hand angepasste Demo"
+    draft.save(update_fields=["title"])
+    guardian.verification_basis = "Geänderte lokale Prüfnotiz"
+    guardian.save(update_fields=["verification_basis"])
+    pending.status = ConsentSubmission.Status.APPROVED
+    pending.reviewed_by = admin
+    pending.reviewed_at = timezone.now()
+    pending.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+    admin.first_name = "Eigener"
+    admin.save(update_fields=["first_name"])
+    counts = definitions.count(), submissions.count(), ConsentGuardianContact.objects.count()
+
+    call_command("seed_local_test_db", "--consent-demo", verbosity=0)
+
+    assert (definitions.count(), submissions.count(), ConsentGuardianContact.objects.count()) == counts
+    for changed in (draft, guardian, pending, admin):
+        changed.refresh_from_db()
+    assert draft.title == "Von Hand angepasste Demo"
+    assert guardian.verification_basis == "Geänderte lokale Prüfnotiz"
+    assert pending.status == "approved"
+    assert admin.first_name == "Eigener"
+    assert not ConsentGuardianInvite.objects.exists()
+    assert not ConsentPublicationNoticeJob.objects.exists()
+    assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
+def test_seed_refuses_consent_demo_outside_local_debug(settings):
+    settings.DEBUG = False
+
+    with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
+        call_command("seed_local_test_db", "--consent-demo", verbosity=0)
+
+    assert not Camp.objects.exists()
