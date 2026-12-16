@@ -2,13 +2,15 @@ from django import template
 
 register = template.Library()
 
-# Include only rendered global administration views, not public, kiosk or personal account routes.
+# Include global administration and authenticated account settings, not public or kiosk routes.
 ADMIN_SECTIONS = {
     "camp-list": "",
     "camp-create": "",
     "admin-guide": "",
     "deployment-update": "",
     "preorder-settings": "",
+    "passkey-manage": "",
+    "notification-settings": "",
     "email-settings": "email-settings",
     "legal-page-settings": "legal-page-settings",
     "user-list": "user-list",

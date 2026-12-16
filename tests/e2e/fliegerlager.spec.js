@@ -2334,7 +2334,7 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
 test("Role flow: editor cannot see admin functions", async ({ page }) => {
   await setupFirstAdmin(page);
 
-  await page.getByRole("link", { name: "Nutzer" }).click();
+  await page.getByRole("navigation", { name: "Einstellungen", exact: true }).getByRole("link", { name: "Nutzer", exact: true }).click();
   await page.getByRole("link", { name: "Nutzer anlegen" }).click();
   await page.getByLabel("Benutzername").fill("editor");
   await page.getByLabel("E-Mail").fill("editor@example.test");
@@ -2351,14 +2351,15 @@ test("Role flow: editor cannot see admin functions", async ({ page }) => {
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.getByRole("link", { name: "Lager anlegen" })).toBeHidden();
-  await expect(page.getByRole("link", { name: "Nutzer" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Nutzer", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "E-Mail", exact: true })).toHaveCount(0);
 });
 
 test("Admin configures SMTP and manually confirms exact information recipients", async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
-  await page.getByRole("link", { name: "E-Mail", exact: true }).click();
+  await page.getByRole("navigation", { name: "Einstellungen", exact: true }).getByRole("link", { name: "E-Mail", exact: true }).click();
   await expect(page.getByRole("heading", { name: "E-Mail-Einstellungen" })).toBeVisible();
   await page.getByLabel("E-Mail-Versand aktivieren").check();
   await page.getByLabel("SMTP-Host").fill("smtp.example.test");

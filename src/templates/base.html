@@ -46,8 +46,6 @@
                 <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'notification-settings' %} is-active{% endif %}" href="{% url 'notification-settings' %}"{% if request.resolver_match.url_name == 'notification-settings' %} aria-current="page"{% endif %}>Benachrichtigungen</a>
               {% endif %}
               {% if user|can_manage_users %}
-                <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'email-settings' %} is-active{% endif %}" href="{% url 'email-settings' %}"{% if request.resolver_match.url_name == 'email-settings' %} aria-current="page"{% endif %}>E-Mail</a>
-                <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'user-list' %} is-active{% endif %}" href="{% url 'user-list' %}"{% if request.resolver_match.url_name == 'user-list' %} aria-current="page"{% endif %}>Nutzer</a>
                 <details class="admin-legal-menu">
                   <summary class="button button-secondary nav-link">Rechtliches</summary>
                   <div>

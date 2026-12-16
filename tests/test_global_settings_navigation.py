@@ -47,6 +47,13 @@ def test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_edi
     assert response.status_code == 200
     assert b'aria-label="Lagerbereich"' in response.content
     assert b'aria-label="Einstellungen"' not in response.content
+    html = response.content.decode()
+    header = html.split('<nav aria-label="Kopfzeile">', 1)[1].split("</nav>", 1)[0]
+    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    for destination in ("user-list", "email-settings"):
+        href = f'href="{reverse(destination)}"'
+        assert href not in header
+        assert href in sidebar
 
     for route in ["legal-page", "central-kiosk-legal-page"]:
         response = client.get(reverse(route, kwargs={"page_slug": "impressum"}))

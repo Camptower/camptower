@@ -5,3 +5,5 @@
 - Bestehende Lagerlinks und Zugriffsrechte bleiben unverändert.
 
 Stitch-Referenzen: CampTower Design System, Admin — Rechtstexte verwalten und Admin — E-Mail-Einstellungen & Versandlauf.
+
+- Nutzer und E-Mail stehen in der Seitenleiste statt in der Kopfzeile.

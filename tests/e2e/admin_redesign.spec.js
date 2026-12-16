@@ -55,7 +55,8 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   await page.keyboard.press("Enter");
   await expect(globalMenu).toHaveAttribute("open", "");
   await expect(globalMenu.getByRole("link", { name: "Hilfe" })).toBeVisible();
-  await expect(globalMenu.getByRole("link", { name: "Nutzer" })).toBeVisible();
+  await expect(globalMenu.getByRole("link", { name: "Nutzer", exact: true })).toHaveCount(0);
+  await expect(globalMenu.getByRole("link", { name: "E-Mail", exact: true })).toHaveCount(0);
   await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(globalMenu).not.toHaveAttribute("open", "");
@@ -68,6 +69,8 @@ test("camp task menu is keyboard accessible on mobile and becomes a desktop side
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(taskNav).toHaveAttribute("open", "");
+  await expect(taskNav.getByRole("link", { name: "Nutzer", exact: true })).toBeVisible();
+  await expect(taskNav.getByRole("link", { name: "E-Mail", exact: true })).toBeVisible();
   await expect(taskNav.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
