@@ -7,10 +7,10 @@ Bestand auf `main` vor der Konsolidierung: **119 pytest-Module, 19 Playwright-Sp
 | Wann | Mindestumfang | Grenze |
 | --- | --- | --- |
 | Während der Änderung | Gezielt betroffene Fachlogik, Rollen und Fehlerfälle. Bei sichtbaren Abläufen der entsprechende Browser-Test. | Kein Volltest pro Zwischencommit. |
-| Pull Request | Qualitätschecks, Python-Tests und Browserprüfung nach CI-Konfiguration. Voller Chromium-Lauf als gemeinsame Browserbasis; die vorgesehene kleinere Firefox-/WebKit-Auswahl muss repräsentative Browser- und Gerätefälle behalten. | Nicht durch leichtere Tests ersetzen: separate PostgreSQL-Parallelität, Berechtigungsgrenzen, Release-/Sicherheitschecks. |
-| Integration auf `main` | Vollständige Browsermatrix und Python; separate PostgreSQL-, Migrations-, Performance- und Sicherheitsprüfungen gemäß CI. | Ein grüner Teillauf ist kein Nachweis für die volle Matrix. |
+| Pull Request | Qualitätschecks, Python-Tests und Browserprüfung nach CI-Konfiguration. Voller Chromium-Lauf als Browserbasis; Firefox und WebKit führen die als `@cross-browser` markierten Regressionen aus. | Nicht durch leichtere Tests ersetzen: separate PostgreSQL-Parallelität, Berechtigungsgrenzen, Release-/Sicherheitschecks. |
+| Integration auf `main` | Vollständige Browsermatrix ohne Auswahlfilter und Python; separate PostgreSQL-, Migrations-, Performance- und Sicherheitsprüfungen gemäß CI. | Ein grüner Teillauf ist kein Nachweis für die volle Matrix. |
 
-[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) geben die tatsächliche Ausführung vor.
+[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) geben die tatsächliche Ausführung vor. Die Python-CI verteilt die regulären Tests auf zwei Worker pro Datei; die schemaverändernden Fälle in `test_migrations.py` laufen separat und seriell. Die Browserauswahl für PRs ändert die Ausführungsfrequenz über die Engines, nicht den fachlichen Testbestand. Tags schützen insbesondere Anmeldung/CSRF, private und zentrale Kioskpfade, PWA, Tastatur/Fokus, kleinformatige Layouts sowie PDF/Download und weitere browserabhängige Interaktionen.
 
 ## Messbasis
 
@@ -26,6 +26,8 @@ Ergebnisse vergleichen erst bei gleicher Engine, gleichem Runner und gleicher Au
 | --- | --- |
 | Drei wiederholte Manifest-GETs für die Installationsicons | `test_pwa_manifests_are_surface_specific` prüft für Admin, privaten und zentralen Kiosk jeweils exakte 192-/512-Pixel-Pfade, Typ, Umfang und Startpunkt des Manifests. |
 | Zweiter anonymer zentraler Login-GET | `test_login_shell_pwa_contract` prüft Installationshinweis und den nicht gestarteten Timer an derselben Antwort. Der ungültige POST und beide angemeldeten Sitzungsarten bleiben separat. |
+| Sieben unabhängige Erzeugungen derselben befüllten Teilnehmer-Arbeitsmappe | Eine Erzeugung und Prüfung in `test_attendance_workbook_round_trip_preserves_matrix_summary_and_security`; separate Assertions für Matrix, Zusammenfassung und sichere Zellinhalte, separate HTTP-Berechtigung, MIME-Typ, Jahresdateiname und leere/andere Datensätze bleiben erhalten. Lokal 17 → 11 Fälle, jeweils rund 5,2 s. |
+| Zweite vollständige Einrichtung eines befüllten Essens-Dashboards | Ein befüllter Browserablauf prüft Kiosk-PIN, Frühstück und Abendessen, Speicherung nach Schließen des Kiosks sowie Name, Detailansicht, Überlauf, Fokus und Request-/Konsolenfehler. Übrige fachliche Randfälle bleiben getrennt. |
 
 ## Schutzregeln
 
@@ -43,6 +45,8 @@ git ls-files 'tests/test_*.py' 'tests/e2e/*.spec.js' 'tests/*.test.js'
 npx playwright test --list --project=chromium
 npx playwright test --list --project=firefox
 npx playwright test --list --project=webkit
+npx playwright test --list --project=firefox --grep @cross-browser
+npx playwright test --list --project=webkit --grep @cross-browser
 node --test tests/requestFailureFilter.test.js
 ```
 
