@@ -241,3 +241,47 @@ def test_rule_preview_counts_required_active_scope_and_gate_effect(client):
     assert response.context["impact"]["rule"] is True
     body = response.content.decode()
     assert "Für diese verpflichtende Regel wäre eine neue Bestätigung erforderlich." in body
+
+
+@pytest.mark.django_db
+def test_admin_cannot_publish_older_draft_after_newer_version(client):
+    camp = CampFactory()
+    client.force_login(SuperUserFactory())
+    earlier, later = [
+        CampConsentDefinitionVersion.objects.create(
+            camp=camp, key="rules", version=version, kind="rule", title="Regel", text="Beispiel"
+        )
+        for version in (2, 3)
+    ]
+    url = reverse("consent-rules-manage", args=[camp.pk])
+    assert client.post(url, {"action": "publish", "version": later.pk}).status_code == 302
+    response = client.post(url, {"action": "publish", "version": earlier.pk}, follow=True)
+    earlier.refresh_from_db()
+    later.refresh_from_db()
+    assert earlier.status == "draft"
+    assert later.status == "published"
+    assert "Eine neuere Fassung ist bereits veröffentlicht." in response.content.decode()
+    assert "Version 2 veröffentlichen" not in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("enabled", "required", "hint"),
+    [
+        (False, True, "Das Lagerfeature ist ausgeschaltet."),
+        (True, False, "Diese freiwillige Fassung löst keine zusätzliche Zugangssperre aus."),
+        (True, True, "Eine Zugangssperre kann nur Personen betreffen, für die diese Fassung verpflichtend ist."),
+    ],
+)
+def test_admin_publication_card_explains_scope_and_links_draft_impact(client, enabled, required, hint):
+    camp = CampFactory()
+    client.force_login(SuperUserFactory())
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=enabled)
+    draft = CampConsentDefinitionVersion.objects.create(
+        camp=camp, key="declaration", version=1, kind="declaration", title="Entwurf", text="Beispiel", required=required
+    )
+    body = client.get(reverse("consent-rules-manage", args=[camp.pk])).content.decode()
+    assert hint in body
+    assert reverse("consent-definition-preview", args=[camp.pk, draft.pk]) in body
+    assert "Auswirkung dieses Entwurfs prüfen" in body
+    assert "müssen Teilnehmende die neue Fassung erneut bestätigen" not in body
