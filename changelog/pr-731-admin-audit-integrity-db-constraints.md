@@ -1,4 +1,4 @@
-# Admin-Audit-Integrität und Datenbank-Constraints
+# PR #731: Admin-Audit-Integrität und Datenbank-Constraints
 
 ## Zusammenfassung
 
@@ -13,16 +13,13 @@
 - `src/billing/models.py`
 - `src/billing/migrations/0087_finance_check_constraints.py` (neu)
 - `src/config/settings.py`
+- `changelog/pr-731-admin-audit-integrity-db-constraints.md`
 - `tests/test_admin_audit_db_integrity.py` (neu)
 - `tests/test_credit_payout.py`
-- `changelog/fix-admin-audit-integrity-db-constraints.md` (neu)
 
 ## Tests
 
-- `.venv/bin/python -m ruff check tests/` bestanden
-- `.venv/bin/python -m ruff format --check tests/` bestanden (`97 files already formatted`)
-- `.venv/bin/python -m pytest tests/test_admin_audit_db_integrity.py tests/test_credit_payout.py`: **104 passed, 1 skipped** (`tests/test_admin_audit_db_integrity.py`: 22/22 bestanden nach vorherigem RED-Lauf mit 17 failed, 5 passed; `tests/test_credit_payout.py`: 82 bestanden, 1 PostgreSQL-only-Test auf SQLite übersprungen)
-
-## Offene Punkte
-
-- Vollständige Verifikation (gesamte Python-Suite, Migrationstests und Playwright-Smoke-Test) durch `@pr3-verifier` ausstehend.
+- **TDD Red → Green:** `tests/test_admin_audit_db_integrity.py` gegen unveränderten Ausgangszustand **17 failed, 5 passed** → nach minimaler Implementierung **22 passed**.
+- **Statische Prüfungen:** `.venv/bin/python -m ruff check .`, `.venv/bin/python -m ruff format --check .` (426 Dateien), `.venv/bin/python -m mypy src` (161 Dateien), `.venv/bin/python src/manage.py check`, `.venv/bin/python src/manage.py makemigrations --check --dry-run` bestanden.
+- **Gesamte Python-Testsuite:** 2472 passed, 19 skipped, 0 failed (über alle 90 Testdateien inkl. `tests/test_admin_audit_db_integrity.py`, `tests/test_credit_payout.py`, `tests/test_migrations.py`).
+- **Playwright-Smoke-Test (`tests/e2e/admin_redesign.spec.js --workers=1 --project=chromium`):** 5 passed, 0 failed.
