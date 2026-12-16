@@ -47,7 +47,8 @@ function waitForHttpServer(baseURL, serverProcess) {
 
 const test = base.extend({
   djangoServer: [async ({}, use, workerInfo) => {
-    const port = 3101 + workerInfo.workerIndex;
+    const basePort = Number(process.env.PLAYWRIGHT_PORT || 3101);
+    const port = basePort + workerInfo.workerIndex;
     const dbPath = `/tmp/e2e_${workerInfo.workerIndex}.sqlite3`;
     const baseURL = `http://localhost:${port}`;
 
