@@ -2517,18 +2517,27 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("link", { name: "Abmelden" }).first().click();
 });
 
-for (const viewport of VIEWPORTS) {
-  test(`Layout has no unexpected overflow at ${viewport.name}`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await setupFirstAdmin(page);
-    await createCamp(page);
-    await assertNoUnexpectedOverflow(page);
+test("Layout has no unexpected overflow across all admin viewports", async ({ page }) => {
+  const [initialViewport] = VIEWPORTS;
+  await page.setViewportSize({ width: initialViewport.width, height: initialViewport.height });
+  await setupFirstAdmin(page);
+  await createCamp(page);
+  const campUrl = page.url();
 
-    await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
-    await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
-    await assertNoUnexpectedOverflow(page);
-  });
-}
+  for (const viewport of VIEWPORTS) {
+    await test.step(viewport.name, async () => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      // Reopen the overview to reset focus, scroll, and navigation state for this size.
+      await page.goto(campUrl);
+      await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
+      await assertNoUnexpectedOverflow(page);
+
+      await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
+      await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
+      await assertNoUnexpectedOverflow(page);
+    });
+  }
+});
 
 for (const viewport of [
   { name: "mobile portrait", width: 430, height: 932 },
