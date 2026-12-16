@@ -551,7 +551,7 @@ def _kiosk_attendance_fingerprint(target: Participant | ParticipantFamilyMember)
     state = [str(target.attendance_tracking_enabled)]
     for record in target_attendance_records(target):
         state.append(f"{record.date.isoformat()}:{record.is_present}:{record.comment}")
-    return salted_hmac("billing.kiosk-checkin-attendance-fingerprint", "|".join(state)).hexdigest()
+    return salted_hmac("billing.kiosk-checkin-attendance-fingerprint", "|".join(state), algorithm="sha256").hexdigest()
 
 
 def _sign_kiosk_checkin_state(

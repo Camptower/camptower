@@ -43,7 +43,7 @@ async function createCampAndParticipant(page) {
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-  await page.getByLabel("Neue PIN").fill("2468");
+  await page.getByLabel("Neue PIN").fill("246813");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 }
 
@@ -139,7 +139,7 @@ test("private and central kiosk menus link to the same protected legal pages", a
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Rechtliches Testkonto" });
-  await page.getByLabel("PIN:", { exact: true }).fill("2468");
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await expect(page.locator(".site-footer")).toContainText("Built with love by Jan Sellerbeck 🦫");
@@ -194,7 +194,7 @@ test("private and central kiosk menus link to the same protected legal pages", a
   await page.setViewportSize({ width: 1280, height: 900 });
   await openKiosk(page, "/central/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Rechtliches Testkonto" });
-  await page.getByLabel("PIN:", { exact: true }).fill("2468");
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();

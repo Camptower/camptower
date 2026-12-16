@@ -147,14 +147,14 @@ def test_guardian_sets_pin_when_creating_companion(kiosk_client):
             "family-first_name": "Grace",
             "family-last_name": "Hopper",
             "family-role": ParticipantFamilyMember.Role.COMPANION,
-            "family-pin": "2468",
-            "family-pin_repeat": "2468",
+            "family-pin": "246813",
+            "family-pin_repeat": "246813",
         },
     )
 
     assert response.status_code == 302
     companion = ParticipantFamilyMember.objects.get(guardian=participant, first_name="Grace")
-    assert companion.pin.check_pin("2468") is True
+    assert companion.pin.check_pin("246813") is True
 
 
 @pytest.mark.django_db
@@ -201,7 +201,7 @@ def test_kiosk_family_member_creation_ignores_forged_subsidy_fields(kiosk_client
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
     session.save()
-    pin_data = {"family-pin": "2468", "family-pin_repeat": "2468"} if role == "companion" else {}
+    pin_data = {"family-pin": "246813", "family-pin_repeat": "246813"} if role == "companion" else {}
 
     response = kiosk_client.post(
         reverse("kiosk-home"),
@@ -221,7 +221,7 @@ def test_kiosk_family_member_creation_ignores_forged_subsidy_fields(kiosk_client
     assert member.role == role
     assert member.is_youth_group is False
     if role == ParticipantFamilyMember.Role.COMPANION:
-        assert member.pin.check_pin("2468") is True
+        assert member.pin.check_pin("246813") is True
 
 
 @pytest.mark.django_db
@@ -242,14 +242,14 @@ def test_guardian_can_set_pin_for_existing_companion(kiosk_client):
         {
             "action": "family_member_pin_set",
             "family_member_id": companion.pk,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
     )
 
     assert response.status_code == 302
     companion.pin.refresh_from_db()
-    assert companion.pin.check_pin("8642") is True
+    assert companion.pin.check_pin("864297") is True
 
 
 @pytest.mark.django_db
@@ -271,8 +271,8 @@ def test_guardian_cannot_set_pin_for_another_participants_companion(kiosk_client
         {
             "action": "family_member_pin_set",
             "family_member_id": companion.pk,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
     )
 
@@ -309,15 +309,15 @@ def test_companion_cannot_set_pin_for_another_companion_of_same_guardian(kiosk_c
         {
             "action": "family_member_pin_set",
             "family_member_id": target_companion.pk,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
     )
 
     assert response.status_code == 403
     target_companion.pin.refresh_from_db()
     assert target_companion.pin.check_pin("1357") is True
-    assert target_companion.pin.check_pin("8642") is False
+    assert target_companion.pin.check_pin("864297") is False
 
 
 @pytest.mark.django_db
@@ -341,8 +341,8 @@ def test_companion_cannot_create_another_companion_for_guardian(kiosk_client):
             "family-first_name": "Katherine",
             "family-last_name": "Johnson",
             "family-role": ParticipantFamilyMember.Role.COMPANION,
-            "family-pin": "8642",
-            "family-pin_repeat": "8642",
+            "family-pin": "864297",
+            "family-pin_repeat": "864297",
         },
     )
 
@@ -368,16 +368,16 @@ def test_kiosk_participant_can_change_own_pin_and_must_log_in_again(kiosk_client
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
     assert response.status_code == 302
     assert response.url == reverse("kiosk-login")
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("8642") is True
-    assert participant.pin.check_pin("2468") is False
+    assert participant.pin.check_pin("864297") is True
+    assert participant.pin.check_pin("246813") is False
     assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
     assert KIOSK_FAMILY_MEMBER_SESSION_KEY not in kiosk_client.session
 
@@ -405,8 +405,8 @@ def test_kiosk_companion_can_change_only_own_pin(kiosk_client):
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
@@ -414,7 +414,7 @@ def test_kiosk_companion_can_change_only_own_pin(kiosk_client):
     assert response.url == reverse("kiosk-login")
     companion.pin.refresh_from_db()
     participant.pin.refresh_from_db()
-    assert companion.pin.check_pin("8642") is True
+    assert companion.pin.check_pin("864297") is True
     assert participant.pin.check_pin("9753") is True
 
 
@@ -432,8 +432,8 @@ def test_kiosk_pin_change_rejects_wrong_current_pin_and_counts_attempt(kiosk_cli
         {
             "action": "pin_change",
             "pin-current_pin": "9999",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
@@ -450,17 +450,17 @@ def test_kiosk_pin_change_rejects_wrong_current_pin_and_counts_attempt(kiosk_cli
 @pytest.mark.parametrize(
     ("new_pin", "pin_repeat", "error_text"),
     [
-        ("1234", "1234", "sicherere PIN"),
-        ("abcd", "abcd", "4 bis 10 Ziffern"),
-        ("123", "123", "4 bis 10 Ziffern"),
-        ("12345678901", "12345678901", "4 bis 10 Ziffern"),
-        ("2468", "2468", "von der aktuellen PIN unterscheiden"),
-        ("8642", "9753", "PINs stimmen nicht überein"),
+        ("123456", "123456", "sicherere PIN"),
+        ("abcd", "abcd", "6 bis 10 Ziffern"),
+        ("123", "123", "6 bis 10 Ziffern"),
+        ("12345678901", "12345678901", "6 bis 10 Ziffern"),
+        ("246813", "246813", "von der aktuellen PIN unterscheiden"),
+        ("864297", "975319", "PINs stimmen nicht überein"),
     ],
 )
 def test_kiosk_pin_change_rejects_invalid_new_pin(kiosk_client, new_pin, pin_repeat, error_text):
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
-    participant.pin.set_pin("2468")
+    participant.pin.set_pin("246813")
     participant.pin.save()
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
@@ -470,7 +470,7 @@ def test_kiosk_pin_change_rejects_invalid_new_pin(kiosk_client, new_pin, pin_rep
         reverse("kiosk-home"),
         {
             "action": "pin_change",
-            "pin-current_pin": "2468",
+            "pin-current_pin": "246813",
             "pin-pin": new_pin,
             "pin-pin_repeat": pin_repeat,
         },
@@ -479,7 +479,7 @@ def test_kiosk_pin_change_rejects_invalid_new_pin(kiosk_client, new_pin, pin_rep
     assert response.status_code == 200
     assert error_text in response.content.decode("utf-8")
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("2468") is True
+    assert participant.pin.check_pin("246813") is True
     assert KIOSK_PARTICIPANT_SESSION_KEY in kiosk_client.session
 
 
@@ -502,15 +502,15 @@ def test_kiosk_pin_change_is_available_after_camp(kiosk_client):
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
     assert response.status_code == 302
     assert response.url == reverse("kiosk-login")
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("8642") is True
+    assert participant.pin.check_pin("864297") is True
 
 
 @pytest.mark.django_db
@@ -547,15 +547,15 @@ def test_kiosk_pin_change_rejects_when_locked_out(kiosk_client):
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
 
     assert response.status_code == 200
     assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("8642") is False
+    assert participant.pin.check_pin("864297") is False
 
 
 @pytest.mark.django_db
@@ -574,8 +574,8 @@ def test_kiosk_pin_change_causes_lockout(kiosk_client):
             {
                 "action": "pin_change",
                 "pin-current_pin": "9999",
-                "pin-pin": "8642",
-                "pin-pin_repeat": "8642",
+                "pin-pin": "864297",
+                "pin-pin_repeat": "864297",
             },
         )
 
@@ -588,8 +588,8 @@ def test_kiosk_pin_change_causes_lockout(kiosk_client):
         {
             "action": "pin_change",
             "pin-current_pin": "2468",
-            "pin-pin": "8642",
-            "pin-pin_repeat": "8642",
+            "pin-pin": "864297",
+            "pin-pin_repeat": "864297",
         },
     )
     assert response.status_code == 200
@@ -4417,8 +4417,8 @@ def test_kiosk_self_registration_creates_pending_participant(kiosk_client):
             "last_name": "Neumann",
             "email": "lukas@example.com",
             "phone": "0170123456",
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
     )
     assert response.status_code == 302
@@ -4426,8 +4426,8 @@ def test_kiosk_self_registration_creates_pending_participant(kiosk_client):
 
     p = Participant.objects.get(camp=camp, first_name="Lukas", last_name="Neumann")
     assert p.status == Participant.Status.PENDING_APPROVAL
-    assert p.pin.pin_hash != "2468"
-    assert p.pin.check_pin("2468") is True
+    assert p.pin.pin_hash != "246813"
+    assert p.pin.check_pin("246813") is True
 
     # Must NOT be visible in kiosk login dropdown
     login_page = kiosk_client.get(reverse("kiosk-login"))
@@ -4443,8 +4443,8 @@ def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
         {
             "first_name": "Lukas",
             "last_name": "Neumann",
-            "pin": "2468",
-            "pin_repeat": "8642",
+            "pin": "246813",
+            "pin_repeat": "864297",
         },
     )
 
@@ -4461,7 +4461,7 @@ def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
 def test_kiosk_self_registration_rejects_trivial_pins(kiosk_client):
     camp = CampFactory(is_active=True)
 
-    for trivial_pin in ["0000", "1111", "1234", "4321"]:
+    for trivial_pin in ["000000", "111111", "123456", "654321"]:
         response = kiosk_client.post(
             reverse("kiosk-self-register"),
             {
@@ -4490,8 +4490,8 @@ def test_kiosk_self_registration_allows_dates_within_4_day_buffer(kiosk_client, 
             "last_name": "Neumann",
             "arrival_date": "2026-08-07",  # 3 days before start (within 4-day buffer)
             "departure_date": "2026-08-23",  # 3 days after end (within 4-day buffer)
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
     )
     assert response.status_code == 302
@@ -4515,8 +4515,8 @@ def test_kiosk_self_registration_rejects_dates_outside_4_day_buffer(kiosk_client
             "last_name": "Meier",
             "arrival_date": "2026-08-05",
             "departure_date": "2026-08-15",
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
     )
     assert resp_early.status_code == 400
@@ -4530,8 +4530,8 @@ def test_kiosk_self_registration_rejects_dates_outside_4_day_buffer(kiosk_client
             "last_name": "Schulz",
             "arrival_date": "2026-08-10",
             "departure_date": "2026-08-26",
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
     )
     assert resp_late.status_code == 400
@@ -4545,8 +4545,8 @@ def test_kiosk_self_registration_rejects_dates_outside_4_day_buffer(kiosk_client
             "last_name": "Weber",
             "arrival_date": "2026-08-15",
             "departure_date": "2026-08-12",
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
     )
     assert resp_invalid_order.status_code == 400
@@ -4584,8 +4584,8 @@ def test_kiosk_self_registration_is_persistently_rate_limited(kiosk_client, sett
             {
                 "first_name": f"Teilnehmer{index}",
                 "last_name": "Neumann",
-                "pin": "2468",
-                "pin_repeat": "2468",
+                "pin": "246813",
+                "pin_repeat": "246813",
             },
             REMOTE_ADDR="192.0.2.10",
         )
@@ -4598,8 +4598,8 @@ def test_kiosk_self_registration_is_persistently_rate_limited(kiosk_client, sett
         {
             "first_name": "Teilnehmer2",
             "last_name": "Neumann",
-            "pin": "2468",
-            "pin_repeat": "2468",
+            "pin": "246813",
+            "pin_repeat": "246813",
         },
         REMOTE_ADDR="192.0.2.10",
     )

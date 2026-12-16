@@ -2,6 +2,7 @@ import base64
 import csv
 import datetime
 import json
+import secrets
 import time
 import zlib
 from dataclasses import asdict, dataclass, field
@@ -9,8 +10,10 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO, TextIOWrapper
 from zipfile import BadZipFile, ZipFile
 
+from cryptography.exceptions import InvalidTag
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -436,33 +439,70 @@ def rows_from_payload(payload):
 
 
 IMPORT_PREVIEW_TOKEN_TTL_SECONDS = 3600
-_IMPORT_PREVIEW_HKDF_SALT = b"camptower-participant-import-preview-v1"
-_IMPORT_PREVIEW_HKDF_INFO = b"participant-import-preview"
+_IMPORT_PREVIEW_V2_PREFIX = "v2:"
+_IMPORT_PREVIEW_NONCE_SIZE = 12
+_IMPORT_PREVIEW_GCM_TAG_SIZE = 16
+_IMPORT_PREVIEW_V2_MIN_BYTES = _IMPORT_PREVIEW_NONCE_SIZE + _IMPORT_PREVIEW_GCM_TAG_SIZE
+_IMPORT_PREVIEW_V2_HKDF_SALT = b"camptower-participant-import-preview-v2"
+_IMPORT_PREVIEW_V2_HKDF_INFO = b"participant-import-preview-aes256gcm"
+_IMPORT_PREVIEW_MAX_CLOCK_SKEW_SECONDS = 60
+_LEGACY_IMPORT_PREVIEW_HKDF_SALT = b"camptower-participant-import-preview-v1"
+_LEGACY_IMPORT_PREVIEW_HKDF_INFO = b"participant-import-preview"
 
 
 class ImportPreviewTokenError(ValueError):
     """Report an expired, tampered, or context-mismatched import preview token."""
 
 
-def _import_preview_cipher() -> MultiFernet:
-    """Build a MultiFernet cipher keyed by the primary and fallback app secrets."""
-    secrets_list: list[str] = []
-    seen: set[str] = set()
-    candidates = [settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", ())]
-    for candidate in candidates:
+def _configured_import_preview_secrets() -> tuple[str, tuple[str, ...]]:
+    """Return the active primary secret and deduplicated fallback secrets."""
+    primary = str(settings.SECRET_KEY)
+    seen = {primary}
+    fallbacks: list[str] = []
+    for candidate in getattr(settings, "SECRET_KEY_FALLBACKS", ()):
         normalized = str(candidate).strip()
         if not normalized or normalized in seen:
             continue
         seen.add(normalized)
-        secrets_list.append(normalized)
+        fallbacks.append(normalized)
+    return primary, tuple(fallbacks)
 
+
+def _derive_import_preview_v2_key(secret: str) -> bytes:
+    """Derive a 256-bit AES key for v2 import preview tokens via HKDF-SHA256."""
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=_IMPORT_PREVIEW_V2_HKDF_SALT,
+        info=_IMPORT_PREVIEW_V2_HKDF_INFO,
+    ).derive(secret.encode("utf-8"))
+
+
+def _import_preview_v2_aad(*, camp_id: int, user_id: int) -> bytes:
+    """Bind v2 import preview ciphertext to camp and user context via AAD."""
+    return f"camptower-import-preview-v2:{camp_id}:{user_id}".encode("ascii")
+
+
+def _decode_import_preview_b64(encoded: str) -> bytes:
+    """Strictly decode an ASCII base64url payload without ignoring invalid characters."""
+    if not encoded or "+" in encoded or "/" in encoded:
+        raise ValueError("Invalid base64url token")
+    return base64.b64decode(
+        encoded.replace("-", "+").replace("_", "/").encode("ascii"),
+        validate=True,
+    )
+
+
+def _legacy_import_preview_cipher() -> MultiFernet:
+    """Build a legacy v1 MultiFernet cipher for decrypting in-flight preview tokens."""
+    primary, fallbacks = _configured_import_preview_secrets()
     fernets: list[Fernet] = []
-    for secret in secrets_list:
+    for secret in (primary, *fallbacks):
         derived_key = HKDF(
             algorithm=hashes.SHA256(),
             length=32,
-            salt=_IMPORT_PREVIEW_HKDF_SALT,
-            info=_IMPORT_PREVIEW_HKDF_INFO,
+            salt=_LEGACY_IMPORT_PREVIEW_HKDF_SALT,
+            info=_LEGACY_IMPORT_PREVIEW_HKDF_INFO,
         ).derive(secret.encode("utf-8"))
         fernets.append(Fernet(base64.urlsafe_b64encode(derived_key)))
     return MultiFernet(fernets)
@@ -470,14 +510,19 @@ def _import_preview_cipher() -> MultiFernet:
 
 def encode_import_preview_token(rows: list[ImportRow], *, camp_id: int, user_id: int) -> str:
     """Encrypt and bind parsed participant import preview rows to a camp and user."""
+    primary, _fallbacks = _configured_import_preview_secrets()
     envelope = {
-        "v": 1,
+        "v": 2,
+        "iat": int(time.time()),
         "camp_id": camp_id,
         "user_id": user_id,
         "rows": rows_to_payload(rows),
     }
     serialized = json.dumps(envelope, cls=DjangoJSONEncoder, ensure_ascii=False).encode("utf-8")
-    return _import_preview_cipher().encrypt(serialized).decode("ascii")
+    nonce = secrets.token_bytes(_IMPORT_PREVIEW_NONCE_SIZE)
+    aad = _import_preview_v2_aad(camp_id=camp_id, user_id=user_id)
+    ciphertext = AESGCM(_derive_import_preview_v2_key(primary)).encrypt(nonce, serialized, aad)
+    return _IMPORT_PREVIEW_V2_PREFIX + base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
 
 
 def decode_import_preview_token(
@@ -495,24 +540,78 @@ def decode_import_preview_token(
     """
     if not isinstance(token, str) or not token:
         raise ImportPreviewTokenError("Kein Importvorschau-Token vorhanden.")
-    try:
-        decrypted = _import_preview_cipher().decrypt_at_time(
-            token.encode("ascii"),
-            ttl=ttl_seconds,
-            current_time=int(time.time()),
-        )
-        payload = json.loads(decrypted.decode("utf-8"))
-    except (InvalidToken, UnicodeEncodeError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as error:
-        raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error
 
-    if (
-        not isinstance(payload, dict)
-        or payload.get("v") != 1
-        or payload.get("camp_id") != camp_id
-        or payload.get("user_id") != user_id
-        or not isinstance(payload.get("rows"), list)
-    ):
-        raise ImportPreviewTokenError("Die Importvorschau passt nicht zu diesem Lager oder Benutzer.")
+    if token.startswith(_IMPORT_PREVIEW_V2_PREFIX):
+        encoded = token[len(_IMPORT_PREVIEW_V2_PREFIX) :]
+        try:
+            raw = _decode_import_preview_b64(encoded)
+        except ValueError as error:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error
+
+        if len(raw) < _IMPORT_PREVIEW_V2_MIN_BYTES:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.")
+
+        nonce = raw[:_IMPORT_PREVIEW_NONCE_SIZE]
+        ciphertext = raw[_IMPORT_PREVIEW_NONCE_SIZE:]
+        aad = _import_preview_v2_aad(camp_id=camp_id, user_id=user_id)
+        primary, fallbacks = _configured_import_preview_secrets()
+
+        decrypted: bytes | None = None
+        for secret in (primary, *fallbacks):
+            try:
+                decrypted = AESGCM(_derive_import_preview_v2_key(secret)).decrypt(nonce, ciphertext, aad)
+                break
+            except InvalidTag:
+                continue
+        if decrypted is None:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.")
+
+        try:
+            payload = json.loads(decrypted.decode("utf-8"))
+        except ValueError as error:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error
+
+        if (
+            not isinstance(payload, dict)
+            or isinstance(payload.get("v"), bool)
+            or payload.get("v") != 2
+            or isinstance(payload.get("camp_id"), bool)
+            or payload.get("camp_id") != camp_id
+            or isinstance(payload.get("user_id"), bool)
+            or payload.get("user_id") != user_id
+            or not isinstance(payload.get("rows"), list)
+        ):
+            raise ImportPreviewTokenError("Die Importvorschau passt nicht zu diesem Lager oder Benutzer.")
+
+        iat = payload.get("iat")
+        if not isinstance(iat, int) or isinstance(iat, bool):
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.")
+
+        now = int(time.time())
+        if now - iat > ttl_seconds or iat - now > _IMPORT_PREVIEW_MAX_CLOCK_SKEW_SECONDS:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.")
+    else:
+        try:
+            decrypted_legacy = _legacy_import_preview_cipher().decrypt_at_time(
+                token.encode("ascii"),
+                ttl=ttl_seconds,
+                current_time=int(time.time()),
+            )
+            payload = json.loads(decrypted_legacy.decode("utf-8"))
+        except (InvalidToken, ValueError) as error:
+            raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error
+
+        if (
+            not isinstance(payload, dict)
+            or isinstance(payload.get("v"), bool)
+            or payload.get("v") != 1
+            or isinstance(payload.get("camp_id"), bool)
+            or payload.get("camp_id") != camp_id
+            or isinstance(payload.get("user_id"), bool)
+            or payload.get("user_id") != user_id
+            or not isinstance(payload.get("rows"), list)
+        ):
+            raise ImportPreviewTokenError("Die Importvorschau passt nicht zu diesem Lager oder Benutzer.")
 
     try:
         return rows_from_payload(payload["rows"])
