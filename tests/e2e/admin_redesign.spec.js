@@ -47,8 +47,9 @@ test("administration footer stays at the end of short and long pages", { tag: "@
       await expect(page.locator("body > .site-footer")).toHaveCount(0);
       await signInApplicationAdmin(page);
     }
-    // A public-text page stays short even after other tests add camps to this worker's database.
-    await page.goto("/legal/impressum/");
+    // The full admin shell remains short here even when other tests add camps.
+    await page.goto("/passkeys/");
+    await expect(page.locator(".admin-global-menu[data-admin-mobile-trigger]")).toHaveCount(1);
     const footer = page.locator("body > .site-footer");
     await expect(footer).toBeVisible();
     const box = await footer.boundingBox();
