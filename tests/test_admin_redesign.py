@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
 
-from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
+from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
 
 
@@ -36,7 +36,8 @@ def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gate
     assert b"Lager bearbeiten" in response.content
     assert b"Anwesenheitsmappe" not in response.content
     assert "Essensübersicht".encode() in response.content
-    assert b"Berichte und Einstellungen" not in response.content
+    assert b"Berichte und Downloads" in response.content
+    assert b"Positionsauswertung" not in response.content
     assert b"Lager-PIN" not in response.content
 
 
@@ -50,15 +51,15 @@ def test_admin_role_sees_report_and_configuration_links_in_camp_task_navigation(
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    assert b"Berichte und Einstellungen" in response.content
+    assert b"Berichte und Downloads" in response.content
     assert b"Positionsauswertung" in response.content
     assert b"Lager-PIN" in response.content
-    assert b"Anwesenheitsmappe" in response.content
+    assert b"Anwesenheitsmappe" not in response.content
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
-def test_camp_task_navigation_links_kjfp_export_under_finances_for_admins(client, role):
+def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(client, role):
     camp = CampFactory()
     user = SuperUserFactory() if role == "superuser" else UserFactory()
     if role != "superuser":
@@ -70,7 +71,6 @@ def test_camp_task_navigation_links_kjfp_export_under_finances_for_admins(client
 
     assert response.status_code == 200
     sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
-    finances = sidebar.split("<h2>Finanzen</h2>", 1)[1].split("</section>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
     link = f'<a href="{url}">KJFP-Export öffnen</a>'
 
@@ -78,8 +78,8 @@ def test_camp_task_navigation_links_kjfp_export_under_finances_for_admins(client
         assert url not in sidebar
     else:
         assert sidebar.count(url) == 1
-        assert finances.index("Abrechnung exportieren</a>") < finances.index(link)
-        assert finances.index(link) < finances.index("Arbeitsmappe</a>")
+        reports = sidebar.split("<h2>Berichte und Downloads</h2>", 1)[1].split("</section>", 1)[0]
+        assert link in reports
 
 
 @pytest.mark.django_db
@@ -100,8 +100,49 @@ def test_camp_task_navigation_links_global_legal_settings_for_admins(client, rol
     if role == "editor":
         assert url not in sidebar
     else:
-        section = sidebar.split("<h2>Berichte und Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
+        section = sidebar.split("<h2>Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
         assert f'<a href="{url}">Rechtliches verwalten</a>' in section
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ("admin", "editor", "huebers", "anonymous"))
+def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
+    camp = CampFactory()
+    other_camp = CampFactory(name="Anderes Testlager")
+    groups = {"admin": ADMIN_GROUP, "editor": EDITOR_GROUP, "huebers": HUEBERS_GROUP}
+    if role in groups:
+        user = UserFactory()
+        user.groups.add(Group.objects.get_or_create(name=groups[role])[0])
+        client.force_login(user)
+
+    url = reverse("camp-downloads", args=[camp.pk])
+    response = client.get(url)
+    route_names = ("export-settlements-csv", "export-drinks-csv", "export-workbook", "attendance-workbook")
+    if role in {"anonymous", "huebers"}:
+        assert response.status_code == 302
+        if role == "huebers":
+            meals = client.get(reverse("camp-meal-overview", args=[camp.pk]))
+            assert meals.status_code == 200
+            assert url.encode() not in meals.content
+        return
+
+    assert response.status_code == 200
+    assert b"<h1>Downloads</h1>" in response.content
+    content = response.content.decode()
+    for route_name in route_names:
+        file_url = reverse(route_name, args=[camp.pk])
+        other_url = reverse(route_name, args=[other_camp.pk])
+        assert other_url not in content
+        allowed = route_name != "attendance-workbook" or role == "admin"
+        assert (f'href="{file_url}"' in content) == allowed
+
+    overview = client.get(reverse("camp-detail", args=[camp.pk]))
+    assert overview.status_code == 200
+    assert overview.content.count(f'href="{url}"'.encode()) == 2
+    for route_name in route_names:
+        assert reverse(route_name, args=[camp.pk]).encode() not in overview.content
+
+    assert client.get(reverse("camp-downloads", args=[other_camp.pk + camp.pk + 100])).status_code == 404
 
 
 @pytest.mark.django_db

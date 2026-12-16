@@ -3,7 +3,7 @@ from typing import Any
 
 from django import template
 
-from billing.permissions import is_admin, is_huebers, is_meal_manager
+from billing.permissions import is_admin, is_editor, is_huebers, is_meal_manager
 
 register = template.Library()
 
@@ -46,6 +46,12 @@ def percent(value: Any) -> str:
 def can_manage_users(user: Any) -> bool:
     """Return whether a template user may access user management."""
     return is_admin(user)
+
+
+@register.filter
+def can_access_camp_downloads(user: Any) -> bool:
+    """Match the editor-required permission of the camp downloads view."""
+    return is_editor(user)
 
 
 @register.filter
