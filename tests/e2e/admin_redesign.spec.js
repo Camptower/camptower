@@ -124,6 +124,24 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(globalMenu).toHaveAttribute("open", "");
 });
 
+test("administrators can reach camp rules from the desktop and mobile settings menus", async ({ page }, testInfo) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(campUrl);
+    const menuToggle = page.locator(".admin-global-menu > summary");
+    if (viewport.width === 390) await menuToggle.press("Enter");
+    const rules = page.locator("#admin-sidebar-items").getByRole("link", { name: "Lagerregeln und Unterlagen", exact: true });
+    await rules.click();
+    await expect(page).toHaveURL(/\/consent\/rules\/$/);
+    if (viewport.width === 390) await menuToggle.press("Enter");
+    await expect(rules).toHaveAttribute("aria-current", "page");
+    await rules.focus();
+    await expect(rules).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(viewport.width === 390 ? "camp-rules-mobile.png" : "camp-rules-desktop.png") });
+  }
+});
+
 test("camp task menu follows desktop scrolling and is replaced by the header control on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const { campUrl } = await setupAdminWithCamp(page);
