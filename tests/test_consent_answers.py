@@ -259,7 +259,11 @@ def test_rejected_answers_create_a_new_revision_and_review_displays_escaped_hist
     assert first_submission.answers == {"contact_name": "<script>old</script>"}
     assert second.answers == {"contact_name": "Korrigiert"}
 
-    management = client.get(reverse("consent-rules-manage", args=[participant.camp_id]))
+    management_url = reverse("consent-rules-manage", args=[participant.camp_id])
+    management = client.get(management_url)
+    current_attempt = ConsentSubmission.objects.get(definition=definition, revision=2)
+    assert f"history={current_attempt.pk}" in management.content.decode()
+    management = client.get(management_url, {"history": str(current_attempt.pk)})
     content = management.content.decode()
     assert "Korrigiert" in content
     assert "&lt;script&gt;old&lt;/script&gt;" in content
