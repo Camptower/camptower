@@ -166,12 +166,12 @@ def _chown_tree(path: Path, uid: int, gid: int) -> None:
 
 
 def prepare_runtime_permissions(root: Path, *, app_uid: int = 10001, app_gid: int = 10001) -> None:
-    """Grant the unprivileged application access to its writable directories."""
+    """Grant the unprivileged application and updater access to writable directories."""
 
-    for name in ("media", "backups", "secrets"):
+    for name in ("media", "backups", "secrets", "updater-state"):
         _chown_tree(root / name, app_uid, app_gid)
-    (root / "secrets").chmod(0o700)
-    (root / "secrets/webpush").chmod(0o700)
+    for protected in ("media", "backups", "secrets", "secrets/webpush", "updater-state"):
+        (root / protected).chmod(0o700)
 
 
 def main() -> int:
