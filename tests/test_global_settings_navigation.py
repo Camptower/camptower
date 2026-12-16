@@ -1,0 +1,64 @@
+import pytest
+from django.contrib.auth.models import Group
+from django.urls import reverse
+
+from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
+from tests.factories import CampFactory, SuperUserFactory, UserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", [ADMIN_GROUP, "superuser"])
+@pytest.mark.parametrize("route", ["user-create", "user-edit", "user-password-reset"])
+def test_user_management_subpages_keep_settings_sidebar(client, role, route):
+    account = SuperUserFactory() if role == "superuser" else UserFactory()
+    if role == ADMIN_GROUP:
+        account.groups.add(Group.objects.create(name=ADMIN_GROUP))
+    client.force_login(account)
+    kwargs = {} if route == "user-create" else {"user_id": UserFactory().pk}
+    response = client.get(reverse(route, kwargs=kwargs))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert html.count('aria-label="Einstellungen"') == 1
+    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    assert f'href="{reverse("user-list")}" aria-current="location"' in sidebar
+    assert sidebar.count("aria-current=") == 1
+    assert 'aria-label="Lagerbereich"' not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["camp-list", "camp-create", "admin-guide", "preorder-settings", "deployment-update"])
+def test_global_admin_pages_keep_settings_sidebar(client, route):
+    client.force_login(SuperUserFactory())
+    response = client.get(reverse(route))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert html.count('aria-label="Einstellungen"') == 1
+    assert 'aria-label="Lagerbereich"' not in html
+
+
+@pytest.mark.django_db
+def test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_editor_views(client):
+    camp = CampFactory(is_active=True)
+    client.force_login(SuperUserFactory())
+    response = client.get(reverse("camp-detail", kwargs={"camp_id": camp.pk}))
+
+    assert response.status_code == 200
+    assert b'aria-label="Lagerbereich"' in response.content
+    assert b'aria-label="Einstellungen"' not in response.content
+
+    for route in ["legal-page", "central-kiosk-legal-page"]:
+        response = client.get(reverse(route, kwargs={"page_slug": "impressum"}))
+        assert response.status_code == 200
+        assert b'aria-label="Einstellungen"' not in response.content
+
+    editor = UserFactory()
+    editor.groups.add(Group.objects.create(name=EDITOR_GROUP))
+    client.force_login(editor)
+    response = client.get(reverse("camp-list"))
+    assert response.status_code == 200
+    assert b'aria-label="Einstellungen"' not in response.content
+    denied = client.get(reverse("user-create"))
+    assert denied.status_code == 302
+    assert denied["Location"].startswith(reverse("login") + "?next=")

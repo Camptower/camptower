@@ -1,4 +1,4 @@
-{% load billing_format static %}
+{% load billing_format settings_navigation static %}
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
@@ -82,11 +82,7 @@
           {% include "includes/camp_task_nav.html" with active_camp=participant.camp current_participant=participant %}
         {% endif %}
       {% elif user|can_manage_users %}
-        {% with current_route=request.resolver_match.url_name %}
-          {% if current_route == 'email-settings' or current_route == 'user-list' or current_route == 'legal-page-settings' %}
-            {% include "includes/global_settings_nav.html" %}
-          {% endif %}
-        {% endwith %}
+        {% global_settings_navigation request.resolver_match.url_name %}
       {% endif %}
       <div class="admin-content">
         {% for message in messages %}
