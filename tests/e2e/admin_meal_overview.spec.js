@@ -277,8 +277,9 @@ test.describe("Admin meal overview with populated mobile details", () => {
     await page.getByRole("button", { name: "Speichern" }).click();
     await page.locator(".participant-more-actions > summary").click();
     await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-    await page.getByLabel("Neue PIN").fill("1234");
+    await page.getByLabel("Neue PIN").fill("123456");
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
     await page.goto(`/camps/${campId}/`);
 
     const kioskContext = await browser.newContext({ serviceWorkers: "block" });
@@ -286,8 +287,9 @@ test.describe("Admin meal overview with populated mobile details", () => {
     try {
       await openKiosk(kioskPage);
       await kioskPage.getByLabel("Teilnehmer").selectOption({ label: `Alexandra ${longName}` });
-      await kioskPage.getByLabel("PIN:", { exact: true }).fill("1234");
+      await kioskPage.getByLabel("PIN:", { exact: true }).fill("123456");
       await kioskPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await expect(kioskPage).toHaveURL(/\/kiosk\/$/);
       await kioskPage.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
       await kioskPage.locator("dialog#food-dialog").getByRole("button", { name: "Für später vorbestellen" }).click();
       await kioskPage.locator("dialog#breakfast-meal-dialog input[data-breakfast-meal-date-checkbox]:not([disabled])").first().check();
