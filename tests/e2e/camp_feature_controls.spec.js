@@ -24,7 +24,7 @@ async function createParticipant(page, campId) {
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-  await page.getByLabel("Neue PIN").fill("1234");
+  await page.getByLabel("Neue PIN").fill("123456");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 }
 
@@ -106,7 +106,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
     ]) {
       await openKiosk(kiosk, `${mode.prefix}/login/`);
       await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
-      await kiosk.getByLabel("PIN:", { exact: true }).fill("1234");
+      await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
       await kiosk.getByRole("button", { name: "Anmelden", exact: true }).click();
       await expect(kiosk).toHaveURL(new RegExp(`${mode.home.replaceAll("/", "\\/")}$`));
 
@@ -141,7 +141,7 @@ test("camp feature switch persists and gates private and central kiosk routes", 
     ]) {
       await openKiosk(kiosk, `${mode.prefix}/login/`);
       await kiosk.getByLabel("Teilnehmer").selectOption({ label: "Ada Schaltertest" });
-      await kiosk.getByLabel("PIN:", { exact: true }).fill("1234");
+      await kiosk.getByLabel("PIN:", { exact: true }).fill("123456");
       await kiosk.getByRole("button", { name: "Anmelden", exact: true }).click();
       await expect(kiosk).toHaveURL(new RegExp(`${mode.home.replaceAll("/", "\\/")}$`));
       for (const viewport of [

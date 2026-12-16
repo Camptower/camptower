@@ -1691,8 +1691,8 @@ def test_self_registration_notifies_opted_in_admin_after_commit(
                 "last_name": "Neumann",
                 "email": "lukas@example.test",
                 "phone": "0170123456",
-                "pin": "2468",
-                "pin_repeat": "2468",
+                "pin": "246813",
+                "pin_repeat": "246813",
             },
         )
 
@@ -1728,8 +1728,8 @@ def test_invalid_self_registration_does_not_notify_admin(
             {
                 "first_name": "Lukas",
                 "last_name": "Neumann",
-                "pin": "2468",
-                "pin_repeat": "8642",
+                "pin": "246813",
+                "pin_repeat": "864297",
             },
         )
 

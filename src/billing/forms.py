@@ -70,8 +70,8 @@ validate_kiosk_camp_pin = RegexValidator(
     code="invalid_kiosk_camp_pin",
 )
 validate_personal_kiosk_pin = RegexValidator(
-    regex=r"\A[0-9]{4,10}\Z",
-    message="Die PIN muss aus 4 bis 10 Ziffern bestehen.",
+    regex=r"\A[0-9]{6,10}\Z",
+    message="Die PIN muss aus 6 bis 10 Ziffern bestehen.",
     code="invalid_personal_kiosk_pin",
 )
 TRIVIAL_PERSONAL_PINS = frozenset(
@@ -88,8 +88,18 @@ TRIVIAL_PERSONAL_PINS = frozenset(
         "9999",
         "1234",
         "4321",
+        "012345",
         "123456",
+        "543210",
         "654321",
+        "1234567",
+        "7654321",
+        "12345678",
+        "87654321",
+        "123456789",
+        "987654321",
+        "1234567890",
+        "0987654321",
     }
 )
 
@@ -1157,10 +1167,13 @@ class ParticipantImportForm(forms.Form):
 class ParticipantPinForm(forms.Form):
     pin = forms.CharField(
         label="Neue PIN",
-        min_length=4,
+        min_length=6,
         max_length=10,
         strip=True,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
 
 
@@ -1325,17 +1338,23 @@ class KioskFamilyMemberPinForm(forms.Form):
 
     pin = forms.CharField(
         label="Neuer PIN",
-        min_length=4,
+        min_length=6,
         max_length=10,
         strip=True,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
     pin_repeat = forms.CharField(
         label="PIN wiederholen",
-        min_length=4,
+        min_length=6,
         max_length=10,
         strip=True,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
 
     def clean(self):
@@ -1353,7 +1372,7 @@ class KioskPinChangeForm(forms.Form):
     current_pin = forms.CharField(
         label="Aktuelle PIN",
         min_length=4,
-        max_length=10,
+        max_length=12,
         strip=True,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "inputmode": "numeric"}),
     )
@@ -1362,7 +1381,7 @@ class KioskPinChangeForm(forms.Form):
         strip=True,
         validators=[validate_personal_kiosk_pin],
         widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "4", "maxlength": "10"}
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
         ),
     )
     pin_repeat = forms.CharField(
@@ -1370,7 +1389,7 @@ class KioskPinChangeForm(forms.Form):
         strip=True,
         validators=[validate_personal_kiosk_pin],
         widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "4", "maxlength": "10"}
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
         ),
     )
 
@@ -1401,7 +1420,7 @@ class KioskPinChangeForm(forms.Form):
         if pin and _is_trivial_personal_pin(pin):
             self.add_error(
                 "pin",
-                "Bitte wähle eine sicherere PIN (keine einfachen Zahlenfolgen wie '1234' oder '0000').",
+                "Bitte wähle eine sicherere PIN (keine einfachen Zahlenfolgen wie '123456' oder '000000').",
             )
         if current_pin_is_valid and pin and pin == current_pin:
             self.add_error("pin", "Die neue PIN muss sich von der aktuellen PIN unterscheiden.")
@@ -1411,17 +1430,23 @@ class KioskPinChangeForm(forms.Form):
 class KioskSelfEnrollmentForm(forms.ModelForm):
     pin = forms.CharField(
         label="Persönliche PIN",
-        min_length=4,
-        max_length=12,
+        min_length=6,
+        max_length=10,
         strip=True,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
     pin_repeat = forms.CharField(
         label="PIN wiederholen",
-        min_length=4,
-        max_length=12,
+        min_length=6,
+        max_length=10,
         strip=True,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
 
     def __init__(self, *args: Any, camp: Camp | None = None, **kwargs: Any) -> None:
@@ -1484,7 +1509,7 @@ class KioskSelfEnrollmentForm(forms.ModelForm):
         if pin and _is_trivial_personal_pin(pin):
             self.add_error(
                 "pin",
-                "Bitte wähle eine sicherere PIN (keine einfachen Zahlenfolgen wie '1234' oder '0000').",
+                "Bitte wähle eine sicherere PIN (keine einfachen Zahlenfolgen wie '123456' oder '000000').",
             )
 
         arrival_date = cleaned_data.get("arrival_date")
@@ -1641,20 +1666,26 @@ class KioskFamilyMemberForm(forms.ModelForm):
 
     pin = forms.CharField(
         label="Persönliche PIN für Begleitperson",
-        min_length=4,
-        max_length=12,
+        min_length=6,
+        max_length=10,
         strip=True,
         required=False,
+        validators=[validate_personal_kiosk_pin],
         help_text="Nur für Begleitpersonen mit eigenem Kiosk-Login erforderlich.",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
     pin_repeat = forms.CharField(
         label="PIN wiederholen",
-        min_length=4,
-        max_length=12,
+        min_length=6,
+        max_length=10,
         strip=True,
         required=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
+        validators=[validate_personal_kiosk_pin],
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
+        ),
     )
 
     class Meta:

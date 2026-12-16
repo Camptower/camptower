@@ -528,11 +528,11 @@ test("Mobile form checkbox help text stays below its touch target", async ({ pag
 test("Mobile checkbox errors stay below the control row", async ({ page }) => {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Umlage-Touch", 0, 2);
-  await createParticipant(page, "Marie", "Curie", "", "1234");
+  await createParticipant(page, "Marie", "Curie", "", "123456");
   await logout(page);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
@@ -675,7 +675,7 @@ test("Admin configures and centrally revokes every camp kiosk access", async ({ 
 test("Pre-camp kiosk stays compact and exposes preparation areas with check-in", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Vorlager", 2, 4);
-  await createParticipant(page, "Ada", "Lovelace", "", "1234");
+  await createParticipant(page, "Ada", "Lovelace", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -691,7 +691,7 @@ test("Pre-camp kiosk stays compact and exposes preparation areas with check-in",
   expect(loginSpacing).toBeLessThanOrEqual(32);
 
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.locator("[data-pre-camp-overview]")).toBeVisible();
@@ -1093,7 +1093,7 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
 async function setupKioskScenario(page, name = "Sommerlager Kiosk") {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, name, 0, 4);
-  await createParticipant(page, "Marie", "Curie", "", "1234");
+  await createParticipant(page, "Marie", "Curie", "", "123456");
 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
@@ -1109,7 +1109,7 @@ async function setupKioskScenario(page, name = "Sommerlager Kiosk") {
   await logout(page);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   return campName;
@@ -1119,7 +1119,7 @@ test("Kiosk shift selectors provide native mobile touch targets without JavaScri
   await setupFirstAdmin(page);
   await createCamp(page, "Kiosk Dienstwahl Touch", 0, 4);
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
-  await createParticipant(page, "Marie", "Curie", "", "1234");
+  await createParticipant(page, "Marie", "Curie", "", "123456");
   const shiftDate = addDays(new Date(), 1);
   await page.goto(`/camps/${campId}/shifts/new/`);
   await page.getByLabel("Name des Dienstes").fill("Küchendienst Touch");
@@ -1129,7 +1129,7 @@ test("Kiosk shift selectors provide native mobile touch targets without JavaScri
   await logout(page);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await page.goto("/kiosk/shifts/");
@@ -1751,12 +1751,12 @@ test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
 test("Kiosk user can change their own PIN and log in with the new PIN", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "PIN-Selbstverwaltung", 0, 4);
-  await createParticipant(page, "Marie", "Curie", "", "2468");
+  await createParticipant(page, "Marie", "Curie", "", "246813");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("2468");
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   const kioskMenuButton = page.getByRole("button", { name: "Weitere Bereiche öffnen" });
@@ -1769,9 +1769,9 @@ test("Kiosk user can change their own PIN and log in with the new PIN", async ({
   const pinDialog = page.locator("dialog#pin-change-dialog");
   const submitPinChange = pinDialog.getByRole("button", { name: "PIN ändern" });
   await waitForKioskDialogReady(page, pinDialog, "pin-change-dialog", submitPinChange);
-  await pinDialog.getByLabel("Aktuelle PIN").fill("2468");
-  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("8642");
-  await pinDialog.getByLabel("Neue PIN wiederholen").fill("8642");
+  await pinDialog.getByLabel("Aktuelle PIN").fill("246813");
+  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("864297");
+  await pinDialog.getByLabel("Neue PIN wiederholen").fill("864297");
   await submitKioskDialogAndExpectRedirect(
     page,
     pinDialog,
@@ -1785,7 +1785,7 @@ test("Kiosk user can change their own PIN and log in with the new PIN", async ({
   await expect(page.getByText("Deine PIN wurde geändert. Bitte melde dich erneut an.")).toBeVisible();
   await expect(page.getByLabel("Teilnehmer")).toBeVisible();
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("8642");
+  await page.getByLabel("PIN:", { exact: true }).fill("864297");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
 });
@@ -1793,12 +1793,12 @@ test("Kiosk user can change their own PIN and log in with the new PIN", async ({
 test("Kiosk user sees validation errors when changing PIN incorrectly", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "PIN-Fehler-Validierung", 0, 4);
-  await createParticipant(page, "Marie", "Curie", "", "2468");
+  await createParticipant(page, "Marie", "Curie", "", "246813");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("2468");
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   const kioskMenuButton = page.getByRole("button", { name: "Weitere Bereiche öffnen" });
@@ -1813,17 +1813,17 @@ test("Kiosk user sees validation errors when changing PIN incorrectly", async ({
   await waitForKioskDialogReady(page, pinDialog, "pin-change-dialog", submitPinChange);
 
   await pinDialog.getByLabel("Aktuelle PIN").fill("9999");
-  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("8642");
-  await pinDialog.getByLabel("Neue PIN wiederholen").fill("8642");
+  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("864297");
+  await pinDialog.getByLabel("Neue PIN wiederholen").fill("864297");
   await expectButtonHitTestable(submitPinChange);
   await submitPinChange.click();
   await expect(pinDialog).toBeVisible();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await expect(pinDialog.getByText("Die aktuelle PIN ist nicht korrekt.")).toBeVisible();
 
-  await pinDialog.getByLabel("Aktuelle PIN").fill("2468");
-  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("8642");
-  await pinDialog.getByLabel("Neue PIN wiederholen").fill("9753");
+  await pinDialog.getByLabel("Aktuelle PIN").fill("246813");
+  await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("864297");
+  await pinDialog.getByLabel("Neue PIN wiederholen").fill("975319");
   await expectButtonHitTestable(submitPinChange);
   await submitPinChange.click();
   await expect(pinDialog).toBeVisible();
@@ -1837,7 +1837,7 @@ test("Kiosk user sees validation errors when changing PIN incorrectly", async ({
 test("Meal booking shows one contextual back action", async ({ page }) => {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Kalender Navigation", 0, 4);
-  await createParticipant(page, "Marie", "Curie", "", "1234");
+  await createParticipant(page, "Marie", "Curie", "", "123456");
 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
@@ -1849,7 +1849,7 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
 
@@ -1900,10 +1900,10 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   test.slow();
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Partner-Essen", 0, 4);
-  await createParticipant(page, "Ada", "Lovelace", "", "1234");
+  await createParticipant(page, "Ada", "Lovelace", "", "123456");
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
-  await createParticipant(page, "Grace", "Hopper", "", "5678");
+  await createParticipant(page, "Grace", "Hopper", "", "567812");
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampNavigation(page);
@@ -1914,7 +1914,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
   await page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: /Partner & Aktivitäten/ }).click();
@@ -1924,7 +1924,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Grace Hopper" });
-  await page.getByLabel("PIN:", { exact: true }).fill("5678");
+  await page.getByLabel("PIN:", { exact: true }).fill("567812");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
   await page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: /Partner & Aktivitäten/ }).click();
@@ -1944,7 +1944,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1980,7 +1980,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
 
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Masonry-Lager", 0, 4);
-  await createParticipant(page, "Marie", "Curie", "", "1234");
+  await createParticipant(page, "Marie", "Curie", "", "123456");
   await page.setViewportSize({ width: 1280, height: 900 });
   const adminHeaderLayout = await page.locator("header.topbar").evaluate((header) => {
     const identity = header.firstElementChild.getBoundingClientRect();
@@ -2010,7 +2010,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
@@ -2036,7 +2036,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await page.waitForLoadState("networkidle");
   browserErrors.length = 0;
@@ -2419,7 +2419,7 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   ].join("\n");
   await setupFirstAdmin(page);
   await createCamp(page, "Sommerlager Dienste", 0, 2);
-  await createParticipant(page, "Albert", "Einstein", "", "1234");
+  await createParticipant(page, "Albert", "Einstein", "", "123456");
 
   // Create a daily shift template via Frontend
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
@@ -2443,7 +2443,7 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   // Login to kiosk
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Albert Einstein" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   // Go to Shifts
@@ -2531,7 +2531,7 @@ for (const viewport of [
     const campName = await createCamp(page, "Sommerlager Kiosk Mobile", 0, 4);
     const participantFirstName = viewport.name === "mobile portrait" ? "MobilePortrait" : "MobileLandscape";
     const participantName = `${participantFirstName} ExtremLangerUngetrennterTeilnehmername`;
-    await createParticipant(page, participantFirstName, "ExtremLangerUngetrennterTeilnehmername", "", "1234");
+    await createParticipant(page, participantFirstName, "ExtremLangerUngetrennterTeilnehmername", "", "123456");
 
     await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
     await page.getByRole("link", { name: campName, exact: true }).click();
@@ -2544,7 +2544,7 @@ for (const viewport of [
 
     await openKiosk(page, "/kiosk/login/");
     await page.getByLabel("Teilnehmer").selectOption({ label: participantName });
-    await page.getByLabel("PIN:", { exact: true }).fill("1234");
+    await page.getByLabel("PIN:", { exact: true }).fill("123456");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Getränk buchen" })).toBeVisible();
@@ -2732,7 +2732,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
 test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "PIN Unlock Camp");
-  await createParticipant(page, "Lockout", "Test", "", "4321");
+  await createParticipant(page, "Lockout", "Test", "", "432187");
   const participantUrl = page.url();
   await logout(page);
 
@@ -2763,7 +2763,7 @@ test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ pa
   // Kiosk PIN login succeeds with correct PIN now
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
-  await page.getByLabel("PIN:", { exact: true }).fill("4321");
+  await page.getByLabel("PIN:", { exact: true }).fill("432187");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 });
@@ -2772,12 +2772,12 @@ test("Mobile Kiosk: summary invoice dialog and archived settlements do not overf
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
   await createCamp(page, "Rechnung Mobile Camp", 0, 4);
-  await createParticipant(page, "Invoice", "Tester", "", "1234");
+  await createParticipant(page, "Invoice", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Invoice Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -2801,14 +2801,14 @@ test("Mobile Kiosk: partner authorization text does not overflow container on mo
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Partner Mobile Camp", 0, 4);
   const campUrl = page.url();
-  await createParticipant(page, "Alice", "Partner", "", "1234");
+  await createParticipant(page, "Alice", "Partner", "", "123456");
   await page.goto(campUrl);
-  await createParticipant(page, "Bob", "Partner", "", "5678");
+  await createParticipant(page, "Bob", "Partner", "", "567812");
 
   // Invite Bob from Alice
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Alice Partner" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
   await page.goto("/kiosk/partners/");
@@ -2819,7 +2819,7 @@ test("Mobile Kiosk: partner authorization text does not overflow container on mo
   // Login Bob to see pending invitation
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Bob Partner" });
-  await page.getByLabel("PIN:", { exact: true }).fill("5678");
+  await page.getByLabel("PIN:", { exact: true }).fill("567812");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -2846,12 +2846,12 @@ test("Mobile Kiosk: check-in date selection does not overflow container on mobil
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
   await createCamp(page, "Checkin Mobile Camp", 0, 4);
-  await createParticipant(page, "Checkin", "Tester", "", "1234");
+  await createParticipant(page, "Checkin", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Checkin Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -2877,12 +2877,12 @@ test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
   await createCamp(page, "Shifts Mobile Camp", 0, 4);
-  await createParticipant(page, "Shift", "Master", "", "1234");
+  await createParticipant(page, "Shift", "Master", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Shift Master" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -2900,12 +2900,12 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
   await createCamp(page, "Bottom Nav Mobile Camp", 0, 4);
-  await createParticipant(page, "Nav", "Tester", "", "1234");
+  await createParticipant(page, "Nav", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Nav Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -2988,7 +2988,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   const page = await context.newPage();
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Anwesenheit Profile", 0, 4);
-  await createParticipant(page, "Marie", "Curie", "marie@example.test", "8642");
+  await createParticipant(page, "Marie", "Curie", "marie@example.test", "864297");
 
   const arrivalDate = dateInputValue(new Date());
   const departureDate = dateInputValue(addDays(new Date(), 3));
@@ -3047,7 +3047,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await logout(page);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("8642");
+  await page.getByLabel("PIN:", { exact: true }).fill("864297");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
 
@@ -3144,7 +3144,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.setViewportSize({ width: 1280, height: 800 });
   await openKiosk(page, "/central/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("8642");
+  await page.getByLabel("PIN:", { exact: true }).fill("864297");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).click();
@@ -3159,12 +3159,12 @@ test("Desktop Kiosk: top navigation is present and bottom navigation is hidden",
   await page.setViewportSize({ width: 1280, height: 800 });
   await setupFirstAdmin(page);
   await createCamp(page, "Desktop Nav Camp", 0, 4);
-  await createParticipant(page, "DeskNav", "Tester", "", "1234");
+  await createParticipant(page, "DeskNav", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "DeskNav Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -3180,12 +3180,12 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await setupFirstAdmin(page);
   // Create a camp that ended in the past (offset -10 days, duration 5 days -> ended 5 days ago)
   await createCamp(page, "Post Nav Mobile Camp", -10, 5);
-  await createParticipant(page, "PostNav", "Tester", "", "1234");
+  await createParticipant(page, "PostNav", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "PostNav Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
@@ -3203,12 +3203,12 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
 test("Kiosk: Participant can open donate dialog, enter amount and see confetti", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
-  await createParticipant(page, "Donate", "Tester", "", "1234");
+  await createParticipant(page, "Donate", "Tester", "", "123456");
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Donate Tester" });
-  await page.getByLabel("PIN:", { exact: true }).fill("1234");
+  await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 

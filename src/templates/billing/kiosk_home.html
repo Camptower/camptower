@@ -670,11 +670,11 @@
                     {% endif %}
                     <p>
                       <label for="family-pin-{{ member.pk }}">Neue PIN</label>
-                      <input id="family-pin-{{ member.pk }}" type="password" name="family-pin" minlength="4" maxlength="12" inputmode="numeric" autocomplete="new-password" required>
+                      <input id="family-pin-{{ member.pk }}" type="password" name="family-pin" minlength="6" maxlength="10" inputmode="numeric" autocomplete="new-password" required>
                     </p>
                     <p>
                       <label for="family-pin-repeat-{{ member.pk }}">PIN wiederholen</label>
-                      <input id="family-pin-repeat-{{ member.pk }}" type="password" name="family-pin_repeat" minlength="4" maxlength="12" inputmode="numeric" autocomplete="new-password" required>
+                      <input id="family-pin-repeat-{{ member.pk }}" type="password" name="family-pin_repeat" minlength="6" maxlength="10" inputmode="numeric" autocomplete="new-password" required>
                     </p>
                     <button type="submit">PIN speichern</button>
                   </form>
