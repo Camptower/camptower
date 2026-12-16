@@ -17,10 +17,13 @@ document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.dataset.adminMobileMenu = "combined";
       if (sidebarItems) headerItems.prepend(sidebarItems);
       menuToggle.setAttribute("aria-controls", "admin-header-menu");
+      // Firefox otherwise puts the scrolling panel before its links in the tab order.
+      headerItems.setAttribute("tabindex", "-1");
     } else {
       if (sidebarItems && sidebarItems.parentElement !== campNavigation) campNavigation.append(sidebarItems);
       delete document.documentElement.dataset.adminMobileMenu;
       menuToggle.removeAttribute("aria-controls");
+      headerItems.removeAttribute("tabindex");
     }
   };
   document.addEventListener("keydown", (event) => {
