@@ -313,6 +313,28 @@ class ChargeAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("participant", "family_member")
 
+    def get_readonly_fields(self, request, obj=None):
+        """Keep the audited ledger values immutable after soft deletion."""
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.deleted_at is not None:
+            fields.extend(
+                [
+                    "participant",
+                    "family_member",
+                    "kind",
+                    "description",
+                    "quantity",
+                    "unit_price",
+                    "foerdersatz",
+                    "occurred_on",
+                ]
+            )
+        return tuple(fields)
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        """Disable hard deletes so bookings remain auditable via soft-delete."""
+        return False
+
     def save_model(self, request, obj, form, change):
         """Discard a generated report label when an admin edits the ledger description."""
         if change and "description" in form.changed_data:
@@ -326,6 +348,8 @@ class ChargeAdmin(admin.ModelAdmin):
 
     @admin.action(description="Ausgewählte Buchungen als gelöscht markieren (Soft-Delete)")
     def soft_delete_selected_charges(self, request, queryset):
+        if not is_admin(request.user):
+            raise PermissionDenied
         active_charges = list(queryset.filter(deleted_at__isnull=True))
         if not active_charges:
             self.message_user(request, "Keine aktiven Buchungen zum Löschen ausgewählt.", level="warning")
@@ -342,6 +366,8 @@ class ChargeAdmin(admin.ModelAdmin):
 
     @admin.action(description="Ausgewählte gelöschte Buchungen wiederherstellen")
     def restore_selected_charges(self, request, queryset):
+        if not is_admin(request.user):
+            raise PermissionDenied
         deleted_charges = list(queryset.filter(deleted_at__isnull=False))
         if not deleted_charges:
             self.message_user(request, "Keine gelöschten Buchungen zur Wiederherstellung ausgewählt.", level="warning")
@@ -358,7 +384,7 @@ class ChargeAdmin(admin.ModelAdmin):
                     try:
                         restore_booking_from_audit_log(audit_log, request.user)
                         restored_count += 1
-                    except Exception:
+                    except ValidationError:
                         continue
                 else:
                     before = charge_audit_snapshot(charge)
@@ -385,8 +411,16 @@ class BookingAuditLogAdmin(admin.ModelAdmin):
     readonly_fields = ("participant", "charge", "action", "changed_by", "before", "after", "created_at")
     actions = ["restore_charges_from_audit_log"]
 
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
     @admin.action(description="Ausgewählte Buchungen aus Audit-Protokoll wiederherstellen")
     def restore_charges_from_audit_log(self, request, queryset):
+        if not is_admin(request.user):
+            raise PermissionDenied
         deletion_logs = list(queryset.filter(action=BookingAuditLog.Action.DELETED))
         if not deletion_logs:
             self.message_user(request, "Keine Löschungs-Protokolleinträge ausgewählt.", level="warning")
@@ -398,7 +432,7 @@ class BookingAuditLogAdmin(admin.ModelAdmin):
                     try:
                         restore_booking_from_audit_log(log, request.user)
                         restored_count += 1
-                    except Exception:
+                    except ValidationError:
                         continue
         self.message_user(request, f"{restored_count} Buchung(en) wurden aus dem Audit-Protokoll wiederhergestellt.")
 

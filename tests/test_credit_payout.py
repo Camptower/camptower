@@ -534,10 +534,12 @@ def test_historical_payout_metadata_whitespace_is_semantically_canonicalized():
         external_reference="Ticket 42",
         note="Übergabe",
     )
-    CreditPayout.objects.filter(pk=first.pk).update(
-        external_reference="  Ticket 42  ",
-        note="\t Übergabe \n",
-    )
+    table = connection.ops.quote_name(CreditPayout._meta.db_table)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {table} SET external_reference = %s, note = %s WHERE id = %s",
+            ["  Ticket 42  ", "\t Übergabe \n", first.pk],
+        )
 
     replay = create_credit_payout(
         participant,
@@ -1047,8 +1049,13 @@ def test_credit_payout_sqlite_database_rejects_amounts_outside_decimal_field_con
         idempotency_key=uuid4(),
     )
 
+    table = connection.ops.quote_name(CreditPayout._meta.db_table)
     with pytest.raises(IntegrityError), transaction.atomic():
-        CreditPayout.objects.filter(pk=payout.pk).update(amount=invalid_amount)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {table} SET amount = %s WHERE id = %s",
+                [invalid_amount, payout.pk],
+            )
 
     payout.refresh_from_db()
     assert payout.amount == Decimal("1.00")
