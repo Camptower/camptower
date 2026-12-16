@@ -2,6 +2,7 @@ import base64
 import csv
 import datetime
 import json
+import time
 import zlib
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -495,7 +496,11 @@ def decode_import_preview_token(
     if not isinstance(token, str) or not token:
         raise ImportPreviewTokenError("Kein Importvorschau-Token vorhanden.")
     try:
-        decrypted = _import_preview_cipher().decrypt(token.encode("ascii"), ttl=ttl_seconds)
+        decrypted = _import_preview_cipher().decrypt_at_time(
+            token.encode("ascii"),
+            ttl=ttl_seconds,
+            current_time=int(time.time()),
+        )
         payload = json.loads(decrypted.decode("utf-8"))
     except (InvalidToken, UnicodeEncodeError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as error:
         raise ImportPreviewTokenError("Die Importvorschau ist abgelaufen oder ungültig.") from error

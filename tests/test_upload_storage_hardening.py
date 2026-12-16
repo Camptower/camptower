@@ -474,7 +474,7 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
     assert Participant.objects.filter(camp=camp_a, first_name="Ada").count() == 0
 
     # Expired token is rejected.
-    with patch("cryptography.fernet.time.time", return_value=10_000_000_000):
+    with patch("billing.importers.time.time", return_value=10_000_000_000):
         with pytest.raises(ImportPreviewTokenError):
             decode_import_preview_token(token, camp_id=camp_a.pk, user_id=user_a.pk, ttl_seconds=3600)
 
