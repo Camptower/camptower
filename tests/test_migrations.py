@@ -37,6 +37,8 @@ PUSH_DELIVERY_BOUND_TARGET = [("billing", "0079_recovery_push_delivery_bound")]
 RECOVERY_BINDING_ROLLBACK_TARGET = ACCOUNT_RECOVERY_NEW_TARGET
 KIOSK_MODE_OLD_TARGET = [("billing", "0080_accountrecoverydeliveryrequest")]
 KIOSK_MODE_NEW_TARGET = [("billing", "0081_accountrecoverytoken_kiosk_mode")]
+FINANCE_OLD_TARGET = [("billing", "0087_settlement_last_sent_email_delivery_id")]
+FINANCE_NEW_TARGET = [("billing", "0088_finance_check_constraints")]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -99,6 +101,72 @@ def _create_historical_credit_payouts(historical_apps, amounts: list[Decimal]):
 def _restore_current_migration_state() -> None:
     executor = MigrationExecutor(connection)
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_finance_constraints_preflight_preserves_invalid_rows_and_allows_corrected_boundaries() -> None:
+    charge_pk = payment_pk = None
+    try:
+        executor = MigrationExecutor(connection)
+        executor.migrate(FINANCE_OLD_TARGET)
+        old_apps = executor.loader.project_state(FINANCE_OLD_TARGET).apps
+        OldCharge = old_apps.get_model("billing", "Charge")
+        OldPayment = old_apps.get_model("billing", "Payment")
+        camp = old_apps.get_model("billing", "Camp").objects.create(name="Legacy Finance", year=2050)
+        participant = old_apps.get_model("billing", "Participant").objects.create(camp=camp)
+        charge = OldCharge.objects.create(
+            participant=participant,
+            kind="other",
+            quantity=Decimal("0"),
+            unit_price=Decimal("-1"),
+            foerdersatz=Decimal("1.01"),
+            deleted_at=timezone.now(),
+        )
+        charge_pk = charge.pk
+        payment = OldPayment.objects.create(
+            participant=participant,
+            amount=Decimal("-1"),
+            paid_on=timezone.localdate(),
+        )
+        payment_pk = payment.pk
+
+        with pytest.raises(RuntimeError, match="Finance migration 0088 preflight failed") as exc_info:
+            MigrationExecutor(connection).migrate(FINANCE_NEW_TARGET)
+
+        assert str(exc_info.value) == (
+            "Finance migration 0088 preflight failed: billing_charge.quantity must be > 0 (1 invalid); "
+            "billing_charge.unit_price must be >= 0 (1 invalid); "
+            "billing_charge.foerdersatz must be between 0 and 1 (1 invalid); "
+            "billing_payment.amount must be >= 0 (1 invalid). "
+            "Review and correct the affected rows, including soft-deleted records, before retrying migrate. "
+            "No rows were changed."
+        )
+        charge.refresh_from_db()
+        payment.refresh_from_db()
+        assert (charge.quantity, charge.unit_price, charge.foerdersatz) == (
+            Decimal("0"),
+            Decimal("-1"),
+            Decimal("1.01"),
+        )
+        assert payment.amount == Decimal("-1")
+        assert charge.deleted_at is not None
+    finally:
+        # Correct test data before restoring to the latest schema, even on an assertion failure.
+        if charge_pk is not None:
+            OldCharge.objects.filter(pk=charge_pk).update(quantity=Decimal("0.01"), unit_price=0, foerdersatz=1)
+        if payment_pk is not None:
+            OldPayment.objects.filter(pk=payment_pk).update(amount=0)
+        _restore_current_migration_state()
+
+    with connection.cursor() as cursor:
+        charge_constraints = connection.introspection.get_constraints(cursor, "billing_charge")
+        payment_constraints = connection.introspection.get_constraints(cursor, "billing_payment")
+    assert {
+        "charge_quantity_positive",
+        "charge_unit_price_non_negative",
+        "charge_foerdersatz_bounds",
+    } <= charge_constraints.keys()
+    assert "payment_amount_non_negative" in payment_constraints
 
 
 @pytest.mark.django_db(transaction=True)

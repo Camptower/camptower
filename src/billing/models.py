@@ -1324,6 +1324,17 @@ class Charge(TimeStampedModel):
     class Meta:
         ordering = ["participant", "kind", "description"]
         indexes = [models.Index(fields=["participant", "family_member", "deleted_at"], name="charge_family_active")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=Decimal("0")), name="charge_quantity_positive"),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gte=Decimal("0")),
+                name="charge_unit_price_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(foerdersatz__gte=Decimal("0"), foerdersatz__lte=Decimal("1")),
+                name="charge_foerdersatz_bounds",
+            ),
+        ]
 
     def clean(self) -> None:
         """Reject target members that do not belong to this charge's guardian account."""
@@ -1345,6 +1356,16 @@ class Charge(TimeStampedModel):
 
     def __str__(self):
         return f"{self.booking_reference} {self.participant}: {self.description}"
+
+
+class _AppendOnlyBookingAuditQuerySet(models.QuerySet):
+    """Reject bulk mutation paths that would bypass model-level booking audit guards."""
+
+    def update(self, **kwargs: Any) -> int:
+        raise ValidationError("Buchungs-Audit-Einträge dürfen nicht verändert werden.")
+
+    def delete(self):
+        raise ValidationError("Buchungs-Audit-Einträge dürfen nicht gelöscht werden.")
 
 
 class BookingAuditLog(models.Model):
@@ -1372,9 +1393,20 @@ class BookingAuditLog(models.Model):
     before = models.JSONField(default=dict)
     after = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+    objects = _AppendOnlyBookingAuditQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Create one immutable audit row and reject subsequent updates."""
+        if cast(int | None, self.pk) is not None or not self._state.adding:
+            raise ValidationError("Buchungs-Audit-Einträge dürfen nicht verändert werden.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        """Reject instance deletion so booking audit history remains append-only."""
+        raise ValidationError("Buchungs-Audit-Einträge dürfen nicht gelöscht werden.")
 
     def __str__(self):
         return f"{self.charge}: {self.get_action_display()} am {self.created_at:%Y-%m-%d %H:%M}"
@@ -1559,6 +1591,12 @@ class Payment(TimeStampedModel):
     class Meta:
         ordering = ["-paid_on", "participant"]
         indexes = [models.Index(fields=["participant", "deleted_at"], name="payment_participant_active")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=Decimal("0")),
+                name="payment_amount_non_negative",
+            ),
+        ]
 
     @property
     def payment_reference(self) -> str:
@@ -1569,6 +1607,16 @@ class Payment(TimeStampedModel):
 
     def __str__(self):
         return f"{self.participant}: {self.amount}"
+
+
+class _AppendOnlyPaymentAuditQuerySet(models.QuerySet):
+    """Reject bulk mutation paths that would bypass model-level payment audit guards."""
+
+    def update(self, **kwargs: Any) -> int:
+        raise ValidationError("Zahlungs-Audit-Einträge dürfen nicht verändert werden.")
+
+    def delete(self):
+        raise ValidationError("Zahlungs-Audit-Einträge dürfen nicht gelöscht werden.")
 
 
 class PaymentAuditLog(models.Model):
@@ -1597,9 +1645,20 @@ class PaymentAuditLog(models.Model):
     before = models.JSONField(default=dict)
     after = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+    objects = _AppendOnlyPaymentAuditQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Create one immutable audit row and reject subsequent updates."""
+        if cast(int | None, self.pk) is not None or not self._state.adding:
+            raise ValidationError("Zahlungs-Audit-Einträge dürfen nicht verändert werden.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        """Reject instance deletion so payment audit history remains append-only."""
+        raise ValidationError("Zahlungs-Audit-Einträge dürfen nicht gelöscht werden.")
 
     def __str__(self):
         return f"{self.payment}: {self.get_action_display()} am {self.created_at:%Y-%m-%d %H:%M}"
@@ -1699,6 +1758,16 @@ def validate_credit_payout_metadata(value: str, field_label: str = "Die Angabe")
     return value
 
 
+class _AppendOnlyCreditPayoutQuerySet(models.QuerySet):
+    """Reject bulk mutation paths that would bypass model-level payout immutability."""
+
+    def update(self, **kwargs: Any) -> int:
+        raise ValidationError("CreditPayout-Einträge sind unveränderlich.")
+
+    def delete(self):
+        raise ValidationError("CreditPayout-Einträge können nicht gelöscht werden.")
+
+
 class CreditPayout(models.Model):
     """Immutable append-only record of credit paid back to a participant."""
 
@@ -1723,6 +1792,7 @@ class CreditPayout(models.Model):
     idempotency_key = models.UUIDField(unique=True, editable=False)
     external_reference = models.CharField(max_length=120, blank=True)
     note = models.CharField(max_length=180, blank=True)
+    objects = _AppendOnlyCreditPayoutQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at", "-id"]
