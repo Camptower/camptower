@@ -193,7 +193,6 @@ test.describe("Admin meal overview with populated mobile details", () => {
     const campName = `E2E Meal Overview Long Names ${Date.now()}`;
     await createMealScenario(page, campName);
     campPath = new URL(page.url()).pathname;
-    const campId = campPath.match(/\/camps\/(\d+)\//)[1];
 
     const kioskContext = await browser.newContext({
       baseURL,
@@ -211,7 +210,7 @@ test.describe("Admin meal overview with populated mobile details", () => {
       await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
       await page.getByLabel("Neue PIN").fill("1234");
       await page.getByRole("button", { name: "Speichern", exact: true }).click();
-      await page.goto(`/camps/${campId}/`);
+      await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
 
       await openKiosk(kioskPage);
       await kioskPage.getByLabel("Teilnehmer").selectOption({ label: `Alexandra ${longName}` });
