@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load static %}
+{% block profile_styles %}
+  <link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">
+{% endblock %}
+{% block title %}Profileinstellungen | Fliegerlager{% endblock %}
+{% block content %}
+  <h1>Profileinstellungen</h1>
+  <section class="card" aria-labelledby="own-contact-heading">
+    <h2 id="own-contact-heading">Meine Stammdaten</h2>
+    <p>E-Mail-Adresse für die Anmeldung: {{ user.email|default:"Nicht hinterlegt" }}</p>
+    <form method="post" class="form-grid own-profile-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Stammdaten speichern</button>
+      </div>
+    </form>
+  </section>
+  {% if web_push_enabled %}
+    {% include "billing/includes/notification_settings_content.html" with embedded_profile=True %}
+  {% endif %}
+  {% if passkey_enabled %}
+    <section class="card" aria-labelledby="own-security-heading">
+      <h2 id="own-security-heading">Sicherheit</h2>
+      <a class="button button-secondary" href="{% url 'passkey-manage' %}">Passkeys verwalten</a>
+    </section>
+  {% endif %}
+  <section class="card" aria-labelledby="own-app-heading">
+    <h2 id="own-app-heading">App</h2>
+    <p class="hint" data-pwa-install-state aria-live="polite"></p>
+    <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+  </section>
+{% endblock %}

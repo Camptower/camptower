@@ -13,6 +13,7 @@ from . import (
     kjfp_views,
     legal_views,
     notification_views,
+    own_profile_views,
     passkey_views,
     profile_views,
     pwa_views,
@@ -20,6 +21,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("account/profile/", own_profile_views.own_profile, name="own-profile"),
     path("guardian/access/code/", consent_guardian_portal.guardian_code_redemption, name="consent-guardian-code"),
     path(
         "guardian/access/confirm/", consent_guardian_portal.guardian_link_confirmation, name="consent-guardian-confirm"
