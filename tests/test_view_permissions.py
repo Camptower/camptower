@@ -824,14 +824,14 @@ def test_admin_pin_post_views_reject_editor_and_allow_admin(client, editor_user,
     participant = permission_dataset["participant"]
 
     client.force_login(editor_user)
-    _login_redirect(client.post(reverse("pin-set", args=[participant.pk]), {"pin": "1234"}))
+    _login_redirect(client.post(reverse("pin-set", args=[participant.pk]), {"pin": "246813"}))
     _login_redirect(client.post(reverse("pin-reset", args=[participant.pk])))
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("1234") is False
+    assert participant.pin.check_pin("246813") is False
     assert participant.pin.must_set_pin is True
 
     client.force_login(admin_user)
-    set_response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "1234"})
+    set_response = client.post(reverse("pin-set", args=[participant.pk]), {"pin": "246813"})
     reset_response = client.post(reverse("pin-reset", args=[participant.pk]))
     participant.pin.refresh_from_db()
 
