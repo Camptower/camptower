@@ -1,0 +1,61 @@
+.admin-menu-icon { display: none; }
+
+@media (max-width: 900px) {
+  html[data-admin-mobile-menu="combined"] #admin-sidebar {
+    display: none;
+  }
+
+  html[data-admin-mobile-menu="combined"] body .admin-global-menu > summary {
+    box-sizing: border-box;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: .5rem;
+  }
+
+  html[data-admin-mobile-menu="combined"] body .admin-topbar { position: relative; z-index: 20; }
+  html[data-admin-mobile-menu="combined"] body .admin-global-menu { position: static; }
+
+  html[data-admin-mobile-menu="combined"] body .admin-global-menu[open] .admin-global-menu__items {
+    position: absolute;
+    inset: 100% .5rem auto;
+    z-index: 20;
+    width: auto;
+    margin-top: 0;
+    max-height: min(65dvh, 30rem);
+    overscroll-behavior: contain;
+  }
+
+  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups {
+    display: grid;
+    gap: .5rem;
+    min-width: 0;
+  }
+
+  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups section {
+    display: grid;
+    gap: .25rem;
+  }
+
+  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-admin-mobile-menu="combined"] .admin-menu-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  html[data-admin-mobile-menu="combined"] .admin-menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

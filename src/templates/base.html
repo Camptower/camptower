@@ -14,8 +14,10 @@
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
+    <script src="{% static 'billing/admin-mobile-menu.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
@@ -35,8 +37,11 @@
         {% include "includes/theme_toggle.html" %}
         {% if user.is_authenticated %}
           <details class="admin-global-menu" open>
-            <summary>Verwaltung und Konto</summary>
-            <div class="admin-global-menu__items">
+            <summary>
+              <svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+              <span class="admin-menu-label">Verwaltung und Konto</span>
+            </summary>
+            <div class="admin-global-menu__items" id="admin-header-menu">
               <button class="button button-secondary nav-link" type="button" data-pwa-install hidden>Installieren</button>
               <a class="button button-secondary nav-link{% if request.resolver_match.url_name == 'admin-guide' %} is-active{% endif %}" href="{% url 'admin-guide' %}"{% if request.resolver_match.url_name == 'admin-guide' %} aria-current="page"{% endif %}>Hilfe</a>
               {% if passkey_enabled %}

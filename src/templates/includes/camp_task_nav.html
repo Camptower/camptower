@@ -4,9 +4,9 @@
   <span>{{ active_camp.name }} · {{ active_camp.year }}</span>
   {% if current_participant %}<span aria-current="page">{{ current_participant.full_name }}</span>{% endif %}
 </nav>
-<details class="camp-task-nav" open>
+<details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>
-  <div class="camp-task-nav__groups">
+  <div class="camp-task-nav__groups" id="admin-sidebar-items">
     <section><h2>Lager</h2>
       <a href="{% url 'camp-detail' active_camp.pk %}">Übersicht</a>
       <a href="{% url 'camp-edit' active_camp.pk %}">Lager bearbeiten</a>

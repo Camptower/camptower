@@ -223,7 +223,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/settings/legal/");
 
-  const settings = page.locator(".camp-task-nav .camp-task-nav__groups");
+  const settings = page.locator("#admin-sidebar-items");
   const legal = settings.getByRole("link", { name: "Rechtliches verwalten" });
   const email = settings.getByRole("link", { name: "E-Mail", exact: true });
   const users = settings.getByRole("link", { name: "Nutzer", exact: true });
@@ -237,11 +237,11 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(settings).toBeHidden();
-  await page.locator(".camp-task-nav > summary").press("Enter");
+  await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(settings).toBeVisible();
   await legal.press("Enter");
   await expect(page.getByRole("heading", { name: "Impressum und Datenschutz" })).toBeVisible();
-  await page.locator(".camp-task-nav > summary").press("Enter");
+  await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(legal).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: testInfo.outputPath("settings-navigation-mobile.png") });
 });
