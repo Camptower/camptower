@@ -2,6 +2,8 @@ const { test: base, expect } = require('@playwright/test');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
+const path = require('path');
 
 function waitForHttpServer(baseURL, serverProcess) {
   const deadline = Date.now() + 30_000;
@@ -49,7 +51,7 @@ const test = base.extend({
   djangoServer: [async ({}, use, workerInfo) => {
     const basePort = Number(process.env.PLAYWRIGHT_PORT || 3101);
     const port = basePort + workerInfo.workerIndex;
-    const dbPath = `/tmp/e2e_${workerInfo.workerIndex}.sqlite3`;
+    const dbPath = path.join(os.tmpdir(), `e2e_${basePort}_${workerInfo.workerIndex}.sqlite3`);
     const baseURL = `http://localhost:${port}`;
 
     if (fs.existsSync(dbPath)) {
@@ -59,7 +61,7 @@ const test = base.extend({
     const env = {
       ...process.env,
       PLAYWRIGHT_PORT: String(port),
-      DATABASE_URL: `sqlite:////${dbPath.slice(1)}`,
+      DATABASE_URL: `sqlite:////${dbPath.replace(/^\//, "")}`,
       DJANGO_ALLOWED_HOSTS: 'localhost',
       DJANGO_DEBUG: '1',
       DJANGO_SECRET_KEY: 'test_sk_playwright_local_only',
