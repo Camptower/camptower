@@ -26,8 +26,9 @@ services:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       BACKUP_DIR: /backups
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${APP_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS must be set in .env}
+      DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_HSTS_INCLUDE_SUBDOMAINS:-0}
       DJANGO_HSTS_PRELOAD: ${DJANGO_HSTS_PRELOAD:-0}
@@ -91,7 +92,8 @@ services:
     restart: unless-stopped
     environment:
       UPDATE_AGENT_TOKEN: ${UPDATE_AGENT_TOKEN:?UPDATE_AGENT_TOKEN must be set in .env}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${BACKUP_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
       PORTAINER_URL: ${PORTAINER_URL:?PORTAINER_URL must be set in .env}
       PORTAINER_API_KEY: ${PORTAINER_API_KEY:?PORTAINER_API_KEY must be set in .env}
       PORTAINER_ENDPOINT_ID: ${PORTAINER_ENDPOINT_ID:?PORTAINER_ENDPOINT_ID must be set in .env}
@@ -131,12 +133,14 @@ services:
   daily-settlement-backup:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
+    entrypoint: ["/usr/local/bin/worker-entrypoint"]
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
       BACKUP_DIR: /backups
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS: ${DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS:-300}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
     command: ["python", "manage.py", "run_daily_settlement_backup", "--loop"]
@@ -150,17 +154,18 @@ services:
       updater:
         condition: service_healthy
     volumes:
-      - ${PERSISTENCE_DIR:-./data}/media:/app/src/media
       - ${PERSISTENCE_DIR:-./data}/backups:/backups
     networks: [backend]
 
   push-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
+    entrypoint: ["/usr/local/bin/worker-entrypoint"]
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
       WEB_PUSH_ALLOWED_ORIGINS: ${WEB_PUSH_ALLOWED_ORIGINS:-}
@@ -185,10 +190,12 @@ services:
   email-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
+    entrypoint: ["/usr/local/bin/worker-entrypoint"]
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
     command: ["python", "manage.py", "run_email_worker", "--loop"]
@@ -204,10 +211,12 @@ services:
   account-recovery-worker:
     image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     restart: unless-stopped
+    entrypoint: ["/usr/local/bin/worker-entrypoint"]
     environment:
       ACCOUNT_RECOVERY_PUBLIC_ORIGIN: ${ACCOUNT_RECOVERY_PUBLIC_ORIGIN:?ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be set in .env}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      DATABASE_URL: ${WORKER_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL must be set in .env}}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_DB_SSL_REQUIRE: ${DJANGO_DB_SSL_REQUIRE:-0}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env}
       WEB_PUSH_ALLOWED_ORIGINS: ${WEB_PUSH_ALLOWED_ORIGINS:-}

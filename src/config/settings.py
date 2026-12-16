@@ -177,10 +177,26 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    """Parse a boolean environment flag with explicit truthy and falsy values."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} must be a boolean value (0/1 or true/false).")
+
+
+DJANGO_DB_SSL_REQUIRE = _env_bool("DJANGO_DB_SSL_REQUIRE", False)
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
+        ssl_require=DJANGO_DB_SSL_REQUIRE,
     )
 }
 

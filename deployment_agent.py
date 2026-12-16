@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import base64
 import gzip
 import hashlib
@@ -13,7 +14,9 @@ import os
 import re
 import secrets
 import ssl
+import struct
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -21,14 +24,19 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 from enum import Enum
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import IO, Any, NoReturn
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("deployment-agent")
@@ -134,7 +142,7 @@ def _remaining_io_timeout(maximum: float, *, deadline: float | None = None) -> f
     return min(maximum, remaining)
 
 
-TOKEN = os.environ["UPDATE_AGENT_TOKEN"]
+TOKEN = os.getenv("UPDATE_AGENT_TOKEN", "")
 TARGET_SERVICE = os.getenv("TARGET_SERVICE", "app")
 PORTAINER_URL = os.getenv("PORTAINER_URL", "").rstrip("/")
 PORTAINER_API_KEY = os.getenv("PORTAINER_API_KEY", "")
@@ -172,6 +180,24 @@ MAX_VERSION_DETAIL_BYTES = 131072
 MAX_CHANGELOG_BYTES = 65536
 BACKUP_STAGING_PATTERN = re.compile(r"^staging/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 BACKUP_ARCHIVE_PREFIX_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$")
+BACKUP_ENCRYPTION_MAGIC = b"\x00CTBKP\x01\x00"
+BACKUP_ENCRYPTION_SALT_SIZE = 16
+BACKUP_ENCRYPTION_NONCE_PREFIX_SIZE = 8
+BACKUP_ENCRYPTION_HEADER_SIZE = (
+    len(BACKUP_ENCRYPTION_MAGIC) + BACKUP_ENCRYPTION_SALT_SIZE + BACKUP_ENCRYPTION_NONCE_PREFIX_SIZE
+)
+BACKUP_ENCRYPTION_CHUNK_BYTES = 1024 * 1024
+BACKUP_ENCRYPTION_KEY_MIN_LENGTH = 32
+BACKUP_ENCRYPTION_HKDF_INFO = b"camptower-backup-aes256gcm-v1"
+MAX_BACKUP_CIPHERTEXT_FRAME_BYTES = 64 * 1024 * 1024 + 16
+ALLOWED_PG_SSLMODES = frozenset({"disable", "allow", "prefer", "require", "verify-ca", "verify-full"})
+PG_TLS_QUERY_ENV_MAP = (
+    ("sslmode", "PGSSLMODE"),
+    ("sslrootcert", "PGSSLROOTCERT"),
+    ("sslcert", "PGSSLCERT"),
+    ("sslkey", "PGSSLKEY"),
+    ("sslcrl", "PGSSLCRL"),
+)
 CONTENT_LENGTH_PATTERN = re.compile(r"^[0-9]+$")
 IMAGE_DIGEST_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
 IMAGE_TAG_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
@@ -2614,6 +2640,15 @@ def ensure_update_mutations_allowed() -> None:
         raise AgentRequestError(HTTPStatus.CONFLICT, "update_recovery_required")
 
 
+def _validate_database_tls_value(name: str, value: str) -> str:
+    """Validate one libpq TLS query parameter value against control characters."""
+    if not value or value != value.strip() or any(ord(character) < 32 or ord(character) == 127 for character in value):
+        raise AgentConfigError(f"DATABASE_URL enthaelt einen ungueltigen {name}-Parameter.")
+    if name == "sslmode" and value not in ALLOWED_PG_SSLMODES:
+        raise AgentConfigError("DATABASE_URL enthaelt einen ungueltigen sslmode.")
+    return value
+
+
 def parse_database_url(database_url: str) -> dict[str, str]:
     """Parse DATABASE_URL into pg_dump connection arguments without leaking passwords."""
     value = require_env("DATABASE_URL", database_url)
@@ -2622,13 +2657,22 @@ def parse_database_url(database_url: str) -> dict[str, str]:
         raise AgentConfigError("DATABASE_URL muss eine PostgreSQL-URL sein.")
     if not parsed.hostname or not parsed.username or not parsed.path.strip("/"):
         raise AgentConfigError("DATABASE_URL ist unvollstaendig.")
-    return {
+    connection = {
         "host": parsed.hostname,
         "port": str(parsed.port or 5432),
         "user": urllib.parse.unquote(parsed.username),
         "password": urllib.parse.unquote(parsed.password or ""),
         "database": urllib.parse.unquote(parsed.path.lstrip("/")),
     }
+    query_params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True) if parsed.query else {}
+    for param_name, _env_name in PG_TLS_QUERY_ENV_MAP:
+        if param_name not in query_params:
+            continue
+        values = query_params[param_name]
+        if len(values) != 1:
+            raise AgentConfigError(f"DATABASE_URL enthaelt mehrere {param_name}-Parameter.")
+        connection[param_name] = _validate_database_tls_value(param_name, values[0])
+    return connection
 
 
 def database_dump_bytes() -> bytes:
@@ -2650,6 +2694,9 @@ def database_dump_bytes() -> bytes:
     ]
     environment = os.environ.copy()
     environment["PGPASSWORD"] = connection["password"]
+    for param_name, env_name in PG_TLS_QUERY_ENV_MAP:
+        if param_name in connection:
+            environment[env_name] = connection[param_name]
     try:
         result = subprocess.run(command, env=environment, check=False, capture_output=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as error:
@@ -2662,40 +2709,239 @@ def database_dump_bytes() -> bytes:
     return result.stdout
 
 
+def _validate_backup_encryption_key(raw_key: str) -> str:
+    """Validate one non-empty backup encryption key."""
+    if (
+        not raw_key
+        or raw_key != raw_key.strip()
+        or not raw_key.strip()
+        or any(ord(character) < 32 or ord(character) == 127 for character in raw_key)
+    ):
+        raise AgentConfigError(
+            "BACKUP_ENCRYPTION_KEY darf keine fuehrenden/nachgestellten Leerzeichen oder Steuerzeichen enthalten."
+        )
+    if len(raw_key) < BACKUP_ENCRYPTION_KEY_MIN_LENGTH:
+        raise AgentConfigError(
+            f"BACKUP_ENCRYPTION_KEY muss mindestens {BACKUP_ENCRYPTION_KEY_MIN_LENGTH} Zeichen lang sein."
+        )
+    return raw_key
+
+
+def configured_backup_encryption_key() -> str | None:
+    """Return the validated backup encryption key, or None when plaintext mode is configured."""
+    raw_key = os.getenv("BACKUP_ENCRYPTION_KEY")
+    if raw_key is None or raw_key == "":
+        return None
+    return _validate_backup_encryption_key(raw_key)
+
+
+def _derive_backup_encryption_key(secret: str, salt: bytes) -> bytes:
+    """Derive a 256-bit AES-GCM key from the configured backup passphrase and file salt."""
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        info=BACKUP_ENCRYPTION_HKDF_INFO,
+    ).derive(secret.encode("utf-8"))
+
+
+def _backup_chunk_aad(salt: bytes, nonce_prefix: bytes, chunk_index: int, is_final: int) -> bytes:
+    """Build authenticated associated data binding header, chunk index, and finality flag."""
+    return BACKUP_ENCRYPTION_MAGIC + salt + nonce_prefix + struct.pack(">IB", chunk_index, is_final)
+
+
+def _read_up_to(stream: IO[bytes], size: int) -> bytes:
+    """Read up to ``size`` bytes from a binary stream, handling short reads until EOF."""
+    parts: list[bytes] = []
+    remaining = size
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            break
+        parts.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(parts)
+
+
+def encrypt_backup_stream(
+    source: IO[bytes],
+    destination: IO[bytes],
+    key: str,
+    *,
+    chunk_size: int | None = None,
+) -> None:
+    """Encrypt a binary backup stream using chunked AES-256-GCM with per-file HKDF salt."""
+    validated_key = _validate_backup_encryption_key(key)
+    resolved_chunk_size = BACKUP_ENCRYPTION_CHUNK_BYTES if chunk_size is None else chunk_size
+    if not isinstance(resolved_chunk_size, int) or resolved_chunk_size <= 0:
+        raise ValueError("Backup-Chunkgroesse muss eine positive Ganzzahl sein.")
+
+    salt = secrets.token_bytes(BACKUP_ENCRYPTION_SALT_SIZE)
+    nonce_prefix = secrets.token_bytes(BACKUP_ENCRYPTION_NONCE_PREFIX_SIZE)
+    aesgcm = AESGCM(_derive_backup_encryption_key(validated_key, salt))
+    destination.write(BACKUP_ENCRYPTION_MAGIC + salt + nonce_prefix)
+
+    chunk_index = 0
+    current_chunk = _read_up_to(source, resolved_chunk_size)
+    while True:
+        if chunk_index > 0xFFFFFFFF:
+            raise RuntimeError("Backup ueberschreitet die maximal unterstuetzte Chunk-Anzahl.")
+        next_chunk = _read_up_to(source, resolved_chunk_size) if current_chunk else b""
+        is_final = 0 if next_chunk else 1
+        nonce = nonce_prefix + struct.pack(">I", chunk_index)
+        aad = _backup_chunk_aad(salt, nonce_prefix, chunk_index, is_final)
+        ciphertext = aesgcm.encrypt(nonce, current_chunk, aad)
+        destination.write(struct.pack(">IB", len(ciphertext), is_final))
+        destination.write(ciphertext)
+        if is_final:
+            break
+        current_chunk = next_chunk
+        chunk_index += 1
+
+
+def decrypt_backup_file(
+    input_path: Path | str,
+    output_path: Path | str,
+    *,
+    key: str | None = None,
+    force: bool = False,
+) -> Path:
+    """Decrypt and authenticate an encrypted CampTower backup file atomically with 0600 mode."""
+    resolved_key = os.getenv("BACKUP_ENCRYPTION_KEY", "") if key is None else key
+    validated_key = _validate_backup_encryption_key(resolved_key)
+    source_path = Path(input_path)
+    target_path = Path(output_path)
+
+    if not force and (target_path.exists() or target_path.is_symlink()):
+        raise RuntimeError("Ausgabedatei existiert bereits; --force zum Ueberschreiben angeben.")
+
+    with source_path.open("rb") as input_stream:
+        temp_descriptor, temp_raw_path = tempfile.mkstemp(
+            prefix=f".{target_path.name}.",
+            suffix=".tmp",
+            dir=target_path.parent,
+        )
+        temp_path = Path(temp_raw_path)
+        try:
+            try:
+                os.fchmod(temp_descriptor, 0o600)
+            except BaseException:
+                os.close(temp_descriptor)
+                raise
+            with os.fdopen(temp_descriptor, "wb") as output_stream:
+                header = _read_up_to(input_stream, BACKUP_ENCRYPTION_HEADER_SIZE)
+                if len(header) != BACKUP_ENCRYPTION_HEADER_SIZE:
+                    raise RuntimeError("Verschluesselte Backup-Datei ist unvollstaendig.")
+                magic = header[: len(BACKUP_ENCRYPTION_MAGIC)]
+                if magic != BACKUP_ENCRYPTION_MAGIC:
+                    raise RuntimeError("Ungueltiges Backup-Dateiformat.")
+                salt_end = len(BACKUP_ENCRYPTION_MAGIC) + BACKUP_ENCRYPTION_SALT_SIZE
+                salt = header[len(BACKUP_ENCRYPTION_MAGIC) : salt_end]
+                nonce_prefix = header[salt_end:BACKUP_ENCRYPTION_HEADER_SIZE]
+                aesgcm = AESGCM(_derive_backup_encryption_key(validated_key, salt))
+
+                chunk_index = 0
+                saw_final = False
+                while True:
+                    frame_header = _read_up_to(input_stream, 5)
+                    if not frame_header:
+                        break
+                    if len(frame_header) != 5:
+                        raise RuntimeError("Verschluesselter Backup-Frame ist unvollstaendig.")
+                    ct_len, is_final = struct.unpack(">IB", frame_header)
+                    if is_final not in (0, 1):
+                        raise RuntimeError("Ungueltiges Frame-Flag in Backup-Datei.")
+                    if ct_len < 16 or ct_len > MAX_BACKUP_CIPHERTEXT_FRAME_BYTES:
+                        raise RuntimeError("Ungueltige Frame-Groesse in Backup-Datei.")
+                    ciphertext = _read_up_to(input_stream, ct_len)
+                    if len(ciphertext) != ct_len:
+                        raise RuntimeError("Verschluesselter Backup-Frame ist abgeschnitten.")
+
+                    nonce = nonce_prefix + struct.pack(">I", chunk_index)
+                    aad = _backup_chunk_aad(salt, nonce_prefix, chunk_index, is_final)
+                    try:
+                        plaintext = aesgcm.decrypt(nonce, ciphertext, aad)
+                    except InvalidTag as error:
+                        raise RuntimeError("Backup-Entschluesselung fehlgeschlagen.") from error
+                    output_stream.write(plaintext)
+                    if is_final == 1:
+                        saw_final = True
+                        if input_stream.read(1):
+                            raise RuntimeError("Unerwartete Daten nach dem letzten Backup-Frame.")
+                        break
+                    chunk_index += 1
+                    if chunk_index > 0xFFFFFFFF:
+                        raise RuntimeError("Backup ueberschreitet die maximal unterstuetzte Chunk-Anzahl.")
+
+                if not saw_final:
+                    raise RuntimeError("Verschluesselte Backup-Datei ist abgeschnitten (Endmarkierung fehlt).")
+
+            if not force:
+                try:
+                    os.link(temp_path, target_path)
+                except FileExistsError as error:
+                    raise RuntimeError("Ausgabedatei existiert bereits; --force zum Ueberschreiben angeben.") from error
+                temp_path.unlink(missing_ok=True)
+            else:
+                os.replace(temp_path, target_path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    return target_path
+
+
 def backup_timestamp() -> str:
     """Return the timestamp used in operator-visible backup names."""
     return f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
 
 
-def open_exclusive_backup(category: BackupArtifactCategory) -> tuple[Path, Any]:
-    """Create a private backup file without replacing an existing artifact."""
+def open_exclusive_backup(category: BackupArtifactCategory, *, encrypted: bool = False) -> tuple[Path, Any]:
+    """Create a private 0600 backup file without replacing an existing artifact."""
     if not isinstance(category, BackupArtifactCategory):
         raise RuntimeError("Backup-Kategorie ist ungültig.")
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     backup_root = BACKUP_DIR.resolve()
     filename_prefix = f"{category.filename_prefix}-{backup_timestamp()}-{secrets.token_hex(8)}"
+    suffix = f"{category.suffix}.enc" if encrypted else category.suffix
     # mkstemp creates the file directly in backup_root with O_EXCL and retries
     # generated-name collisions internally; the resolved directory is its boundary.
-    descriptor, raw_path = tempfile.mkstemp(prefix=filename_prefix, suffix=category.suffix, dir=backup_root)
+    descriptor, raw_path = tempfile.mkstemp(prefix=filename_prefix, suffix=suffix, dir=backup_root)
     backup_path = Path(raw_path)
     if backup_path.parent != backup_root:
         os.close(descriptor)
+        backup_path.unlink(missing_ok=True)
         raise RuntimeError("Backup-Datei muss ein direktes Kind des Backup-Verzeichnisses sein.")
+    try:
+        os.fchmod(descriptor, 0o600)
+    except BaseException:
+        os.close(descriptor)
+        backup_path.unlink(missing_ok=True)
+        raise
     return backup_path, os.fdopen(descriptor, "wb")
 
 
 def create_backup() -> str:
-    """Create a gzipped PostgreSQL backup using DATABASE_URL connection details."""
+    """Create a gzipped PostgreSQL backup, encrypted with AES-256-GCM when configured."""
     if not backup_lock.acquire(blocking=False):
         raise BackupInProgressError()
     backup_path: Path | None = None
     try:
+        encryption_key = configured_backup_encryption_key()
         dump = database_dump_bytes()
-        backup_path, raw_backup = open_exclusive_backup(BackupArtifactCategory.BEFORE_UPDATE)
+        backup_path, raw_backup = open_exclusive_backup(
+            BackupArtifactCategory.BEFORE_UPDATE,
+            encrypted=encryption_key is not None,
+        )
         try:
             with raw_backup:
-                with gzip.GzipFile(fileobj=raw_backup, mode="wb") as backup:
-                    backup.write(dump)
+                if encryption_key is None:
+                    with gzip.GzipFile(fileobj=raw_backup, mode="wb") as backup:
+                        backup.write(dump)
+                else:
+                    with tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024, mode="w+b") as plain_stream:
+                        with gzip.GzipFile(fileobj=plain_stream, mode="wb") as backup:
+                            backup.write(dump)
+                        plain_stream.seek(0)
+                        encrypt_backup_stream(plain_stream, raw_backup, encryption_key)
             if backup_path.stat().st_size == 0:
                 raise RuntimeError("Datenbank-Backup ist leer.")
         except BaseException:
@@ -2734,26 +2980,43 @@ def safe_staging_file(path: Path, staging_path: Path) -> Path:
     return resolved_path
 
 
+def _write_backup_tar_gz(target: IO[bytes], dump: bytes, staging_path: Path) -> None:
+    """Write a gzipped tar archive containing the SQL dump and staged export files."""
+    with tarfile.open(fileobj=target, mode="w:gz") as archive:
+        dump_info = tarfile.TarInfo("database.sql")
+        dump_info.size = len(dump)
+        dump_info.mtime = int(time.time())
+        archive.addfile(dump_info, io.BytesIO(dump))
+        for path in sorted(staging_path.rglob("*")):
+            export_path = safe_staging_file(path, staging_path)
+            if export_path.is_file():
+                archive.add(export_path, arcname=f"exports/{export_path.relative_to(staging_path).as_posix()}")
+
+
 def _create_backup_archive(staging_dir: str, archive_prefix: str) -> str:
-    """Create a tar.gz archive containing pg_dump output and prepared export files."""
+    """Create a tar.gz archive, encrypted with AES-256-GCM when configured."""
+    encryption_key = configured_backup_encryption_key()
     staging_path = backup_child_path(staging_dir)
     if not staging_path.is_dir():
         raise RuntimeError("Backup-Staging-Verzeichnis wurde nicht gefunden.")
 
     dump = database_dump_bytes()
     safe_archive_prefix(archive_prefix)
-    archive_path, raw_archive = open_exclusive_backup(BackupArtifactCategory.ARCHIVE)
+    archive_path, raw_archive = open_exclusive_backup(
+        BackupArtifactCategory.ARCHIVE,
+        encrypted=encryption_key is not None,
+    )
     try:
         with raw_archive:
-            with tarfile.open(fileobj=raw_archive, mode="w:gz") as archive:
-                dump_info = tarfile.TarInfo("database.sql")
-                dump_info.size = len(dump)
-                dump_info.mtime = int(time.time())
-                archive.addfile(dump_info, io.BytesIO(dump))
-                for path in sorted(staging_path.rglob("*")):
-                    export_path = safe_staging_file(path, staging_path)
-                    if export_path.is_file():
-                        archive.add(export_path, arcname=f"exports/{export_path.relative_to(staging_path).as_posix()}")
+            if encryption_key is None:
+                _write_backup_tar_gz(raw_archive, dump, staging_path)
+            else:
+                with tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024, mode="w+b") as plain_stream:
+                    _write_backup_tar_gz(plain_stream, dump, staging_path)
+                    plain_stream.seek(0)
+                    encrypt_backup_stream(plain_stream, raw_archive, encryption_key)
+        if archive_path.stat().st_size == 0:
+            raise RuntimeError("Datenbank-Backup ist leer.")
         return archive_path.name
     except BaseException:
         archive_path.unlink(missing_ok=True)
@@ -3181,6 +3444,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         logger.info("%s - %s", self.address_string(), message % args)
 
     def authorized(self) -> bool:
+        if not TOKEN.strip():
+            return False
         supplied = self.headers.get("Authorization", "").encode("utf-8", "replace")
         expected = f"Bearer {TOKEN}".encode("utf-8", "replace")
         return hmac.compare_digest(supplied, expected)
@@ -3336,6 +3601,8 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
 
 def run_agent() -> None:
     """Reconcile persisted update work before accepting mutating agent requests."""
+    require_env("UPDATE_AGENT_TOKEN", TOKEN)
+    configured_backup_encryption_key()
     environment_channels()
     wait_for_portainer_startup(PortainerClient())
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -3351,5 +3618,41 @@ def run_agent() -> None:
     server.serve_forever()
 
 
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the updater HTTP server or an offline backup maintenance command."""
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    if not args_list:
+        run_agent()
+        return 0
+
+    parser = argparse.ArgumentParser(prog="deployment_agent.py")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    decrypt_parser = subparsers.add_parser(
+        "decrypt-backup",
+        help="Decrypt a CampTower .enc backup file using BACKUP_ENCRYPTION_KEY.",
+    )
+    decrypt_parser.add_argument("--input", required=True, help="Path to the encrypted backup file.")
+    decrypt_parser.add_argument("--output", required=True, help="Destination path for the decrypted file.")
+    decrypt_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing output file atomically.",
+    )
+
+    try:
+        parsed = parser.parse_args(args_list)
+    except SystemExit as error:
+        return int(error.code) if isinstance(error.code, int) else 1
+
+    if parsed.command == "decrypt-backup":
+        try:
+            decrypt_backup_file(parsed.input, parsed.output, force=parsed.force)
+        except (AgentConfigError, OSError, RuntimeError, ValueError) as error:
+            sys.stderr.write(f"Backup-Entschluesselung fehlgeschlagen: {error}\n")
+            return 1
+        return 0
+    return 1
+
+
 if __name__ == "__main__":
-    run_agent()
+    raise SystemExit(main())

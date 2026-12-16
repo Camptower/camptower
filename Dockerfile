@@ -45,9 +45,11 @@ WORKDIR /app
 COPY --chown=app:app src ./src
 COPY scripts/build_migration_manifest.py ./scripts/build_migration_manifest.py
 COPY --chown=app:app docker/app-entrypoint.sh /usr/local/bin/app-entrypoint
+COPY --chown=app:app docker/worker-entrypoint.sh /usr/local/bin/worker-entrypoint
 
 RUN DJANGO_DEBUG=1 python scripts/build_migration_manifest.py --verify-label "$MIGRATION_MANIFEST" \
     && chmod 0755 /usr/local/bin/app-entrypoint \
+    && chmod 0755 /usr/local/bin/worker-entrypoint \
     && mkdir -p /app/src/media /app/src/staticfiles \
     && chown -R app:app /app
 
