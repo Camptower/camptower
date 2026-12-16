@@ -13,6 +13,9 @@ for (const mode of ["private", "central"]) {
 from base64 import b64decode
 from billing.models import Camp, CampConsentDefinitionVersion, CampFeatureOverride, Participant, ParticipantPin
 camp = Camp.objects.get(name="E2E-Lagerzugang")
+if not camp.is_active:
+    camp.is_active = True
+    camp.save(update_fields=["is_active"])
 CampFeatureOverride.objects.get_or_create(camp=camp, feature_id="consent", defaults={"enabled": True})
 participant, _ = Participant.objects.get_or_create(camp=camp, first_name="Ada", last_name="Regeltest")
 pin, _ = ParticipantPin.objects.get_or_create(participant=participant)

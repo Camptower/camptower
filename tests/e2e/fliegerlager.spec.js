@@ -391,9 +391,7 @@ test("Admin completes setup, login, camp workflow and logout", async ({ page }) 
   await expect(page.getByRole("link", { name: "Preise verwalten" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Auslage erfassen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abrechnung als CSV herunterladen" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Arbeitsmappe herunterladen", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Getränke als CSV herunterladen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Downloads öffnen", exact: true })).toBeVisible();
   await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
 
@@ -415,15 +413,17 @@ test("Admin completes setup, login, camp workflow and logout", async ({ page }) 
   await loginAsAdmin(page);
 });
 
-test("Camp detail export actions meet mobile touch target contract", async ({ page }) => {
+test("Camp download links meet the mobile touch target contract", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Export-Touchziele", 0, 2);
+  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
 
   const exportNames = [
     "Abrechnung als CSV herunterladen",
     "Arbeitsmappe herunterladen",
     "Getränke als CSV herunterladen",
-    "Essensübersicht öffnen",
+    "Anwesenheit als Arbeitsmappe herunterladen",
   ];
 
   for (const viewport of [
@@ -2320,6 +2320,12 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByText("Sommerlager Export").click();
 
+  const downloads = page.locator(".camp-task-nav").getByRole("link", { name: "Downloads", exact: true });
+  await expect(downloads).toBeVisible();
+  await downloads.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
+
   const csvLink = page.getByRole("link", { name: "Abrechnung als CSV herunterladen" });
   const csvHref = await csvLink.getAttribute("href");
   const csvResponse = await page.request.get(csvHref);
@@ -2336,7 +2342,7 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
 test("Role flow: editor cannot see admin functions", async ({ page }) => {
   await setupFirstAdmin(page);
 
-  await page.getByRole("link", { name: "Nutzer" }).click();
+  await page.getByRole("navigation", { name: "Einstellungen", exact: true }).getByRole("link", { name: "Nutzer", exact: true }).click();
   await page.getByRole("link", { name: "Nutzer anlegen" }).click();
   await page.getByLabel("Benutzername").fill("editor");
   await page.getByLabel("E-Mail").fill("editor@example.test");
@@ -2353,14 +2359,15 @@ test("Role flow: editor cannot see admin functions", async ({ page }) => {
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.getByRole("link", { name: "Lager anlegen" })).toBeHidden();
-  await expect(page.getByRole("link", { name: "Nutzer" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Nutzer", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "E-Mail", exact: true })).toHaveCount(0);
 });
 
 test("Admin configures SMTP and manually confirms exact information recipients", async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
-  await page.getByRole("link", { name: "E-Mail", exact: true }).click();
+  await page.getByRole("navigation", { name: "Einstellungen", exact: true }).getByRole("link", { name: "E-Mail", exact: true }).click();
   await expect(page.getByRole("heading", { name: "E-Mail-Einstellungen" })).toBeVisible();
   await page.getByLabel("E-Mail-Versand aktivieren").check();
   await page.getByLabel("SMTP-Host").fill("smtp.example.test");
@@ -3005,6 +3012,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
 
+  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
   const xlsxLink = page.getByRole("link", { name: "Anwesenheit als Arbeitsmappe herunterladen" });
   await expect(xlsxLink).toBeVisible();
   const xlsxResponsePromise = page.waitForResponse(

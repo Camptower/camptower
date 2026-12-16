@@ -45,7 +45,9 @@ npm run test:local
 - Use Conventional Commit types accepted by `.github/workflows/pr-title.yml`, for example `feat:`, `fix:`, `docs:`, `refactor:`, or `test:`.
 - Keep one logical change per commit and do not include unrelated working-tree changes.
 - Explain the problem, rationale, affected areas, tests, and remaining risks in the pull request.
-- Include screenshots or sample output for UI changes and modified exports.
+- Include sample output for modified exports.
+- For visible UI, layout, or design changes, embed screenshots in the pull request under a collapsed `<details>` block. Use inline Markdown images, not bare links. Show before and after when the comparison helps. Include representative desktop and mobile views for every design change as required by `AGENTS.md`.
+- Use synthetic placeholder data for all design screenshots. Check the images for secrets and personal data before posting. If you cannot capture a required view, state which view is missing and why. Omit the screenshot section for backend-only or documentation-only changes.
 - CI must pass before review or merge.
 
 Every change under `src/` requires a changelog file. Follow `changelog/README.md`: use `<branch-name>.md` before the PR exists, then rename it to `pr-<number>-<short-title>.md`.

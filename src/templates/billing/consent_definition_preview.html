@@ -15,12 +15,12 @@
       <h2 id="impact-title">Auswirkung einer Veröffentlichung</h2>
       {% if not impact.consent_enabled %}<p>Das Lagerfeature ist derzeit ausgeschaltet. Diese Veröffentlichung aktiviert es nicht; eine Zugangssperre greift erst nach separater Aktivierung des Lagerfeatures.</p>{% endif %}
       {% if impact.superseded %}
-        <p>Dieser Entwurf ist durch eine neuere veröffentlichte Fassung überholt. Eine Veröffentlichung würde die aktuelle Anforderung nicht ersetzen.</p>
+        <p>Dieser Entwurf ist durch eine neuere veröffentlichte Fassung überholt. Dieser Entwurf kann nicht mehr veröffentlicht werden.</p>
       {% elif impact.optional %}
-        <p>Diese optionale Erklärung löst keine zusätzliche Pflicht aus.</p>
+        <p>{% if definition.kind == 'rule' %}Diese freiwillige Regel löst keine zusätzliche Pflicht aus.{% else %}Diese optionale Erklärung löst keine zusätzliche Pflicht aus.{% endif %}</p>
       {% else %}
         <p><strong>{{ impact.affected }}</strong> aktive Personen wären von dieser Fassung betroffen.</p>
-        {% if impact.rule %}<p>Für diese verpflichtende Regel wäre eine neue Bestätigung erforderlich. Wenn das Lagerfeature aktiv ist, bleibt der Zugriff für Betroffene offen, bis die aktuelle Fassung freigegeben wurde.</p>{% endif %}
+        {% if impact.rule %}<p>Für diese verpflichtende Regel wäre eine neue Bestätigung erforderlich. Wenn das Lagerfeature aktiv ist, kann der normale Kiosk-Zugriff für Betroffene bis zur Freigabe gesperrt sein. Lagerregeln und Unterlagen bleiben bei einer reinen Einwilligungssperre erreichbar.</p>{% endif %}
         {% if impact.unknown %}<p><strong>{{ impact.unknown }}</strong> weitere Personen lassen sich wegen fehlendem oder ungültigem Geburtsdatum beziehungsweise fehlendem Lagerbeginn noch nicht sicher einordnen.</p>{% endif %}
         {% if impact.guardian %}<p>Für <strong>{{ impact.guardian_declarations }}</strong> betroffene Personen würde die neue Fassung eine eigene Vertretungserklärung erfordern. Die Vorschau prüft keine Vertretungsberechtigung; diese bleibt separat durch die Leitung zu prüfen.</p>{% endif %}
         <p>Betrachtet werden aktive, nicht archivierte Teilnehmende und aktive Angehörige aktiver Teilnehmender dieses Lagers. Stornierte oder archivierte Personen sind ausgeschlossen.</p>

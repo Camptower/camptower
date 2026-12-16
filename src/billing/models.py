@@ -754,33 +754,27 @@ class CampConsentDefinitionVersion(TimeStampedModel):
             if current.status != self.Status.DRAFT:
                 raise ValidationError("Nur vorhandene Entwürfe können veröffentlicht werden.")
             current.full_clean()
-            previous_current_id = (
+            previous_current = (
                 type(self)
                 .objects.filter(camp_id=current.camp_id, key=current.key, status=self.Status.PUBLISHED)
                 .order_by("-version")
-                .values_list("pk", flat=True)
+                .values("pk", "version")
                 .first()
             )
+            if previous_current and previous_current["version"] > current.version:
+                raise ValidationError("Eine neuere Fassung ist bereits veröffentlicht.")
             current.status = self.Status.PUBLISHED
             super(CampConsentDefinitionVersion, current).save(update_fields=["status", "updated_at"])
             self.refresh_from_db()
             if (
-                previous_current_id is not None
+                previous_current is not None
                 and current.kind == self.Kind.DECLARATION
                 and current.declarant_role == self.DeclarantRole.GUARDIAN
                 and current.required
-                and not type(self)
-                .objects.filter(
-                    camp_id=current.camp_id,
-                    key=current.key,
-                    status=self.Status.PUBLISHED,
-                    version__gt=current.version,
-                )
-                .exists()
             ):
                 ConsentPublicationNoticeJob.objects.create(
                     camp_id=current.camp_id,
-                    previous_definition_id=previous_current_id,
+                    previous_definition_id=previous_current["pk"],
                     current_definition_id=current.pk,
                 )
 

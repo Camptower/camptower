@@ -6,7 +6,12 @@
   <h1>{{ definition.title }}</h1>
   <p>Version {{ definition.version }} · {{ definition.get_target_group_display }}</p>
   <section aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div></section>
-  {% if definition.pdf_data %}<p>Eine PDF-Vorlage ist für diese Fassung hinterlegt. Der private Abruf wird im Upload-Schritt ergänzt.</p>{% endif %}
+  {% if definition.pdf_data %}
+    <p>
+      <a href="{% url 'consent-guardian-pdf' definition.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">PDF ansehen</a>
+      · <a href="{% url 'consent-guardian-pdf-download' definition.pk %}">PDF herunterladen</a>
+    </p>
+  {% endif %}
   {% if submission %}
     <section aria-labelledby="submission-status">
       <h2 id="submission-status">Deine Einreichung</h2>

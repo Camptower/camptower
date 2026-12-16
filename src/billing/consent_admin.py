@@ -325,10 +325,19 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                 definition.save()
                 messages.success(request, "Entwurf gespeichert. Bitte vor der Veröffentlichung prüfen.")
                 return redirect("consent-rules-manage", camp_id=camp.pk)
+    newer_published_definition = CampConsentDefinitionVersion.objects.filter(
+        camp=camp,
+        key=OuterRef("key"),
+        status=CampConsentDefinitionVersion.Status.PUBLISHED,
+        version__gt=OuterRef("version"),
+    )
     versions = (
         CampConsentDefinitionVersion.objects.filter(camp=camp)
         .defer("pdf_data")
-        .annotate(has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()))
+        .annotate(
+            has_pdf=ExpressionWrapper(Q(pdf_data__isnull=False), output_field=BooleanField()),
+            superseded=Exists(newer_published_definition),
+        )
     )
 
     latest_submission = (
@@ -402,6 +411,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
             "form": form,
             "editing": editing if editing and editing.status == CampConsentDefinitionVersion.Status.DRAFT else None,
             "versions": versions,
+            "consent_enabled": feature_enabled(camp, "consent"),
             "submissions": page_obj,
             "page_obj": page_obj,
             "history_page": history_page,
@@ -459,7 +469,7 @@ def _draft_definition_impact(camp: Camp, definition: CampConsentDefinitionVersio
         }
 
     is_rule = definition.kind == CampConsentDefinitionVersion.Kind.RULE
-    if not definition.required and not is_rule:
+    if not definition.required:
         return {
             "superseded": False,
             "optional": True,

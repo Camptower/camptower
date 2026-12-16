@@ -22,6 +22,7 @@ from .consent_uploads import (
     enforce_camp_attachment_quota,
     lock_camp_attachment_quota,
 )
+from .exporters import _allow_same_origin_pdf_preview
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -260,7 +261,7 @@ def _guardian_submission_context(
 
     initial = (
         ConsentGuardianInvite.objects.select_related(
-            "contact__profile__participant", "contact__profile__family_member__guardian", "definition"
+            "contact__profile__participant", "contact__profile__family_member__guardian"
         )
         .filter(pk=ticket_id)
         .first()
@@ -285,7 +286,7 @@ def _guardian_submission_context(
 
     camp_queryset = Camp.objects.all()
     contact_queryset = ConsentGuardianContact.objects.all()
-    definition_queryset = CampConsentDefinitionVersion.objects.all()
+    definition_queryset = CampConsentDefinitionVersion.objects.defer("pdf_data")
     ticket_queryset = ConsentGuardianInvite.objects.all()
     if lock:
         camp_queryset = camp_queryset.select_for_update()
@@ -343,6 +344,26 @@ def _guardian_submission_context(
         if age is None or age >= 18:
             return None
     return camp, contact, definition
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def guardian_definition_pdf(request: HttpRequest, version_id: int, download: bool = False) -> HttpResponse:
+    """Serve the published PDF only to the holder of its current guardian grant."""
+    context = _guardian_submission_context(request, lock=False)
+    if context is None:
+        return _secure(HttpResponseNotFound())
+    _, _, definition = context
+    if definition.pk != version_id or not definition.pdf_data:
+        return _secure(HttpResponseNotFound())
+
+    response = HttpResponse(bytes(definition.pdf_data), content_type="application/pdf")
+    disposition = "attachment" if download else "inline"
+    response["Content-Disposition"] = f'{disposition}; filename="erklaerung-v{definition.version}.pdf"'
+    if not download:
+        # The existing PDF dialog embeds its preview in a same-origin iframe.
+        _allow_same_origin_pdf_preview(response)
+    return _secure(response)
 
 
 @never_cache

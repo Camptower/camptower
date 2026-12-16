@@ -39,6 +39,18 @@
   font-size: 0.875rem;
 }
 
+/* Keep the footer in flow without stretching the administration grid. */
+body:has(> .admin-shell):has(> .site-footer) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
+body:has(> .admin-shell) > .site-footer {
+  margin-block-start: auto;
+}
+
 .site-footer nav {
   display: flex;
   flex-wrap: wrap;

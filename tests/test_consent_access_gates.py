@@ -272,10 +272,12 @@ def test_admin_activation_and_publication_warn_and_link_to_affected_person_overv
         text="Neues Beispiel",
         required=True,
     )
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
     publication_page = client.get(reverse("consent-rules-manage", args=[participant.camp_id]))
     assert publication_page.status_code == 200
-    assert "Bis zur Freigabe aller aktuellen Pflicht-Erklärungen bleibt der Kiosk-Zugang gesperrt" in (
+    assert "Eine Zugangssperre kann nur Personen betreffen, für die diese Fassung verpflichtend ist." in (
         publication_page.content.decode()
     )
+    assert "Auswirkung dieses Entwurfs prüfen" in publication_page.content.decode()
     assert "sie simuliert die Auswirkung dieses Entwurfs nicht" in publication_page.content.decode()
     assert reverse("consent-overview", args=[participant.camp_id]) in publication_page.content.decode()

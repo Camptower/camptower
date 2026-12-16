@@ -149,11 +149,15 @@ def test_guardian_requirement_is_visible_open_and_has_no_self_submission_control
 
 
 @pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
-def test_guardian_submission_shows_status_only_without_private_values(kiosk_client, prefix):
+@pytest.mark.parametrize("status", ["submitted", "rejected"])
+def test_guardian_submission_shows_status_only_without_private_values(kiosk_client, prefix, status):
     actor = ParticipantFactory(birth_date="2010-01-01")
     actor.camp.starts_on = "2026-08-01"
     actor.camp.save(update_fields=["starts_on"])
     sign_in(kiosk_client, actor)
+    session = kiosk_client.session
+    session["kiosk_mode"] = "central" if prefix == "central-kiosk" else "private"
+    session.save()
     CampFeatureOverride.objects.create(camp=actor.camp, feature_id="consent", enabled=True)
     item = CampConsentDefinitionVersion.objects.create(
         camp=actor.camp,
@@ -186,17 +190,18 @@ def test_guardian_submission_shows_status_only_without_private_values(kiosk_clie
         answers={"health_note": "PRIVATE-ANSWER-683"},
         attachment_data=b"synthetic-private-upload",
         attachment_content_type="image/png",
-        status=ConsentSubmission.Status.REJECTED,
-        reviewed_at=timezone.now(),
-        reviewed_by=admin,
-        rejection_reason="PRIVATE-REASON-683",
+        status=status,
+        reviewed_at=timezone.now() if status == "rejected" else None,
+        reviewed_by=admin if status == "rejected" else None,
+        rejection_reason="PRIVATE-REASON-683" if status == "rejected" else "",
     )
 
     response = kiosk_client.get(reverse(f"{prefix}-consent"))
 
     assert response.status_code == 200
     row = next(row for row in response.context["rows"] if row["definition"] == item)
-    assert row["status"] == "rejected"
+    assert row["status"] == status
+    assert row["submitted_at"] is None
     assert not row["can_submit"]
     assert not row["can_sign"]
     assert not row["can_upload"]
@@ -208,7 +213,8 @@ def test_guardian_submission_shows_status_only_without_private_values(kiosk_clie
     body = response.content.decode()
     for private_value in ("PRIVATE-ANSWER-683", "PRIVATE-REASON-683", "PNG", "Meine eingereichte Unterlage"):
         assert private_value not in body
-    assert "Korrektur erforderlich" in body
+    assert ("In Prüfung" if status == "submitted" else "Korrektur erforderlich") in body
+    assert "<time " not in body
     assert "kiosk-consent-accept-form" not in body
 
 

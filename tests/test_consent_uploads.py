@@ -131,7 +131,8 @@ def test_participant_uploads_valid_pdf_to_current_upload_declaration(kiosk_clien
     assert "private-original.pdf" not in str(submission.__dict__)
 
 
-def test_minor_can_upload_offline_guardian_signed_current_template_for_own_identity(kiosk_client):
+@pytest.mark.parametrize("input_mode", ["upload", "either"])
+def test_minor_can_upload_offline_guardian_signed_current_template_for_own_identity(kiosk_client, input_mode):
     """A child may transmit a guardian's signed paper form without becoming its signer."""
     participant = ParticipantFactory(birth_date=date(2010, 1, 1))
     participant.camp.starts_on = date(2026, 8, 1)
@@ -147,7 +148,10 @@ def test_minor_can_upload_offline_guardian_signed_current_template_for_own_ident
         text="Nur Testinhalt.",
         target_group="minors",
         declarant_role="guardian",
-        input_mode=CampConsentDefinitionVersion.InputMode.UPLOAD,
+        input_mode=input_mode,
+        form_schema=[{"key": "parent_note", "type": "text", "label": "Online-Elternantwort", "required": True}]
+        if input_mode == "either"
+        else [],
     )
     definition.publish()
     profile = ConsentProfile.objects.create(participant=participant)
@@ -180,6 +184,10 @@ def test_minor_can_upload_offline_guardian_signed_current_template_for_own_ident
     form_response = kiosk_client.get(reverse("kiosk-consent"))
     guardian_row = next(row for row in form_response.context["rows"] if row["definition"] == definition)
     assert guardian_row["can_upload"]
+    html = form_response.content.decode()
+    assert "Online-Elternantwort" not in html
+    assert "Unterlage einreichen" in html
+    assert 'name="attachment" accept="application/pdf,image/jpeg,image/png" required' in html
     assert signer.name not in form_response.content.decode()
     assert not signer.email or signer.email not in form_response.content.decode()
 

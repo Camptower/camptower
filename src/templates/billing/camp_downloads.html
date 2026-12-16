@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load billing_format %}
+{% block title %}Downloads · {{ camp.name }}{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <div>
+      <h1>Downloads</h1>
+      <p>Dateien für {{ camp.name }} · {{ camp.year }}.</p>
+    </div>
+    <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Übersicht</a>
+  </header>
+
+  <section class="panel stack" aria-labelledby="download-accounting-heading">
+    <h2 id="download-accounting-heading">Abrechnung</h2>
+    <div class="exportbar">
+      <a class="button button-secondary" href="{% url 'export-settlements-csv' camp.pk %}">Abrechnung als CSV herunterladen</a>
+      <a class="button button-secondary" href="{% url 'export-workbook' camp.pk %}">Arbeitsmappe herunterladen</a>
+    </div>
+  </section>
+
+  <section class="panel stack" aria-labelledby="download-camp-heading">
+    <h2 id="download-camp-heading">Lagerdaten</h2>
+    <div class="exportbar">
+      <a class="button button-secondary" href="{% url 'export-drinks-csv' camp.pk %}">Getränke als CSV herunterladen</a>
+      {% if user|can_manage_users %}
+        <a class="button button-secondary" href="{% url 'attendance-workbook' camp.pk %}">Anwesenheit als Arbeitsmappe herunterladen</a>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

@@ -167,3 +167,5 @@
 
 - Eine widerrufene Vertretung blockiert keine neue Einreichung derselben Fassung durch eine bestätigte andere Vertretung. Frühere Versuche und Prüfentscheidungen bleiben im Verlauf erhalten; ältere Genehmigungen werden nicht wieder aktiv.
 - Lagerregeln und Unterlagen bleiben im privaten und zentralen Kiosk über die Kopfzeile erreichbar, auch wenn Buchungen wegen offener Pflichtunterlagen gesperrt sind.
+
+- Sorgeberechtigte können die veröffentlichte PDF-Fassung im Elternportal ansehen und herunterladen, auch ohne Teilnehmerkonto. Der Zugang gilt jeweils nur für die aktuelle Fassung der Einladung.
