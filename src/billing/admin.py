@@ -321,6 +321,7 @@ class ChargeAdmin(admin.ModelAdmin):
                 [
                     "participant",
                     "family_member",
+                    "kiosk_booked_by",
                     "kind",
                     "description",
                     "quantity",

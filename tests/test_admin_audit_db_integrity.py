@@ -58,6 +58,7 @@ def test_charge_admin_disables_hard_delete_and_locks_soft_deleted_ledger_fields(
     ledger_fields = {
         "participant",
         "family_member",
+        "kiosk_booked_by",
         "kind",
         "description",
         "quantity",
@@ -90,6 +91,7 @@ def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(cl
     deleted_charge = ChargeFactory(
         participant=participant,
         family_member=family_member,
+        kiosk_booked_by=participant,
         kind=Charge.Kind.DRINK,
         description="Gelöscht Original",
         quantity=Decimal("2.00"),
@@ -107,6 +109,7 @@ def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(cl
     for field_name in (
         "participant",
         "family_member",
+        "kiosk_booked_by",
         "kind",
         "description",
         "quantity",
@@ -121,6 +124,7 @@ def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(cl
         {
             "participant": other_participant.pk,
             "family_member": "",
+            "kiosk_booked_by": other_participant.pk,
             "kind": Charge.Kind.OTHER,
             "description": "Manipuliert",
             "quantity": "9.00",
@@ -134,6 +138,7 @@ def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(cl
     assert post_deleted.status_code == 302
     assert deleted_charge.participant == participant
     assert deleted_charge.family_member == family_member
+    assert deleted_charge.kiosk_booked_by == participant
     assert deleted_charge.kind == Charge.Kind.DRINK
     assert deleted_charge.description == "Gelöscht Original"
     assert deleted_charge.quantity == Decimal("2.00")
