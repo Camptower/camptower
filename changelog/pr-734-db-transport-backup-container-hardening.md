@@ -1,4 +1,4 @@
-# Datenbank-Transport-, Backup- und Container-Härtung
+# PR #734: Datenbank-Transport-, Backup- und Container-Härtung
 
 ## Zusammenfassung
 
@@ -22,11 +22,12 @@
 - `.env.example`
 - `deploy/.env.example`
 - `scripts/postgres-backup.sh`
-- `changelog/fix-db-transport-backup-container-hardening.md` (neu)
+- `changelog/pr-734-db-transport-backup-container-hardening.md`
 - `tests/test_db_transport_backup_hardening.py` (neu)
 - `tests/test_compose_configuration.py`
 
 ## Tests
 
-- `.venv/bin/python -m ruff check tests/` und `.venv/bin/python -m ruff format --check tests/`: ohne Befund bestanden
-- `.venv/bin/python -m pytest -n 4 --dist=loadfile tests/test_db_transport_backup_hardening.py tests/test_compose_configuration.py tests/test_persistence_migration.py tests/test_daily_settlement_backups.py tests/test_deployment_agent.py`: **460/460 Tests bestanden** (`test_db_transport_backup_hardening.py`: 37, `test_compose_configuration.py`: 25, `test_persistence_migration.py`: 7, `test_daily_settlement_backups.py`: 5, `test_deployment_agent.py`: 386)
+- **TDD Red → Green:** `tests/test_db_transport_backup_hardening.py` gegen unveränderten Ausgangszustand **35 failed, 2 passed (Red)** → nach minimaler Implementierung **37 passed (Green)**.
+- **Statische & Container-Checks:** `.venv/bin/python -m ruff check .`, `.venv/bin/python -m ruff format --check .` (426 Dateien), `.venv/bin/python -m mypy src` (160 Dateien), `.venv/bin/python src/manage.py check`, `.venv/bin/python src/manage.py makemigrations --check --dry-run`, `bash -n scripts/postgres-backup.sh docker/worker-entrypoint.sh`, `sh -n docker/worker-entrypoint.sh` und `docker compose config --quiet` bestanden.
+- **Gesamte Python-Testsuite:** **2487 passed, 19 skipped, 0 failed** (über alle 90/90 Testdateien inkl. `tests/test_db_transport_backup_hardening.py` [37], `tests/test_compose_configuration.py` [25], `tests/test_persistence_migration.py` [7], `tests/test_daily_settlement_backups.py` [5] und `tests/test_deployment_agent.py` [386]).
