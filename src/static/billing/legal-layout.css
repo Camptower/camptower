@@ -1,0 +1,29 @@
+.legal-layout {
+  max-inline-size: 920px;
+  margin-inline: auto;
+}
+
+.legal-layout .legal-page-text {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+}
+
+.legal-layout [data-legal-editor] {
+  gap: 24px;
+}
+
+.legal-layout .legal-layout__document {
+  margin: 0;
+}
+
+.legal-layout__document .legal-preview {
+  max-height: none;
+}
+
+@media (max-width: 600px) {
+  .legal-layout .panel {
+    padding: 16px;
+  }
+}

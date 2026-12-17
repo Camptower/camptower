@@ -1,7 +1,9 @@
 {% extends base_template %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+<div class="legal-layout">
   <div class="toolbar">
     <div><h1>{{ title }}</h1></div>
     <div class="actions">
@@ -24,4 +26,5 @@
       <p>Der globale Administrator hat noch keinen Inhalt für diese Seite hinterlegt.</p>
     </section>
   {% endif %}
+</div>
 {% endblock %}
