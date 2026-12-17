@@ -39,3 +39,32 @@
   .admin-shell .participant-finances__primary { gap: 8px; }
   .participant-finances__primary .metric { padding: 8px; }
 }
+
+.participant-selection {
+  text-align: center;
+}
+
+.participant-selection--heading {
+  width: 36px;
+}
+
+.participant-inline-action {
+  display: inline;
+}
+
+.participant-booking-dialog__header {
+  margin-bottom: 16px;
+}
+
+.participant-booking-dialog__header h2 {
+  margin: 0;
+}
+
+.participant-booking-dialog__close {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.participant-booking-dialog__actions {
+  margin-top: 14px;
+}
