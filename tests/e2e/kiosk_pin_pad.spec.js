@@ -1,7 +1,16 @@
-const { expect, test } = require("./fixtures");
+const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 
 test("the kiosk PIN pad edits the protected field without submitting", async ({ page }, testInfo) => {
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+from billing.models import Camp, CampKioskAccess
+access, _ = CampKioskAccess.objects.get_or_create(camp=Camp.objects.get(is_active=True))
+access.set_pin("864208")
+access.save()
+`], { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } });
   await page.setViewportSize({ width: 390, height: 844 });
   await openKiosk(page, "/kiosk/login/");
   const pin = page.getByLabel("PIN:", { exact: true });
