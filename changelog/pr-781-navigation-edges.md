@@ -19,3 +19,5 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Teilnehmerabrechnungen und Läufe stehen ohne redundante Abschnittsschalter untereinander. Auslagenfilter gehören direkt zum jeweiligen Tabellenkopf. Finanztabellen teilen Typografie, Abstände und rechts ausgerichtete Beträge mit deutschem Euroformat.
 - Auslagen zeigen kurze Suchhinweise. Die Aktionen für Abrechnungsläufe, Preise und Dienste richten sich am Abschnitt aus. PIN-Wechsel und Essensbuchung übernehmen die gemeinsamen Abbruch- und Scrollregeln.
 - Die Kiosk-Anmeldung zeigt den erlaubten Einstieg zur Selbstregistrierung am Formular und stellt PIN-Felder und Ziffernblock im Querformat nebeneinander.
+- Farbschema und Kontrast stehen als beschriftete Schalter mit sichtbarer An/Aus-Rückmeldung unter Darstellung. Wer reduzierte Bewegung eingestellt hat, sieht den Zustand direkt.
+- Die Kiosk-PIN-Wiederherstellung führt in den passenden Kiosk zurück und nutzt dessen Tab-Symbol und gemeinsame Fußzeile. Auf kurzen Seiten steht die Fußzeile am unteren Rand, bei langen Inhalten folgt sie der Seite.
