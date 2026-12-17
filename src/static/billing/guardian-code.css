@@ -1,0 +1,25 @@
+.guardian-code {
+  max-inline-size: 600px;
+  margin-inline: auto;
+  gap: 16px;
+}
+
+.guardian-code .panel {
+  padding: 16px;
+}
+
+.guardian-code p {
+  margin: 0;
+}
+
+.guardian-code__form p {
+  display: grid;
+  gap: 4px;
+}
+
+.guardian-code__form input[name="code"] {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
