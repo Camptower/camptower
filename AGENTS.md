@@ -33,6 +33,7 @@
 
 ## Project Map
 
+- For codebase questions, handovers, or a change to domain rules, use [$camptower-context-lake](.agents/skills/camptower-context-lake/SKILL.md).
 - `src/config/`: Django settings, middleware, and root routing.
 - `src/billing/`: domain app. Keep views thin; put shared calculations and workflows in services.
 - `src/billing/importers.py` and `exporters.py`: validated file boundaries and generated reports.

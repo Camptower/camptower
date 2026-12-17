@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus kiosk-consent.bpmn: Prozessknoten, BPMN DI und deren Beschriftung. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-labelledby="title">
+<title id="title">Kiosk und Einwilligungen · BPMN 2.0.2</title>
+<defs><marker id="sequence" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#36526f"/></marker><marker id="message" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#fff" stroke="#36526f"/></marker><marker id="message-start" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="#fff" stroke="#36526f"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="13" fill="#18283e">
+<rect x="11" y="98" width="888" height="399" rx="0" fill="#f1f5f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="26" y="297.5" text-anchor="middle" font-weight="600" transform="rotate(-90 26 297.5)"><tspan x="26" dy="0">CampTower</tspan></text>
+<rect x="360" y="20" width="530" height="48" rx="0" fill="#f1f5f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="379" y="50" text-anchor="start" font-weight="600"><tspan x="379" dy="0">Verifizierter Elternkontakt · eigenes Portal</tspan></text>
+<rect x="42" y="98" width="857" height="233" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="98" width="58" height="233" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="214.5" text-anchor="middle" font-weight="600" transform="rotate(-90 72 214.5)"><tspan x="72" dy="0">Anwendung</tspan></text>
+<rect x="42" y="331" width="857" height="166" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="331" width="58" height="166" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="414" text-anchor="middle" font-weight="600" transform="rotate(-90 72 414)"><tspan x="72" dy="0">Admin</tspan></text>
+<polyline points="152,166 235,166" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="255,146 255,133 342,133" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="278" y="122" text-anchor="start" font-size="12"><tspan x="278" dy="0">Ja</tspan></text>
+<polyline points="490,133 613,133" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="255,186 255,210 342,210" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="280" y="208" text-anchor="start" font-size="12"><tspan x="280" dy="0">Nein</tspan></text>
+<polyline points="490,210 539,210" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="559,190 559,188 642,188" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="601" y="178" text-anchor="start" font-size="12"><tspan x="601" dy="0">Nein</tspan></text>
+<polyline points="559,230 559,248 642,248" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="602" y="238" text-anchor="start" font-size="12"><tspan x="602" dy="0">Ja</tspan></text>
+<polyline points="790,248 833,248" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="790,188 833,188" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="430,319 430,385 485,385" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="633,385 671,385" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="711,385 747,385 747,366 833,366" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="757" y="354" text-anchor="start" font-size="12"><tspan x="757" dy="0">Genehmigen</tspan></text>
+<polyline points="711,385 747,385 747,447 833,447" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="758" y="435" text-anchor="start" font-size="12"><tspan x="758" dy="0">Ablehnen</tspan></text>
+<polyline points="459,68 459,90 106,90 106,302 412,302 413,302" fill="none" stroke="#36526f" stroke-width="1.6" stroke-dasharray="6 4" marker-start="url(#message-start)" marker-end="url(#message)"/>
+<text x="242" y="291" text-anchor="start" font-size="12"><tspan x="242" dy="0">Elternnachweis</tspan></text>
+<circle cx="135" cy="166" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="147" y="200" text-anchor="middle" font-size="13"><tspan x="147" dy="0">Kioskaufruf</tspan></text>
+<path d="M255 146L275 166L255 186L235 166Z" fill="#fff5da" stroke="#685026" stroke-width="1.4"/><path d="M248 159L262 173M262 159L248 173" fill="none" stroke="#543d15" stroke-width="2.4"/>
+<text x="220" y="201" text-anchor="middle" font-weight="600" font-size="13"><tspan x="220" dy="0">Wartung?</tspan></text>
+<rect x="342" y="109.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="416" y="130" text-anchor="middle" font-weight="600" font-size="12"><tspan x="416" dy="0">Wartungshinweis</tspan><tspan x="416" dy="16">statt Kiosk anzeigen</tspan></text>
+<circle cx="630" cy="133" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="638" y="118" text-anchor="middle" font-size="13"><tspan x="638" dy="0">Kiosk gesperrt</tspan></text>
+<rect x="342" y="186.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="416" y="207" text-anchor="middle" font-weight="600" font-size="12"><tspan x="416" dy="0">Zugang und</tspan><tspan x="416" dy="16">Identität prüfen</tspan></text>
+<path d="M559 190L579 210L559 230L539 210Z" fill="#fff5da" stroke="#685026" stroke-width="1.4"/><path d="M552 203L566 217M566 203L552 217" fill="none" stroke="#543d15" stroke-width="2.4"/>
+<text x="562" y="276" text-anchor="middle" font-weight="600" font-size="13"><tspan x="562" dy="0">Pflicht offen?</tspan></text>
+<rect x="642" y="224.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="716" y="245" text-anchor="middle" font-weight="600" font-size="12"><tspan x="716" dy="0">Nur erlaubte</tspan><tspan x="716" dy="16">Wege anbieten</tspan></text>
+<circle cx="850" cy="248" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="850" y="281" text-anchor="middle" font-size="13"><tspan x="850" dy="0">Regeln erreichbar</tspan></text>
+<rect x="642" y="164.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="716" y="185" text-anchor="middle" font-weight="600" font-size="12"><tspan x="716" dy="0">Normale Funktionen</tspan><tspan x="716" dy="16">anbieten</tspan></text>
+<circle cx="850" cy="188" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="850" y="221" text-anchor="middle" font-size="13"><tspan x="850" dy="0">Kiosk nutzbar</tspan></text>
+<circle cx="430" cy="302" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<path d="M421 296H439V308H421ZM421 296L430 303L439 296" stroke="#364d65" fill="none"/>
+<text x="492" y="299" text-anchor="middle" font-size="13"><tspan x="492" dy="0">Elternnachweis</tspan><tspan x="492" dy="16">eingegangen</tspan></text>
+<rect x="485" y="361.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="559" y="382" text-anchor="middle" font-weight="600" font-size="12"><tspan x="559" dy="0">Einreichung</tspan><tspan x="559" dy="16">fachlich prüfen</tspan></text>
+<path d="M691 365L711 385L691 405L671 385Z" fill="#fff5da" stroke="#685026" stroke-width="1.4"/><path d="M684 378L698 392M698 378L684 392" fill="none" stroke="#543d15" stroke-width="2.4"/>
+<text x="691" y="420" text-anchor="middle" font-weight="600" font-size="13"><tspan x="691" dy="0">Entscheidung</tspan></text>
+<circle cx="850" cy="366" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="850" y="399" text-anchor="middle" font-size="13"><tspan x="850" dy="0">Genehmigt</tspan></text>
+<circle cx="850" cy="447" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="850" y="480" text-anchor="middle" font-size="13"><tspan x="850" dy="0">Korrektur nötig</tspan></text>
+</g>
+</svg>
