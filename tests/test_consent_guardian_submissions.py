@@ -425,14 +425,24 @@ def test_legacy_self_approval_does_not_hide_or_block_guardian_submission():
 def test_guardian_submission_rejects_missing_required_answers_and_invalid_pdf():
     _, _, profile, contact, online_definition = _guardian_setup(
         key="required_guardian_answers",
-        form_schema=[{"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True}],
+        form_schema=[
+            {"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True},
+            {"key": "note", "type": "textarea", "label": "Hinweis", "required": False},
+        ],
     )
     client, _ = _portal_client(contact, online_definition)
     missing_answer = client.post(
         "/guardian/portal/submit/",
-        {"version": str(online_definition.pk), "previous": "0", "accept": "yes"},
+        {
+            "version": str(online_definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "answer_note": "Synthetischer Hinweis",
+        },
     )
-    assert missing_answer.status_code == 302
+    assert missing_answer.status_code == 422
+    assert b'href="#guardian-answer-contact_name"' in missing_answer.content
+    assert b'Synthetischer Hinweis' in missing_answer.content
     assert not ConsentSubmission.objects.filter(profile=profile, definition=online_definition).exists()
 
     _, _, upload_profile, upload_contact, upload_definition = _guardian_setup(
@@ -448,7 +458,9 @@ def test_guardian_submission_rejects_missing_required_answers_and_invalid_pdf():
             "attachment": SimpleUploadedFile("invalid.pdf", b"%PDF-1.7\nnot a real PDF", "application/pdf"),
         },
     )
-    assert invalid_pdf.status_code == 302
+    assert invalid_pdf.status_code == 422
+    assert b'href="#guardian-attachment"' in invalid_pdf.content
+    assert "Datei erneut" in invalid_pdf.content.decode()
     assert not ConsentSubmission.objects.filter(profile=upload_profile, definition=upload_definition).exists()
 
 
