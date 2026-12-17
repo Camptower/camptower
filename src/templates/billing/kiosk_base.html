@@ -2,6 +2,7 @@
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
+    {% include "includes/local_live_ui.html" %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>

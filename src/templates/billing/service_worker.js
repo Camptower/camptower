@@ -1,3 +1,14 @@
+{% if local_live_ui %}
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (["document", "style", "script", "image", "font", "manifest"].includes(request.destination)) {
+    event.respondWith(fetch(request, { cache: "no-store" }));
+  }
+});
+{% else %}
 const CACHE_NAME = "{{ cache_name|escapejs }}";
 const CACHE_PREFIX = "{{ cache_prefix|escapejs }}";
 const OFFLINE_URL = "{{ offline_url|escapejs }}";
@@ -49,3 +60,4 @@ self.addEventListener("notificationclick", (event) => {
   if (target.origin !== self.location.origin) return;
   event.waitUntil(clients.openWindow(target.pathname + target.search + target.hash));
 });
+{% endif %}

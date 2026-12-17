@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
@@ -84,6 +85,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
         {
             "cache_name": f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}",
             "cache_prefix": f"fliegerlager-{surface}-",
+            "local_live_ui": settings.LOCAL_TEST_LIVE_UI,
             "offline_url": "/offline/",
             "static_assets": [
                 "/offline/",
@@ -112,7 +114,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
         content_type="application/javascript",
     )
     response["Service-Worker-Allowed"] = config["scope"]
-    response["Cache-Control"] = "no-cache"
+    response["Cache-Control"] = "no-store" if settings.LOCAL_TEST_LIVE_UI else "no-cache"
     return response
 
 
@@ -132,4 +134,5 @@ def pwa_template_context(surface: str) -> dict[str, Any]:
         "pwa_worker_url": reverse(f"pwa-worker-{suffix}"),
         "pwa_worker_scope": PWA_SURFACES[surface]["scope"],
         "pwa_icon_url": static(f"billing/icons/{PWA_SURFACES[surface]['icon']}-192.png"),
+        "pwa_local_live_ui": settings.LOCAL_TEST_LIVE_UI,
     }

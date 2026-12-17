@@ -593,3 +593,32 @@ def test_seed_refuses_consent_demo_outside_local_debug(settings):
         call_command("seed_local_test_db", "--consent-demo", verbosity=0)
 
     assert not Camp.objects.exists()
+
+
+@pytest.mark.django_db
+def test_visual_demo_keeps_people_contacts_and_active_camp_across_runs(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    call_command("seed_local_test_db", "--visual-demo", verbosity=0)
+    report_camp = Camp.objects.get(name=seed_module.VISUAL_DEMO_CAMP)
+    assert Camp.objects.get(is_active=True).name == seed_module.ACTIVE_CAMP_NAME
+    assert Charge.objects.filter(participant__camp=report_camp).count() >= 40
+    assert set(
+        ConsentGuardianContact.objects.filter(email="viktor.vater@example.test").values_list(
+            "profile__participant__first_name", flat=True
+        )
+    ) == {"Lea", "Paul"}
+    assert bytes(CampConsentDefinitionVersion.objects.get(key="demo-pdf-lagerordnung").pdf_data).startswith(b"%PDF-")
+    assert not User.objects.get(username="local-lead").is_superuser
+
+    def assignments():
+        return list(Participant.objects.order_by("pk").values_list("pk", "camp_id", "first_name", "last_name"))
+
+    before = assignments()
+    assert len({(first, last) for _, _, first, last in before}) >= 40
+    report_camp.is_active = True
+    report_camp.save()
+    call_command("seed_local_test_db", "--visual-demo", verbosity=0)
+    assert assignments() == before
+    assert Camp.objects.get(is_active=True) == report_camp
+    assert not EmailDelivery.objects.exists()
+    assert not ConsentGuardianInvite.objects.exists()
