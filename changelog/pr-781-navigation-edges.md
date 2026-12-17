@@ -16,3 +16,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Passkeys lassen sich aus dem Profilmenü im Dialog verwalten. Das Kioskmenü bleibt bei kleinen Fensterhöhen vollständig bedienbar.
 - Profileinstellungen öffnen als Dialog über der aktuellen Ansicht. Klicks auf den Hintergrund schließen gemeinsame Dialoge wie Escape und × und fragen vor dem Verwerfen ungespeicherter Eingaben nach.
 - Ziehen aus dem Kioskmenü auf den Hintergrund lässt das Menü geöffnet. Ein absichtlicher Hintergrundklick verwendet den gemeinsamen Abbruchweg und löst keine Aktion in der unteren Navigation aus.
+- Teilnehmerabrechnungen und Läufe stehen ohne redundante Abschnittsschalter untereinander. Auslagenfilter gehören direkt zum jeweiligen Tabellenkopf. Finanztabellen teilen Typografie, Abstände und rechts ausgerichtete Beträge mit deutschem Euroformat.

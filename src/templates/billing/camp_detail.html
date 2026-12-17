@@ -21,41 +21,36 @@
           {% if user|can_manage_users %}<a href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export öffnen</a>{% endif %}
         </nav>
       </details>
+      {% if pending_registration_rows %}
+        <a class="button button-secondary" href="#pending-registrations">Anfragen ({{ pending_registration_rows|length }})</a>
+      {% endif %}
       <a class="button camp-primary-action" href="{% url 'participant-create' camp.pk %}">Teilnehmer anlegen</a>
     </div>
   </header>
 
   <section class="camp-overview-finances" aria-label="Finanzübersicht">
     <dl class="metrics camp-overview-finances__primary">
-      <div class="metric"><dt>Soll gesamt</dt><dd><strong>{{ totals.due }} <span>EUR</span></strong></dd></div>
-      <div class="metric"><dt>Gezahlt</dt><dd class="positive"><strong>{{ totals.paid }} <span>EUR</span></strong></dd></div>
-      <div class="metric"><dt>Förderung</dt><dd><strong>{{ totals.subsidy }} <span>EUR</span></strong></dd></div>
-      <div class="metric"><dt>Offen</dt><dd{% if totals.balance > 0 %} class="negative"{% endif %}><strong>{{ totals.balance }} <span>EUR</span></strong></dd></div>
+      <div class="metric"><dt>Soll gesamt</dt><dd><strong>{{ totals.due|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Gezahlt</dt><dd class="positive"><strong>{{ totals.paid|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Förderung</dt><dd><strong>{{ totals.subsidy|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Offen</dt><dd{% if totals.balance > 0 %} class="negative"{% endif %}><strong>{{ totals.balance|money_eur }}</strong></dd></div>
     </dl>
     <details class="camp-overview-finances__details">
       <summary>Weitere Abrechnungswerte</summary>
       <dl class="metrics">
-        <div class="metric"><dt>Brutto</dt><dd><strong>{{ totals.gross }} <span>EUR</span></strong></dd></div>
-        <div class="metric"><dt>Vorgestreckt</dt><dd><strong>{{ totals.advanced }} <span>EUR</span></strong></dd></div>
+        <div class="metric"><dt>Brutto</dt><dd><strong>{{ totals.gross|money_eur }}</strong></dd></div>
+        <div class="metric"><dt>Vorgestreckt</dt><dd><strong>{{ totals.advanced|money_eur }}</strong></dd></div>
       </dl>
     </details>
   </section>
 
-  <section id="participant-settlements" class="panel stack participant-settlements">
-    <h2>Teilnehmerabrechnungen</h2>
-    <nav class="camp-overview-sections" aria-label="Abschnitte der Lagerübersicht">
-      <a class="button button-secondary" href="#participant-settlements">Teilnehmende ({{ settlements|length }})</a>
-      {% if pending_registration_rows %}
-        <a class="button button-secondary" href="#pending-registrations">Anfragen ({{ pending_registration_rows|length }})</a>
-      {% endif %}
-      <a class="button button-secondary" href="#settlement-runs">Läufe ({{ settlement_runs|length }})</a>
-    </nav>
-
+  <section id="participant-settlements" class="panel stack participant-settlements finance-table-section">
+    <div class="finance-table-heading"><h2>Teilnehmerabrechnungen</h2></div>
     <p id="participant-settlements-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
-    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
+    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table finance-table" data-sortable data-filterable data-filter-label="Teilnehmerabrechnungen durchsuchen" data-filter-placeholder="Name suchen …">
         <thead>
           <tr>
-            <th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Nächte</th><th data-sort-type="number">Soll</th><th data-sort-type="number">Gezahlt</th><th data-sort-type="number">Vorgestreckt</th><th data-sort-type="number">Offen</th>
+            <th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Nächte</th><th class="finance-amount" data-sort-type="number">Soll</th><th class="finance-amount" data-sort-type="number">Gezahlt</th><th class="finance-amount" data-sort-type="number">Vorgestreckt</th><th class="finance-amount" data-sort-type="number">Offen</th>
           </tr>
         </thead>
         <tbody>
@@ -64,10 +59,10 @@
               <td><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
               <td><span class="status-badge{% if result.participant.status == 'active' %} status-badge--ok{% endif %}">{{ result.participant.get_status_display }}</span></td>
               <td>{{ result.participant.actual_nights }}</td>
-              <td>{{ result.total_due }}</td>
-              <td>{{ result.total_paid }}</td>
-              <td>{{ result.total_advanced }}</td>
-              <td class="{% if result.balance > 0 %}negative{% else %}positive{% endif %}">{{ result.balance }}</td>
+              <td class="finance-amount" data-sort-value="{{ result.total_due }}">{{ result.total_due|money_eur }}</td>
+              <td class="finance-amount" data-sort-value="{{ result.total_paid }}">{{ result.total_paid|money_eur }}</td>
+              <td class="finance-amount" data-sort-value="{{ result.total_advanced }}">{{ result.total_advanced|money_eur }}</td>
+              <td class="finance-amount {% if result.balance > 0 %}negative{% else %}positive{% endif %}" data-sort-value="{{ result.balance }}">{{ result.balance|money_eur }}</td>
             </tr>
           {% empty %}
             <tr><td colspan="7">Noch keine Teilnehmer vorhanden.</td></tr>
@@ -76,8 +71,8 @@
     </table></div>
   </section>
 
-  <section class="panel stack" id="settlement-runs">
-    <div class="toolbar compact-toolbar">
+  <section class="panel stack finance-table-section" id="settlement-runs">
+    <div class="finance-table-heading">
       <div>
         <h2>Gespeicherte Abrechnungsläufe</h2>
         <p>Jede Version ist ein unveränderlicher Stand der Abrechnung.</p>
@@ -92,8 +87,8 @@
     <div class="info-callout info-callout--compact">
       <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
     </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table data-sortable>
-      <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th data-sort-type="number">Offen</th></tr></thead>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-sortable>
+      <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th class="finance-amount" data-sort-type="number">Offen</th></tr></thead>
       <tbody>
         {% for run in settlement_runs %}
           <tr>
@@ -108,7 +103,7 @@
               {% endif %}
             </td>
             <td>{{ run.participant_count }}</td>
-            <td>{{ run.balance|money_eur }}</td>
+            <td class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">Noch keine Abrechnungsläufe gespeichert.</td></tr>
@@ -231,12 +226,12 @@
     </section>
   {% endif %}
 
-  <section class="panel stack" id="camp-expenses">
-    <div class="toolbar">
+  <section class="panel stack finance-table-section" id="camp-expenses">
+    <div class="finance-table-heading">
       <h2>Ausstehende Gemeinschaftsausgaben</h2>
       <a class="button" href="{% url 'expense-create' camp.pk %}" data-edit-dialog="Auslage erfassen" aria-haspopup="dialog">Auslage erfassen</a>
     </div>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table" role="table" data-sortable data-filterable>
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Ausstehende Ausgaben suchen">
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
       <tbody role="rowgroup">
         {% for expense in pending_expenses %}
@@ -244,7 +239,7 @@
             <td role="cell" data-label="Datum"><span class="responsive-record-table__label" aria-hidden="true">Datum</span>{{ expense.paid_on|default:expense.created_at|date:"d.m.Y" }}</td>
             <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{{ expense.participant.first_name }} {{ expense.participant.last_name }}</td>
             <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description }}</td>
-            <td role="cell" data-label="Betrag"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount }} €</td>
+            <td role="cell" data-label="Betrag" class="finance-amount" data-sort-value="{{ expense.amount }}"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
             <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
               {% if expense.receipt %}
                 <a
@@ -271,9 +266,9 @@
       </tbody>
     </table></div>
   </section>
-  <section class="panel stack">
-    <h2>Genehmigte Gemeinschaftsausgaben</h2>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table" role="table" data-sortable data-filterable>
+  <section class="panel stack finance-table-section">
+    <div class="finance-table-heading"><h2>Genehmigte Gemeinschaftsausgaben</h2></div>
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Genehmigte Ausgaben suchen">
       <thead role="rowgroup">
         <tr>
           <th scope="col" role="columnheader" data-sort-type="date">Genehmigt am</th>
@@ -293,7 +288,7 @@
             <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{% if expense.participant %}{{ expense.participant.first_name }} {{ expense.participant.last_name }}{% else %}Keine Person angegeben{% endif %}</td>
             <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description|default:"Keine Beschreibung angegeben" }}</td>
             <td role="cell" data-label="Kategorie" class="expense-category"><span class="responsive-record-table__label" aria-hidden="true">Kategorie</span>{{ expense.category|default:"Keine Kategorie angegeben" }}</td>
-            <td role="cell" data-label="Betrag"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount }} €</td>
+            <td role="cell" data-label="Betrag" class="finance-amount" data-sort-value="{{ expense.amount }}"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
             <td role="cell" data-label="Umlage"><span class="responsive-record-table__label" aria-hidden="true">Umlage</span>{{ expense.get_allocation_method_display }}</td>
             <td role="cell" data-label="Genehmiger"><span class="responsive-record-table__label" aria-hidden="true">Genehmiger</span>{% if expense.approved_by %}{{ expense.approved_by.get_full_name|default:expense.approved_by.username }}{% else %}Kein Genehmiger angegeben{% endif %}</td>
             <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
@@ -319,16 +314,16 @@
     </table></div>
   </section>
 
-  <section class="panel stack">
-    <h2>Kostenstellenauswertung</h2>
+  <section class="panel stack finance-table-section">
+    <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table data-sortable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-sortable>
         <thead>
           <tr>
             <th>Kostenstelle</th>
-            <th class="number" data-sort-type="number">Einnahmen</th>
-            <th class="number" data-sort-type="number">Ausgaben</th>
-            <th class="number" data-sort-type="number">Ergebnis</th>
+            <th class="number finance-amount" data-sort-type="number">Einnahmen</th>
+            <th class="number finance-amount" data-sort-type="number">Ausgaben</th>
+            <th class="number finance-amount" data-sort-type="number">Ergebnis</th>
             <th class="number" data-sort="none">Details</th>
           </tr>
         </thead>
@@ -336,11 +331,11 @@
           {% for code, data in cost_centers.items %}
             <tr>
               <td>{{ data.label }}</td>
-              <td class="number">{{ data.income|floatformat:2 }} €</td>
-              <td class="number">{{ data.expense_total|floatformat:2 }} €</td>
-              <td class="number">
+              <td class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
+              <td class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
+              <td class="number finance-amount" data-sort-value="{{ data.balance }}">
                 <span class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
-                  {% if data.balance > 0 %}+{% endif %}{{ data.balance|floatformat:2 }} €
+                  {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
                 </span>
               </td>
               <td class="number">
@@ -358,21 +353,21 @@
           </form>
           <p>
             Ergebnis:
-            <strong class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
-              {% if data.balance > 0 %}+{% endif %}{{ data.balance|floatformat:2 }} €
+            <strong class="finance-amount cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}" data-sort-value="{{ data.balance }}">
+              {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
             </strong>
           </p>
 
-          <section class="stack">
-            <h3>Einnahmen</h3>
+          <section class="stack finance-table-section">
+            <div class="finance-table-heading"><h3>Einnahmen</h3></div>
             {% if data.income_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table data-sortable>
+              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table class="finance-table" data-sortable>
                 <thead>
                   <tr>
                     <th data-sort-type="date">Datum</th>
                     <th>Teilnehmer</th>
                     <th>Beschreibung</th>
-                    <th class="number" data-sort-type="number">Betrag</th>
+                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -382,7 +377,7 @@
                         <td>{{ item.date|date:"d.m.Y"|default:"-" }}</td>
                         <td>{{ item.participant.full_name }}</td>
                         <td>{{ item.description }}</td>
-                        <td class="number">{{ item.total|floatformat:2 }} €</td>
+                        <td class="number finance-amount" data-sort-value="{{ item.total }}">{{ item.total|money_eur }}</td>
                       {% else %}
                         <td>{{ item.meal_date|date:"d.m.Y" }}</td>
                         <td>
@@ -390,7 +385,7 @@
                           {% if item.family_member %}für {{ item.family_member.full_name }}{% endif %}
                         </td>
                         <td>{{ item.get_meal_display }}</td>
-                        <td class="number">{{ item.charge.total|floatformat:2 }} €</td>
+                        <td class="number finance-amount" data-sort-value="{{ item.charge.total }}">{{ item.charge.total|money_eur }}</td>
                       {% endif %}
                     </tr>
                   {% endfor %}
@@ -401,16 +396,16 @@
             {% endif %}
           </section>
 
-          <section class="stack">
-            <h3>Ausgaben</h3>
+          <section class="stack finance-table-section">
+            <div class="finance-table-heading"><h3>Ausgaben</h3></div>
             {% if data.expense_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table data-sortable>
+              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table class="finance-table" data-sortable>
                 <thead>
                   <tr>
                     <th data-sort-type="date">Datum</th>
                     <th>Antragsteller</th>
                     <th>Beschreibung</th>
-                    <th class="number" data-sort-type="number">Betrag</th>
+                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -419,7 +414,7 @@
                       <td>{% if expense.paid_on %}{{ expense.paid_on|date:"d.m.Y" }}{% else %}{{ expense.created_at|date:"d.m.Y" }}{% endif %}</td>
                       <td>{% if expense.participant %}{{ expense.participant.full_name }}{% else %}Unbekannt{% endif %}</td>
                       <td>{{ expense.description }}</td>
-                      <td class="number">{{ expense.amount|floatformat:2 }} €</td>
+                      <td class="number finance-amount" data-sort-value="{{ expense.amount }}">{{ expense.amount|money_eur }}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
@@ -445,18 +440,18 @@
     </div>
   </section>
 
-  <section class="panel stack">
-    <div class="toolbar compact-toolbar">
+  <section class="panel stack finance-table-section">
+    <div class="finance-table-heading">
       <div>
         <h2>Preisregeln</h2>
         <p>Lagerpauschalen werden automatisch nach 1/2 Wochen und Teilnehmer/Begleitperson ausgewählt.</p>
       </div>
       <a class="button" href="{% url 'price-rules-manage' camp.pk %}">Preise verwalten</a>
     </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Preisregeln"><table data-sortable>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Preisregeln"><table class="finance-table" data-sortable>
       <thead>
         <tr>
-          <th>Art</th><th>Name</th><th data-sort-type="number">Preis</th><th>Lagerpauschale</th><th data-sort-type="number">Fördersatz</th><th>Standard</th><th></th>
+          <th>Art</th><th>Name</th><th class="finance-amount" data-sort-type="number">Preis</th><th>Lagerpauschale</th><th data-sort-type="number">Fördersatz</th><th>Standard</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -464,7 +459,7 @@
           <tr>
             <td>{{ rule.get_kind_display }}</td>
             <td>{{ rule.name }}</td>
-            <td>{{ rule.unit_price }} EUR</td>
+            <td class="finance-amount" data-sort-value="{{ rule.unit_price }}">{{ rule.unit_price|money_eur }}</td>
             <td>
               {% if rule.kind == "camp_flat" %}
                 {{ rule.get_camp_flat_duration_display }} · {{ rule.get_camp_flat_role_display }}

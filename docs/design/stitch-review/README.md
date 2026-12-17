@@ -1,6 +1,6 @@
 # Abgleich mit den CampTower-Vorlagen
 
-Quelle ist [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544). Maßgeblich ist der zugeordnete Screen pro Ansicht und Gerätegröße, danach `DESIGN.md`. Die App-Aufnahmen verwenden synthetische Lager- und Kontodaten. Das Logo hat denselben Git-Blob wie `public/favicon.svg` in `Camptower/camptower.com`.
+Quelle ist [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544). Das neue CampTower-Design im Stitch-Projekt ersetzt das bisherige visuelle Konzept. Der zugeordnete neue Screen pro Ansicht und Gerätegröße ist maßgeblich, danach folgt das `DESIGN.md` im Projekt. Bestehende Komponenten bleiben dort, wo sie mit dem neuen Konzept übereinstimmen. Fehlt eine exakte Vorlage, gilt als Nächstes ein passendes Muster des neuen Konzepts. Eine neue Vorlage im selben Projekt ist erst nötig, wenn ein solches Muster fehlt. Funktionen, Rollen, Zustände und Daten bleiben auch bei fehlender Vorlage verfügbar. Die App-Aufnahmen verwenden synthetische Lager- und Kontodaten. Das Logo hat denselben Git-Blob wie `public/favicon.svg` in `Camptower/camptower.com`.
 
 ## Überarbeitete Ansichten im Draft
 
@@ -145,3 +145,17 @@ Die Browserstichproben verwenden synthetische Konten und Lager. Als Ausgangspunk
 | Kiosk-Nutzerdetail | Grün, unabhängig im privaten und zentralen Kiosk bei 1280 px und 390 px. „Zur Übersicht“ führte zur jeweiligen Kiosk-Übersicht. URL-Kontext und Scrollposition wurden wiederhergestellt. Der isolierte Direkteinstieg führte auf die normale Kiosk-Startseite. Ein Suchfeld ist in diesem Übersichtszustand nicht vorhanden. [Desktop](followup-kiosk-return-desktop.png) · [Mobil](followup-kiosk-return-mobile.png) |
 
 **Grenzen der Abnahme.** Der Nachweis zu Dialogposition und Hintergrundklick gilt für die gemeinsamen Dialoge und die ausdrücklich getesteten Einstiege. Der wörtliche Anspruch „jeder modale Dialog“ bleibt für separat implementierte Alt-Dialoge offen. Beispielsweise haben Lager-PIN- und Essensdialog eigene Abläufe im Kiosk-Template. Für eine erweiterte Abnahme zuerst diese beiden separaten Mobilzustände mit ihrer Stitch-Referenz zuordnen und gegen kurze Höhe, Kopfaktion und Abbruch prüfen. Eine echte mobile Bildschirmtastatur, native Hardware-Passkey-Abfragen, eine Apple-Installation und ein Live-Update waren im Cloud-Test nicht verfügbar.
+
+### Finanztabellen am neuen Stitch-Konzept
+
+| Ansicht | Referenz und begründete Übernahme |
+| --- | --- |
+| Teilnehmende und Abrechnungsläufe auf der Lagerübersicht | Lagerübersicht `node_16575472322395816165` / `node_4320142381498204411`, Abrechnung `node_13102485276743263899`, Detail `node_14146406745288046720`. Die eigenständigen Abschnitte behalten ihre Aktionen. Die Suche ist im Teilnehmendenkopf und „Abrechnungslauf erstellen“ beim Lauf. Die redundanten Sprünge „Teilnehmende / Läufe“ entfallen. |
+| Ausstehende und genehmigte Gemeinschaftsausgaben | `node_16015001689181556272` Desktop und `node_15043890065285571638` Mobil. Der kompakte Kopf und die gestapelten mobilen Karten folgen dem jeweiligen Aufbau. Die getrennten Suchfelder und die vorhandenen Freigabe-, Beleg- und Umlageaktionen bleiben zugänglich. |
+| Kostenstellen und Positionsbericht | `node_3003394547426649178` (Positionsbericht). Für die Kostenstellen und die mobile Positionsansicht gibt es keine exakte Vorlage. Die gemeinsamen Tabellenköpfe, Abstände und Beträge folgen dem Positionsbericht. Die lokal scrollbar angeordneten Spalten, aufklappbaren Details und Auswertungen bleiben erhalten. |
+| Preisregeln | `node_13046573533898840049` Desktop. Für die mobile Preisregel-Tabelle ist keine exakte Vorlage dokumentiert. Die kompakte Tabellenstruktur und der separate Scrollbereich halten Eingaben und Aktionen erreichbar. Eurobeträge werden wie in der mobilen Auslagenvorlage und im Positionsbericht mit Leerzeichen vor dem Eurozeichen angezeigt. |
+
+**Desktop und Mobil.** Bei 1280 × 900 und 390 × 844 mit kurzen und langen Beschreibungen, positiven und negativen Beträgen geprüft. Beide Auslagenfilter lieferten Treffer, einen Leerzustand mit sichtbarer Trefferzahl und nach Löschen der Suche die vollständige Tabelle. Beträge sind rechts ausgerichtet und verwenden tabellarische Ziffern. Sortierrichtung im Tabellenkopf und die mobile Auslagensortierung blieben bedienbar. Wenn Anfragen anstehen, bleibt ihr direkter Link bei den Übersichtsaktionen.
+
+- Gemeinschaftsausgaben: [Desktop vorher](finance-expenses-before-desktop.png) · [Desktop nachher](finance-expenses-after-desktop.png) · [Mobil vorher](finance-expenses-before-mobile.png) · [Mobil nachher](finance-expenses-after-mobile.png)
+- Auswertung, Abrechnung und Preisregeln: [Desktop vorher](finance-reports-before-desktop.png) · [Desktop nachher](finance-reports-after-desktop.png) · [Mobil vorher](finance-reports-before-mobile.png) · [Mobil nachher](finance-reports-after-mobile.png)

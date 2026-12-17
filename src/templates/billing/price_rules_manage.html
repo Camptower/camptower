@@ -30,13 +30,13 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="camp_flat">
       {{ form.non_field_errors }}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lagerpauschalen"><table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lagerpauschalen"><table class="settings-table finance-table">
         <thead>
           <tr>
             <th>Personengruppe</th>
             <th>Dauer</th>
-            <th>Preis</th>
-            <th>Fördersatz</th>
+            <th class="finance-amount">Preis</th>
+            <th class="finance-amount">Fördersatz</th>
           </tr>
         </thead>
         <tbody>
@@ -44,13 +44,16 @@
             <tr>
               <td>{{ row.role }}</td>
               <td>{{ row.duration }}</td>
-              <td>
-                {{ row.price }}
+              <td class="finance-amount">
+                <label for="{{ row.price.id_for_label }}" class="price-rule-inline-field">
+                  <span class="sr-only">Preis – {{ row.role }}, {{ row.duration }}</span>
+                  {{ row.price }} €
+                </label>
                 {% for error in row.price.errors %}
                   <span class="helptext error">{{ error }}</span>
                 {% endfor %}
               </td>
-              <td>
+              <td class="finance-amount">
                 <label for="{{ row.foerdersatz.id_for_label }}" class="price-rule-inline-field">
                   {{ row.foerdersatz }} %
                 </label>
@@ -90,45 +93,63 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="meal_standard">
       {{ meal_form.non_field_errors }}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Standardpreise für Mahlzeiten"><table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Standardpreise für Mahlzeiten"><table class="settings-table finance-table">
         <thead>
           <tr>
             <th>Mahlzeit</th>
-            <th>Erwachsene</th>
-            <th>Kinder</th>
+            <th class="finance-amount">Erwachsene</th>
+            <th class="finance-amount">Kinder</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>Frühstück</td>
-            <td>
-              {{ meal_form.breakfast_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.breakfast_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Frühstück, Erwachsene</span>
+                {{ meal_form.breakfast_adult_price }} €
+              </label>
               <label for="{{ meal_form.breakfast_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.breakfast_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.breakfast_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.breakfast_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Frühstück, Kinder</span>
+                {{ meal_form.breakfast_child_price }} €
+              </label>
               <label for="{{ meal_form.breakfast_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.breakfast_child_foerdersatz }} %</label>
             </td>
           </tr>
           <tr>
             <td>Mittagssnack</td>
-            <td>
-              {{ meal_form.snack_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.snack_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Mittagssnack, Erwachsene</span>
+                {{ meal_form.snack_adult_price }} €
+              </label>
               <label for="{{ meal_form.snack_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.snack_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.snack_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.snack_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Mittagssnack, Kinder</span>
+                {{ meal_form.snack_child_price }} €
+              </label>
               <label for="{{ meal_form.snack_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.snack_child_foerdersatz }} %</label>
             </td>
           </tr>
           <tr>
             <td>Abendessen</td>
-            <td>
-              {{ meal_form.dinner_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.dinner_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Abendessen, Erwachsene</span>
+                {{ meal_form.dinner_adult_price }} €
+              </label>
               <label for="{{ meal_form.dinner_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.dinner_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.dinner_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.dinner_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Abendessen, Kinder</span>
+                {{ meal_form.dinner_child_price }} €
+              </label>
               <label for="{{ meal_form.dinner_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.dinner_child_foerdersatz }} %</label>
             </td>
           </tr>

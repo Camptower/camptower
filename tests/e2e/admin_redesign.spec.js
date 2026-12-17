@@ -395,11 +395,22 @@ test("camp overview groups finance figures and keeps wide tables inside the page
     if (width <= 390) {
       expect(dimensions.tableScroll, `${width}px wide table scrolls inside its region`).toBeGreaterThan(dimensions.table);
     }
+    const participantSection = page.locator("#participant-settlements");
+    await expect(participantSection.locator('a[href="#participant-settlements"], a[href="#settlement-runs"]')).toHaveCount(0);
+    const search = participantSection.locator(".finance-table-heading").getByRole("searchbox");
+    await expect(search).toBeVisible();
+    await expect(page.locator("#settlement-runs").getByRole("button", { name: "Abrechnungslauf erstellen" })).toBeVisible();
+    for (const name of ["Ausstehende Ausgaben suchen", "Genehmigte Ausgaben suchen"]) {
+      const expenseSearch = page.locator(".finance-table-heading").getByRole("searchbox", { name, exact: true });
+      await expect(expenseSearch).toBeVisible();
+      expect((await expenseSearch.boundingBox()).height).toBeGreaterThanOrEqual(43.99);
+    }
     if (width === 1440) {
       await expect(page.locator(".admin-topbar").getByRole("navigation", { name: "Lagerbereich" })).toBeVisible();
-      const sectionNav = await page.getByRole("navigation", { name: "Abschnitte der Lagerübersicht" }).boundingBox();
-      const search = await page.locator(".participant-settlements").getByRole("searchbox").boundingBox();
-      expect(Math.abs(sectionNav.y + sectionNav.height / 2 - search.y - search.height / 2)).toBeLessThan(12);
+      const headingBox = await participantSection.getByRole("heading", { name: "Teilnehmerabrechnungen" }).boundingBox();
+      expect(headingBox.height).toBeGreaterThan(12);
+      const searchBox = await search.boundingBox();
+      expect(Math.abs(headingBox.y + headingBox.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(12);
       expect(dimensions.overview + dimensions.rail, "wide layout fills the space beside the rail").toBeGreaterThan(1370);
     }
     if (width === 320) {

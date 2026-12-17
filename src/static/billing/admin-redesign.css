@@ -1454,3 +1454,78 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .deployment-grid { gap: 1rem; }
   .admin-shell .deployment-grid .panel + .panel { margin-top: 0; }
 }
+
+
+/* Finance tables use the compact reference headers and the common action sizes. */
+.admin-shell .finance-table-section { gap: .75rem; }
+.admin-shell .finance-table-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+}
+.admin-shell .finance-table-heading > h2 { margin: 0; }
+.admin-shell .finance-table-heading > .table-tools {
+  flex: 0 1 auto;
+  flex-direction: row;
+  margin: 0 0 0 auto;
+}
+.admin-shell .finance-table-heading > .table-tools input[type="search"] {
+  width: min(16rem, 100%);
+  min-width: 0;
+  min-height: 44px;
+}
+.admin-shell .finance-table-heading > .button { order: 1; }
+.admin-shell .finance-table th {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+.admin-shell .finance-table .table-sort-button,
+.admin-shell .finance-table .button { font-family: inherit; }
+.admin-shell .finance-table th,
+.admin-shell .finance-table td { padding: .65rem 1rem; }
+.admin-shell .finance-table .finance-amount,
+.admin-shell .finance-table th[data-sort-type="number"],
+.admin-shell .camp-overview .finance-table.responsive-record-table td.finance-amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.admin-shell .finance-table td.finance-amount { white-space: nowrap; }
+.admin-shell .finance-table th:is(.finance-amount, [data-sort-type="number"]) .table-sort-button { justify-content: flex-end; }
+.admin-shell .finance-table .finance-amount .responsive-record-table__label { text-align: start; }
+
+@media (max-width: 780px) {
+  .admin-shell .finance-table-heading { align-items: stretch; }
+  .admin-shell .finance-table-heading > h2,
+  .admin-shell .finance-table-heading > .table-tools,
+  .admin-shell .finance-table-heading > .button { flex: 1 1 100%; }
+  .admin-shell .finance-table-heading > .table-tools { margin: 0; }
+  .admin-shell .finance-table-heading .table-tools__filter { flex: 1 1 14rem; }
+  .admin-shell .finance-table-heading .table-tools input[type="search"] { width: 100%; }
+  .admin-shell .finance-table th,
+  .admin-shell .finance-table td { padding-inline: .75rem; }
+  .admin-shell .camp-overview .finance-table.responsive-record-table td.finance-amount {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 780px) {
+  .admin-shell .camp-overview .finance-table.responsive-record-table td:not([colspan]) {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: .3rem .75rem;
+    padding-block: .5rem;
+  }
+  .admin-shell .camp-overview .finance-table .responsive-record-table__label {
+    margin: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+  }
+  .admin-shell .camp-overview .finance-table.responsive-record-table .responsive-record-table__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-shell .camp-overview .finance-table .row-actions > * { flex: 1 1 8rem; }
+}
