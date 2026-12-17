@@ -2293,8 +2293,10 @@ test("Finance flow: payments and expenses", async ({ page }) => {
   await createCamp(page, "Sommerlager Finance");
   await createParticipant(page, "Marie", "Curie");
 
-  await page.locator(".participant-more-actions > summary").click();
-  await page.getByRole("link", { name: "Zahlung erfassen" }).click();
+  const primaryFigures = page.locator(".participant-finances__primary .metric");
+  await expect(primaryFigures).toHaveCount(3);
+  await expect(primaryFigures.last()).toContainText("Offen");
+  await page.getByRole("link", { name: "Zahlung erfassen", exact: true }).press("Enter");
   await page.getByLabel("Betrag").fill("50.00");
   await page.locator("#id_paid_on").fill("2026-07-01");
   await page.getByRole("button", { name: "Speichern" }).click();
