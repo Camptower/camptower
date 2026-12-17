@@ -63,6 +63,30 @@ test("the camp list keeps filtering and sorting usable as mobile records", async
   await expect(page).toHaveURL(campUrl);
 });
 
+test("the administration uses the shared Stitch colours in both themes", async ({ page }, testInfo) => {
+  await signInApplicationAdmin(page);
+  const action = page.getByRole("link", { name: "Lager anlegen" });
+  const list = page.getByRole("region", { name: "Lagerliste" });
+  await expect(page.getByRole("heading", { name: "Lager", exact: true })).toHaveCSS("font-family", /^Archivo,/i);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^Lato,/i);
+  expect(await page.evaluate(async () => {
+    const fonts = await Promise.all([document.fonts.load("700 28px Archivo"), document.fonts.load("400 15px Lato")]);
+    return fonts.every((family) => family.some((font) => font.status === "loaded"));
+  })).toBe(true);
+  for (const [theme, background, panel, primary, onPrimary] of [
+    ["light", "rgb(249, 249, 255)", "rgb(255, 255, 255)", "rgb(0, 68, 128)", "rgb(255, 255, 255)"],
+    ["dark", "rgb(17, 19, 24)", "rgb(25, 28, 33)", "rgb(165, 200, 255)", "rgb(0, 49, 94)"],
+  ]) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator("body")).toHaveCSS("background-color", background);
+    await expect(list).toHaveCSS("background-color", panel);
+    await expect(action).toHaveCSS("background-color", primary);
+    await expect(action).toHaveCSS("color", onPrimary);
+    await page.screenshot({ path: testInfo.outputPath(`stitch-palette-${theme}.png`) });
+  }
+});
+
 test("administration footer stays at the end of short and long pages", { tag: "@cross-browser" }, async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     await page.setViewportSize(viewport);

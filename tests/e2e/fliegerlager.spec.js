@@ -319,7 +319,7 @@ async function setupFirstAdmin(page) {
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
   await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
-  await expect(page.getByAltText("Luftsportfreunde Wesel-Rheinhausen e.V.")).toBeVisible();
+  await expect(page.getByAltText("CampTower", { exact: true })).toBeVisible();
 
   await page.locator("#id_username").fill("admin");
   await page.locator("#id_email").fill("admin@example.test");
