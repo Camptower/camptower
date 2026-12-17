@@ -333,7 +333,7 @@
       })();
 
       document.addEventListener("click", (e) => {
-        const btn = e.target.closest(".kiosk-help-button");
+        const btn = e.target.closest("button[data-help-text]");
         if (btn) {
           const dialog = document.getElementById("kiosk-help-dialog");
           const content = document.getElementById("kiosk-help-content");

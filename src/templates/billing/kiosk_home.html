@@ -319,16 +319,12 @@
           <input type="hidden" name="quick-booking-token" value="{{ quick_booking_token }}">
           <input type="hidden" name="quick-price_rule" id="quick-price-rule" value="">
           <input type="hidden" name="quick-quantity" id="id_quick-quantity" value="1">
-          <span data-quick-submitted-targets></span>
+          <span data-quick-submitted-targets hidden></span>
 
         {% if kiosk_features.drinks %}<section class="panel kiosk-card kiosk-card--accent" data-kiosk-card="drinks">
-          <div class="kiosk-card__header">
-            <div class="kiosk-card__header-main">
-              <h2 class="kiosk-title">
-                Getränk buchen
-                <button type="button" class="kiosk-help-button" data-help-text="Tippe auf ein Getränk und wähle danach die Menge, um es auf deinen Deckel zu buchen. Falls du dich vertippt hast, kannst du den Fehler ganz unten unter 'Letzte Getränke' über das Mülleimer-Symbol sofort wieder stornieren." aria-label="Kurzhilfe Getränke">?</button>
-              </h2>
-            </div>
+          <div class="kiosk-drink-heading">
+            <h2 class="kiosk-title">Getränk buchen</h2>
+            <button type="button" class="button-link" data-help-title="Getränk buchen" data-help-text="Wähle ein Getränk und danach die Menge. Damit wird das Getränk gebucht. Unter „Letzte Schnellbuchungen“ im Kiosk-Menü findest du deine Buchungen. Dort kannst du sie innerhalb von 15 Minuten stornieren." aria-haspopup="dialog" aria-controls="kiosk-help-dialog">Buchungshilfe</button>
           </div>
           <div class="stack kiosk-drink-form">
           <div class="drink-card-grid" role="group" aria-label="Getränke auswählen">
@@ -509,6 +505,9 @@
       </dialog>
       {% endif %}
 
+      {% if kiosk_mode == "central" and not is_pre_camp and not is_post_camp %}
+        <div class="kiosk-task-stack">
+      {% endif %}
       {% if kiosk_features.shifts and show_meal_area %}
       <section class="panel kiosk-card kiosk-card--muted" data-kiosk-card="shifts">
         {% if next_open_shift %}
@@ -546,6 +545,9 @@
             <button type="button" class="button kiosk-card__action" data-open-checkin-dialog>Eintragen</button>
           </div>
         </section>
+      {% endif %}
+      {% if kiosk_mode == "central" and not is_pre_camp and not is_post_camp %}
+        </div>
       {% endif %}
 
     </div>

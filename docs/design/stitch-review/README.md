@@ -207,3 +207,11 @@ Die Browserstichproben verwenden synthetische Konten und Lager. Als Ausgangspunk
 Die PIN-Referenz `node_10537470429176962305` bleibt für die Anordnung maßgeblich. Sie zeigt keine Selbstregistrierung. Der vorhandene Einstieg für freigegebene Camps steht jetzt mit einem kurzen Hinweis zur Freigabe direkt bei der Teilnehmerauswahl. Bei einer falschen PIN erhält das Eingabefeld den Fokus, wird bei Bedarf ins Sichtfeld gescrollt und ist mit der Fehlermeldung verknüpft.
 
 Mit synthetischen Konten in Chromium geprüft bei 390 × 844, 844 × 390, 1024 × 768 und auf 195 CSS-px Breite als Reflow-Stichprobe. In allen vier Ansichten funktionierten Öffnen und Schließen der Registrierung mit Fokusrückgabe sowie der Wechsel von einer falschen zur korrekten PIN. Native Bildschirmtastatur und Screenreader waren nicht Teil der Prüfung.
+
+### Kiosk-Nacharbeit nach drei mobilen Rückmeldungen
+
+| Ansicht | Stitch | Änderung |
+| --- | --- | --- |
+| PIN-Anmeldung | `node_10537470429176962305` | Im gestapelten Layout trennt eine 8-px-Fuge das Eingabefeld vom Ziffernblock. Die Authentifizierung nutzt weiter das echte beschriftete PIN-Feld. Im breiten Querformat stehen Formular und Ziffernblock nebeneinander. |
+| Getränke im privaten und zentralen Kiosk | `node_13242958034343578708`, `node_8474225942062131429` | Am Getränkebereich steht „Buchungshilfe“. Der vorhandene Dialog erklärt Menge, Buchung und den Weg zu den stornierbaren Schnellbuchungen. |
+| Zentral-Kiosk im Lager | `node_8474225942062131429`, `node_4886366754149304610` | Getränke und Verpflegung stehen gemeinsam in der Buchungsspalte. Dienste und Check-in stehen in einer unabhängig hohen Spalte. Die einzelnen Aktionen und Statusinformationen bleiben erreichbar. |
