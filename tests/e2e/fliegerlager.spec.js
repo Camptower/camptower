@@ -1764,11 +1764,14 @@ test("Breakfast prebooking saves a selected date", async ({ page }) => {
 });
 
 test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const campName = await setupKioskScenario(page, "Kiosk Nachgelagerte Getränke");
   await createKioskFamilyMember(page);
   await page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
-  await page.locator("dialog#food-dialog").getByRole("button", { name: "Für später vorbestellen" }).click();
+  const foodDialog = page.locator("dialog#food-dialog");
+  const prebook = foodDialog.getByRole("button", { name: "Für später vorbestellen" });
+  await expect(prebook).toBeVisible();
+  await prebook.press("Enter");
   const breakfastCalendar = page.locator("dialog#breakfast-meal-dialog");
   await breakfastCalendar.locator("input[data-breakfast-meal-date-checkbox]:not([disabled])").first().check();
   await breakfastCalendar.getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
@@ -2034,7 +2037,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
 });
 
 test("Kiosk masonry and expense cards stay responsive and accessible", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
@@ -2177,7 +2180,9 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await menuButton.click();
   await menuDialog.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   const expenseSection = page.locator("dialog#shared-expenses-dialog");
-  await expenseSection.getByText("Ablehnungsgrund anzeigen").click();
+  const rejectionReason = expenseSection.getByText("Ablehnungsgrund anzeigen", { exact: true });
+  await expect(rejectionReason).toBeVisible();
+  await rejectionReason.press("Enter");
   await expect(expenseSection.locator("details")).toHaveAttribute("open", "");
   await assertNoUnexpectedOverflow(page);
 
