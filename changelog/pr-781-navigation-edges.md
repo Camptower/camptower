@@ -21,3 +21,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Die Kiosk-Anmeldung zeigt den erlaubten Einstieg zur Selbstregistrierung am Formular und stellt PIN-Felder und Ziffernblock im Querformat nebeneinander.
 - Farbschema und Kontrast stehen als beschriftete Schalter mit sichtbarer An/Aus-Rückmeldung unter Darstellung. Wer reduzierte Bewegung eingestellt hat, sieht den Zustand direkt.
 - Die Kiosk-PIN-Wiederherstellung führt in den passenden Kiosk zurück und nutzt dessen Tab-Symbol und gemeinsame Fußzeile. Auf kurzen Seiten steht die Fußzeile am unteren Rand, bei langen Inhalten folgt sie der Seite.
+- Im Elternbereich heißt die Aktion durchgehend „Erklärung einreichen“. Wenn Antworten oder Datei möglich sind, steht der Hinweis vor den Eingaben.

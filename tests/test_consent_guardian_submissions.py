@@ -11,6 +11,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from pypdf import PdfWriter
+from pytest_django.asserts import assertContains, assertNotContains
 
 from billing.consent_guardian_access import issue_guardian_access
 from billing.consent_requirements import get_consent_requirements
@@ -400,7 +401,7 @@ def test_legacy_self_approval_does_not_hide_or_block_guardian_submission():
     parent_portal = client.get("/guardian/portal/")
     assert parent_portal.status_code == 200
     assert "Status: Freigegeben" not in parent_portal.content.decode()
-    assert b"Einreichung senden" in parent_portal.content
+    assertContains(parent_portal, '<button class="button" type="submit">Erklärung einreichen</button>', html=True)
 
     response = client.post(
         "/guardian/portal/submit/",
@@ -523,7 +524,7 @@ def test_guardian_portal_shows_status_but_not_another_contact_answers():
     assert "Different Synthetic Guardian" not in body
     assert "different-guardian@example.test" not in body
     assert "Gespeicherte Angaben" not in body
-    assert "Einreichung senden" not in body
+    assertNotContains(response, '<button class="button" type="submit">Erklärung einreichen</button>', html=True)
 
 
 @pytest.mark.django_db

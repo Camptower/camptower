@@ -13,7 +13,7 @@ from billing.consent_guardian_access import issue_guardian_access
 sys.path.insert(0, ".")
 from tests.factories import SuperUserFactory
 from tests.test_consent_guardian_submissions import _guardian_setup
-_, _, profile, contact, definition = _guardian_setup(form_schema=[
+_, _, profile, contact, definition = _guardian_setup(input_mode="either", form_schema=[
     {"key": "contact_name", "type": "text", "label": "Kontaktname", "required": True},
     {"key": "note", "type": "textarea", "label": "Hinweis", "required": False},
 ])
@@ -33,12 +33,23 @@ print(issued.ticket_id, issued.email_code)
   await expect(page.getByText("Bitte den Namen ergänzen.")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("guardian-correction-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("guardian-entry-mobile.png"), fullPage: true });
+
+  const form = page.getByRole("region", { name: "Erklärung einreichen" });
+  const submit = form.getByRole("button", { name: "Erklärung einreichen", exact: true });
+  const hint = form.getByText("Reiche entweder deine Antworten oder eine Datei ein.");
+  await expect(hint).toBeVisible();
+  expect(await hint.evaluate(element => Boolean(
+    element.compareDocumentPosition(document.getElementById("guardian-answer-contact_name")) & Node.DOCUMENT_POSITION_FOLLOWING
+  ))).toBe(true);
+  await expect(submit).toBeVisible();
 
   const name = page.getByLabel(/Kontaktname/);
   await name.fill(" ");
   await page.getByLabel("Hinweis", { exact: true }).fill("Synthetischer Hinweis bleibt erhalten.");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Einreichung senden" }).press("Enter");
+  await submit.press("Enter");
   const errors = page.getByRole("region", { name: "Bitte prüfe deine Angaben" });
   await expect(errors).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
@@ -47,6 +58,7 @@ print(issued.ticket_id, issued.email_code)
   await errors.getByRole("link", { name: /Kontaktname/ }).press("Enter");
   await expect(name).toBeFocused();
   await name.fill("Mira Beispiel");
-  await page.getByRole("button", { name: "Einreichung senden" }).press("Enter");
+  await submit.press("Enter");
+  await expect(page.getByText("Status: In Prüfung")).toBeVisible();
   await expect(page.getByText("Die Lagerleitung prüft deine Einreichung.")).toBeVisible();
 });
