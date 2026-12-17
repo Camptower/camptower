@@ -30,6 +30,10 @@
   min-height: 44px;
 }
 
+.admin-shell .camp-overview .camp-finance-actions {
+  justify-content: flex-end;
+}
+
 .camp-overview-export > nav {
   position: absolute;
   z-index: 5;
@@ -55,6 +59,10 @@
   .camp-overview-export > nav {
     position: static;
     min-width: 0;
+  }
+
+  .admin-shell .camp-overview .camp-finance-actions {
+    justify-content: flex-start;
   }
 }
 

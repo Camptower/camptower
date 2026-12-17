@@ -78,7 +78,7 @@
         <p>Jede Version ist ein unveränderlicher Stand der Abrechnung.</p>
       </div>
       {% if user|can_manage_users %}
-        <form method="post" action="{% url 'settlement-run-create' camp.pk %}" onsubmit="return confirm('Neuen Abrechnungslauf aus den aktuellen Daten erstellen?');">
+        <form class="finance-heading-actions" method="post" action="{% url 'settlement-run-create' camp.pk %}" onsubmit="return confirm('Neuen Abrechnungslauf aus den aktuellen Daten erstellen?');">
           {% csrf_token %}
           <button type="submit">Abrechnungslauf erstellen</button>
         </form>
@@ -231,7 +231,7 @@
       <h2>Ausstehende Gemeinschaftsausgaben</h2>
       <a class="button" href="{% url 'expense-create' camp.pk %}" data-edit-dialog="Auslage erfassen" aria-haspopup="dialog">Auslage erfassen</a>
     </div>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Ausstehende Ausgaben suchen">
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Ausstehende Ausgaben suchen" data-filter-placeholder="Ausstehend suchen …">
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
       <tbody role="rowgroup">
         {% for expense in pending_expenses %}
@@ -268,7 +268,7 @@
   </section>
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Genehmigte Gemeinschaftsausgaben</h2></div>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Genehmigte Ausgaben suchen">
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Genehmigte Ausgaben suchen" data-filter-placeholder="Genehmigt suchen …">
       <thead role="rowgroup">
         <tr>
           <th scope="col" role="columnheader" data-sort-type="date">Genehmigt am</th>
@@ -433,7 +433,7 @@
   <section class="panel">
     <h2>Dienste & Aufgaben</h2>
     <p>Hier kannst du Lagerdienste (wie Spülen, Kochen, Putzen) anlegen und Teilnehmern zuweisen.</p>
-    <div class="actions overview-actions">
+    <div class="actions overview-actions camp-finance-actions">
       <a href="{% url 'shift-manage' camp.pk %}" class="button">Liste aller Dienste & Belegungen</a>
       <a href="{% url 'shift-report' camp.pk %}" class="button button-secondary">Teilnehmer-Ranking (Auswertung)</a>
       <a href="{% url 'shift-templates-manage' camp.pk %}" class="button button-secondary">Tägliche Vorlagen verwalten</a>
@@ -446,7 +446,7 @@
         <h2>Preisregeln</h2>
         <p>Lagerpauschalen werden automatisch nach 1/2 Wochen und Teilnehmer/Begleitperson ausgewählt.</p>
       </div>
-      <a class="button" href="{% url 'price-rules-manage' camp.pk %}">Preise verwalten</a>
+      <div class="finance-heading-actions"><a class="button" href="{% url 'price-rules-manage' camp.pk %}">Preise verwalten</a></div>
     </div>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Preisregeln"><table class="finance-table" data-sortable>
       <thead>

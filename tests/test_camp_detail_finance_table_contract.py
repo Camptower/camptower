@@ -22,8 +22,12 @@ def test_camp_finance_tables_expose_labeled_heading_and_amount_hooks(client):
     assert 'data-filter-label="Teilnehmerabrechnungen durchsuchen"' in content
     assert 'data-filter-label="Ausstehende Ausgaben suchen"' in content
     assert 'data-filter-label="Genehmigte Ausgaben suchen"' in content
+    assert 'data-filter-placeholder="Ausstehend suchen …"' in content
+    assert 'data-filter-placeholder="Genehmigt suchen …"' in content
     assert content.count('finance-table"') >= 3
     assert "finance-amount" in content
     assert "0,00 €" in content
     assert "Läufe (" not in content
     assert "Abrechnungslauf erstellen" in content
+    assert 'class="finance-heading-actions"' in content
+    assert "camp-finance-actions" in content
