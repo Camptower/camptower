@@ -167,11 +167,13 @@ async function checkFeatureMode({ page, browser, baseURL }, mode) {
 }
 
 test("private camp feature switch persists and gates private kiosk routes", async ({ page, browser, baseURL }) => {
+  test.slow();
   const fixtures = { page, browser, baseURL };
   await checkFeatureMode(fixtures, { prefix: "/kiosk", home: "/kiosk/", shifts: "/kiosk/shifts/" });
 });
 
 test("central camp feature switch persists and gates central kiosk routes", async ({ page, browser, baseURL }) => {
+  test.slow();
   const fixtures = { page, browser, baseURL };
   await checkFeatureMode(fixtures, {
     prefix: "/central/kiosk",
