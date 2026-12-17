@@ -12,6 +12,7 @@ ADMIN_SECTIONS = {
     "deployment-update": "",
     "preorder-settings": "",
     "passkey-manage": "",
+    "own-profile": "own-profile",
     "notification-settings": "",
     "email-settings": "email-settings",
     "legal-page-settings": "legal-page-settings",

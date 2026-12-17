@@ -3,6 +3,7 @@
   <a href="{% url 'camp-list' %}">Alle Lager</a>
   <span>{{ active_camp.name }} · {{ active_camp.year }}</span>
   {% if current_participant %}<span aria-current="page">{{ current_participant.full_name }}</span>{% endif %}
+  {% if request.resolver_match.url_name == 'own-profile' %}<span aria-current="page">Profileinstellungen</span>{% endif %}
 </nav>
 <details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>

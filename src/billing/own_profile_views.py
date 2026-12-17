@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -84,14 +84,19 @@ def own_profile(request: HttpRequest) -> HttpResponse:
     return_path = _profile_return_path(request)
     phone = UserProfile.objects.filter(user=user).values_list("phone", flat=True).first() or ""
     form = OwnProfileForm(request.POST if request.method == "POST" else None, instance=user, initial={"phone": phone})
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            account = form.save(commit=False)
-            account.save(update_fields=("first_name", "last_name"))
-            if form.cleaned_data["phone"] != phone:
-                UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
-        messages.success(request, "Profileinstellungen gespeichert.")
-        return redirect(reverse("own-profile", query={"next": return_path} if return_path else None))
+    if request.method == "POST":
+        json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
+        if form.is_valid():
+            with transaction.atomic():
+                account = form.save(commit=False)
+                account.save(update_fields=("first_name", "last_name"))
+                if form.cleaned_data["phone"] != phone:
+                    UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
+            messages.success(request, "Profileinstellungen gespeichert.")
+            profile_url = reverse("own-profile", query={"next": return_path} if return_path else None)
+            return JsonResponse({"location": profile_url}) if json_response else redirect(profile_url)
+        if json_response:
+            return JsonResponse({"fields": str(form.as_p())}, status=422)
 
     notification_context = (
         account_notification_context(user) if settings.WEB_PUSH_ENABLED else pwa_template_context("admin")
