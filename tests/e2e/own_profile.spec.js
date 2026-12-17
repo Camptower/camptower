@@ -58,14 +58,14 @@ async function expectProfileFieldSpacing(page) {
   expect(boxes.save.right).toBeCloseTo(last.right, 0);
 }
 
-test("back-office account identity opens and saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
+test("direct profile fallback saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openProfileTestAccount(page);
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
   await header.locator(".admin-profile-menu > summary").press("Enter");
-  await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).click();
+  await page.goto(await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).getAttribute("href"));
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Lagerbereich" })).toContainText("E2E-Lagerzugang");
   await expect(page.locator("#admin-sidebar-items").getByRole("link", { name: "Übersicht", exact: true })).toBeVisible();
@@ -88,7 +88,7 @@ test("back-office account identity opens and saves personal settings on desktop 
   const identity = header.getByRole("link", { name: "Mara Muster: Profileinstellungen" });
   await expect(identity).toBeHidden();
   await header.locator(".admin-profile-menu > summary").press("Enter");
-  await identity.press("Enter");
+  await page.goto(await identity.getAttribute("href"));
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await expectProfileFieldSpacing(page);
@@ -120,7 +120,7 @@ test("the profile opens the iOS installation guide and hides installation in sta
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await header.locator(".admin-profile-menu > summary").press("Enter");
-  await header.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+  await page.goto(await header.getByRole("link", { name: /: Profileinstellungen$/ }).getAttribute("href"));
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /manifest\.webmanifest$/);
   const app = page.getByRole("region", { name: "App", exact: true });
   await app.getByRole("button", { name: "Installieren", exact: true }).click();
@@ -147,7 +147,7 @@ test("Close returns to the previous admin page on desktop and mobile", async ({ 
       await page.setViewportSize(viewport);
       await page.goto("/users/");
       await header.locator(".admin-profile-menu > summary").press("Enter");
-      await account.press("Enter");
+      await page.goto(await account.getAttribute("href"));
       await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
       await expect(close).toHaveAttribute("href", "/users/");
       await close.focus();
@@ -238,4 +238,84 @@ test("profile save shows a server validation error at the field and retains the 
   await expect(page.getByText("Profileinstellungen gespeichert.")).toHaveCount(0);
   await expect(save).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("profile-desktop-validation.png") });
+});
+
+test("Profile settings keep their context and confirm discarding edits", { tag: "@cross-browser" }, async ({ page }) => {
+  await openProfileTestAccount(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const source = page.url();
+    const menu = page.locator(".admin-profile-menu > summary");
+    await menu.click();
+    await page.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+    const overlay = page.getByRole("dialog", { name: "Profileinstellungen" });
+    const name = overlay.getByLabel("Vorname");
+    await expect(name).toBeVisible();
+    await expect(page).toHaveURL(source);
+    const bounds = await overlay.boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - 422)).toBeLessThan(2);
+
+    await name.fill(`Demo ${width}`);
+    const backdropY = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + 12, backdropY);
+    await page.mouse.down();
+    await page.mouse.move(2, backdropY, { steps: 10 });
+    await page.mouse.up();
+    await expect(overlay).toBeVisible();
+    await page.mouse.move(2, backdropY);
+    await page.mouse.down();
+    await page.mouse.wheel(0, 100);
+    await page.mouse.up();
+    await expect(overlay).toBeVisible();
+
+    let confirmation;
+    page.once("dialog", async prompt => {
+      confirmation = prompt.message();
+      await prompt.dismiss();
+    });
+    await page.mouse.click(2, backdropY);
+    await expect.poll(() => confirmation).toContain("verwerfen");
+    await expect(name).toHaveValue(`Demo ${width}`);
+    for (const dismiss of [
+      () => page.keyboard.press("Escape"),
+      () => overlay.getByRole("button", { name: "Schließen" }).click(),
+    ]) {
+      page.once("dialog", prompt => prompt.dismiss());
+      await dismiss();
+      await expect(name).toHaveValue(`Demo ${width}`);
+    }
+    const lastName = overlay.getByLabel("Nachname");
+    await lastName.evaluate(field => field.removeAttribute("maxlength"));
+    await lastName.fill("M".repeat(151));
+    const save = overlay.getByRole("button", { name: "Speichern", exact: true });
+    await save.click();
+    await expect(lastName).toHaveAttribute("aria-invalid", "true");
+    await expect(lastName).toBeFocused();
+    await expect(name).toHaveValue(`Demo ${width}`);
+    await lastName.fill("Beispiel");
+
+    await save.click();
+    await expect(overlay).toBeHidden();
+    await expect(page).toHaveURL(source);
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await expect(page.getByRole("link", { name: new RegExp(`Demo ${width}.*Profileinstellungen`) })).toBeVisible();
+    await page.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+    await expect(name).toHaveValue(`Demo ${width}`);
+    await name.fill("Dieser Name wird verworfen");
+    page.once("dialog", prompt => prompt.accept());
+    const reopened = await overlay.boundingBox();
+    await page.mouse.click(2, reopened.y + reopened.height / 2);
+    await expect(overlay).toBeHidden();
+    await expect(menu).toBeFocused();
+
+    await menu.click();
+    await page.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+    await expect(name).toHaveValue(`Demo ${width}`);
+    const clean = await overlay.boundingBox();
+    await page.mouse.click(2, clean.y + clean.height / 2);
+    await expect(overlay).toBeHidden();
+    await expect(menu).toBeFocused();
+  }
 });

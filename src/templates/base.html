@@ -21,6 +21,7 @@
     {% if passkey_enabled and user.is_authenticated %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}
     <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
     <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
+    {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}
     {% block profile_styles %}{% endblock %}
     {% block extra_styles %}{% endblock %}
   </head>
@@ -75,7 +76,7 @@
             <summary>Profil</summary>
             <div class="admin-profile-menu__items">
               <div class="nav-user-group">
-                <a data-nav-icon="people" class="button button-secondary nav-link" href="{% url 'own-profile' %}{% if request.resolver_match.url_name != 'own-profile' and request.path %}?next={{ request.path|urlencode:'' }}{% endif %}" aria-label="{{ user.get_full_name|default:user.email|default:user.username }}: Profileinstellungen"{% if request.resolver_match.url_name == 'own-profile' %} aria-current="page"{% endif %}>{{ user.get_full_name|default:user.email|default:user.username }}</a>
+                <a data-nav-icon="people" class="button button-secondary nav-link" data-edit-dialog="Profileinstellungen" aria-haspopup="dialog" href="{% url 'own-profile' %}{% if request.resolver_match.url_name != 'own-profile' and request.path %}?next={{ request.path|urlencode:'' }}{% endif %}" aria-label="{{ user.get_full_name|default:user.email|default:user.username }}: Profileinstellungen"{% if request.resolver_match.url_name == 'own-profile' %} aria-current="page"{% endif %}>Profileinstellungen</a>
                 {% if passkey_enabled %}
                   <a class="button button-secondary nav-link" data-nav-icon="key" data-edit-dialog="Passkeys verwalten" data-passkey-dialog href="{% url 'passkey-manage' %}" aria-haspopup="dialog">Passkeys verwalten</a>
                 {% endif %}

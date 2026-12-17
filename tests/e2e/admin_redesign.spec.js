@@ -74,7 +74,9 @@ test("camp sidebar keeps entries stable and remembers a closed active group", { 
   const { campUrl } = await setupAdminWithCamp(page);
   const sidebar = page.locator("#admin-sidebar-items");
   const navigationLinks = sidebar.locator("a");
-  const original = await navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]));
+  const readEntries = () => navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]));
+  await expect(navigationLinks.first()).toBeAttached();
+  const original = await readEntries();
   const group = sidebar.locator('[data-camp-nav-group="participants"]');
   const summary = group.locator(":scope > summary");
   const participants = group.getByRole("link", { name: "Teilnehmerliste" });
@@ -82,7 +84,7 @@ test("camp sidebar keeps entries stable and remembers a closed active group", { 
   await expect(sidebar.locator('[data-camp-nav-group="camp"]')).toHaveAttribute("open", "");
   await summary.press("Enter");
   await participants.click();
-  expect(await navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]))).toEqual(original);
+  await expect.poll(readEntries).toEqual(original);
   await expect(participants).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Teilnehmer anlegen" })).toHaveCount(0);
   await expect(page.locator(".admin-content").getByRole("link", { name: "Teilnehmer anlegen" })).toBeVisible();

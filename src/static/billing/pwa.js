@@ -158,10 +158,6 @@
     receiptDialog.showModal();
   });
 
-  pdfDialog?.addEventListener("click", (event) => {
-    if (event.target === pdfDialog) pdfDialog.close();
-  });
-
   pdfDialog?.addEventListener("close", () => {
     if (pdfFrame) pdfFrame.src = "about:blank";
     if (pdfExternalLink) pdfExternalLink.href = "#";
@@ -174,10 +170,6 @@
   receiptImage?.addEventListener("error", () => {
     receiptImage.hidden = true;
     if (receiptFallback) receiptFallback.hidden = false;
-  });
-
-  receiptDialog?.addEventListener("click", (event) => {
-    if (event.target === receiptDialog) receiptDialog.close();
   });
 
   receiptDialog?.addEventListener("close", () => {

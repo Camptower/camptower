@@ -12,6 +12,52 @@
     update();
   }
 
+  const requestClose = (modal) => {
+    if (modal.requestClose) {
+      modal.requestClose();
+    } else if (modal.dispatchEvent(new Event("cancel", { cancelable: true }))) {
+      modal.close();
+    }
+  };
+
+  for (const modal of document.querySelectorAll(".contextual-dialog, .document-preview, #kiosk-menu-dialog")) {
+    let press;
+    let backdropClick = false;
+    const outside = (event) => {
+      const box = modal.getBoundingClientRect();
+      return event.clientX < box.left || event.clientX >= box.right
+        || event.clientY < box.top || event.clientY >= box.bottom;
+    };
+    modal.addEventListener("pointerdown", event => {
+      backdropClick = false;
+      press = event.isPrimary && event.button === 0 && event.target === modal && outside(event)
+        ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+        : null;
+    });
+    modal.addEventListener("pointermove", event => {
+      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) press = null;
+    });
+    const cancelPress = () => {
+      press = null;
+      backdropClick = false;
+    };
+    modal.addEventListener("pointercancel", cancelPress);
+    modal.addEventListener("wheel", cancelPress, { passive: true });
+    modal.addEventListener("scroll", cancelPress, { capture: true, passive: true });
+    modal.addEventListener("pointerup", event => {
+      backdropClick = press?.id === event.pointerId && event.target === modal && outside(event)
+        && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 8;
+      press = null;
+    });
+    modal.addEventListener("click", event => {
+      if (!backdropClick || event.target !== modal || !outside(event)) return;
+      backdropClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+      requestClose(modal);
+    });
+  }
+
   const controls = () => [...document.querySelectorAll(".table-tools input[type=search], .table-tools__sort select, main input[type=search]")];
   const scrollRegions = () => [...document.querySelectorAll(".admin-table-scroll, .table-responsive")];
   const capture = () => ({
@@ -51,7 +97,8 @@
     if (state) {
       restore(state);
       const trigger = [...document.querySelectorAll("[data-edit-dialog]")].find(link => link.pathname === state.trigger);
-      const fallback = trigger?.closest("section")?.querySelector("input[type=search]") || document.querySelector("main");
+      const fallback = trigger?.closest("details")?.querySelector("summary")
+        || trigger?.closest("section")?.querySelector("input[type=search]") || document.querySelector("main");
       (trigger?.getClientRects().length ? trigger : fallback)?.focus({ preventScroll: true });
       requestAnimationFrame(() => window.scrollTo(state.x, state.y));
     }
@@ -75,7 +122,14 @@
   const status = dialog.querySelector("[data-contextual-status]");
   const save = dialog.querySelector("[data-save-contextual]");
   const closeButtons = dialog.querySelectorAll("[data-close-contextual]");
-  let trigger, endpoint, request, beforeEdit, submitting = false;
+  let trigger, endpoint, request, beforeEdit, initialFields, submitting = false;
+  const fieldState = () => {
+    const form = fields.querySelector("[data-contextual-form], [data-passkey-register]");
+    if (!form) return null;
+    return JSON.stringify([...new FormData(form)].map(([key, value]) => [
+      key, typeof value === "string" ? value : [value.name, value.size, value.type, value.name ? value.lastModified : 0],
+    ]));
+  };
 
   const scopeFieldIds = (root) => {
     const ids = new Map();
@@ -95,16 +149,21 @@
     status.textContent = message;
     status.hidden = !message;
   };
-  dialog.addEventListener("cancel", event => { if (submitting) event.preventDefault(); });
-  closeButtons.forEach(button => button.addEventListener("click", () => dialog.close()));
+  dialog.addEventListener("cancel", event => {
+    if (submitting || (fieldState() !== initialFields
+      && !window.confirm("Ungespeicherte Änderungen verwerfen?"))) event.preventDefault();
+  });
+  closeButtons.forEach(button => button.addEventListener("click", () => requestClose(dialog)));
   dialog.addEventListener("close", () => {
     request?.abort();
     fields.replaceChildren();
     save.disabled = true;
-    const target = dialog.hasAttribute("data-passkey-mode")
-      ? trigger?.closest("details")?.querySelector("summary")
-      : trigger;
-    target?.focus({ preventScroll: true });
+    const opener = trigger;
+    requestAnimationFrame(() => {
+      if (dialog.open) return;
+      const target = opener?.getClientRects().length ? opener : opener?.closest("details")?.querySelector("summary");
+      target?.focus({ preventScroll: true });
+    });
   });
 
   const loadContent = async () => {
@@ -125,9 +184,11 @@
       } else {
         content.id = "contextual-dialog-form";
         content.querySelector(".form-actions")?.remove();
+        content.removeAttribute("data-profile-save");
         save.disabled = false;
       }
       fields.replaceChildren(content);
+      initialFields = fieldState();
       announce("");
       content.querySelector("input:not([type=hidden]),select,textarea")?.focus();
     } catch (_) {
@@ -153,8 +214,9 @@
     title.textContent = link.dataset.editDialog;
     dialog.toggleAttribute("data-passkey-mode", link.hasAttribute("data-passkey-dialog"));
     beforeEdit = capture();
+    initialFields = null;
     dialog.showModal();
-    if (link.hasAttribute("data-passkey-dialog")) link.closest("details").open = false;
+    if (link.closest(".admin-profile-menu")) link.closest(".admin-profile-menu").open = false;
     loadContent();
   });
 
@@ -170,7 +232,8 @@
     let canRetry = false;
     try {
       const response = await fetch(endpoint, {
-        method: "POST", body: new FormData(form), headers: { Accept: "application/json" },
+        method: "POST", body: new FormData(form),
+        headers: { Accept: "application/json", "X-CampTower-Dialog": "1" },
       });
       if (response.redirected || ![200, 422].includes(response.status)) throw new Error("Save unavailable");
       const data = await response.json();
@@ -192,8 +255,13 @@
         }
         replacement.replaceWith(file);
       }
-      const csrf = form.elements.namedItem("csrfmiddlewaretoken");
-      form.replaceChildren(csrf, ...updated.childNodes);
+      const fieldContainer = form.querySelector("[data-profile-fields]");
+      if (fieldContainer) {
+        fieldContainer.replaceChildren(...updated.childNodes);
+      } else {
+        const csrf = form.elements.namedItem("csrfmiddlewaretoken");
+        form.replaceChildren(csrf, ...updated.childNodes);
+      }
       canRetry = true;
       announce("Bitte prüfe die markierten Felder.");
       form.querySelector("[aria-invalid=true]")?.focus();

@@ -1052,7 +1052,9 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   await expect(previewLink).toBeFocused();
 
   await previewLink.click();
-  await dialog.evaluate((element) => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await expect(dialog).toBeVisible();
+  const reopened = await dialog.boundingBox();
+  await page.mouse.click(2, reopened.y + reopened.height / 2);
   await expect(dialog).toBeHidden();
   await expect(previewLink).toBeFocused();
 
@@ -1089,6 +1091,7 @@ test("expense PDF receipts allow only same-origin internal preview framing", { t
     mimeType: "application/pdf",
     buffer: syntheticPdfBuffer(),
   });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expenseDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Auslage wurde gespeichert.")).toBeVisible();
 

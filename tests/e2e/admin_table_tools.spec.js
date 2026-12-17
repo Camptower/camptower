@@ -26,6 +26,7 @@ async function setupAdminWithCamp(page) {
   if (page.url().includes("/login/")) {
     await page.locator("#id_username").fill("admin@example.test");
     await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   } else {
     await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
@@ -33,6 +34,7 @@ async function setupAdminWithCamp(page) {
     await page.locator("#id_email").fill("admin@example.test");
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
@@ -44,6 +46,7 @@ async function setupAdminWithCamp(page) {
   const year = new Date().getFullYear();
   await page.getByLabel("Name").fill(campName);
   await page.getByLabel("Jahr").fill(String(year));
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
   // Setup immediately leaves the page. Let its first-use fonts settle before navigating.
@@ -58,6 +61,7 @@ async function createParticipant(page, campUrl, firstName, lastName) {
   await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
   await page.getByLabel("Vorname").fill(firstName);
   await page.getByLabel("Nachname").fill(lastName);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));

@@ -19,6 +19,13 @@ test("ignores aborted admin icon requests", () => {
   );
 });
 
+test("recognizes only aborted canonical CampTower icon reads", () => {
+  const details = { method: "GET", url: "http://localhost:3102/static/billing/icons/camptower-icon-192.png" };
+  assert.equal(isBenignPageRequestFailure({ ...details, errorText: "NS_BINDING_ABORTED" }), true);
+  assert.equal(isBenignPageRequestFailure({ ...details, errorText: "NS_ERROR_CONNECTION_REFUSED" }), false);
+  assert.equal(isBenignPageRequestFailure({ ...details, url: details.url + "?unexpected=1", errorText: "NS_BINDING_ABORTED" }), false);
+});
+
 test("keeps unrelated request failures visible", () => {
   assert.equal(
     isBenignPageRequestFailure({

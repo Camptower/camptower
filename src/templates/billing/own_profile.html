@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
 {% block profile_styles %}
-  <link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">
   <script src="{% static 'billing/own-profile.js' %}" defer></script>
 {% endblock %}
 {% block title %}Profileinstellungen | Fliegerlager{% endblock %}
@@ -19,7 +18,7 @@
     </dl>
     <p class="sr-only" role="status" data-profile-save-status></p>
     <p class="sr-only" role="alert" data-profile-save-error></p>
-    <form method="post" class="form-grid own-profile-form" data-profile-save>
+    <form method="post" class="form-grid own-profile-form" data-contextual-form data-profile-save>
       {% csrf_token %}
       <div class="own-profile-fields" data-profile-fields>
         {{ form.as_p }}

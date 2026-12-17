@@ -14,3 +14,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Öffentliche und zentrale Tabs nutzen das CampTower-Icon. Die private Kiosk-Installation verwendet weiterhin das Vereinslogo.
 - Auslagen erfassen und Buchungen bearbeiten öffnen über ihren Listen in einem zentrierten Dialog. Kiosk-Stammdaten führen zur jeweiligen Übersicht zurück. Die Campnavigation öffnet standardmäßig nur Lager und nutzt passende Symbole für ihre Ziele.
 - Passkeys lassen sich aus dem Profilmenü im Dialog verwalten. Das Kioskmenü bleibt bei kleinen Fensterhöhen vollständig bedienbar.
+- Profileinstellungen öffnen als Dialog über der aktuellen Ansicht. Klicks auf den Hintergrund schließen gemeinsame Dialoge wie Escape und × und fragen vor dem Verwerfen ungespeicherter Eingaben nach.

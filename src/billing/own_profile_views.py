@@ -86,6 +86,7 @@ def own_profile(request: HttpRequest) -> HttpResponse:
     form = OwnProfileForm(request.POST if request.method == "POST" else None, instance=user, initial={"phone": phone})
     if request.method == "POST":
         json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
+        contextual_dialog = json_response and request.headers.get("X-CampTower-Dialog") == "1"
         if form.is_valid():
             with transaction.atomic():
                 account = form.save(commit=False)
@@ -94,7 +95,11 @@ def own_profile(request: HttpRequest) -> HttpResponse:
                     UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
             messages.success(request, "Profileinstellungen gespeichert.")
             profile_url = reverse("own-profile", query={"next": return_path} if return_path else None)
-            return JsonResponse({"location": profile_url}) if json_response else redirect(profile_url)
+            if contextual_dialog:
+                return JsonResponse({"saved": True})
+            if json_response:
+                return JsonResponse({"location": profile_url})
+            return redirect(profile_url)
         if json_response:
             return JsonResponse({"fields": str(form.as_p())}, status=422)
 
