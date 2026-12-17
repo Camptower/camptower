@@ -130,7 +130,7 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 25, 35)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 19, 24)");
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(taskNav).toHaveAttribute("open", "");
@@ -193,8 +193,8 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
   await expect(taskNav).toHaveAttribute("open", "");
   await page.evaluate(() => window.scrollTo(0, 360));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
-  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeGreaterThanOrEqual(0);
-  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeLessThan(32);
+  const railTop = await page.locator(".admin-brand").evaluate((brand) => brand.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await taskNav.boundingBox()).y).toBeCloseTo(railTop, 0);
 
   const lastLink = taskNav.getByRole("link", { name: "Rechtliches verwalten" });
   await lastLink.focus();
@@ -210,6 +210,12 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
   await toggle.press("Enter");
   await expect(page.locator("#admin-sidebar-items")).toBeVisible();
   await expect(page.locator("#admin-header-menu")).toHaveCSS("position", "absolute");
+  await toggle.press("Escape");
+  const more = page.getByRole("navigation", { name: "Mobile Lager-Navigation" }).getByRole("button", { name: "Mehr" });
+  await more.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
 });
 
 test("camp overview groups finance figures and keeps wide tables inside the page", async ({ page }) => {
