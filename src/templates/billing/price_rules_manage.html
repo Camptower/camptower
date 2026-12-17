@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/price-rules-layout.css' %}">{% endblock %}
 {% block content %}
+<div class="price-rules-layout">
   <div class="toolbar">
     <div>
-      <h1>Preise verwalten</h1>
+      <h1>Preisregeln</h1>
       <p>Preise für Übernachtungen, Verpflegung und Getränke.</p>
     </div>
     <div class="actions">
@@ -12,12 +14,12 @@
     </div>
   </div>
 
-  <div class="info-callout info-callout--compact">
-    <strong>Kurzhilfe zur Preislogik:</strong> Die Abrechnung prüft Preise in folgender Reihenfolge:
+  <details class="info-callout info-callout--compact">
+    <summary>Kurzhilfe zur Preislogik</summary> Die Abrechnung prüft Preise in folgender Reihenfolge:
     1. Gibt es einen speziellen Tagespreis (z.B. Grillfest am 15.08.)? Wenn ja, gilt dieser.
     2. Wenn nein, gilt der Standardpreis für das Essen (Frühstück/Abendessen).
     Die Lagerpauschale wird immer automatisch pro 1/2 Woche gebucht.
-  </div>
+  </details>
 
   <section class="panel stack">
     <div>
@@ -28,7 +30,7 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="camp_flat">
       {{ form.non_field_errors }}
-      <table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lagerpauschalen"><table class="settings-table">
         <thead>
           <tr>
             <th>Personengruppe</th>
@@ -59,7 +61,7 @@
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
       <div class="form-actions">
         <button type="submit">Lagerpauschalen speichern</button>
       </div>
@@ -88,7 +90,7 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="meal_standard">
       {{ meal_form.non_field_errors }}
-      <table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Standardpreise für Mahlzeiten"><table class="settings-table">
         <thead>
           <tr>
             <th>Mahlzeit</th>
@@ -131,7 +133,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="form-actions">
         <button type="submit">Standardpreise speichern</button>
       </div>
@@ -160,11 +162,11 @@
     {% include "billing/price_rule_table.html" with rules=grouped_rules.other empty_text="Noch keine weiteren Preisregeln vorhanden." %}
   </section>
 
-  <dialog id="price-rule-dialog" closedby="any">
+  <dialog id="price-rule-dialog" class="price-rule-dialog" closedby="any" aria-labelledby="dialog-title">
     <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
       <h2 id="dialog-title" style="margin: 0;">Preisregel anlegen</h2>
       <form method="dialog">
-        <button class="button button-secondary" style="min-height: 32px; padding: 6px 10px;">Schließen</button>
+        <button class="button button-secondary" type="submit">Schließen</button>
       </form>
     </div>
     <form id="dialog-form" method="post" class="form-grid">
@@ -205,7 +207,7 @@
         </label>
       </div>
 
-      <div id="participant-type-checkboxes" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+      <div id="participant-type-checkboxes">
         <label for="id_applies_to_children" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
           <input type="checkbox" name="applies_to_children" id="id_applies_to_children" checked>
           <span>Für Kinder</span>
@@ -229,6 +231,7 @@
       {% csrf_token %}
     </form>
   </dialog>
+</div>
 
   <script nonce="{{ request.csp_nonce }}">
     function openCreateDialog(kind, kindLabel) {
