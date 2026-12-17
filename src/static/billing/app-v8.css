@@ -446,7 +446,8 @@ button:hover,
   background: var(--danger);
 }
 
-.theme-toggle {
+.theme-toggle,
+.contrast-toggle {
   flex: 0 0 38px;
   width: 38px;
   min-width: 38px;
