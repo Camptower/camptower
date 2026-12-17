@@ -5,6 +5,10 @@ Dieser Index ergänzt [AGENTS.md](../AGENTS.md), nicht den Code. Öffne nur den 
 | Frage | Einstieg |
 | --- | --- |
 | Einwilligungssperre, Kiosk-Wartung, Rollen und Regressionstests | [Einwilligungen und Kiosk](domains/consent-kiosk.md) |
+| Abrechnungsläufe, historische Exporte, Guthaben und Zahlungs-Audit | [Finanzen und Abrechnung](domains/finance-accounting.md) |
+| Admin-Rollen, Einstellungsmenü, Lagerkontext und Seitenauswahl | [Verwaltung und Navigation](domains/admin-navigation.md) |
+| Testauswahl, CI-Einstiege und Betriebsdokumentation | [Betrieb und CI](operations-ci.md) |
+| Vergleich der Token-Nutzung mit und ohne Kontextseiten | [Token-Messung](benchmarks.md) |
 
 ## Pflege und Übergabe
 

@@ -1,0 +1,8 @@
+# Token-Messung für den Kontext-Pilot
+
+Dies ist ein Messverfahren, kein Ergebnis.
+
+1. Wähle zwei feste Revisionen mit identischem Produktcode und Tests. Nur die Kontextdokumentation darf sich unterscheiden. Verwende pro Paar dieselbe Frage, dasselbe Modell, dieselbe eingestellte Denktiefe, dieselbe CLI-Version und vergleichbare Umgebung und Tool-Rechte. Starte jede Messung ohne vorherigen Chatverlauf. Wechsle bei mehreren Paaren die Reihenfolge, weil Cache-Effekte möglich sind.
+2. Führe `codex exec --json --ephemeral` in einem autorisierten, schreibbaren CLI-Profil mit bestehender ChatGPT-Anmeldung aus. `--ephemeral` verhindert, dass die Sitzung für spätere Wiederaufnahme gespeichert wird; es ersetzt keine Anmeldung und keine schreibbare Laufzeitumgebung. Keine Zugangsdaten kopieren und nicht eigenmächtig auf API-Abrechnung wechseln. Siehe [Codex-Dokumentation](https://learn.chatgpt.com/docs/non-interactive-mode).
+3. Lies die numerischen Felder aus dem erfolgreichen JSONL-Ereignis `turn.completed.usage`: `input_tokens`, `cached_input_tokens` und `output_tokens` getrennt. Falls vorhanden, `reasoning_output_tokens` als Aufschlüsselung ausweisen; nicht erneut zur Ausgabe addieren. Cache-Eingabe nicht als zusätzliche Eingabe zählen. Speichere nur die nötigen Zahlen, Erfolg oder Fehler und die Prüfnachweise, keine Rohtranskripte oder Anmeldedaten.
+4. Vergleiche nur Antworten, die dieselbe fachliche Prüfung bestehen. Melde fehlende Felder oder fehlende Telemetrie als nicht messbar, nicht als null. Für gehostete Cloud-Tasks ohne Zugriff auf dieses Ereignis keine Tokenersparnis pro Aufgabe behaupten. Abrufe, Bytes, Zeit und Blocker bleiben getrennte Kennzahlen.

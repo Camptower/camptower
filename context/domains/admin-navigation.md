@@ -1,0 +1,9 @@
+# Verwaltung und Navigation
+
+**Geprüft:** 17.12.2026 gegen [CampTower main](https://github.com/Camptower/camptower/tree/be19b5eca96a4fdbf5d5f9279dd7fbf5a5f5316a). Code und vorhandene Testassertionen gelesen; keine Tests ausgeführt.
+
+- **Zugriff am Server prüfen.** [`is_admin`, `is_editor`, `admin_required`](../../src/billing/permissions.py#L4-L32) trennen Admin-Rechte von Bearbeiter-Rechten. Ein nicht sichtbarer Menüeintrag ersetzt die serverseitige Prüfung nicht. [`test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_editor_views`](../../tests/test_global_settings_navigation.py#L42-L71) prüft sowohl die Navigation als auch den direkten Aufruf einer Admin-Seite als Bearbeiter.
+- **Routen und Lagerkontext prüfen.** Das [Basistemplate](../../src/templates/base.html#L77-L91) wählt die Lager-Seitenleiste bei vorhandenem Lager- oder Teilnehmerkontext. Die [Einstellungs-Navigation](../../src/billing/templatetags/settings_navigation.py#L7-L43) ordnet E-Mail, Rechtliches und Nutzer einschließlich Nutzer-Unterseiten den aktiven Bereichen zu. Für diese Einstellungsseiten verwendet das Basistemplate bei vorhandenem aktivem Lager die vollständige Lager-Seitenleiste, sonst das allgemeine Einstellungsmenü. Die Unterseiten markieren den übergeordneten Eintrag. [Tests für Nutzer-Unterseiten und aktives Lager](../../tests/test_global_settings_navigation.py#L9-L26), [Prüfung der kompletten Leiste](../../tests/test_global_settings_navigation.py#L94-L121).
+- **Öffentlicher Bereich bleibt getrennt.** Öffentliche Rechtsseiten und zentrale Kiosk-Rechtsseiten zeigen kein Einstellungsmenü. Der Verwaltungslink für Rechtliches steht im Einstellungsbereich; Impressum und Datenschutz bleiben im Footer. [Regressionschecks](../../tests/test_global_settings_navigation.py#L58-L91).
+
+Geht es um die Frage, wer den Wartungsmodus ändern darf, beginne mit dem direkt verlinkten Handler in [Einwilligungen und Kiosk](consent-kiosk.md).
