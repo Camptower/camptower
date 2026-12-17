@@ -18,7 +18,7 @@ test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross
 
 test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await openKiosk(page, "/kiosk/login/");
-  const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
+  const registerButton = page.getByRole("button", { name: "Selbst registrieren", exact: true });
   await expect(registerButton).toBeVisible();
   await registerButton.click();
 
@@ -68,7 +68,7 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
 
 test("Kiosk dialog sets initial focus and restores focus to trigger on close", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
-  const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
+  const registerButton = page.getByRole("button", { name: "Selbst registrieren", exact: true });
   await expect(registerButton).toBeVisible();
   await registerButton.focus();
   await expect(registerButton).toBeFocused();

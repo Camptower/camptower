@@ -2,7 +2,7 @@
   width: min(100%, 30rem);
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "hero" "form" "tips";
-  gap: 24px;
+  gap: 20px;
 }
 
 .kiosk-pin-layout .kiosk-login-card__hero {
@@ -48,9 +48,10 @@
 
 .kiosk-pin-layout .kiosk-login-card__hero :is(h1, p) { margin: 0; }
 
-.kiosk-pin-layout .kiosk-login-card__form > form { gap: 16px; }
+.kiosk-pin-layout .kiosk-login-card__form > .kiosk-pin-form { gap: 16px; }
 
 .kiosk-pin-field { display: grid; gap: 4px; }
+.kiosk-pin-form__fields { display: grid; gap: 16px; }
 
 .kiosk-pin-preferences {
   display: flex;
@@ -92,6 +93,51 @@
 
 .kiosk-page-layout__form-error { margin-bottom: 1rem; }
 .kiosk-page-layout__notes-group { margin-top: 0.75rem; }
+
+@media (min-width: 700px) and (orientation: landscape) {
+  .kiosk-pin-layout .kiosk-login-card {
+    width: min(100%, 64rem);
+  }
+
+  .kiosk-pin-layout .kiosk-login-card__form > .kiosk-pin-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.95fr);
+    align-items: start;
+  }
+
+  .kiosk-pin-form__errors {
+    grid-column: 1 / -1;
+  }
+
+  .kiosk-pin-form__fields {
+    grid-column: 1;
+  }
+
+  .kiosk-pin-pad {
+    grid-column: 2;
+    grid-template-rows: repeat(4, minmax(52px, auto));
+  }
+
+  .kiosk-pin-layout .kiosk-pin-form > .form-actions,
+  .kiosk-pin-layout .kiosk-pin-form > .kiosk-pin-help {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1100px) and (orientation: landscape) {
+  .kiosk-pin-layout .kiosk-login-card {
+    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+    grid-template-areas:
+      "hero hero"
+      "form tips";
+    align-items: start;
+  }
+
+  .kiosk-pin-layout .kiosk-login-card__hero { grid-area: hero; }
+  .kiosk-pin-layout .kiosk-login-card__tips {
+    align-content: start;
+  }
+}
 
 .kiosk-page-layout__registration-options {
   display: flex;

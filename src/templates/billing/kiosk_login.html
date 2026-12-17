@@ -24,23 +24,25 @@
         <div class="kiosk-hero__copy">
           <img src="{% static 'billing/camptower-logo.svg' %}" width="36" height="36" alt="CampTower">
           <h1>Kiosk öffnen</h1>
-          <p>{% if camp %}{{ camp.name }} · {% endif %}Persönliche PIN</p>
+          {% if camp %}<p>{{ camp.name }}</p>{% endif %}
         </div>
       </article>
 
       <section class="kiosk-login-card__form" aria-label="Kiosk-Anmeldung">
-        <form method="post" class="form-grid" data-kiosk-pin-form>
+        <form method="post" class="form-grid kiosk-pin-form" data-kiosk-pin-form>
           {% csrf_token %}
-          {{ form.non_field_errors }}
-          <div class="kiosk-pin-field">
-            {{ form.participant.label_tag }}
-            {{ form.participant }}
-            {{ form.participant.errors }}
-          </div>
-          <div class="kiosk-pin-field">
-            {{ form.pin.label_tag }}
-            {{ form.pin }}
-            {{ form.pin.errors }}
+          {% if form.non_field_errors %}<div class="kiosk-pin-form__errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="kiosk-pin-form__fields">
+            <div class="kiosk-pin-field kiosk-pin-field--participant">
+              {{ form.participant.label_tag }}
+              {{ form.participant }}
+              {{ form.participant.errors }}
+            </div>
+            <div class="kiosk-pin-field kiosk-pin-field--pin">
+              {{ form.pin.label_tag }}
+              {{ form.pin }}
+              {{ form.pin.errors }}
+            </div>
           </div>
           <div class="kiosk-pin-pad" role="group" aria-label="PIN-Ziffernfeld" data-kiosk-pin-pad hidden>
             {% for digit in '123456789' %}<button type="button" class="button button-secondary" data-pin-key="{{ digit }}">{{ digit }}</button>{% endfor %}
@@ -57,6 +59,13 @@
             <a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-pin-recovery-request' %}{% else %}{% url 'kiosk-pin-recovery-request' %}{% endif %}">PIN vergessen?</a>
           </nav>
         </form>
+        {% if kiosk_features.self_registration and not is_post_camp %}<div class="kiosk-note kiosk-page-layout__registration-note">
+          <strong>Du fehlst in der Liste?</strong>
+          <p>Melde dich hier direkt für das Fliegerlager an. Nach der Freigabe durch die Lagerleitung kannst du dich anmelden.</p>
+          <button type="button" class="button button-secondary kiosk-page-layout__registration-action" data-dialog-target="self-registration-dialog">
+            Selbst registrieren
+          </button>
+        </div>{% endif %}
       </section>
 
       <div class="kiosk-login-card__tips">
@@ -70,13 +79,6 @@
           <summary>Neu hier?</summary>
           <p>Bei der Selbstregistrierung vergibst du deine persönliche PIN. Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
         </details>
-        {% if kiosk_features.self_registration and not is_post_camp %}<div class="kiosk-note kiosk-page-layout__registration-note">
-          <strong>Du fehlst in der Liste?</strong>
-          <p>Melde dich hier direkt für das Fliegerlager an. Nach der Freigabe durch die Lagerleitung kannst du dich anmelden.</p>
-          <button type="button" class="button button-secondary kiosk-page-layout__registration-action" data-dialog-target="self-registration-dialog">
-            📝 Für Fliegerlager registrieren
-          </button>
-        </div>{% endif %}
       </div>
     </div>
   </section>

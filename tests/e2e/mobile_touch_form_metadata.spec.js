@@ -36,7 +36,7 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
 
   test("Kiosk registration checkbox labels are at least 44px high on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
-    await page.getByRole("button", { name: /Für Fliegerlager registrieren/ }).click();
+    await page.getByRole("button", { name: "Selbst registrieren", exact: true }).click();
     const dialog = page.locator("#self-registration-dialog");
     const nextButton = dialog.getByRole("button", { name: "Weiter" });
     await dialog.getByLabel("Vorname").fill("Ada");
