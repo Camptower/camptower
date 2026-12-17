@@ -25,7 +25,7 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
   const dialog = page.locator("#self-registration-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
-  await expect(dialog.locator(".wizard-step__title").first()).toHaveCSS("text-align", "left");
+  await expect(dialog.locator(".wizard-step__title").first()).toHaveCSS("text-align", "start");
   await expect(dialog.locator(".button-step-next")).toHaveCSS("min-height", "48px");
   const stepIndicator = dialog.locator(".wizard-progress__num").first();
   await expect(stepIndicator).toHaveCSS("transition-property", "background-color, border-color, color");
