@@ -80,6 +80,22 @@ test("back-office account identity opens and saves personal settings on desktop 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-mobile.png"), fullPage: true });
+
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: testInfo.outputPath("profile-mobile-dark.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath("profile-desktop-dark.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const close = await page.getByRole("link", { name: "Schließen", exact: true }).boundingBox();
+  const save = await page.getByRole("button", { name: "Stammdaten speichern" }).boundingBox();
+  for (const control of [close, save]) {
+    expect(control.height).toBeGreaterThanOrEqual(44);
+    expect(control.x).toBeGreaterThanOrEqual(0);
+    expect(control.x + control.width).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
 test("the profile opens the iOS installation guide and hides installation in standalone mode", async ({ page }) => {
@@ -130,4 +146,79 @@ test("Close returns to the previous admin page on desktop and mobile", async ({ 
 
   await page.goto("/account/profile/");
   await expect(close).toHaveAttribute("href", "/camps/");
+});
+
+test("profile save keeps its position, rejects duplicate submits and recovers from a failed response", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProfileTestAccount(page);
+  await page.goto("/account/profile/");
+
+  const section = page.getByRole("region", { name: "Meine Stammdaten" });
+  const firstName = section.getByLabel("Vorname");
+  const save = section.getByRole("button", { name: "Stammdaten speichern" });
+  await firstName.fill("Alex");
+  const initialBox = await save.boundingBox();
+  let requests = 0;
+  let releaseFirstRequest;
+  const firstRequest = new Promise((resolve) => { releaseFirstRequest = resolve; });
+
+  await page.route(/\/account\/profile\//, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    requests += 1;
+    if (requests === 1) {
+      await firstRequest;
+      await route.fulfill({ status: 503, body: "Synthetic server failure" });
+      return;
+    }
+    await route.continue();
+  });
+
+  await save.click({ noWaitAfter: true });
+  const pendingButton = section.getByRole("button", { name: "Speichert …", exact: true });
+  await expect(pendingButton).toHaveAttribute("aria-disabled", "true");
+  await expect(section.getByRole("status")).toHaveText("Speichert …");
+  expect(await pendingButton.boundingBox()).toEqual(initialBox);
+  await expect(page.getByText("Profileinstellungen gespeichert.")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("profile-mobile-pending.png") });
+  await pendingButton.press("Enter");
+  await firstName.press("Enter");
+  releaseFirstRequest();
+
+  await expect(section.getByRole("alert")).toContainText("konnten nicht gespeichert werden");
+  await expect(firstName).toHaveValue("Alex");
+  await expect(save).toBeEnabled();
+  expect(requests).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath("profile-mobile-save-error.png") });
+
+  await save.click();
+  await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
+  expect(requests).toBe(2);
+  await expect(firstName).toHaveValue("Alex");
+  await page.screenshot({ path: testInfo.outputPath("profile-mobile-saved.png") });
+});
+
+test("profile save shows a server validation error at the field and retains the entered values", async ({ page }, testInfo) => {
+  await openProfileTestAccount(page);
+  await page.goto("/account/profile/");
+  const section = page.getByRole("region", { name: "Meine Stammdaten" });
+  const lastName = section.getByLabel("Nachname");
+  await section.getByLabel("Vorname").fill("Alex");
+  await lastName.evaluate((field) => field.removeAttribute("maxlength"));
+  const excessiveName = "M".repeat(151);
+  await lastName.fill(excessiveName);
+  const save = section.getByRole("button", { name: "Stammdaten speichern" });
+  await save.click();
+
+  await expect(lastName).toHaveAttribute("aria-invalid", "true");
+  const errorId = await lastName.getAttribute("aria-describedby");
+  await expect(page.locator(`[id="${errorId}"]`)).toBeVisible();
+  await expect(lastName).toBeFocused();
+  await expect(lastName).toHaveValue(excessiveName);
+  await expect(section.getByLabel("Vorname")).toHaveValue("Alex");
+  await expect(page.getByText("Profileinstellungen gespeichert.")).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath("profile-desktop-validation.png") });
 });

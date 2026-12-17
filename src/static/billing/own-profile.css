@@ -1,18 +1,45 @@
 /* CampTower Design System: gutter-xs = 4 px, gutter-md = 16 px. */
+.own-profile-account-email {
+  margin-block-end: 16px;
+  overflow-wrap: anywhere;
+}
+
 .own-profile-form {
   display: grid;
   gap: 16px;
 }
 
-.own-profile-form > p {
+.own-profile-fields {
+  display: contents;
+}
+
+.own-profile-fields > p {
+  display: grid;
   gap: 4px;
   margin: 0;
 }
 
-.own-profile-form > p > label {
+.own-profile-fields > p > label {
   min-height: 0;
 }
 
 .own-profile-form > .form-actions {
+  flex-wrap: wrap;
   margin-block-start: 0;
+}
+
+.own-profile-form .own-profile-save {
+  display: inline-grid;
+  min-height: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.own-profile-save > span {
+  grid-area: 1 / 1;
+}
+
+.own-profile-save[aria-disabled="true"] > [data-profile-save-ready],
+.own-profile-save:not([aria-disabled="true"]) > [data-profile-save-pending] {
+  visibility: hidden;
 }
