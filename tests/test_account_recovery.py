@@ -1538,24 +1538,17 @@ def test_recovery_does_not_activate_without_an_existing_usable_credential(owner_
 def test_recovery_confirm_marks_all_new_credentials_as_sensitive(monkeypatch):
     from billing import account_recovery
 
-    captured_request = None
-
-    def capture_invalid(request):
-        nonlocal captured_request
-        captured_request = request
-        return object()
-
     monkeypatch.setattr(account_recovery, "find_valid_account_recovery", lambda token: None)
-    monkeypatch.setattr(account_recovery, "_invalid_token_response", capture_invalid)
     request = RequestFactory().post(
         "/account/recovery/token/",
         {"new_password1": "secret", "new_password2": "secret", "pin": "123456", "pin_repeat": "123456"},
     )
 
-    account_recovery.account_recovery_confirm(request, "token")
+    response = account_recovery.account_recovery_confirm(request, "token")
 
-    assert captured_request is not None
-    assert set(captured_request.sensitive_post_parameters) == {
+    assert response.status_code == 400
+    assert response["Cache-Control"] == "no-store"
+    assert set(request.sensitive_post_parameters) == {
         "new_password1",
         "new_password2",
         "pin",
