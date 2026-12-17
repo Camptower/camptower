@@ -17,6 +17,10 @@ Dieser Index ergänzt [AGENTS.md](../AGENTS.md), nicht den Code. Öffne nur den 
 | Testauswahl, CI-Einstiege und Betriebsdokumentation | [Betrieb und CI](operations-ci.md) |
 | Vergleich der Token-Nutzung mit und ohne Kontextseiten | [Token-Messung](benchmarks.md) |
 
+## Visuelle Übersicht
+
+[Architektur, Datenbankstruktur, Kommunikationsmatrix und Kernprozesse](visuals/README.md).
+
 ## Pflege und Übergabe
 
 - **Context Delta:** Wenn ein PR eine hier beschriebene Fachregel, einen Einstieg oder den Nachweistest ändert, aktualisiere nur den betroffenen Eintrag im selben PR. Falls nichts betroffen ist, reicht im PR „Context Delta: keiner“.
