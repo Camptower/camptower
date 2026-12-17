@@ -1932,10 +1932,27 @@ def shift_manage(request, camp_id):
     shifts = camp.shifts.prefetch_related("assignments__participant", "assignments__family_member").order_by(
         "date", "start_time", "name"
     )
+    today = timezone.localdate()
+    today_meals = next((day for day in calculate_meal_overview(camp) if day.meal_date == today), None)
+    today_open_shifts = 0
     for shift in shifts:
-        for assignment in shift.assignments.all():
+        assignments = list(shift.assignments.all())
+        shift.open_slots = max(shift.required_slots - len(assignments), 0)
+        if shift.date == today:
+            today_open_shifts += int(shift.open_slots > 0)
+        for assignment in assignments:
             assignment.display_name = assignment.operational_display_name
-    return render(request, "billing/shift_manage.html", {"camp": camp, "shifts": shifts})
+    return render(
+        request,
+        "billing/shift_manage.html",
+        {
+            "camp": camp,
+            "shifts": shifts,
+            "today": today,
+            "today_meals": today_meals,
+            "today_open_shifts": today_open_shifts,
+        },
+    )
 
 
 @editor_required
