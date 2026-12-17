@@ -52,10 +52,10 @@
           <strong>Neu hier?</strong>
           <p>Bei der Selbstregistrierung vergibst du direkt deine persönliche PIN. Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
         </div>
-        {% if kiosk_features.self_registration and not is_post_camp %}<div class="kiosk-note" style="margin-top: 0.75rem;">
+        {% if kiosk_features.self_registration and not is_post_camp %}<div class="kiosk-note kiosk-page-layout__registration-note">
           <strong>Du fehlst in der Liste?</strong>
           <p>Melde dich hier direkt für das Fliegerlager an. Nach der Freigabe durch die Lagerleitung kannst du dich anmelden.</p>
-          <button type="button" class="button button-secondary" style="margin-top: 0.5rem; width: 100%;" data-dialog-target="self-registration-dialog">
+          <button type="button" class="button button-secondary kiosk-page-layout__registration-action" data-dialog-target="self-registration-dialog">
             📝 Für Fliegerlager registrieren
           </button>
         </div>{% endif %}
@@ -95,7 +95,7 @@
       </header>
 
       {% if enrollment_form.non_field_errors %}
-        <div class="message error" role="alert" style="margin-bottom: 1rem;">
+        <div class="message error kiosk-page-layout__form-error" role="alert">
           {% for err in enrollment_form.non_field_errors %}<p>{{ err }}</p>{% endfor %}
         </div>
       {% endif %}
@@ -151,15 +151,15 @@
 
         <!-- Hinweis für Frühanreise / Aufbau -->
         {% if camp and camp.starts_on %}
-          <div id="arrival-notice" class="kiosk-note" style="display: none; margin-top: 0.75rem; border-left: 4px solid var(--accent, #1f5d42);">
+          <div id="arrival-notice" class="kiosk-note kiosk-page-layout__arrival-notice" style="display: none;">
             <strong>ℹ️ Hinweis zur Frühanreise / Aufbau:</strong>
-            <p style="margin: 0.25rem 0 0 0; font-size: 0.875rem;">
+            <p class="kiosk-page-layout__arrival-copy">
               Du reist vor dem offiziellen Lagerbeginn ({{ camp.starts_on|date:"d.m.Y" }}) an. Bitte stimme deine Anreise und eventuelle Helfer-Einsätze rechtzeitig mit der Lagerleitung ab.
             </p>
           </div>
         {% endif %}
 
-        <div class="form-group{% if enrollment_form.notes.errors %} has-error{% endif %}" style="margin-top: 0.75rem;">
+          <div class="form-group kiosk-page-layout__notes-group{% if enrollment_form.notes.errors %} has-error{% endif %}">
           {{ enrollment_form.notes.label_tag }}
           {{ enrollment_form.notes }}
           {% if enrollment_form.notes.errors %}<span class="form-error">{{ enrollment_form.notes.errors.0 }}</span>{% endif %}
@@ -171,16 +171,16 @@
         <h3 class="wizard-step__title" tabindex="-1">Status & Ermäßigungen</h3>
         <p class="wizard-step__desc">Wähle deine Abrechnungskategorie. Preisrelevante Angaben werden vor der Freigabe von der Lagerleitung geprüft.</p>
 
-        <div class="checkbox-group" style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem;">
-          <label class="checkbox-label" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+        <div class="checkbox-group kiosk-page-layout__registration-options">
+          <label class="checkbox-label kiosk-page-layout__registration-option">
             {{ enrollment_form.is_child }}
             <span><strong>{{ enrollment_form.is_child.label }}</strong> &ndash; Ermäßigter Kindertarif</span>
           </label>
-          <label class="checkbox-label" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+          <label class="checkbox-label kiosk-page-layout__registration-option">
             {{ enrollment_form.is_youth_group }}
             <span><strong>{{ enrollment_form.is_youth_group.label }}</strong> &ndash; Mitglied der Jugendgruppe</span>
           </label>
-          <label class="checkbox-label" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+          <label class="checkbox-label kiosk-page-layout__registration-option">
             {{ enrollment_form.is_companion }}
             <span><strong>{{ enrollment_form.is_companion.label }}</strong> &ndash; Mitreisende Begleitperson</span>
           </label>
