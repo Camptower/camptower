@@ -418,6 +418,12 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
     submissions = submissions.annotate(has_history=Exists(prior_attempts))
     page_obj = Paginator(submissions, 50).get_page(request.GET.get("page"))
     rows = list(page_obj.object_list)
+    resume_position = request.GET.get("position", "")
+    resume_id = request.GET.get("reviewed", "")
+    resume_submission_id = None
+    if rows and re.fullmatch(r"[0-9]{1,2}", resume_position):
+        fallback = rows[min(int(resume_position), len(rows) - 1)]
+        resume_submission_id = next((row.pk for row in rows if str(row.pk) == resume_id), fallback.pk)
     history_page = None
     history_for_id = None
     raw_history_id = request.GET.get("history", "")
@@ -454,6 +460,7 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
             "history_page": history_page,
             "history_for_id": history_for_id,
             "status_filter": pending_filter,
+            "resume_submission_id": resume_submission_id,
         },
     )
 
@@ -680,6 +687,14 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
 
             schedule_return_notice(item)
     messages.success(request, "Prüfentscheidung gespeichert.")
+    return_page = request.POST.get("return_page", "")
+    return_position = request.POST.get("return_position", "")
+    if re.fullmatch(r"[1-9][0-9]{0,8}", return_page) and re.fullmatch(r"[0-9]{1,2}", return_position):
+        query = {"page": return_page, "reviewed": str(submission_id), "position": return_position}
+        return_status = request.POST.get("return_status", "")
+        if return_status in {"submitted", "approved", "rejected"}:
+            query["status"] = return_status
+        return redirect(reverse("consent-submissions", args=[camp_id], query=query))
     return redirect("consent-submissions", camp_id=camp_id)
 
 
