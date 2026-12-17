@@ -1,0 +1,43 @@
+.price-rules-layout > .info-callout > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.price-rules-layout .admin-table-scroll .settings-table {
+  min-width: 32rem;
+}
+
+#price-rule-dialog {
+  box-sizing: border-box;
+  width: min(calc(100vw - 32px), 24rem);
+  max-width: min(calc(100vw - 32px), 24rem);
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.price-rule-dialog .button {
+  min-height: 44px;
+}
+
+.price-rule-dialog #participant-type-checkboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 1000px) {
+  #price-rule-dialog {
+    inset-inline-end: 2rem;
+    inset-block: 20dvh auto;
+    margin-inline-start: auto;
+    margin-inline-end: 0;
+    margin-block: 0;
+    max-height: calc(80dvh - 16px);
+  }
+
+  .price-rule-dialog::backdrop {
+    background: rgb(25 28 33 / .14);
+    backdrop-filter: none;
+  }
+}
