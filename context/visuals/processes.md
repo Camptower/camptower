@@ -2,45 +2,51 @@
 
 [Visuelle Übersicht](README.md)
 
-**Stand:** 17.12.2026 gegen [CampTower main](https://github.com/Camptower/camptower/tree/be19b5eca96a4fdbf5d5f9279dd7fbf5a5f5316a). Code und vorhandene Testassertionen gelesen; keine Tests ausgeführt. Ausgewählte Fachabläufe, keine vollständigen Zustandsmaschinen.
+**Stand:** 17.12.2026 gegen [CampTower main](https://github.com/Camptower/camptower/tree/be19b5eca96a4fdbf5d5f9279dd7fbf5a5f5316a). Code und vorhandene Testassertionen gelesen; keine App-Tests ausgeführt.
 
-## Registrierung, Einwilligung und Kiosk
+Notation: [OMG BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/). Die Modelle sind nicht ausführbar und bilden ausgewählte Abläufe ab, keine vollständigen Zustandsmaschinen. Die durchgezogenen Pfeile zeigen die Reihenfolge innerhalb eines Pools. Der gestrichelte Pfeil zeigt eine Nachricht zwischen zwei Pools. Eine Raute mit X zeigt eine Entscheidung.
 
-```mermaid
-flowchart TD
-    A["Lager mit freigegebener Selbstregistrierung und gültigem Lagerzugang"] --> B["Person reicht Registrierung ein"]
-    B --> C["Antrag wartet auf Prüfung"]
-    C -->|Zugelassene Rolle lehnt ab| D["Antrag entfernt"]
-    C -->|Zugelassene Rolle gibt mit PIN und Preisangaben frei| E["Person registriert"]
-    E --> K["Kioskzugang und Identität prüfen"]
-    K --> M{"Wartung aktiv?"}
-    M -->|Ja| N["Wartungshinweis; Kiosk gesperrt"]
-    N -->|Nach manuellem Ende| K
-    M -->|Nein| F{"Pflichtanforderung offen?"}
-    F -->|Nein| G["Reguläre Kioskfunktionen nach den geltenden Regeln"]
-    F -->|Ja| H["Normale Kioskfunktionen gesperrt; Regeln und Unterlagen erreichbar"]
-    H -->|Eigene Einreichung möglich| I["Teilnehmende reichen ein"]
-    H -.->|Bei Elternnachweis| P["Verifizierter Elternkontakt reicht separat im Elternportal ein"]
-    I --> J["Einreichung wartet auf Fachprüfung"]
-    P --> J
-    J -->|Korrektur nötig| H
-    J -->|Genehmigt| K
-```
+## Lageranmeldung
 
-Der Ablauf zeigt Selbstregistrierung, nicht Verwaltungsimport. Die Eltern-Einreichung läuft im eigenen Portal; die Wartungsaussage bezieht sich nur auf den Kiosk. Eine Genehmigung hebt keine weiteren offenen Pflichten auf. [Registrierung und Entscheidung](../../src/billing/views.py#L1206-L1271), [Selbstregistrierung](../../src/billing/views.py#L2712-L2779), [Sperrreihenfolge](../../src/billing/kiosk_access.py#L138-L168), [Fachprüfung](../../src/billing/consent_admin.py#L611-L683), [Regression für beide Kiosk-Modi](../../tests/test_kiosk_maintenance.py#L117-L154).
+![BPMN: Selbstregistrierung und Freigabe](bpmn/registration.svg)
 
-## Gemeinschaftsauslage und Abrechnungslauf
+[Bearbeitbares BPMN-Modell](bpmn/registration.bpmn)
 
-```mermaid
-flowchart LR
-    X["Gemeinschaftsauslage eingereicht"] --> Y{"Berechtigte Rolle prüft"}
-    Y -->|Abgelehnt| Z["Abgelehnt; keine Freigabe zur Umlage"]
-    Y -->|Genehmigt| U["Auslage nach gewählter Regel zuordnen"]
-    U --> V["Aktuelle Abrechnung"]
-    Q["Buchungen und Zahlungen"] --> V
-    V -->|Admin erstellt Abrechnungslauf| S["Versionierte Snapshots pro Person"]
-    S --> T["Historischer Export"]
-    S -->|Admin bestätigt Rechnungsvorschau| E["E-Mail-Aufträge mit Rechnungs-PDF"]
-```
+Bei freigeschalteter Selbstregistrierung und gültigem Lagerzugang reicht die Person einen Antrag ein. Die Bearbeitung prüft ihn. Die Freigabe setzt eine gesetzte PIN und bestätigte Preisangaben voraus. Eine Ablehnung entfernt den Antrag. Das Diagramm zeigt keinen Verwaltungsimport.
 
-Prüfung einer Auslage, Erstellung eines Abrechnungslaufs sowie E-Mail-Freigabe sind getrennte Schritte. Ein historischer Export liest den gespeicherten Stand, nicht später geänderte Preise. [Auslagenprüfung](../../src/billing/views.py#L2368-L2417), [Abrechnungslauf](../../src/billing/services.py#L2508-L2551), [historische Exporte](../../src/billing/views.py#L1541-L1558), [Rechnungsvorschau und Versandbestätigung](../../src/billing/email_views.py#L289-L345), [Regression für Versionen und Snapshots](../../tests/test_settlement_runs.py#L18-L39).
+[Registrierung und Entscheidung](../../src/billing/views.py#L1206-L1271), [Selbstregistrierung](../../src/billing/views.py#L2712-L2779).
+
+## Kiosk und Einwilligungen
+
+![BPMN: Wartung, Pflichtprüfung am Kiosk und Eingang eines Elternnachweises](bpmn/kiosk-consent.svg)
+
+[Bearbeitbares BPMN-Modell](bpmn/kiosk-consent.bpmn)
+
+Wartung hat Vorrang. Die Zugangskontrolle prüft einen späteren Aufruf nach dem manuellen Ende der Wartung neu. Bei offenen Pflichten bleiben Regeln und Unterlagen erreichbar; normale Kioskfunktionen bleiben gesperrt. Die Zugangsprüfung im Diagramm zeigt den Fall mit gültigem Zugang und bestätigter Identität.
+
+Der verifizierte Elternkontakt reicht separat im Elternportal ein. Der zweite dargestellte Ablauf beginnt mit dem Eingang dieses Nachweises. Teilnehmende können eigene Erklärungen im Kiosk einreichen, wenn die Fachregel dies erlaubt; dieser Weg ist nicht als eigener Ablauf modelliert. Eine Genehmigung hebt keine weiteren offenen Pflichten auf.
+
+[Sperrreihenfolge](../../src/billing/kiosk_access.py#L138-L168), [Fachprüfung](../../src/billing/consent_admin.py#L611-L683), [Regression für beide Kiosk-Modi](../../tests/test_kiosk_maintenance.py#L117-L154).
+
+## Gemeinschaftsauslage und Abrechnung
+
+![BPMN: Auslagenprüfung, versionierter Abrechnungslauf, Export und Rechnungsversand](bpmn/expenses-settlement.svg)
+
+[Bearbeitbares BPMN-Modell](bpmn/expenses-settlement.bpmn)
+
+Die Prüfung einer Auslage, die Erstellung eines Abrechnungslaufs sowie Export und E-Mail-Freigabe sind getrennte Vorgänge. Die aktuelle Abrechnung umfasst auch Buchungen und Zahlungen. Ein historischer Export liest den gespeicherten Stand, nicht später geänderte Preise. Für E-Mail setzt das Diagramm gültige Empfänger, aktivierten Versand und eine gültige Vorschau voraus; es endet mit der Warteschlange, nicht mit der Zustellung.
+
+[Auslagenprüfung](../../src/billing/views.py#L2368-L2417), [Abrechnungslauf](../../src/billing/services.py#L2508-L2551), [historische Exporte](../../src/billing/views.py#L1541-L1558), [Rechnungsvorschau und Versandbestätigung](../../src/billing/email_views.py#L289-L345), [Regression für Versionen und Snapshots](../../tests/test_settlement_runs.py#L18-L39).
+
+## Abdeckung
+
+| Ablauf | Stand |
+| --- | --- |
+| Selbstregistrierung, Freigabe und Ablehnung | Modelliert |
+| Kiosk, Wartung, Pflichtprüfung und fachliche Prüfung eines Elternnachweises | Modelliert als Ausschnitte |
+| Gemeinschaftsauslage, Abrechnungslauf, Export und Rechnungsfreigabe | Modelliert als getrennte Vorgänge |
+| Verwaltungsimport, Kontaktprüfung und Einladung, alle Einreichungsvarianten, Versionswechsel und Widerruf | Kein BPMN-Modell |
+| Kioskbuchung, Zahlungen und E-Mail-Zustellung mit Wiederholung | Kein BPMN-Modell |
+| Weitere Fachabläufe, z. B. Verpflegung, Anwesenheit, Förderexport und Kontoverwaltung | Kein BPMN-Modell |
+
+Bei Änderungen die BPMN-Datei und ihre SVG-Vorschau zusammen pflegen. Die Vorschau zeigt dieselben Knoten, Kanten und Positionen wie die Diagrammdaten im XML.

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="kiosk_consent_definitions" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn">
+  <bpmn:message id="kiosk_consent_msg0" name="Elternnachweis"/>
+  <bpmn:collaboration id="kiosk_consent_collaboration">
+    <bpmn:participant id="kiosk_consent_pool" name="CampTower" processRef="kiosk_consent_process"/>
+    <bpmn:participant id="kiosk_consent_parents" name="Verifizierter Elternkontakt · eigenes Portal"/>
+    <bpmn:messageFlow id="kiosk_consent_msgflow0" name="Elternnachweis" sourceRef="kiosk_consent_parents" targetRef="kiosk_consent_submitted" messageRef="kiosk_consent_msg0"/>
+  </bpmn:collaboration>
+  <bpmn:process id="kiosk_consent_process" name="Kiosk und Einwilligungen" isExecutable="false">
+    <bpmn:laneSet id="kiosk_consent_lanes">
+      <bpmn:lane id="kiosk_consent_system" name="Anwendung">
+        <bpmn:flowNodeRef>kiosk_consent_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_maintenance</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_notice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_blocked</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_login</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_required</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_limited</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_restricted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_normal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_open</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_submitted</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="kiosk_consent_reviewer" name="Admin">
+        <bpmn:flowNodeRef>kiosk_consent_approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_result</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>kiosk_consent_fix</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="kiosk_consent_start" name="Kioskaufruf"><bpmn:outgoing>kiosk_consent_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:exclusiveGateway id="kiosk_consent_maintenance" name="Wartung?" gatewayDirection="Diverging"><bpmn:incoming>kiosk_consent_flow0</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow1</bpmn:outgoing><bpmn:outgoing>kiosk_consent_flow3</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="kiosk_consent_notice" name="Wartungshinweis&#10;statt Kiosk anzeigen"><bpmn:incoming>kiosk_consent_flow1</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow2</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kiosk_consent_blocked" name="Kiosk gesperrt"><bpmn:incoming>kiosk_consent_flow2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kiosk_consent_login" name="Zugang und&#10;Identität prüfen"><bpmn:incoming>kiosk_consent_flow3</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow4</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kiosk_consent_required" name="Pflicht offen?" gatewayDirection="Diverging"><bpmn:incoming>kiosk_consent_flow4</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow5</bpmn:outgoing><bpmn:outgoing>kiosk_consent_flow6</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="kiosk_consent_limited" name="Nur erlaubte&#10;Wege anbieten"><bpmn:incoming>kiosk_consent_flow6</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow7</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kiosk_consent_restricted" name="Regeln erreichbar"><bpmn:incoming>kiosk_consent_flow7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kiosk_consent_normal" name="Normale Funktionen&#10;anbieten"><bpmn:incoming>kiosk_consent_flow5</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow8</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kiosk_consent_open" name="Kiosk nutzbar"><bpmn:incoming>kiosk_consent_flow8</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="kiosk_consent_submitted" name="Elternnachweis&#10;eingegangen"><bpmn:outgoing>kiosk_consent_flow9</bpmn:outgoing><bpmn:messageEventDefinition id="kiosk_consent_eventmsg0" messageRef="kiosk_consent_msg0"/></bpmn:startEvent>
+    <bpmn:task id="kiosk_consent_approve" name="Einreichung&#10;fachlich prüfen"><bpmn:incoming>kiosk_consent_flow9</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow10</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kiosk_consent_result" name="Entscheidung" gatewayDirection="Diverging"><bpmn:incoming>kiosk_consent_flow10</bpmn:incoming><bpmn:outgoing>kiosk_consent_flow11</bpmn:outgoing><bpmn:outgoing>kiosk_consent_flow12</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kiosk_consent_ok" name="Genehmigt"><bpmn:incoming>kiosk_consent_flow11</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="kiosk_consent_fix" name="Korrektur nötig"><bpmn:incoming>kiosk_consent_flow12</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="kiosk_consent_flow0" sourceRef="kiosk_consent_start" targetRef="kiosk_consent_maintenance"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow1" sourceRef="kiosk_consent_maintenance" targetRef="kiosk_consent_notice" name="Ja"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow2" sourceRef="kiosk_consent_notice" targetRef="kiosk_consent_blocked"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow3" sourceRef="kiosk_consent_maintenance" targetRef="kiosk_consent_login" name="Nein"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow4" sourceRef="kiosk_consent_login" targetRef="kiosk_consent_required"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow5" sourceRef="kiosk_consent_required" targetRef="kiosk_consent_normal" name="Nein"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow6" sourceRef="kiosk_consent_required" targetRef="kiosk_consent_limited" name="Ja"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow7" sourceRef="kiosk_consent_limited" targetRef="kiosk_consent_restricted"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow8" sourceRef="kiosk_consent_normal" targetRef="kiosk_consent_open"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow9" sourceRef="kiosk_consent_submitted" targetRef="kiosk_consent_approve"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow10" sourceRef="kiosk_consent_approve" targetRef="kiosk_consent_result"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow11" sourceRef="kiosk_consent_result" targetRef="kiosk_consent_ok" name="Genehmigen"/>
+    <bpmn:sequenceFlow id="kiosk_consent_flow12" sourceRef="kiosk_consent_result" targetRef="kiosk_consent_fix" name="Ablehnen"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="kiosk_consent_diagram" name="Kiosk und Einwilligungen">
+    <bpmndi:BPMNPlane id="kiosk_consent_plane" bpmnElement="kiosk_consent_collaboration">
+      <bpmndi:BPMNShape id="kiosk_consent_pool_di" bpmnElement="kiosk_consent_pool" isHorizontal="true"><dc:Bounds x="11" y="98" width="888" height="399"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_parents_di" bpmnElement="kiosk_consent_parents" isHorizontal="true"><dc:Bounds x="360" y="20" width="530" height="48"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_system_di" bpmnElement="kiosk_consent_system" isHorizontal="true"><dc:Bounds x="42" y="98" width="857" height="233"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_reviewer_di" bpmnElement="kiosk_consent_reviewer" isHorizontal="true"><dc:Bounds x="42" y="331" width="857" height="166"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_start_di" bpmnElement="kiosk_consent_start"><dc:Bounds x="118" y="149" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="105.8" y="189" width="82.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_maintenance_di" bpmnElement="kiosk_consent_maintenance" isMarkerVisible="true"><dc:Bounds x="235" y="146" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="202.5" y="188" width="105" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_notice_di" bpmnElement="kiosk_consent_notice"><dc:Bounds x="342" y="109.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_blocked_di" bpmnElement="kiosk_consent_blocked"><dc:Bounds x="613" y="116" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="585.5" y="107" width="105" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_login_di" bpmnElement="kiosk_consent_login"><dc:Bounds x="342" y="186.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_required_di" bpmnElement="kiosk_consent_required" isMarkerVisible="true"><dc:Bounds x="539" y="190" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="506.5" y="232" width="105" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_limited_di" bpmnElement="kiosk_consent_limited"><dc:Bounds x="642" y="224.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_restricted_di" bpmnElement="kiosk_consent_restricted"><dc:Bounds x="833" y="231" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="786.3" y="270" width="127.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_normal_di" bpmnElement="kiosk_consent_normal"><dc:Bounds x="642" y="164.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_open_di" bpmnElement="kiosk_consent_open"><dc:Bounds x="833" y="171" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="801.3" y="210" width="97.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_submitted_di" bpmnElement="kiosk_consent_submitted"><dc:Bounds x="413" y="285" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="377.5" y="324" width="105" height="32"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_approve_di" bpmnElement="kiosk_consent_approve"><dc:Bounds x="485" y="361.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_result_di" bpmnElement="kiosk_consent_result" isMarkerVisible="true"><dc:Bounds x="671" y="365" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="646" y="407" width="90" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_ok_di" bpmnElement="kiosk_consent_ok"><dc:Bounds x="833" y="349" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="816.3" y="388" width="67.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kiosk_consent_fix_di" bpmnElement="kiosk_consent_fix"><dc:Bounds x="833" y="430" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="793.8" y="469" width="112.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow0_di" bpmnElement="kiosk_consent_flow0"><di:waypoint x="152" y="166"/><di:waypoint x="235" y="166"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow1_di" bpmnElement="kiosk_consent_flow1"><di:waypoint x="255" y="146"/><di:waypoint x="255" y="133"/><di:waypoint x="342" y="133"/><bpmndi:BPMNLabel><dc:Bounds x="278" y="112" width="15" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow2_di" bpmnElement="kiosk_consent_flow2"><di:waypoint x="490" y="133"/><di:waypoint x="613" y="133"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow3_di" bpmnElement="kiosk_consent_flow3"><di:waypoint x="255" y="186"/><di:waypoint x="255" y="210"/><di:waypoint x="342" y="210"/><bpmndi:BPMNLabel><dc:Bounds x="280" y="198" width="30" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow4_di" bpmnElement="kiosk_consent_flow4"><di:waypoint x="490" y="210"/><di:waypoint x="539" y="210"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow5_di" bpmnElement="kiosk_consent_flow5"><di:waypoint x="559" y="190"/><di:waypoint x="559" y="188"/><di:waypoint x="642" y="188"/><bpmndi:BPMNLabel><dc:Bounds x="601" y="168" width="30" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow6_di" bpmnElement="kiosk_consent_flow6"><di:waypoint x="559" y="230"/><di:waypoint x="559" y="248"/><di:waypoint x="642" y="248"/><bpmndi:BPMNLabel><dc:Bounds x="602" y="228" width="15" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow7_di" bpmnElement="kiosk_consent_flow7"><di:waypoint x="790" y="248"/><di:waypoint x="833" y="248"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow8_di" bpmnElement="kiosk_consent_flow8"><di:waypoint x="790" y="188"/><di:waypoint x="833" y="188"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow9_di" bpmnElement="kiosk_consent_flow9"><di:waypoint x="430" y="319"/><di:waypoint x="430" y="385"/><di:waypoint x="485" y="385"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow10_di" bpmnElement="kiosk_consent_flow10"><di:waypoint x="633" y="385"/><di:waypoint x="671" y="385"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow11_di" bpmnElement="kiosk_consent_flow11"><di:waypoint x="711" y="385"/><di:waypoint x="747" y="385"/><di:waypoint x="747" y="366"/><di:waypoint x="833" y="366"/><bpmndi:BPMNLabel><dc:Bounds x="757" y="344" width="75" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_flow12_di" bpmnElement="kiosk_consent_flow12"><di:waypoint x="711" y="385"/><di:waypoint x="747" y="385"/><di:waypoint x="747" y="447"/><di:waypoint x="833" y="447"/><bpmndi:BPMNLabel><dc:Bounds x="758" y="425" width="60" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="kiosk_consent_msgflow0_di" bpmnElement="kiosk_consent_msgflow0"><di:waypoint x="459" y="68"/><di:waypoint x="459" y="90"/><di:waypoint x="106" y="90"/><di:waypoint x="106" y="302"/><di:waypoint x="412" y="302"/><di:waypoint x="413" y="302"/><bpmndi:BPMNLabel><dc:Bounds x="242" y="281" width="105" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus registration.bpmn: Prozessknoten, BPMN DI und deren Beschriftung. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="360" viewBox="0 0 850 360" role="img" aria-labelledby="title">
+<title id="title">Lageranmeldung · BPMN 2.0.2</title>
+<defs><marker id="sequence" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#36526f"/></marker><marker id="message" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#fff" stroke="#36526f"/></marker><marker id="message-start" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="#fff" stroke="#36526f"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="13" fill="#18283e">
+<rect x="11" y="20" width="818" height="322" rx="0" fill="#f1f5f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="26" y="181" text-anchor="middle" font-weight="600" transform="rotate(-90 26 181)"><tspan x="26" dy="0">CampTower</tspan></text>
+<rect x="42" y="20" width="787" height="94" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="20" width="58" height="94" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="67" text-anchor="middle" font-weight="600" font-size="10" transform="rotate(-90 72 67)"><tspan x="72" dy="0">Teilnehmende</tspan></text>
+<rect x="42" y="114" width="787" height="94" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="114" width="58" height="94" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="161" text-anchor="middle" font-weight="600" font-size="10" transform="rotate(-90 72 161)"><tspan x="72" dy="0">Anwendung</tspan></text>
+<rect x="42" y="208" width="787" height="134" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="208" width="58" height="134" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="275" text-anchor="middle" font-weight="600" font-size="10" transform="rotate(-90 72 275)"><tspan x="72" dy="0">Bearbeitung / Admin</tspan></text>
+<polyline points="153,60 189,60" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="263,83.5 263,131.5" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="263,178.5 263,239.5" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="337,263 400,263" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="420,243 420,235 505,235" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="442" y="222" text-anchor="start" font-size="12"><tspan x="442" dy="0">Freigeben</tspan></text>
+<polyline points="420,283 420,304 505,304" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="437" y="325" text-anchor="start" font-size="12"><tspan x="437" dy="0">Ablehnen</tspan></text>
+<polyline points="653,235 743,235" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="653,304 743,304" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<circle cx="136" cy="60" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="136" y="93" text-anchor="middle" font-size="13"><tspan x="136" dy="0">Anmeldung offen</tspan></text>
+<rect x="189" y="36.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="263" y="57" text-anchor="middle" font-weight="600" font-size="12"><tspan x="263" dy="0">Registrierung</tspan><tspan x="263" dy="16">einreichen</tspan></text>
+<rect x="189" y="131.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="263" y="152" text-anchor="middle" font-weight="600" font-size="12"><tspan x="263" dy="0">Antrag zur Prüfung</tspan><tspan x="263" dy="16">vormerken</tspan></text>
+<rect x="189" y="239.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="263" y="260" text-anchor="middle" font-weight="600" font-size="12"><tspan x="263" dy="0">Antrag, PIN und</tspan><tspan x="263" dy="16">Preise prüfen</tspan></text>
+<path d="M420 243L440 263L420 283L400 263Z" fill="#fff5da" stroke="#685026" stroke-width="1.4"/><path d="M413 256L427 270M427 256L413 270" fill="none" stroke="#543d15" stroke-width="2.4"/>
+<text x="420" y="298" text-anchor="middle" font-weight="600" font-size="13"><tspan x="420" dy="0">Entscheidung</tspan></text>
+<rect x="505" y="211.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="579" y="232" text-anchor="middle" font-weight="600" font-size="12"><tspan x="579" dy="0">Als registriert</tspan><tspan x="579" dy="16">freigeben</tspan></text>
+<rect x="505" y="280.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="579" y="309" text-anchor="middle" font-weight="600" font-size="12"><tspan x="579" dy="0">Antrag entfernen</tspan></text>
+<circle cx="760" cy="235" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="760" y="268" text-anchor="middle" font-size="13"><tspan x="760" dy="0">Registriert</tspan></text>
+<circle cx="760" cy="304" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="760" y="337" text-anchor="middle" font-size="13"><tspan x="760" dy="0">Abgelehnt</tspan></text>
+</g>
+</svg>

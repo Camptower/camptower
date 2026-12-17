@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus expenses-settlement.bpmn: Prozessknoten, BPMN DI und deren Beschriftung. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="490" viewBox="0 0 900 490" role="img" aria-labelledby="title">
+<title id="title">Gemeinschaftsauslage und Abrechnung · BPMN 2.0.2</title>
+<defs><marker id="sequence" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#36526f"/></marker><marker id="message" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#fff" stroke="#36526f"/></marker><marker id="message-start" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="#fff" stroke="#36526f"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="13" fill="#18283e">
+<rect x="11" y="20" width="868" height="441" rx="0" fill="#f1f5f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="26" y="240.5" text-anchor="middle" font-weight="600" transform="rotate(-90 26 240.5)"><tspan x="26" dy="0">CampTower</tspan></text>
+<rect x="42" y="20" width="837" height="244" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="20" width="58" height="244" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="142" text-anchor="middle" font-weight="600" transform="rotate(-90 72 142)"><tspan x="72" dy="0">Bearbeitung / Admin</tspan></text>
+<rect x="42" y="264" width="837" height="197" rx="0" fill="#ffffff" stroke="#364d65" stroke-width="1.3"/>
+<rect x="42" y="264" width="58" height="197" rx="0" fill="#e8f0f9" stroke="#364d65" stroke-width="1.3"/>
+<text x="72" y="362.5" text-anchor="middle" font-weight="600" transform="rotate(-90 72 362.5)"><tspan x="72" dy="0">Admin</tspan></text>
+<polyline points="167,86 226,86" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="374,86 420,86" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="440,66 440,57 546,57" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="452" y="42" text-anchor="start" font-size="12"><tspan x="452" dy="0">Genehmigen</tspan></text>
+<polyline points="694,57 793,57" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="440,106 440,123 793,123" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<text x="455" y="111" text-anchor="start" font-size="12"><tspan x="455" dy="0">Ablehnen</tspan></text>
+<polyline points="167,310 351,310" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="499,310 793,310" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="167,212 351,212" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="499,212 793,212" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="167,405 316,405" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="464,405 536,405" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<polyline points="684,405 793,405" fill="none" stroke="#36526f" stroke-width="1.6" marker-end="url(#sequence)"/>
+<circle cx="150" cy="86" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="150" y="119" text-anchor="middle" font-size="13"><tspan x="150" dy="0">Auslage eingereicht</tspan></text>
+<rect x="226" y="62.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="300" y="91" text-anchor="middle" font-weight="600" font-size="12"><tspan x="300" dy="0">Auslage prüfen</tspan></text>
+<path d="M440 66L460 86L440 106L420 86Z" fill="#fff5da" stroke="#685026" stroke-width="1.4"/><path d="M433 79L447 93M447 79L433 93" fill="none" stroke="#543d15" stroke-width="2.4"/>
+<text x="420" y="150" text-anchor="middle" font-weight="600" font-size="13"><tspan x="420" dy="0">Entscheidung</tspan></text>
+<rect x="546" y="33.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="620" y="54" text-anchor="middle" font-weight="600" font-size="12"><tspan x="620" dy="0">Nach gewählter</tspan><tspan x="620" dy="16">Regel zuordnen</tspan></text>
+<circle cx="810" cy="57" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="810" y="90" text-anchor="middle" font-size="13"><tspan x="810" dy="0">Genehmigt</tspan></text>
+<circle cx="810" cy="123" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="810" y="156" text-anchor="middle" font-size="13"><tspan x="810" dy="0">Abgelehnt</tspan></text>
+<circle cx="150" cy="310" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="150" y="343" text-anchor="middle" font-size="13"><tspan x="150" dy="0">Abrechnung</tspan></text>
+<rect x="351" y="286.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="425" y="307" text-anchor="middle" font-weight="600" font-size="12"><tspan x="425" dy="0">Lauf und Snapshots</tspan><tspan x="425" dy="16">speichern</tspan></text>
+<circle cx="810" cy="310" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="810" y="343" text-anchor="middle" font-size="13"><tspan x="810" dy="0">Stand gespeichert</tspan></text>
+<circle cx="150" cy="212" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="150" y="245" text-anchor="middle" font-size="13"><tspan x="150" dy="0">Export angefordert</tspan></text>
+<rect x="351" y="188.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="425" y="209" text-anchor="middle" font-weight="600" font-size="12"><tspan x="425" dy="0">Historischen Stand</tspan><tspan x="425" dy="16">exportieren</tspan></text>
+<circle cx="810" cy="212" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="810" y="245" text-anchor="middle" font-size="13"><tspan x="810" dy="0">Export bereit</tspan></text>
+<circle cx="150" cy="405" r="16" stroke="#364d65" stroke-width="1.6" fill="#f2fdf6"/>
+<text x="150" y="438" text-anchor="middle" font-size="13"><tspan x="150" dy="0">Rechnung per E-Mail</tspan></text>
+<rect x="316" y="381.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="390" y="402" text-anchor="middle" font-weight="600" font-size="12"><tspan x="390" dy="0">PDF prüfen und</tspan><tspan x="390" dy="16">Versand bestätigen</tspan></text>
+<rect x="536" y="381.5" width="148" height="47" rx="8" fill="#e7f2ff" stroke="#364d65" stroke-width="1.3"/>
+<text x="610" y="402" text-anchor="middle" font-weight="600" font-size="12"><tspan x="610" dy="0">Auftrag mit PDF</tspan><tspan x="610" dy="16">vormerken</tspan></text>
+<circle cx="810" cy="405" r="16" stroke="#364d65" stroke-width="3" fill="#e8f5ed"/>
+<text x="810" y="438" text-anchor="middle" font-size="13"><tspan x="810" dy="0">Versand vorgemerkt</tspan></text>
+</g>
+</svg>

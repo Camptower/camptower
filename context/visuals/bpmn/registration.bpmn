@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="registration_definitions" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn">
+  <bpmn:collaboration id="registration_collaboration">
+    <bpmn:participant id="registration_pool" name="CampTower" processRef="registration_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="registration_process" name="Lageranmeldung" isExecutable="false">
+    <bpmn:laneSet id="registration_lanes">
+      <bpmn:lane id="registration_participant" name="Teilnehmende">
+        <bpmn:flowNodeRef>registration_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="registration_system" name="Anwendung">
+        <bpmn:flowNodeRef>registration_pending</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="registration_reviewer" name="Bearbeitung / Admin">
+        <bpmn:flowNodeRef>registration_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_accept</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_approved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registration_rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="registration_start" name="Anmeldung offen"><bpmn:outgoing>registration_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="registration_submit" name="Registrierung&#10;einreichen"><bpmn:incoming>registration_flow0</bpmn:incoming><bpmn:outgoing>registration_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="registration_pending" name="Antrag zur Prüfung&#10;vormerken"><bpmn:incoming>registration_flow1</bpmn:incoming><bpmn:outgoing>registration_flow2</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="registration_review" name="Antrag, PIN und&#10;Preise prüfen"><bpmn:incoming>registration_flow2</bpmn:incoming><bpmn:outgoing>registration_flow3</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="registration_decision" name="Entscheidung" gatewayDirection="Diverging"><bpmn:incoming>registration_flow3</bpmn:incoming><bpmn:outgoing>registration_flow4</bpmn:outgoing><bpmn:outgoing>registration_flow5</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="registration_accept" name="Als registriert&#10;freigeben"><bpmn:incoming>registration_flow4</bpmn:incoming><bpmn:outgoing>registration_flow6</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="registration_reject" name="Antrag entfernen"><bpmn:incoming>registration_flow5</bpmn:incoming><bpmn:outgoing>registration_flow7</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="registration_approved" name="Registriert"><bpmn:incoming>registration_flow6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="registration_rejected" name="Abgelehnt"><bpmn:incoming>registration_flow7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="registration_flow0" sourceRef="registration_start" targetRef="registration_submit"/>
+    <bpmn:sequenceFlow id="registration_flow1" sourceRef="registration_submit" targetRef="registration_pending"/>
+    <bpmn:sequenceFlow id="registration_flow2" sourceRef="registration_pending" targetRef="registration_review"/>
+    <bpmn:sequenceFlow id="registration_flow3" sourceRef="registration_review" targetRef="registration_decision"/>
+    <bpmn:sequenceFlow id="registration_flow4" sourceRef="registration_decision" targetRef="registration_accept" name="Freigeben"/>
+    <bpmn:sequenceFlow id="registration_flow5" sourceRef="registration_decision" targetRef="registration_reject" name="Ablehnen"/>
+    <bpmn:sequenceFlow id="registration_flow6" sourceRef="registration_accept" targetRef="registration_approved"/>
+    <bpmn:sequenceFlow id="registration_flow7" sourceRef="registration_reject" targetRef="registration_rejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="registration_diagram" name="Lageranmeldung">
+    <bpmndi:BPMNPlane id="registration_plane" bpmnElement="registration_collaboration">
+      <bpmndi:BPMNShape id="registration_pool_di" bpmnElement="registration_pool" isHorizontal="true"><dc:Bounds x="11" y="20" width="818" height="322"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_participant_di" bpmnElement="registration_participant" isHorizontal="true"><dc:Bounds x="42" y="20" width="787" height="94"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_system_di" bpmnElement="registration_system" isHorizontal="true"><dc:Bounds x="42" y="114" width="787" height="94"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_reviewer_di" bpmnElement="registration_reviewer" isHorizontal="true"><dc:Bounds x="42" y="208" width="787" height="134"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_start_di" bpmnElement="registration_start"><dc:Bounds x="119" y="43" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="42.3" y="82" width="187.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_submit_di" bpmnElement="registration_submit"><dc:Bounds x="189" y="36.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_pending_di" bpmnElement="registration_pending"><dc:Bounds x="189" y="131.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_review_di" bpmnElement="registration_review"><dc:Bounds x="189" y="239.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_decision_di" bpmnElement="registration_decision" isMarkerVisible="true"><dc:Bounds x="400" y="243" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="375" y="285" width="90" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_accept_di" bpmnElement="registration_accept"><dc:Bounds x="505" y="211.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_reject_di" bpmnElement="registration_reject"><dc:Bounds x="505" y="280.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_approved_di" bpmnElement="registration_approved"><dc:Bounds x="743" y="218" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="718.8" y="257" width="82.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registration_rejected_di" bpmnElement="registration_rejected"><dc:Bounds x="743" y="287" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="726.3" y="326" width="67.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="registration_flow0_di" bpmnElement="registration_flow0"><di:waypoint x="153" y="60"/><di:waypoint x="189" y="60"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow1_di" bpmnElement="registration_flow1"><di:waypoint x="263" y="83.5"/><di:waypoint x="263" y="131.5"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow2_di" bpmnElement="registration_flow2"><di:waypoint x="263" y="178.5"/><di:waypoint x="263" y="239.5"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow3_di" bpmnElement="registration_flow3"><di:waypoint x="337" y="263"/><di:waypoint x="400" y="263"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow4_di" bpmnElement="registration_flow4"><di:waypoint x="420" y="243"/><di:waypoint x="420" y="235"/><di:waypoint x="505" y="235"/><bpmndi:BPMNLabel><dc:Bounds x="442" y="212" width="67.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow5_di" bpmnElement="registration_flow5"><di:waypoint x="420" y="283"/><di:waypoint x="420" y="304"/><di:waypoint x="505" y="304"/><bpmndi:BPMNLabel><dc:Bounds x="437" y="315" width="60" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow6_di" bpmnElement="registration_flow6"><di:waypoint x="653" y="235"/><di:waypoint x="743" y="235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="registration_flow7_di" bpmnElement="registration_flow7"><di:waypoint x="653" y="304"/><di:waypoint x="743" y="304"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

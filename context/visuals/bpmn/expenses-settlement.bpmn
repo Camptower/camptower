@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="expenses_settlement_definitions" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn">
+  <bpmn:collaboration id="expenses_settlement_collaboration">
+    <bpmn:participant id="expenses_settlement_pool" name="CampTower" processRef="expenses_settlement_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="expenses_settlement_process" name="Gemeinschaftsauslage und Abrechnung" isExecutable="false">
+    <bpmn:laneSet id="expenses_settlement_lanes">
+      <bpmn:lane id="expenses_settlement_review" name="Bearbeitung / Admin">
+        <bpmn:flowNodeRef>expenses_settlement_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_allocate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_export</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_history</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_ready</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="expenses_settlement_admin" name="Admin">
+        <bpmn:flowNodeRef>expenses_settlement_run</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_snapshot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_saved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_mail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_confirm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_queue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expenses_settlement_scheduled</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="expenses_settlement_start" name="Auslage eingereicht"><bpmn:outgoing>expenses_settlement_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="expenses_settlement_check" name="Auslage prüfen"><bpmn:incoming>expenses_settlement_flow0</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="expenses_settlement_decision" name="Entscheidung" gatewayDirection="Diverging"><bpmn:incoming>expenses_settlement_flow1</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow2</bpmn:outgoing><bpmn:outgoing>expenses_settlement_flow4</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="expenses_settlement_allocate" name="Nach gewählter&#10;Regel zuordnen"><bpmn:incoming>expenses_settlement_flow2</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow3</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="expenses_settlement_ok" name="Genehmigt"><bpmn:incoming>expenses_settlement_flow3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="expenses_settlement_reject" name="Abgelehnt"><bpmn:incoming>expenses_settlement_flow4</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="expenses_settlement_run" name="Abrechnung"><bpmn:outgoing>expenses_settlement_flow5</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="expenses_settlement_snapshot" name="Lauf und Snapshots&#10;speichern"><bpmn:incoming>expenses_settlement_flow5</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow6</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="expenses_settlement_saved" name="Stand gespeichert"><bpmn:incoming>expenses_settlement_flow6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="expenses_settlement_export" name="Export angefordert"><bpmn:outgoing>expenses_settlement_flow7</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="expenses_settlement_history" name="Historischen Stand&#10;exportieren"><bpmn:incoming>expenses_settlement_flow7</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow8</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="expenses_settlement_ready" name="Export bereit"><bpmn:incoming>expenses_settlement_flow8</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="expenses_settlement_mail" name="Rechnung per E-Mail"><bpmn:outgoing>expenses_settlement_flow9</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="expenses_settlement_confirm" name="PDF prüfen und&#10;Versand bestätigen"><bpmn:incoming>expenses_settlement_flow9</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow10</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="expenses_settlement_queue" name="Auftrag mit PDF&#10;vormerken"><bpmn:incoming>expenses_settlement_flow10</bpmn:incoming><bpmn:outgoing>expenses_settlement_flow11</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="expenses_settlement_scheduled" name="Versand vorgemerkt"><bpmn:incoming>expenses_settlement_flow11</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="expenses_settlement_flow0" sourceRef="expenses_settlement_start" targetRef="expenses_settlement_check"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow1" sourceRef="expenses_settlement_check" targetRef="expenses_settlement_decision"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow2" sourceRef="expenses_settlement_decision" targetRef="expenses_settlement_allocate" name="Genehmigen"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow3" sourceRef="expenses_settlement_allocate" targetRef="expenses_settlement_ok"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow4" sourceRef="expenses_settlement_decision" targetRef="expenses_settlement_reject" name="Ablehnen"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow5" sourceRef="expenses_settlement_run" targetRef="expenses_settlement_snapshot"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow6" sourceRef="expenses_settlement_snapshot" targetRef="expenses_settlement_saved"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow7" sourceRef="expenses_settlement_export" targetRef="expenses_settlement_history"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow8" sourceRef="expenses_settlement_history" targetRef="expenses_settlement_ready"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow9" sourceRef="expenses_settlement_mail" targetRef="expenses_settlement_confirm"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow10" sourceRef="expenses_settlement_confirm" targetRef="expenses_settlement_queue"/>
+    <bpmn:sequenceFlow id="expenses_settlement_flow11" sourceRef="expenses_settlement_queue" targetRef="expenses_settlement_scheduled"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="expenses_settlement_diagram" name="Gemeinschaftsauslage und Abrechnung">
+    <bpmndi:BPMNPlane id="expenses_settlement_plane" bpmnElement="expenses_settlement_collaboration">
+      <bpmndi:BPMNShape id="expenses_settlement_pool_di" bpmnElement="expenses_settlement_pool" isHorizontal="true"><dc:Bounds x="11" y="20" width="868" height="441"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_review_di" bpmnElement="expenses_settlement_review" isHorizontal="true"><dc:Bounds x="42" y="20" width="837" height="244"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_admin_di" bpmnElement="expenses_settlement_admin" isHorizontal="true"><dc:Bounds x="42" y="264" width="837" height="197"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_start_di" bpmnElement="expenses_settlement_start"><dc:Bounds x="133" y="69" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="78.8" y="108" width="142.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_check_di" bpmnElement="expenses_settlement_check"><dc:Bounds x="226" y="62.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_decision_di" bpmnElement="expenses_settlement_decision" isMarkerVisible="true"><dc:Bounds x="420" y="66" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="395" y="108" width="90" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_allocate_di" bpmnElement="expenses_settlement_allocate"><dc:Bounds x="546" y="33.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_ok_di" bpmnElement="expenses_settlement_ok"><dc:Bounds x="793" y="40" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="776.3" y="79" width="67.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_reject_di" bpmnElement="expenses_settlement_reject"><dc:Bounds x="793" y="106" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="776.3" y="145" width="67.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_run_di" bpmnElement="expenses_settlement_run"><dc:Bounds x="133" y="293" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="112.5" y="332" width="75" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_snapshot_di" bpmnElement="expenses_settlement_snapshot"><dc:Bounds x="351" y="286.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_saved_di" bpmnElement="expenses_settlement_saved"><dc:Bounds x="793" y="293" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="746.3" y="332" width="127.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_export_di" bpmnElement="expenses_settlement_export"><dc:Bounds x="133" y="195" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="82.5" y="234" width="135" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_history_di" bpmnElement="expenses_settlement_history"><dc:Bounds x="351" y="188.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_ready_di" bpmnElement="expenses_settlement_ready"><dc:Bounds x="793" y="195" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="761.3" y="234" width="97.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_mail_di" bpmnElement="expenses_settlement_mail"><dc:Bounds x="133" y="388" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="78.8" y="427" width="142.5" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_confirm_di" bpmnElement="expenses_settlement_confirm"><dc:Bounds x="316" y="381.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_queue_di" bpmnElement="expenses_settlement_queue"><dc:Bounds x="536" y="381.5" width="148" height="47"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expenses_settlement_scheduled_di" bpmnElement="expenses_settlement_scheduled"><dc:Bounds x="793" y="388" width="34" height="34"/><bpmndi:BPMNLabel><dc:Bounds x="742.5" y="427" width="135" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow0_di" bpmnElement="expenses_settlement_flow0"><di:waypoint x="167" y="86"/><di:waypoint x="226" y="86"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow1_di" bpmnElement="expenses_settlement_flow1"><di:waypoint x="374" y="86"/><di:waypoint x="420" y="86"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow2_di" bpmnElement="expenses_settlement_flow2"><di:waypoint x="440" y="66"/><di:waypoint x="440" y="57"/><di:waypoint x="546" y="57"/><bpmndi:BPMNLabel><dc:Bounds x="452" y="32" width="75" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow3_di" bpmnElement="expenses_settlement_flow3"><di:waypoint x="694" y="57"/><di:waypoint x="793" y="57"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow4_di" bpmnElement="expenses_settlement_flow4"><di:waypoint x="440" y="106"/><di:waypoint x="440" y="123"/><di:waypoint x="793" y="123"/><bpmndi:BPMNLabel><dc:Bounds x="455" y="101" width="60" height="16"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow5_di" bpmnElement="expenses_settlement_flow5"><di:waypoint x="167" y="310"/><di:waypoint x="351" y="310"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow6_di" bpmnElement="expenses_settlement_flow6"><di:waypoint x="499" y="310"/><di:waypoint x="793" y="310"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow7_di" bpmnElement="expenses_settlement_flow7"><di:waypoint x="167" y="212"/><di:waypoint x="351" y="212"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow8_di" bpmnElement="expenses_settlement_flow8"><di:waypoint x="499" y="212"/><di:waypoint x="793" y="212"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow9_di" bpmnElement="expenses_settlement_flow9"><di:waypoint x="167" y="405"/><di:waypoint x="316" y="405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow10_di" bpmnElement="expenses_settlement_flow10"><di:waypoint x="464" y="405"/><di:waypoint x="536" y="405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="expenses_settlement_flow11_di" bpmnElement="expenses_settlement_flow11"><di:waypoint x="684" y="405"/><di:waypoint x="793" y="405"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
