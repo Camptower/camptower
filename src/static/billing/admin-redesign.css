@@ -1358,8 +1358,11 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 
   body:has(.admin-bottom-nav) .admin-topbar .admin-brand {
     width: auto;
+    min-width: 0;
     justify-content: flex-start;
   }
+
+  .admin-topbar > nav > [data-admin-camp-mail] { display: none; }
 
   html[data-admin-mobile-menu="combined"] .admin-bottom-nav {
     position: fixed;

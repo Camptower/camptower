@@ -398,6 +398,7 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("html")).toHaveAttribute("data-admin-mobile-menu", "combined");
   const settlementLayout = await page.locator(".participant-settlements").evaluate((panel) => {
     const tableViewport = panel.querySelector(".admin-table-scroll");
     return {
