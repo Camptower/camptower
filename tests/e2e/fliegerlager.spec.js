@@ -2240,6 +2240,8 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
     const menuToggle = navigation.locator(".admin-global-menu > summary");
     await themeToggle.focus();
     await page.keyboard.press("Tab");
+    await expect(navigation.getByRole("switch", { name: "Hoher Kontrast" })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(menuToggle).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
