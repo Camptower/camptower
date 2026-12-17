@@ -6,6 +6,16 @@
   const status = document.querySelector("[data-profile-save-status]");
   const error = document.querySelector("[data-profile-save-error]");
 
+  function clearPending() {
+    fields.querySelectorAll("input").forEach((input) => { input.readOnly = false; });
+    save.removeAttribute("aria-disabled");
+    status.textContent = "";
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) clearPending();
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (save.getAttribute("aria-disabled") === "true") return;
@@ -42,11 +52,7 @@
       error.className = "form-errors";
       error.textContent = "Die Profileinstellungen konnten nicht gespeichert werden. Bitte versuche es erneut.";
     } finally {
-      if (!navigating) {
-        inputs.forEach((input) => { input.readOnly = false; });
-        save.removeAttribute("aria-disabled");
-        status.textContent = "";
-      }
+      if (!navigating) clearPending();
     }
   });
 })();
