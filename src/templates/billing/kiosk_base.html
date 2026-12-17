@@ -14,6 +14,7 @@
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
+    {% block extra_styles %}{% endblock %}
   </head>
   <body class="kiosk-shell">
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
@@ -39,9 +40,11 @@
         {% include "includes/theme_toggle.html" %}
       </div>
       <div class="kiosk-header-actions">
+        {% block kiosk_install %}
         {% if kiosk_mode == "private" and not kiosk_access_prompt %}
           <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
         {% endif %}
+        {% endblock %}
         {% if kiosk_autologout %}
           <div
             class="kiosk-timer"

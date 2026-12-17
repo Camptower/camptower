@@ -1,12 +1,13 @@
 {% extends "billing/kiosk_base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-home-layout.css' %}">{% endblock %}
 {% block title %}Dienstplan{% endblock %}
 {% block kiosk_nav %}
   <a class="button button-secondary" href="{% url 'user-guide' %}">Hilfe</a>
   <a class="button button-secondary" href="{{ kiosk_urls.home }}">Zurück</a>
 {% endblock %}
 {% block content %}
-  <section class="shift-layout">
+  <section class="shift-layout kiosk-stitch-shifts">
     <div class="toolbar">
       <div>
         <h1>Dienstplan</h1>
