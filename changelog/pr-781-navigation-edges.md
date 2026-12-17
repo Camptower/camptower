@@ -10,3 +10,5 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - PDF- und Bildbelegvorschau teilen den Dialograhmen mit sichtbarem Schließen. Die 404-Seite nutzt die Statuskarte. Verwaltungsseiten für Import, PIN, Auswertung, Dienstplan, Hilfe und Kommunikation nutzen die vorhandenen Seitenkopf- und Formularmuster.
 - Lagerübersicht, Verwaltungsmenü, KJFP und PDF-Vorschau an die visuelle Nachprüfung angepasst.
 - Mobile Kiosk-Überschrift, Safe Area und Scrollrückkehr nach Dialogen korrigiert. Darstellungsschalter behalten bestätigte Einstellungen bei Speicherfehlern.
+- Profil- und Einstellungsmenüs öffnen getrennt. Die Campnavigation merkt sich eingeklappte Gruppen. Positionsauswertung, Update-Ansicht und zentraler Kiosk folgen ihren Stitch-Referenzen enger.
+- Öffentliche und zentrale Tabs nutzen das CampTower-Icon. Die private Kiosk-Installation verwendet weiterhin das Vereinslogo.

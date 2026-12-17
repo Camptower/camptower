@@ -383,9 +383,10 @@
 }
 @media (min-width: 720px) {
   .kiosk-live-home--central ~ .kiosk-masonry {
-    grid-template:
-      "drinks shifts" auto
-      "food check-in" auto / repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "drinks shifts"
+      "food check-in";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
   .kiosk-live-home--central ~ .kiosk-masonry [data-kiosk-card="drinks"] { grid-area: drinks !important; }
