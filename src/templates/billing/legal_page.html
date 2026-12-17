@@ -2,16 +2,27 @@
 {% load billing_format static %}
 {% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
 {% block title %}{{ title }}{% endblock %}
+{% block site_header %}
+  <header class="topbar legal-layout__header">
+    <div class="brand"><img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower"><span>CampTower</span></div>
+    <nav class="actions" aria-label="Rechtstext-Navigation">
+      {% include "includes/theme_toggle.html" %}
+      {% if kiosk_mode == "central" %}
+        <a class="button button-secondary" href="{% url 'central-kiosk-home' %}">Zurück zum Kiosk</a>
+      {% elif kiosk_mode %}
+        <a class="button button-secondary" href="{% url 'kiosk-home' %}">Zurück zum Kiosk</a>
+      {% else %}
+        <a class="button button-secondary" href="{% url 'camp-list' %}">Zurück</a>
+      {% endif %}
+    </nav>
+  </header>
+{% endblock %}
 {% block content %}
 <div class="legal-layout">
   <div class="toolbar">
     <div><h1>{{ title }}</h1></div>
     <div class="actions">
-      {% if kiosk_mode == "central" %}
-        <a class="button button-secondary" href="{% url 'central-kiosk-home' %}">Zurück zum Kiosk</a>
-      {% elif kiosk_mode %}
-        <a class="button button-secondary" href="{% url 'kiosk-home' %}">Zurück zum Kiosk</a>
-      {% elif user|can_manage_users %}
+      {% if not kiosk_mode and user|can_manage_users %}
         <a class="button button-secondary" href="{% url 'legal-page-settings' %}">Rechtstexte verwalten</a>
       {% endif %}
     </div>

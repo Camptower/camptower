@@ -3,6 +3,17 @@
   margin-inline: auto;
 }
 
+.legal-layout__header {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.legal-layout__header .brand img {
+  width: 32px;
+  height: 32px;
+}
+
 .legal-layout .legal-page-text {
   padding: 16px;
   border: 1px solid var(--line);

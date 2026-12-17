@@ -23,7 +23,7 @@
   </head>
   <body>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
-    <header class="topbar admin-topbar">
+    {% block site_header %}<header class="topbar admin-topbar">
       <a class="brand admin-brand" href="{% url 'camp-list' %}">
         <img src="{% static 'billing/logo.jpg' %}" alt="Luftsportfreunde Wesel-Rheinhausen e.V.">
         <span class="admin-brand__copy">
@@ -74,7 +74,7 @@
           <button class="button button-secondary nav-link" type="button" data-pwa-install hidden>Installieren</button>
         {% endif %}
       </nav>
-    </header>
+    </header>{% endblock %}
     <main id="main-content" class="page{% if user.is_authenticated %} admin-shell{% endif %}" tabindex="-1">
       {% if camp or participant %}
         {% if camp %}
