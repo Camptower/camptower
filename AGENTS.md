@@ -33,6 +33,7 @@
 
 ## Project Map
 
+- Start at [context/index.md](context/index.md) for domain rules, implementation entry points, and focused regression tests.
 - `src/config/`: Django settings, middleware, and root routing.
 - `src/billing/`: domain app. Keep views thin; put shared calculations and workflows in services.
 - `src/billing/importers.py` and `exporters.py`: validated file boundaries and generated reports.
