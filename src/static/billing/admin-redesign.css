@@ -626,6 +626,7 @@ body:has(.admin-shell) .admin-topbar {
 body:has(.admin-shell) .admin-topbar .nav-link { white-space: nowrap; }
 body:has(.admin-shell) .admin-brand__copy {
   grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
 }
 body:has(.admin-shell) .admin-brand__context {
   display: block;

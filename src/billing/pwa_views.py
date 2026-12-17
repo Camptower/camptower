@@ -6,7 +6,7 @@ from django.templatetags.static import static
 
 PWA_CACHE_VERSION = 58
 PWA_SURFACE_CACHE_VERSIONS = {
-    "admin": PWA_CACHE_VERSION + 1,
+    "admin": PWA_CACHE_VERSION + 2,
     "kiosk": PWA_CACHE_VERSION + 1,
     "central": PWA_CACHE_VERSION,
 }

@@ -2294,13 +2294,13 @@ test("Theme follows the system preference without a saved selection", { tag: "@c
 });
 
 test("Dark theme keeps contextual surfaces readable and responsive", async ({ page }) => {
-  const { browserErrors, failedRequests } = trackPageIssues(page);
-
   await setupFirstAdmin(page);
   await createCamp(page, "Dark-Mode-Lager");
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
   await page.locator("[data-theme-toggle]").click();
   await openKiosk(page, "/kiosk/login/");
+  await page.evaluate(() => document.fonts.ready);
+  const { browserErrors, failedRequests } = trackPageIssues(page);
 
   const surfaces = [
     { path: "/help/admin/", selector: ".info-callout" },
@@ -2313,6 +2313,7 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
 
   for (const surface of surfaces) {
     await page.goto(surface.path);
+    await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(surface.selector).first()).toBeVisible();
     await assertReadableContrast(page.locator(surface.selector).first());
@@ -2322,6 +2323,7 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ["/help/", `/camps/${campId}/shifts/report/`]) {
     await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
     await assertNoUnexpectedOverflow(page);
   }
 
