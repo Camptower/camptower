@@ -1096,6 +1096,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 @media (max-width: 900px) {
   body:has(.admin-bottom-nav) .admin-topbar {
     display: flex;
+    flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
@@ -1107,6 +1108,11 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   body:has(.admin-bottom-nav) .admin-topbar > nav {
     flex: 0 0 auto;
     width: auto;
+  }
+
+  body:has(.admin-bottom-nav) .admin-topbar .admin-brand {
+    width: auto;
+    justify-content: flex-start;
   }
 
   html[data-admin-mobile-menu="combined"] .admin-bottom-nav {
