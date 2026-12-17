@@ -1534,7 +1534,7 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
     assert content.index(b'<section class="kiosk-hero') < content.index(b'<div class="kiosk-masonry"')
-    summary_action = content.index(b'data-open-summary-dialog')
+    summary_action = content.index(b"data-open-summary-dialog")
     summary_dialog = content.index(b'id="summary-dialog"')
     assert summary_action < summary_dialog
     assert b"Aktuelle Abrechnung" in content[summary_dialog:]
@@ -4368,7 +4368,7 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
     assert response_active.status_code == 200
     content = response_active.content.decode("utf-8")
     assert "Meine Rechnungen" in content
-    assert 'data-open-summary-dialog' in content
+    assert "data-open-summary-dialog" in content
     assert 'id="summary-dialog"' in content
     assert 'data-pdf-preview="true"' in content
     assert 'id="global-pdf-dialog"' in content
