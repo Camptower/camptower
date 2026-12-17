@@ -1,3 +1,4 @@
+const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 const { configureCampKioskAccess } = require("./kioskAccess");
 
@@ -20,6 +21,7 @@ test("maintenance shows the public notice instead of either kiosk login until ma
   await expect(activeCamp).toHaveCount(1);
   await activeCamp.getByRole("link").click();
   await configureCampKioskAccess(page);
+  await openCampGroup(page, "settings");
   await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
   await page.getByLabel("Öffentlicher Hinweis").fill(maintenanceMessage);
   await page.getByLabel("Voraussichtliches Ende").fill("2030-07-12T14:30");

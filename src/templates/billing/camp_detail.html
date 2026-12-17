@@ -231,9 +231,11 @@
     </section>
   {% endif %}
 
-  {% if pending_expenses %}
-  <section class="panel stack">
-    <h2>Ausstehende Gemeinschaftsausgaben</h2>
+  <section class="panel stack" id="camp-expenses">
+    <div class="toolbar">
+      <h2>Ausstehende Gemeinschaftsausgaben</h2>
+      <a class="button" href="{% url 'expense-create' camp.pk %}" data-edit-dialog="Auslage erfassen" aria-haspopup="dialog">Auslage erfassen</a>
+    </div>
     <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table" role="table" data-sortable data-filterable>
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
       <tbody role="rowgroup">
@@ -263,12 +265,12 @@
               </div>
             </td>
           </tr>
+        {% empty %}
+          <tr><td colspan="6">Keine ausstehenden Gemeinschaftsausgaben.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
   </section>
-  {% endif %}
-
   <section class="panel stack">
     <h2>Genehmigte Gemeinschaftsausgaben</h2>
     <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table" role="table" data-sortable data-filterable>

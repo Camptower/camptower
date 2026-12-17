@@ -18,49 +18,49 @@
 <details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>
   <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Lageraufgaben" data-camp-nav-user="{{ user.pk }}">
-    <details data-camp-nav-group="camp" open><summary>Lager</summary>
-      <a href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>Übersicht</a>
-      <a href="{% url 'camp-edit' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-edit' %} aria-current="page"{% endif %}>Lagerdaten &amp; Einstellungen</a>
-      {% if user|can_manage_users %}<a href="{% url 'camp-edit' active_camp.pk %}#camp-feature-controls-title">Nutzerfunktionen</a>{% endif %}
+    <details data-camp-nav-group="camp" open><summary data-nav-icon="overview">Lager</summary>
+      <a data-nav-icon="overview" href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>Übersicht</a>
+      <a data-nav-icon="settings" href="{% url 'camp-edit' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-edit' %} aria-current="page"{% endif %}>Lagerdaten &amp; Einstellungen</a>
+      {% if user|can_manage_users %}<a data-nav-icon="settings" href="{% url 'camp-edit' active_camp.pk %}#camp-feature-controls-title">Nutzerfunktionen</a>{% endif %}
     </details>
-    <details data-camp-nav-group="participants" open><summary>Teilnehmende</summary>
-      <a href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% endif %}>Teilnehmerliste</a>
-      <a href="{% url 'participant-import' active_camp.pk %}"{% if request.resolver_match.url_name == 'participant-import' %} aria-current="page"{% endif %}>Teilnehmer importieren</a>
-      {% if user|can_manage_users %}<a href="{% url 'camp-attendance-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-attendance-overview' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
-      <a href="{% url 'camp-meal-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-meal-overview' %} aria-current="page"{% endif %}>Essensübersicht</a>
-      <a href="{% url 'shift-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'shift-manage' %} aria-current="page"{% endif %}>Dienstpläne</a>
+    <details data-camp-nav-group="participants"><summary data-nav-icon="people">Teilnehmende</summary>
+      <a data-nav-icon="people" href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% endif %}>Teilnehmerliste</a>
+      <a data-nav-icon="upload" href="{% url 'participant-import' active_camp.pk %}"{% if request.resolver_match.url_name == 'participant-import' %} aria-current="page"{% endif %}>Teilnehmer importieren</a>
+      {% if user|can_manage_users %}<a data-nav-icon="check" href="{% url 'camp-attendance-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-attendance-overview' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
+      <a data-nav-icon="meal" href="{% url 'camp-meal-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-meal-overview' %} aria-current="page"{% endif %}>Essensübersicht</a>
+      <a data-nav-icon="calendar" href="{% url 'shift-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'shift-manage' %} aria-current="page"{% endif %}>Dienstpläne</a>
     </details>
     {% if user|can_manage_users %}
     {% with route=request.resolver_match.url_name rules_enabled=active_camp|consent_enabled %}
-    {% if rules_enabled %}<details data-camp-nav-group="consent" open><summary>Lagerregeln und Unterlagen</summary>{% else %}<section><h2>Lagerregeln und Unterlagen</h2>{% endif %}
-      <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if route == 'consent-rules-manage' %} aria-current="page"{% endif %}>Regeln einstellen</a>
+    {% if rules_enabled %}<details data-camp-nav-group="consent"><summary data-nav-icon="rules">Lagerregeln und Unterlagen</summary>{% else %}<section><h2 data-nav-icon="rules">Lagerregeln und Unterlagen</h2>{% endif %}
+      <a data-nav-icon="rules" href="{% url 'consent-rules-manage' active_camp.pk %}"{% if route == 'consent-rules-manage' %} aria-current="page"{% endif %}>Regeln einstellen</a>
       {% if rules_enabled %}
-        <a href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>Einreichungen kontrollieren</a>
-        <a href="{% url 'consent-guardian-contacts' active_camp.pk %}"{% if route == 'consent-guardian-contacts' %} aria-current="page"{% endif %}>Elternkontakte zuordnen</a>
+        <a data-nav-icon="check" href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>Einreichungen kontrollieren</a>
+        <a data-nav-icon="people" href="{% url 'consent-guardian-contacts' active_camp.pk %}"{% if route == 'consent-guardian-contacts' %} aria-current="page"{% endif %}>Elternkontakte zuordnen</a>
       {% endif %}
     {% if rules_enabled %}</details>{% else %}</section>{% endif %}
     {% endwith %}
     {% endif %}
-    <details data-camp-nav-group="finance" open><summary>Finanzen</summary>
-      <a href="{% url 'price-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'price-rules-manage' %} aria-current="page"{% endif %}>Preise verwalten</a>
-      <a href="{% url 'expense-create' active_camp.pk %}"{% if request.resolver_match.url_name == 'expense-create' %} aria-current="page"{% endif %}>Auslage erfassen</a>
+    <details data-camp-nav-group="finance"><summary data-nav-icon="finance">Finanzen</summary>
+      <a data-nav-icon="finance" href="{% url 'price-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'price-rules-manage' %} aria-current="page"{% endif %}>Preise verwalten</a>
+      <a data-nav-icon="finance" href="{% url 'camp-detail' active_camp.pk %}#camp-expenses">Auslagen</a>
     </details>
     {% if user|can_access_camp_downloads %}
-    {% if user|can_manage_users %}<details data-camp-nav-group="reports" open><summary>Berichte und Downloads</summary>{% else %}<section><h2>Berichte und Downloads</h2>{% endif %}
-      <a href="{% url 'camp-downloads' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-downloads' %} aria-current="page"{% endif %}>Downloads</a>
+    {% if user|can_manage_users %}<details data-camp-nav-group="reports"><summary data-nav-icon="report">Berichte und Downloads</summary>{% else %}<section><h2 data-nav-icon="report">Berichte und Downloads</h2>{% endif %}
+      <a data-nav-icon="download" href="{% url 'camp-downloads' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-downloads' %} aria-current="page"{% endif %}>Downloads</a>
       {% if user|can_manage_users %}
-        <a href="{% url 'camp-position-report' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-position-report' %} aria-current="page"{% endif %}>Positionsauswertung</a>
-        <a href="{% url 'camp-kjfp-export' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kjfp-export' %} aria-current="page"{% endif %}>KJFP-Export</a>
+        <a data-nav-icon="report" href="{% url 'camp-position-report' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-position-report' %} aria-current="page"{% endif %}>Positionsauswertung</a>
+        <a data-nav-icon="archive" href="{% url 'camp-kjfp-export' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kjfp-export' %} aria-current="page"{% endif %}>KJFP-Export</a>
       {% endif %}
     {% if user|can_manage_users %}</details>{% else %}</section>{% endif %}
     {% endif %}
     {% if user|can_manage_users %}
-    <details data-camp-nav-group="settings" open><summary>Einstellungen</summary>
-      <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kiosk-access-settings' %} aria-current="page"{% endif %}>Lager-PIN verwalten</a>
+    <details data-camp-nav-group="settings"><summary data-nav-icon="settings">Einstellungen</summary>
+      <a data-nav-icon="key" href="{% url 'camp-kiosk-access-settings' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kiosk-access-settings' %} aria-current="page"{% endif %}>Lager-PIN verwalten</a>
       {% include "includes/global_settings_links.html" %}
     </details>
-    <section><h2>Kommunikation</h2>
-      <a href="{% url 'information-email-compose' active_camp.pk %}"{% if request.resolver_match.url_name == 'information-email-compose' %} aria-current="page"{% endif %}>Information versenden</a>
+    <section><h2 data-nav-icon="mail">Kommunikation</h2>
+      <a data-nav-icon="mail" href="{% url 'information-email-compose' active_camp.pk %}"{% if request.resolver_match.url_name == 'information-email-compose' %} aria-current="page"{% endif %}>Information versenden</a>
     </section>
     {% endif %}
   </nav>

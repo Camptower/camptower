@@ -151,7 +151,7 @@
               <td data-label="Aktionen">
                 {% if user|can_manage_users %}
                   <div class="row-actions">
-                    <a href="{% url 'charge-edit' charge.pk %}">Bearbeiten</a>
+                    <a href="{% url 'charge-edit' charge.pk %}" data-edit-dialog="Buchung bearbeiten" aria-haspopup="dialog">Bearbeiten</a>
                     <button
                       type="submit"
                       formaction="{% url 'charge-delete' charge.pk %}"

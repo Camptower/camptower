@@ -113,7 +113,7 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
     assert response.status_code == 200
     sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
-    link = f'<a href="{url}">KJFP-Export</a>'
+    link = f'<a data-nav-icon="archive" href="{url}">KJFP-Export</a>'
 
     if role == "editor":
         assert url not in sidebar
@@ -142,7 +142,7 @@ def test_camp_task_navigation_links_global_legal_settings_for_admins(client, rol
         assert url not in sidebar
     else:
         section = sidebar.split('data-camp-nav-group="settings"', 1)[1].split("</details>", 1)[0]
-        assert f'<a href="{url}">Rechtliches verwalten</a>' in section
+        assert f'<a data-nav-icon="rules" href="{url}">Rechtliches verwalten</a>' in section
 
 
 @pytest.mark.django_db

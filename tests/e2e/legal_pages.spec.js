@@ -1,3 +1,4 @@
+const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
 
@@ -240,6 +241,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   const legal = settings.getByRole("link", { name: "Rechtliches verwalten" });
   const email = settings.getByRole("link", { name: "E-Mail", exact: true });
   const users = settings.getByRole("link", { name: "Nutzer", exact: true });
+  await openCampGroup(page, "settings");
   await expect(legal).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: testInfo.outputPath("settings-navigation-desktop.png") });
 
@@ -253,6 +255,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await expect(settings).toBeHidden();
   await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(settings).toBeVisible();
+  await openCampGroup(page, "settings");
   await legal.press("Enter");
   await expect(page.getByRole("heading", { name: "Globale Rechtstexte" })).toBeVisible();
   await page.locator(".admin-global-menu > summary").press("Enter");

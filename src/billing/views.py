@@ -1611,6 +1611,7 @@ def charge_edit(request, charge_id):
     )
     before = charge_audit_snapshot(charge)
     form = ChargeForm(request.POST or None, instance=charge, guardian=charge.participant)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             updated_charge = form.save(commit=False)
@@ -1622,11 +1623,15 @@ def charge_edit(request, charge_id):
             messages.success(request, "Buchung wurde gespeichert.")
         else:
             messages.success(request, "Buchung wurde gespeichert und protokolliert.")
+        if contextual:
+            return JsonResponse({"saved": True})
         return redirect("participant-detail", participant_id=charge.participant.pk)
+    if request.method == "POST" and contextual:
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
         request,
         "billing/form.html",
-        {"form": form, "title": "Buchung bearbeiten", "camp": charge.participant.camp},
+        {"form": form, "contextual_form": True, "title": "Buchung bearbeiten", "camp": charge.participant.camp},
     )
 
 
@@ -2321,6 +2326,7 @@ def expense_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ExpenseForm(request.POST or None, request.FILES or None)
     form.fields["participant"].queryset = Participant.objects.filter(camp=camp, archived_at__isnull=True)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -2331,11 +2337,20 @@ def expense_create(request, camp_id):
             form.add_error("receipt", "Der Rechnungsbeleg konnte nicht gespeichert werden.")
         else:
             messages.success(request, "Auslage wurde gespeichert.")
+            if contextual:
+                return JsonResponse({"saved": True})
             return redirect("camp-detail", camp_id=camp.pk)
+    if request.method == "POST" and contextual:
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
         request,
         "billing/form.html",
-        {"form": form, "title": "Auslage erfassen", "cancel_url": reverse("camp-detail", args=[camp.pk])},
+        {
+            "form": form,
+            "contextual_form": True,
+            "title": "Auslage erfassen",
+            "cancel_url": reverse("camp-detail", args=[camp.pk]),
+        },
     )
 
 

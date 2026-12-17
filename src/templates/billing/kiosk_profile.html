@@ -2,7 +2,7 @@
 {% load billing_format %}
 {% block title %}Stammdaten | Kiosk{% endblock %}
 {% block kiosk_nav %}
-  <a class="button button-secondary" href="{{ kiosk_urls.home }}">Abbrechen</a>
+  <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>Zur Übersicht</a>
   <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
 {% endblock %}
 {% block content %}
@@ -25,7 +25,7 @@
       {% endfor %}
       <div class="button-row kiosk-profile-form__actions">
         {% if profile_editable %}<button class="button" type="submit">Speichern</button>{% endif %}
-        <a class="button button-secondary" href="{{ kiosk_urls.home }}">Abbrechen</a>
+        <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>Zur Übersicht</a>
       </div>
     </form>
   </section>

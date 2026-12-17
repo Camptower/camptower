@@ -5,7 +5,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 65
+PWA_CACHE_VERSION = 66
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 2,
     "kiosk": PWA_CACHE_VERSION + 1,
@@ -105,6 +105,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
                 static("billing/theme.js"),
                 static("billing/pwa.js"),
                 static("billing/dialog-scroll-lock.js"),
+                static("billing/contextual-dialog.js"),
                 static("billing/table_tools.js"),
                 static("billing/camptower-logo.svg"),
                 static(f"billing/icons/{config['icon']}-192.png"),

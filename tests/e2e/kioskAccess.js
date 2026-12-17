@@ -13,12 +13,21 @@ async function openCampNavigation(page) {
   }
   const navigation = page.locator(".camp-task-nav");
   if (await navigation.count() && !(await navigation.evaluate(menu => menu.open))) {
-    await navigation.locator("summary").click();
+    await navigation.locator(":scope > summary").click();
+  }
+}
+
+async function openCampGroup(page, name) {
+  const group = page.locator(`#admin-sidebar-items details[data-camp-nav-group="${name}"]`);
+  if (!await group.count()) return;
+  await openCampNavigation(page);
+  if (!(await group.evaluate(element => element.open))) {
+    await group.locator(":scope > summary").click();
   }
 }
 
 async function configureCampKioskAccess(page) {
-  await openCampNavigation(page);
+  await openCampGroup(page, "settings");
   await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
   await expect(page.getByRole("heading", { name: "Lager-PIN verwalten" })).toBeVisible();
   await page.getByLabel("Neue Lager-PIN").fill(KIOSK_ACCESS_PIN);
@@ -44,4 +53,5 @@ module.exports = {
   configureCampKioskAccess,
   openCampNavigation,
   openKiosk,
+  openCampGroup,
 };

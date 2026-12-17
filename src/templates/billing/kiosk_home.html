@@ -182,74 +182,74 @@
       <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" %}</div>
     {% endif %}
     <nav class="kiosk-menu" aria-label="Kiosk-Bereiche">
-      <a class="kiosk-menu__item" href="{{ kiosk_profile_url }}">
+      <a data-nav-icon="people" class="kiosk-menu__item" href="{{ kiosk_profile_url }}" data-kiosk-overview-profile>
         <span>Mein Profil</span>
         <small>{% if kiosk_features.profile %}Kontaktdaten und Geburtsdatum bearbeiten.{% else %}Kontaktdaten ansehen.{% endif %}</small>
       </a>
       {% if not is_pre_camp and not is_post_camp %}
-        {% if kiosk_features.meals %}<button type="button" class="kiosk-menu__item hide-on-mobile" data-dialog-target="meal-calendar-dialog">
+        {% if kiosk_features.meals %}<button type="button" data-nav-icon="meal" class="kiosk-menu__item hide-on-mobile" data-dialog-target="meal-calendar-dialog">
           <span>Abendessen (Kalender)</span>
           <small>Abendessen nach Lagertag buchen und verwalten.</small>
         </button>{% endif %}
-        <button type="button" class="kiosk-menu__item" data-dialog-target="quick-bookings-dialog">
+        <button type="button" data-nav-icon="report" class="kiosk-menu__item" data-dialog-target="quick-bookings-dialog">
           <span>Letzte Schnellbuchungen</span>
           <small>Getränke, Frühstück und Snacks prüfen oder stornieren.</small>
         </button>
       {% endif %}
-      {% if not is_pre_camp %}<button type="button" class="kiosk-menu__item" data-dialog-target="shared-expenses-dialog">
+      {% if not is_pre_camp %}<button type="button" data-nav-icon="finance" class="kiosk-menu__item" data-dialog-target="shared-expenses-dialog">
         <span>Gemeinschaftsausgaben</span>
         <small>{% if is_post_camp %}Bisherige Anträge ansehen.{% else %}Vorgestreckte Ausgaben einreichen und ihren Status sehen.{% endif %}</small>
       </button>{% endif %}
       {% if kiosk_features.family and not is_post_camp %}
       {% if not kiosk_actor_is_family_member %}
-      <button type="button" class="kiosk-menu__item" data-dialog-target="family-management-dialog">
+      <button type="button" data-nav-icon="people" class="kiosk-menu__item" data-dialog-target="family-management-dialog">
         <span>Familie</span>
         <small>Begleitpersonen und Kinder verwalten.</small>
       </button>
       {% endif %}
       {% endif %}
-      <a class="kiosk-menu__item" href="{{ kiosk_urls.partner_activity }}">
+      <a data-nav-icon="people" class="kiosk-menu__item" href="{{ kiosk_urls.partner_activity }}">
         <span>Partner &amp; Aktivitäten</span>
         <small>Vollmachten, Partnerabrechnungen und Änderungen einsehen.</small>
       </a>
       {% if kiosk_features.consent %}
-        <a class="kiosk-menu__item" href="{{ kiosk_urls.consent }}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{{ kiosk_urls.consent }}">
           <span>Lagerregeln und Unterlagen</span>
           <small>Veröffentlichte Lagerregeln und Erklärungen ansehen und bestätigen.</small>
         </a>
       {% endif %}
-      <a class="kiosk-menu__item" href="{% url 'user-guide' %}">
+      <a data-nav-icon="help" class="kiosk-menu__item" href="{% url 'user-guide' %}">
         <span>Hilfe</span>
         <small>Anleitungen zu den wichtigsten Kiosk-Abläufen öffnen.</small>
       </a>
       {% if kiosk_mode == "central" %}
-        <a class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">
           <span>Impressum</span>
         </a>
-        <a class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">
           <span>Datenschutz</span>
         </a>
       {% else %}
-        <a class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='impressum' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='impressum' %}">
           <span>Impressum</span>
         </a>
-        <a class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">
           <span>Datenschutz</span>
         </a>
       {% endif %}
-      <button type="button" class="kiosk-menu__item" data-dialog-target="pin-change-dialog">
+      <button type="button" data-nav-icon="key" class="kiosk-menu__item" data-dialog-target="pin-change-dialog">
         <span>Eigene PIN ändern</span>
         <small>Persönliche PIN sicher aktualisieren.</small>
       </button>
-      <button type="button" class="kiosk-menu__item" data-dialog-target="contact-dialog">
+      <button type="button" data-nav-icon="mail" class="kiosk-menu__item" data-dialog-target="contact-dialog">
         <span>Kontakt Lagerleitung</span>
         <small>Ansprechpersonen und Kontaktdaten anzeigen.</small>
       </button>
       {% if kiosk_mode == "private" and not is_pre_camp and not is_post_camp %}
-        <button type="button" class="kiosk-menu__item" data-pwa-install hidden>Installieren</button>
+        <button type="button" data-nav-icon="download" class="kiosk-menu__item" data-pwa-install hidden>Installieren</button>
       {% endif %}
       {% if kiosk_mode == "private" and web_push_enabled and not is_pre_camp %}
-        <a class="kiosk-menu__item" href="{% url 'kiosk-notification-settings' %}">
+        <a data-nav-icon="bell" class="kiosk-menu__item" href="{% url 'kiosk-notification-settings' %}">
           <span>Benachrichtigungen</span>
           <small>Nachrichtenauswahl und registrierte Geräte verwalten.</small>
         </a>
@@ -1836,21 +1836,21 @@
       const mealCalendarDialog = document.getElementById("meal-calendar-dialog");
       kioskMenuDialog?.addEventListener("close", () => {
         if (window.location.hash === "#menu") {
-          history.replaceState(null, null, window.location.pathname);
+          history.replaceState(null, null, window.location.pathname + window.location.search);
         }
       });
 
       mealCalendarDialog?.addEventListener("close", () => {
         if (window.location.hash === "#essen") {
-          history.replaceState(null, null, window.location.pathname);
+          history.replaceState(null, null, window.location.pathname + window.location.search);
         }
       });
 
       document.querySelector(".kiosk-mobile-bottom-nav__item[href$='#menu']")?.addEventListener("click", (e) => {
-        if (kioskMenuDialog && kioskMenuDialog.open) {
-          e.preventDefault();
-          kioskMenuDialog.close();
-        }
+        if (!kioskMenuDialog) return;
+        e.preventDefault();
+        if (kioskMenuDialog.open) kioskMenuDialog.close();
+        else openDialog(kioskMenuDialog, e.currentTarget);
       });
 
       document.querySelector(".kiosk-mobile-bottom-nav__item[href$='#essen']")?.addEventListener("click", (e) => {

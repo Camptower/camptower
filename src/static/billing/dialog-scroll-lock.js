@@ -67,6 +67,9 @@
   document.addEventListener("DOMContentLoaded", syncScrollLock, { once: true });
   syncScrollLock();
   window.dialogScrollLock = {
+    position() {
+      return lockState ? { x: lockState.scrollX, y: lockState.scrollY } : { x: window.scrollX, y: window.scrollY };
+    },
     hold() {
       transitionDepth += 1;
       let active = true;

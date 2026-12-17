@@ -1,3 +1,4 @@
+const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 
 async function signInApplicationAdmin(page) {
@@ -77,6 +78,9 @@ test("camp sidebar keeps entries stable and remembers a closed active group", { 
   const group = sidebar.locator('[data-camp-nav-group="participants"]');
   const summary = group.locator(":scope > summary");
   const participants = group.getByRole("link", { name: "Teilnehmerliste" });
+  await expect(sidebar.locator("details[open]")).toHaveCount(1);
+  await expect(sidebar.locator('[data-camp-nav-group="camp"]')).toHaveAttribute("open", "");
+  await summary.press("Enter");
   await participants.click();
   expect(await navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]))).toEqual(original);
   await expect(participants).toHaveAttribute("aria-current", "page");
@@ -201,6 +205,7 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(globalMenu).toHaveAttribute("open", "");
   expect([(await header.boundingBox()).height, (await content.boundingBox()).y]).toEqual(before);
   const mobileNav = page.locator("#admin-sidebar-items");
+  for (const group of ["settings", "reports", "participants"]) await openCampGroup(page, group);
   await expect(globalMenu.getByRole("link", { name: "Hilfe" })).toBeVisible();
   await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
   await expect(mobileNav.getByRole("link", { name: "Nutzer", exact: true })).toBeVisible();
@@ -263,6 +268,7 @@ test("administrators can reach camp rules from the desktop and mobile settings m
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(campUrl);
   await page.locator(".admin-global-menu > summary").press("Enter");
+  await openCampGroup(page, "consent");
   const ruleMenu = page.locator('#admin-sidebar-items [data-camp-nav-group="consent"]');
   for (const [label, route] of [
     ["Regeln einstellen", "rules"],
@@ -289,6 +295,7 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
   const railTop = await page.locator(".admin-brand").evaluate((brand) => brand.getBoundingClientRect().bottom);
   await expect.poll(async () => (await taskNav.boundingBox()).y).toBeCloseTo(railTop, 0);
 
+  await openCampGroup(page, "settings");
   const lastLink = taskNav.getByRole("link", { name: "Rechtliches verwalten" });
   await lastLink.focus();
   await expect(lastLink).toBeFocused();

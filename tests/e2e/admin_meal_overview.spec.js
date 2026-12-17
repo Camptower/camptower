@@ -1,3 +1,4 @@
+const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
 const {
@@ -72,6 +73,7 @@ async function setupFirstAdmin(page) {
 test("meal overview highlights separate breakfast and dinner totals before daily controls", async ({ page }) => {
   await setupFirstAdmin(page);
   await createMealScenario(page, `Übersichtslager ${Date.now()}`);
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Essensübersicht" }).first().click();
 
   const summary = page.getByRole("region", { name: "Mahlzeiten für den nächsten Tag" });
@@ -94,6 +96,7 @@ async function createMealScenario(page, campName = `Detail-Lager ${Date.now()}`)
   await page.getByLabel(/^Ende:?$/).fill(dateInputValue(endDate));
   await page.getByRole("button", { name: "Speichern" }).click();
   await configureCampKioskAccess(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.locator('input[name="meal-breakfast_adult_price"]').fill("5.00");
   await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
@@ -112,6 +115,7 @@ test("Admin meal overview keeps dinner and breakfast details separate and keyboa
   await page.getByLabel("Beginn").fill("2026-07-01");
   await page.getByLabel(/^Ende:?$/).fill("2026-07-02");
   await page.getByRole("button", { name: "Speichern" }).click();
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Essensübersicht" }).first().click();
 
   const dinner = page.locator('[data-meal-section="dinner"]');
@@ -159,6 +163,7 @@ test("Admin meal overview locks a dynamic dinner day without breakfast controls"
   await page.getByLabel("Beginn").fill(dateInputValue(startDate));
   await page.getByLabel(/^Ende:?$/).fill(dateInputValue(endDate));
   await page.getByRole("button", { name: "Speichern" }).click();
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Essensübersicht" }).first().click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -265,6 +270,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     await kioskContext.close();
   }
   await page.goto(campPath);
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Essensübersicht" }).first().click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
