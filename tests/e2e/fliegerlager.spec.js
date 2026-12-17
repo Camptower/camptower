@@ -484,7 +484,7 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
         expect(height, `Touch target at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(44);
       }
     } else {
-      expect(heights[0], "Portrait 781px bleibt außerhalb des Touch-Target-Breakpoints").toBeLessThan(44);
+      expect(heights[0], "Darstellungsschalter behält sein zugängliches Mindestziel").toBeGreaterThanOrEqual(44);
       expect(heights[5], "Portrait 781px bleibt außerhalb des Touch-Target-Breakpoints").toBeLessThan(44);
     }
   }
@@ -1921,6 +1921,13 @@ test("Kiosk user sees validation errors when changing PIN incorrectly", async ({
   await expect(closePin.locator("svg")).toBeVisible();
   for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 390 }]) {
     await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const bounds = await pinDialog.boundingBox();
+      if (!bounds) return Number.POSITIVE_INFINITY;
+      const horizontalError = Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2);
+      const verticalError = Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2);
+      return Math.max(horizontalError, verticalError);
+    }).toBeLessThan(2);
     const bounds = await pinDialog.boundingBox();
     const close = await closePin.boundingBox();
     expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(2);

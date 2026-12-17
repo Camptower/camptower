@@ -9,6 +9,7 @@
     };
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     update();
   }
 
