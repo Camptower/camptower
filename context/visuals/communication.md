@@ -47,7 +47,7 @@ sequenceDiagram
             end
         end
     else Vorschau geändert oder Versand nicht zulässig
-        App-->>Admin: Kein Auftrag; Vorschau oder Hinweise anzeigen
+        App-->>Admin: Kein Auftrag. Vorschau oder Hinweise anzeigen
     end
 ```
 
