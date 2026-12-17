@@ -69,6 +69,21 @@ async function setupFirstAdmin(page) {
   await page.getByRole("button", { name: "Admin anlegen" }).click();
 }
 
+test("meal overview highlights separate breakfast and dinner totals before daily controls", async ({ page }) => {
+  await setupFirstAdmin(page);
+  await createMealScenario(page, `Übersichtslager ${Date.now()}`);
+  await page.getByRole("link", { name: "Essensübersicht" }).first().click();
+
+  const summary = page.getByRole("region", { name: "Mahlzeiten für den nächsten Tag" });
+  await expect(summary.getByText("Frühstück", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Abendessen", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Noch zu bestellen", { exact: true })).toBeVisible();
+  await expect(summary).toContainText("0 Portionen");
+  await expect(page.getByRole("heading", { name: "Abendessen · Tagessteuerung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Caterer-Abendessen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Frühstücksvorbestellungen" })).toBeVisible();
+});
+
 async function createMealScenario(page, campName = `Detail-Lager ${Date.now()}`) {
   const startDate = new Date();
   const endDate = addDays(startDate, 2);

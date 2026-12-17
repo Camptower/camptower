@@ -217,6 +217,74 @@ body:has(.admin-shell) {
 }
 .admin-shell .pending-registrations { border-inline-start: 4px solid var(--admin-accent); }
 
+/* Meal overview uses the combined shift/meal screen's three-card summary rhythm. */
+.admin-shell .meal-overview-heading { margin-bottom: 1rem; }
+.admin-shell .meal-overview-heading__context,
+.admin-shell .meal-overview-heading__reminders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin: 0;
+  color: var(--admin-muted);
+}
+.admin-shell .meal-overview-heading__reminders { margin-top: .25rem; font-size: .875rem; }
+.admin-shell .meal-overview-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.admin-shell .meal-overview-summary__card {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+  min-width: 0;
+  min-height: 6.5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius);
+  background: var(--admin-surface);
+}
+.admin-shell .meal-overview-summary__card h2 {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: .875rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.admin-shell .meal-overview-summary__value {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  margin: 0;
+  color: var(--admin-text);
+}
+.admin-shell .meal-overview-summary__value strong {
+  font-family: "Spline Sans Mono", monospace;
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.admin-shell .meal-overview-summary__value span { color: var(--admin-muted); font-size: .9rem; }
+.admin-shell .meal-overview-summary__date,
+.admin-shell .meal-overview-summary__empty {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: .82rem;
+}
+.admin-shell .meal-overview-summary__status {
+  margin: 0;
+  color: var(--admin-accent);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .admin-shell .meal-overview-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .admin-shell .meal-overview-summary__card { min-height: 6rem; padding: .85rem; }
+  .admin-shell .meal-overview-summary__card--order { grid-column: 1 / -1; }
+}
+
 /* Readable tables use an explicit, keyboard-scrollable viewport. */
 .admin-shell .admin-table-scroll,
 .admin-shell .table-responsive {

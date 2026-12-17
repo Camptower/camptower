@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% load billing_format %}
 {% block content %}
-  <div class="toolbar">
+  <div class="page-heading meal-overview-heading">
     <div>
+      <p class="page-kicker">Essen · Tagesübersicht</p>
       <h1>Essensübersicht</h1>
-      <p>{{ camp }} · unverbindliche Richtzeit {{ camp.meal_booking_cutoff_time|time:"H:i" }} Uhr</p>
-      <p>
-        Teilnehmer-Erinnerungen: {% if camp.meal_participant_reminders_enabled %}aktiv{% else %}inaktiv{% endif %}
-        · Bestellhinweise für das Essensteam: {% if camp.meal_order_reminders_enabled %}aktiv{% else %}inaktiv{% endif %}
+      <p class="meal-overview-heading__context">
+        <span>{{ camp }}</span>
+        <span>Unverbindliche Richtzeit {{ camp.meal_booking_cutoff_time|time:"H:i" }} Uhr</span>
+      </p>
+      <p class="meal-overview-heading__reminders">
+        <span>Teilnehmer-Erinnerungen: {% if camp.meal_participant_reminders_enabled %}aktiv{% else %}inaktiv{% endif %}</span>
+        <span>Bestellhinweise für das Essensteam: {% if camp.meal_order_reminders_enabled %}aktiv{% else %}inaktiv{% endif %}</span>
       </p>
     </div>
     <div class="actions">
@@ -20,6 +24,38 @@
       <a class="button" href="{% url 'meal-cutoff-edit' camp.pk %}">Essenseinstellungen ändern</a>
     </div>
   </div>
+
+  <section class="meal-overview-summary" aria-label="Mahlzeiten für den nächsten Tag">
+    <article class="meal-overview-summary__card" data-meal-summary="breakfast">
+      <h2>Frühstück</h2>
+      {% if next_order_day %}
+        <p class="meal-overview-summary__value"><strong>{{ next_order_day.breakfast.active_total }}</strong><span>Portionen</span></p>
+        <p class="meal-overview-summary__date">{{ next_order_date|date:"D, d.m.Y" }}</p>
+      {% else %}
+        <p class="meal-overview-summary__empty">Keine Mahlzeitendaten</p>
+      {% endif %}
+    </article>
+    <article class="meal-overview-summary__card" data-meal-summary="dinner">
+      <h2>Abendessen</h2>
+      {% if next_order_day %}
+        <p class="meal-overview-summary__value"><strong>{{ next_order_day.dinner.active_total }}</strong><span>Portionen</span></p>
+        <p class="meal-overview-summary__date">{{ next_order_date|date:"D, d.m.Y" }}</p>
+      {% else %}
+        <p class="meal-overview-summary__empty">Keine Mahlzeitendaten</p>
+      {% endif %}
+    </article>
+    <article class="meal-overview-summary__card meal-overview-summary__card--order" data-meal-summary="order">
+      <h2>Caterer-Bestellung</h2>
+      {% if next_order_day %}
+        <p class="meal-overview-summary__status">
+          {% if next_meal_order and next_meal_order.is_sent %}Bestellung versandt{% else %}Noch zu bestellen{% endif %}
+        </p>
+        <p class="meal-overview-summary__date">Für {{ next_order_date|date:"D, d.m.Y" }}</p>
+      {% else %}
+        <p class="meal-overview-summary__empty">Keine Mahlzeitendaten</p>
+      {% endif %}
+    </article>
+  </section>
 
   <section class="panel stack meal-order-panel">
     <div class="toolbar compact-toolbar">
