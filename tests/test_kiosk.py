@@ -1512,7 +1512,7 @@ def test_kiosk_home_marks_image_receipts_for_internal_preview(kiosk_client):
 @pytest.mark.django_db
 def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_client, monkeypatch):
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
-    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14), show_kiosk_invoices=True)
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
     inviter = ParticipantFactory(camp=camp, first_name="Grace", last_name="Hopper")
     ParticipantBookingLink.objects.create(inviter=inviter, invitee=participant)
@@ -1533,13 +1533,11 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     ]
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
-    visible_section_positions = [
-        content.index(b'class="kiosk-hero"'),
-        content.index(b"Aktuelle Abrechnung"),
-        content.index(b"<h2>Einladungen</h2>"),
-        *positions,
-    ]
-    assert visible_section_positions == sorted(visible_section_positions)
+    assert content.index(b'<section class="kiosk-hero') < content.index(b'<div class="kiosk-masonry"')
+    summary_action = content.index(b'data-open-summary-dialog')
+    summary_dialog = content.index(b'id="summary-dialog"')
+    assert summary_action < summary_dialog
+    assert b"Aktuelle Abrechnung" in content[summary_dialog:]
     assert content.count(b"data-kiosk-card=") == 4
     food_card_end = content.index(b"</section>", positions[1])
     food_card = content[positions[1] : food_card_end]

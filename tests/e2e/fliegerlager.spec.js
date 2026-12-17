@@ -2073,12 +2073,12 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
       card.getBoundingClientRect().bottom
     );
     return {
-      gapBeforeMasonry: Math.round(masonryRect.top - invoiceRect.bottom),
+      gapAfterMasonry: Math.round(invoiceRect.top - masonryRect.bottom),
       masonryBottom: Math.round(masonryRect.bottom),
       lastCardBottom: Math.round(Math.max(...cardBottoms)),
     };
   });
-  expect(kioskSectionSpacing.gapBeforeMasonry).toBe(24);
+  expect(kioskSectionSpacing.gapAfterMasonry).toBe(24);
   expect(kioskSectionSpacing.lastCardBottom).toBeLessThanOrEqual(kioskSectionSpacing.masonryBottom + 1);
   await assertKioskCardsDoNotOverlap(page);
   await assertNoUnexpectedOverflow(page);
