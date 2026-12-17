@@ -743,6 +743,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
+    own_shift = Shift.objects.create(camp=camp, name="Eigener Dienst", date=date(2026, 7, 5), required_slots=2)
+    ShiftAssignment.objects.create(shift=own_shift, participant=participant)
+    open_shift = Shift.objects.create(camp=camp, name="Freier Dienst", date=date(2026, 7, 6))
     for _ in range(2):
         Charge.objects.create(
             participant=participant,
@@ -766,6 +769,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     response = kiosk_client.get(reverse("kiosk-home"))
 
     assert response.status_code == 200
+    assert response.context["next_open_shift"] == open_shift
+    assert response.context["today_dinner"]["date"] == date(2026, 7, 5)
+    assert f"?date=2026-07-06#shift-{open_shift.pk}".encode() in response.content
     assert b"admin@example.test" not in response.content
     assert b'action="/logout/"' not in response.content
     assert b'class="drink-card"' in response.content

@@ -112,6 +112,8 @@ def test_legal_editor_rejects_unbounded_text(client):
 
     assert response.status_code == 200
     assert "imprint_text" in response.context["form"].errors
+    assert b"data-legal-errors" in response.content
+    assert b'href="#id_imprint_text"' in response.content
     assert b'data-legal-preview="privacy">Synthetischer Entwurf</pre>' in response.content
     assert LegalPageContent.objects.count() == 0
 

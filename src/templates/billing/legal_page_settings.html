@@ -19,7 +19,18 @@
     {% if content.updated_at %}<p>Zuletzt geändert: <time datetime="{{ content.updated_at|date:'c' }}">{{ content.updated_at }}</time></p>{% endif %}
     <form method="post" class="stack" data-legal-editor>
       {% csrf_token %}
-      {{ form.non_field_errors }}
+      {% if form.errors %}
+        <div class="message error legal-layout__errors" role="alert" tabindex="-1" data-legal-errors>
+          <h2>Rechtstexte konnten nicht veröffentlicht werden</h2>
+          {{ form.non_field_errors }}
+          {% if form.imprint_text.errors or form.privacy_text.errors %}
+            <ul>
+              {% if form.imprint_text.errors %}<li><a href="#{{ form.imprint_text.id_for_label }}">Impressum prüfen</a></li>{% endif %}
+              {% if form.privacy_text.errors %}<li><a href="#{{ form.privacy_text.id_for_label }}">Datenschutz prüfen</a></li>{% endif %}
+            </ul>
+          {% endif %}
+        </div>
+      {% endif %}
       <section class="panel stack legal-layout__document" aria-labelledby="imprint-document">
         <header class="legal-layout__document-heading">
           <h2 id="imprint-document">Impressum</h2>
@@ -61,6 +72,7 @@
   {{ privacy_template|json_script:"legal-privacy-template" }}
   <script nonce="{{ request.csp_nonce }}">
     (() => {
+      document.querySelector("[data-legal-errors]")?.focus();
       const fields = {
         imprint: document.getElementById("id_imprint_text"),
         privacy: document.getElementById("id_privacy_text"),

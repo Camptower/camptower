@@ -103,3 +103,16 @@
     height: 168px;
   }
 }
+
+.legal-layout__errors,
+.legal-layout__errors h2 {
+  margin: 0;
+}
+
+.legal-layout__errors {
+  grid-column: 1 / -1;
+}
+
+.legal-layout__errors a {
+  color: inherit;
+}

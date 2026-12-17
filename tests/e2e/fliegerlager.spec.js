@@ -2644,7 +2644,7 @@ for (const viewport of [
       await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
     } else {
       // In mobile landscape, bottom nav is hidden, grid is visible. Open via food card button.
-      await page.getByRole("button", { name: "Abendessen (Kalender)" }).click();
+      await page.getByRole("button", { name: /Abendessen (?:heute|\(Kalender\))/ }).click();
       await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
       await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
     }

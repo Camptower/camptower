@@ -348,3 +348,21 @@
 @media (max-width: 780px) {
   .kiosk-page:has(.kiosk-live-home--private) { margin-block-start: 24px; }
 }
+
+.kiosk-meal-today > .button {
+  width: 100%;
+  min-height: 56px;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.kiosk-shift-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.kiosk-shift-preview p { margin: 0; color: var(--muted); }

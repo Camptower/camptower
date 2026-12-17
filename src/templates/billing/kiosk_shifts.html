@@ -217,7 +217,7 @@
             <button type="submit" class="button">Ausgewählte Dienste übernehmen</button>
           </form>
           {% for shift in open_shifts %}
-            <article class="shift-card">
+            <article class="shift-card" id="shift-{{ shift.pk }}">
               <div class="shift-card__info">
                 <h3 class="shift-card__title">{{ shift.name }} {% include "includes/shift_info_button.html" with shift=shift only %}</h3>
                 <div class="shift-card__meta">

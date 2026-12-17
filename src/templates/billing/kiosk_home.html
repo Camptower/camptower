@@ -350,8 +350,17 @@
               <p>Buche hier Frühstück, Snacks und Abendessen.</p>
             </div>
           </div>
+          {% if kiosk_mode == 'private' and today_dinner and not kiosk_actor_is_family_member %}
+            <div class="kiosk-meal-today">
+              <button type="button" class="button button-secondary" data-dialog-target="meal-calendar-dialog" aria-label="Abendessen heute, Kalender öffnen" aria-describedby="kiosk-today-dinner-status">
+                <span>Abendessen heute</span>
+                <span id="kiosk-today-dinner-status" class="status-badge{% if today_dinner.status == 'booked' %} status-badge--ok{% endif %}">{{ today_dinner.status_label }}</span>
+              </button>
+            </div>
+          {% endif %}
           <div class="stack kiosk-drink-form">
             <div class="drink-card-grid" role="group" aria-label="Verpflegung auswählen">
+              {% if kiosk_mode != 'private' or not today_dinner or kiosk_actor_is_family_member %}
               <button
                 type="button"
                 class="drink-card drink-card--primary"
@@ -360,6 +369,7 @@
                 <span class="drink-card__title">Abendessen (Kalender)</span>
                 <span class="drink-card__price">Kalender öffnen</span>
               </button>
+              {% endif %}
               {% for rule in snack_rules %}
                 <button
                   type="button"
@@ -493,6 +503,19 @@
 
       {% if kiosk_features.shifts and show_meal_area %}
       <section class="panel kiosk-card kiosk-card--muted" data-kiosk-card="shifts">
+        {% if next_open_shift %}
+          <div class="kiosk-card__header kiosk-section-heading">
+            <h2>Nächster offener Dienst</h2>
+            <a class="button button-secondary" href="{{ kiosk_urls.shifts }}">Alle Dienste</a>
+          </div>
+          <div class="kiosk-shift-preview">
+            <div>
+              <strong>{{ next_open_shift.name }}</strong>
+              <p>{{ next_open_shift.date|date:"d.m." }}{% if next_open_shift.start_time %} · {{ next_open_shift.start_time|time:"H:i" }}{% if next_open_shift.end_time %} – {{ next_open_shift.end_time|time:"H:i" }}{% endif %}{% endif %}</p>
+            </div>
+            <a class="button" href="{{ kiosk_urls.shifts }}?date={{ next_open_shift.date|date:'Y-m-d' }}#shift-{{ next_open_shift.pk }}">Dienst ansehen</a>
+          </div>
+        {% else %}
         <div class="kiosk-card__header kiosk-section-heading">
           <div>
             <h2>Dienste</h2>
@@ -500,6 +523,7 @@
           </div>
           <a class="button kiosk-card__action" href="{{ kiosk_urls.shifts }}">Zum Dienstplan</a>
         </div>
+        {% endif %}
       </section>
 
       {% endif %}

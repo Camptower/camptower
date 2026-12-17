@@ -5645,6 +5645,21 @@ def kiosk_home(request, kiosk_mode="private"):
     show_party_animation = request.session.pop("show_party_animation", False)
 
     next_order_day = next((day for day in dinner_calendar_days if day["date"] == next_order_date), None)
+    today_dinner = next((day for day in dinner_calendar_days if day["date"] == today), None)
+    next_open_shift = None
+    if kiosk_mode == "private" and show_meal_area and feature_enabled(participant.camp, "shifts"):
+        own_assignments = ShiftAssignment.objects.filter(
+            shift=OuterRef("pk"), participant=participant, family_member=active_family_member
+        )
+        next_open_shift = (
+            participant.camp.shifts.filter(date__gte=today)
+            .annotate(assignments_count=Count("assignments"))
+            .filter(assignments_count__lt=F("required_slots"))
+            .exclude(Exists(own_assignments))
+            .exclude(Exists(ShiftAssignment.objects.filter(shift=OuterRef("pk"), offered_for_exchange=True)))
+            .order_by("date", "start_time", "name", "pk")
+            .first()
+        )
     context = {
         "participant": participant,
         "kiosk_actor": default_booking_target,
@@ -5671,6 +5686,8 @@ def kiosk_home(request, kiosk_mode="private"):
         "meal_signups": meal_signups,
         "meal_calendar_days": dinner_calendar_days,
         "dinner_calendar_days": dinner_calendar_days,
+        "today_dinner": today_dinner,
+        "next_open_shift": next_open_shift,
         "breakfast_calendar_days": breakfast_calendar_days,
         "meal_calendar_groups": _group_kiosk_meal_calendar(dinner_calendar_days),
         "meal_dialog_open": is_meal_post and bool(meal_form.errors),
