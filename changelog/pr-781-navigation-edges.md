@@ -3,3 +3,5 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Verwaltungsnavigation, Lagerübersicht, Lagerliste, Anmeldung, Rechtstexteditor, SMTP-Einstellungen und Offline-Seite folgen den zugeordneten Stitch-Vorlagen enger.
 - KJFP-Export und die Zugänge für Lagerregeln, Einreichungen und Elternkontakte sind nach den ergänzenden Stitch-Vorlagen gruppiert. Die Prüfübersicht zeigt die vorhandenen Statusdaten. Die KJFP-Seite folgt den neuen Desktop- und Mobilvorlagen.
 - Nutzer- und Teilnehmerverzeichnisse verwenden kompakte Identitätszeilen und die vorhandenen rollenabhängigen Aktionen.
+
+- Buchungen und Zahlungseingänge stehen im Teilnehmerdetail vor den Stammdaten. Die private Kiosk-Startseite nutzt eine kompakte Kopfzeile und ein Getränkeraster. Ersteinrichtung und Wiederherstellung teilen das Layout der Anmeldekarte.

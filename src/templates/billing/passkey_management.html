@@ -3,7 +3,7 @@
 {% block title %}Passkeys{% endblock %}
 {% block content %}
   <section class="panel narrow passkey-management">
-    <h1>Passkeys</h1>
+    <header class="page-heading"><div><h1>Passkeys</h1></div></header>
     <form
       class="stack"
       data-passkey-register
@@ -11,8 +11,10 @@
       data-verify-url="{% url 'passkey-registration-verify' %}"
     >
       {% csrf_token %}
-      <label for="passkey-name">Bezeichnung</label>
-      <input id="passkey-name" name="passkey_name" maxlength="120" required autocomplete="off">
+      <div class="login-card__field">
+        <label for="passkey-name">Bezeichnung</label>
+        <input id="passkey-name" name="passkey_name" maxlength="120" required autocomplete="off">
+      </div>
       <div class="form-actions">
         <button type="submit" class="button">Passkey hinzufügen</button>
       </div>

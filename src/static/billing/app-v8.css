@@ -3137,7 +3137,7 @@ input[placeholder="DD.MM.YYYY"] {
     max-width: 100%;
   }
 
-  .kiosk-shell:has(.kiosk-mobile-bottom-nav) .kiosk-nav {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) .kiosk-nav:not(.kiosk-live-header .kiosk-nav) {
     display: none !important;
   }
 
@@ -4773,4 +4773,16 @@ th[aria-sort="descending"] .table-sort-button::after {
   .table-tools__filter {
     flex: 1;
   }
+}
+
+
+.system-form-card .login-card__form > p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.system-form-card .login-card__form .form-actions > button {
+  width: 100%;
+  min-height: 44px;
 }

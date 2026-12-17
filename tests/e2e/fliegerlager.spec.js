@@ -3028,16 +3028,16 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
     expect(item.bottom).toBeLessThanOrEqual(bottomSpacing.viewportHeight - bottomSpacing.safeArea);
   }
 
-  // Verify top navigation is hidden on mobile
-  const topNav = page.locator(".kiosk-nav");
-  await expect(topNav).toBeHidden();
+  const topNav = page.locator(".kiosk-live-header .kiosk-nav");
+  await expect(topNav.getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(topNav.getByRole("button", { name: "Weitere Bereiche öffnen" })).toBeHidden();
 
   // Verify navigation items exist
   await expect(bottomNav.getByRole("link", { name: "Kiosk" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-  await expect(bottomNav.getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(bottomNav.getByRole("link", { name: "Abmelden" })).toHaveCount(0);
 
   // Test toggling the "Mehr" menu
   const mehrButton = bottomNav.getByRole("link", { name: "Mehr" });

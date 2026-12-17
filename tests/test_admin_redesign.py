@@ -203,12 +203,15 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
         "participant-profile",
         "participant-accounting",
         "participant-bookings",
+        "participant-payments",
         "participant-family",
         "participant-snapshots",
         "participant-audit",
     ):
         assert f'id="{section_id}"' in content
         assert f'href="#{section_id}"' in content
+    assert content.index('id="participant-bookings"') < content.index('id="participant-payments"')
+    assert content.index('id="participant-payments"') < content.index('id="participant-profile"')
     assert "Weitere Aktionen" in content
     assert "Stammdaten und Aufenthalt" in content
     assert "01.06.2026" in content

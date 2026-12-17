@@ -255,3 +255,96 @@
   gap: 0.5rem;
   margin-top: 1.5rem;
 }
+
+.kiosk-shell .kiosk-live-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+
+.kiosk-live-header__identity {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-live-header__identity small { color: var(--muted); }
+
+.kiosk-live-header .kiosk-nav {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.kiosk-live-header .kiosk-nav .button { min-height: 44px; }
+
+.kiosk-live-header__preferences {
+  display: flex;
+  gap: 8px;
+  margin-block-end: 16px;
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="drinks"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="drinks"]::before { display: none; }
+
+@media (max-width: 560px) {
+  .kiosk-live-home--private ~ .kiosk-masonry .drink-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kiosk-live-home--private ~ .kiosk-masonry .drink-card {
+    min-height: 84px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 780px) {
+  .kiosk-live-header .kiosk-nav [data-open-kiosk-menu] { display: none; }
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="food"] {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="food"]::before { display: none; }
+
+.kiosk-shell .kiosk-live-header {
+  flex-flow: row nowrap;
+  text-align: start;
+}
+
+.kiosk-page:has(.kiosk-live-home--private) {
+  width: min(calc(100% - 32px), 1320px);
+}
+
+.kiosk-live-home--private {
+  position: relative;
+  margin-block-start: 0;
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="drinks"] .drink-card {
+  align-content: center;
+  justify-items: start;
+  text-align: start;
+}
+
+.kiosk-live-home--private ~ .kiosk-masonry [data-kiosk-card="drinks"] .drink-card__price {
+  font-size: 1rem;
+}
+
+.kiosk-live-home--private .kiosk-hero__intro.sr-only { position: absolute; }
+
+@media (max-width: 780px) {
+  .kiosk-page:has(.kiosk-live-home--private) { margin-block-start: 24px; }
+}

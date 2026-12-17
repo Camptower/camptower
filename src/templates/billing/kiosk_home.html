@@ -4,6 +4,23 @@
 {% block title %}Kiosk{% endblock %}
 {% block kiosk_install %}{% if is_pre_camp or is_post_camp %}{{ block.super }}{% endif %}{% endblock %}
 
+{% block site_header %}
+  {% if kiosk_mode == 'private' and not is_pre_camp and not is_post_camp %}
+    <header class="topbar kiosk-topbar kiosk-live-header">
+      <div class="kiosk-live-header__identity">
+        <strong>{{ kiosk_actor.full_name }}</strong>
+        <small>{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+      </div>
+      <nav class="kiosk-nav" aria-label="Kiosk">
+        <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog">Weitere Bereiche öffnen</button>
+        <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
+        </a>
+      </nav>
+    </header>
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
 {% block kiosk_nav %}
   <button
     type="button"
@@ -44,8 +61,8 @@
       </section>
     {% endif %}
 
-    <section class="kiosk-hero{% if not is_post_camp %} kiosk-live-home{% if kiosk_mode == 'central' %} kiosk-live-home--central{% endif %}{% endif %}">
-      <article class="panel kiosk-hero__intro">
+    <section class="kiosk-hero{% if not is_post_camp %} kiosk-live-home{% if kiosk_mode == 'central' %} kiosk-live-home--central{% else %} kiosk-live-home--private{% endif %}{% endif %}">
+      <article class="panel kiosk-hero__intro{% if kiosk_mode == 'private' and not is_post_camp %} sr-only{% endif %}">
         <div class="kiosk-hero__copy">
           <h1>{{ kiosk_actor.full_name }}</h1>
           {% if is_post_camp %}<p>Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.</p>{% endif %}
@@ -155,6 +172,9 @@
       <h2 id="kiosk-menu-dialog-title">Weitere Bereiche</h2>
       <button class="button button-secondary">Schließen</button>
     </form>
+    {% if kiosk_mode == 'private' and not is_pre_camp and not is_post_camp %}
+      <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" %}</div>
+    {% endif %}
     <nav class="kiosk-menu" aria-label="Kiosk-Bereiche">
       <a class="kiosk-menu__item" href="{{ kiosk_profile_url }}">
         <span>Mein Profil</span>
@@ -296,12 +316,10 @@
         {% if kiosk_features.drinks %}<section class="panel kiosk-card kiosk-card--accent" data-kiosk-card="drinks">
           <div class="kiosk-card__header">
             <div class="kiosk-card__header-main">
-              <span class="kiosk-card__eyebrow">Schnellaktion</span>
               <h2 class="kiosk-title">
                 Getränk buchen
                 <button type="button" class="kiosk-help-button" data-help-text="Tippe auf ein Getränk und wähle danach die Menge, um es auf deinen Deckel zu buchen. Falls du dich vertippt hast, kannst du den Fehler ganz unten unter 'Letzte Getränke' über das Mülleimer-Symbol sofort wieder stornieren." aria-label="Kurzhilfe Getränke">?</button>
               </h2>
-              <p>Wähle ein Getränk und buche die Menge direkt auf deinen Deckel.</p>
             </div>
           </div>
           <div class="stack kiosk-drink-form">

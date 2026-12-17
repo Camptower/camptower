@@ -94,10 +94,10 @@
           <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">☰</span>
           <span class="kiosk-mobile-bottom-nav__label">Mehr</span>
         </a>
-        <a href="{{ kiosk_urls.logout }}" class="kiosk-mobile-bottom-nav__item">
+        {% if request.resolver_match.url_name != "kiosk-home" or is_pre_camp or is_post_camp %}<a href="{{ kiosk_urls.logout }}" class="kiosk-mobile-bottom-nav__item">
           <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🚪</span>
           <span class="kiosk-mobile-bottom-nav__label">Abmelden</span>
-        </a>
+        </a>{% endif %}
       </nav>
     {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}

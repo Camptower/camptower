@@ -16,6 +16,8 @@
 
 .participant-finances__primary .metric {
   padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
 }
 
 .participant-finances__primary .metric strong {
