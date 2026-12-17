@@ -1,33 +1,42 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}">{% endblock %}
 {% block content %}
-  <header class="page-heading">
-    <div><p class="page-kicker">Verwaltung</p><h1>Lager</h1><p>Abrechnungen und Teilnehmende der Lager verwalten.</p></div>
+  <header class="page-heading camp-list-heading">
+    <div><h1>Lager</h1></div>
     {% if user|can_manage_users %}
       <div class="actions"><a class="button" href="{% url 'camp-create' %}">Lager anlegen</a><a class="button button-secondary" href="{% url 'preorder-settings' %}">Vorbestellungen</a></div>
     {% endif %}
   </header>
   <section class="panel camp-list-panel" aria-label="Lagerliste">
-  <div class="table-responsive"><table data-sortable data-filterable>
-    <thead>
-      <tr><th>Name</th><th data-sort-type="number">Jahr</th><th data-sort-type="date">Zeitraum</th><th>Status</th></tr>
+  <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Lagertabelle">
+    <table class="responsive-record-table" role="table" data-sortable data-filterable>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Name</th>
+        <th scope="col" role="columnheader" data-sort-type="number">Jahr</th>
+        <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
+        <th scope="col" role="columnheader">Status</th>
+      </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {% for camp in camps %}
-        <tr>
-          <td>
+        <tr role="row">
+          <td role="cell" data-label="Name" class="camp-list-name">
             {% if user|is_huebers_user %}
               <a href="{% url 'camp-meal-overview' camp.pk %}">{{ camp.name }}</a>
             {% else %}
               <a href="{% url 'camp-detail' camp.pk %}">{{ camp.name }}</a>
             {% endif %}
           </td>
-          <td>{{ camp.year }}</td>
-          <td>{{ camp.starts_on|default:"" }} - {{ camp.ends_on|default:"" }}</td>
-          <td>{% if camp.is_active %}Aktiv{% else %}Archiv{% endif %}</td>
+          <td role="cell" data-label="Jahr"><span class="responsive-record-table__label" aria-hidden="true">Jahr</span>{{ camp.year }}</td>
+          <td role="cell" data-label="Zeitraum"><span class="responsive-record-table__label" aria-hidden="true">Zeitraum</span>{{ camp.starts_on|default:"" }} - {{ camp.ends_on|default:"" }}</td>
+          <td role="cell" data-label="Status" class="camp-list-status">
+            {% if camp.is_active %}<span class="status-badge status-badge--ok">Aktiv</span>{% else %}<span class="status-badge status-badge--muted">Archiv</span>{% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr><td colspan="4">Noch keine Lager vorhanden.</td></tr>
+        <tr role="row"><td role="cell" colspan="4">Noch keine Lager vorhanden.</td></tr>
       {% endfor %}
     </tbody>
   </table></div>

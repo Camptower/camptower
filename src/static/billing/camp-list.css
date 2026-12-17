@@ -1,0 +1,69 @@
+@media (max-width: 780px) {
+  .admin-shell .camp-list-heading .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-shell .camp-list-heading .actions > .button {
+    width: auto;
+  }
+
+  .admin-shell .camp-list-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .camp-list-panel .responsive-record-table tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 16px 8px;
+  }
+
+  .camp-list-panel .responsive-record-table td {
+    display: block;
+    grid-column: span 2;
+    padding: 8px 0;
+    border: 0;
+  }
+
+  .camp-list-panel .responsive-record-table td::before {
+    display: none;
+  }
+
+  .camp-list-panel .responsive-record-table__label {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .camp-list-panel .responsive-record-table td.camp-list-name {
+    grid-area: 1 / 1 / 2 / 4;
+    padding-inline-end: 8px;
+    font-weight: 700;
+  }
+
+  .camp-list-panel .camp-list-name a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .camp-list-panel .responsive-record-table td.camp-list-status {
+    grid-area: 1 / 4 / 2 / 5;
+    align-content: center;
+    text-align: end;
+  }
+
+  .camp-list-panel .responsive-record-table td[data-label="Jahr"],
+  .camp-list-panel .responsive-record-table td[data-label="Zeitraum"] {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .camp-list-panel .responsive-record-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+}
