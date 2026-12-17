@@ -1012,3 +1012,102 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell :focus-visible,
   body.admin-redesign-root :focus-visible { outline: 3px solid Highlight; }
 }
+
+/* Stitch administration frame: persistent aviation-blue identity rail and quiet workspace. */
+@media (min-width: 1101px) {
+  body:has(.admin-shell .camp-task-nav) .admin-topbar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    display: block;
+    box-sizing: border-box;
+    width: 15.5rem;
+    padding: 1.25rem 1rem;
+    border-right: 1px solid var(--admin-line);
+    background: var(--admin-surface);
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-brand {
+    display: flex;
+    min-height: 3.25rem;
+    justify-content: flex-start;
+    margin-bottom: 1.5rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-topbar > nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .5rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-topbar > nav > .admin-global-menu {
+    position: static;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu > summary {
+    display: none;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items {
+    position: static;
+    display: grid;
+    gap: .3rem;
+    max-height: calc(100dvh - 8rem);
+    overflow-y: auto;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items .camp-task-nav__groups {
+    display: grid;
+    gap: .25rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items .camp-task-nav__groups section {
+    display: grid;
+    gap: .1rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items .camp-task-nav__groups section h2 {
+    margin: 1rem .5rem .25rem;
+    color: var(--admin-muted);
+    font-size: .72rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items .camp-task-nav__groups a {
+    min-height: 2.6rem;
+    padding: .55rem .65rem;
+    border-radius: 8px;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items .nav-user-group {
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--admin-line);
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-shell.page {
+    width: min(calc(100% - 17.5rem), 1480px);
+    margin: 0 1.5rem 2.5rem 16rem;
+    padding-top: 1.25rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-shell:has(.camp-task-nav) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-shell:has(.camp-task-nav) .camp-context-nav,
+  body:has(.admin-shell .camp-task-nav) .admin-shell:has(.camp-task-nav) .camp-task-nav,
+  body:has(.admin-shell .camp-task-nav) .admin-shell:has(.camp-task-nav) .admin-content {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  html[data-admin-shell-mounted="true"] body:has(.admin-shell .camp-task-nav) .admin-shell .camp-task-nav { display: none; }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items > .camp-task-nav__groups {
+    display: grid;
+    align-content: start;
+    gap: .25rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .admin-global-menu__items > .camp-task-nav__groups section {
+    display: grid;
+    gap: .1rem;
+  }
+  body:has(.admin-shell .camp-task-nav) .site-footer { margin-left: 16rem; }
+}
+@media (max-width: 1100px) {
+  body:has(.admin-shell) .admin-shell.page { padding-bottom: 5rem; }
+  body:has(.admin-shell) .admin-topbar { background: var(--admin-surface); }
+  body:has(.admin-shell) .site-footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}

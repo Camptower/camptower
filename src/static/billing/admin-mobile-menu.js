@@ -20,11 +20,14 @@ document.addEventListener("DOMContentLoaded", () => {
       // Firefox otherwise puts the scrolling panel before its links in the tab order.
       headerItems.setAttribute("tabindex", "-1");
     } else {
-      if (sidebarItems && sidebarItems.parentElement !== campNavigation) campNavigation.append(sidebarItems);
       delete document.documentElement.dataset.adminMobileMenu;
       menuToggle.removeAttribute("aria-controls");
       headerItems.removeAttribute("tabindex");
     }
+    if (!mobileMenu() && sidebarItems && sidebarItems.parentElement !== headerItems) {
+      headerItems.prepend(sidebarItems);
+    }
+    document.documentElement.dataset.adminShellMounted = "true";
   };
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || !mobileMenu() || !globalNavigation.open) return;
