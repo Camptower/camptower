@@ -410,9 +410,9 @@ body:has(.admin-shell) {
   overflow-wrap: anywhere;
 }
 .admin-shell .camp-task-nav__groups { padding: .45rem .85rem .85rem; }
-.admin-shell .camp-task-nav__groups section { display: grid; gap: .1rem; padding: .6rem 0; }
-.admin-shell .camp-task-nav__groups section + section { border-top: 1px solid var(--admin-line); }
-.admin-shell .camp-task-nav__groups h2 { margin: 0 0 .2rem; color: var(--admin-muted); font-size: .75rem; letter-spacing: 0; }
+.admin-shell .camp-task-nav__groups > :is(section, details) { display: grid; gap: 0; padding: .25rem 0; }
+.admin-shell .camp-task-nav__groups > * + * { border-top: 1px solid var(--admin-line); }
+.admin-shell .camp-task-nav__groups :is(h2, summary) { margin: 0 0 .2rem; color: var(--admin-muted); font-size: .75rem; letter-spacing: 0; }
 .admin-shell .camp-task-nav__groups a {
   display: block;
   padding: .38rem .4rem;
@@ -920,7 +920,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .camp-task-nav { position: static; margin-bottom: .85rem; }
   .admin-shell .camp-task-nav > summary { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: .75rem; }
   .admin-shell .camp-task-nav__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 1rem; }
-  .admin-shell .camp-task-nav__groups section { align-content: start; }
+  .admin-shell .camp-task-nav__groups > :is(section, details) { align-content: start; }
 }
 @media (max-width: 900px) {
   .admin-shell.page { width: min(100% - 1.5rem, 760px); margin-block: 1rem 2rem; }
@@ -1194,47 +1194,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     overflow: auto;
   }
 
-  body:has(.admin-shell) .admin-global-menu[data-admin-desktop-compact] > summary {
-    display: grid;
-    width: 44px;
-    place-items: center;
-    border-color: var(--line);
-  }
-
-  .admin-global-menu[data-admin-desktop-compact] .admin-settings-icon { display: block; }
-
-  .admin-global-menu[data-admin-desktop-compact] .admin-menu-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  body:has(.admin-shell) .admin-global-menu[data-admin-desktop-compact][open] .admin-global-menu__items {
-    position: absolute;
-    inset: calc(100% + 8px) 0 auto auto;
-    display: grid;
-    width: max-content;
-    min-width: 180px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-
-  .admin-topbar > nav > [data-admin-camp-mail] {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding-inline: 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    color: var(--text);
-    text-decoration: none;
-  }
-
   .admin-header-context {
     margin-inline-end: auto;
     flex: 0 1 auto;
@@ -1252,58 +1211,15 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 
   .admin-shell:has(.camp-task-nav) .camp-task-nav > summary { display: none; }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav:has(+ .camp-task-nav__account > *) {
-    bottom: 84px;
-  }
-
   .admin-shell:has(.camp-task-nav) .camp-task-nav__groups {
-    padding: 8px 24px 16px;
+    padding: 8px 16px 16px;
   }
 
-  .camp-task-nav__account:has(> *) {
-    position: fixed;
-    z-index: 20;
-    inset: auto auto 0 0;
-    width: var(--admin-rail-width);
-    height: 84px;
-    padding: 0 24px 24px;
-    border-inline-end: 1px solid var(--line);
-    background: var(--panel);
-  }
-
-  .camp-task-nav__account .nav-user-group {
-    display: flex;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .camp-task-nav__account .nav-user-group > a {
-    display: block;
-    align-content: center;
-    min-width: 0;
-    padding-inline: 0;
-    overflow: hidden;
-    border-color: transparent;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .camp-task-nav__account button {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 8px;
-  }
-
-  .camp-task-nav__account button span { display: none; }
-  .camp-task-nav__account button .admin-account-logout-icon { display: block; }
-
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups section + section {
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups > * + * {
     border-top: 0;
   }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups h2 {
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups :is(h2, summary) {
     margin: .6rem .5rem .25rem;
     color: var(--muted);
     font-size: .75rem;
@@ -1334,12 +1250,11 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   }
 }
 
-.admin-account-logout-icon,
 .admin-settings-icon,
 .admin-bottom-nav { display: none; }
 
 @media (max-width: 900px) {
-  body:has(.admin-bottom-nav) .admin-topbar {
+  body:has(.admin-global-menu) .admin-topbar {
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -1351,18 +1266,18 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     background: var(--panel);
   }
 
-  body:has(.admin-bottom-nav) .admin-topbar > nav {
+  body:has(.admin-global-menu) .admin-topbar > nav {
     flex: 0 0 auto;
     width: auto;
+    align-items: center;
+    gap: 4px;
   }
 
-  body:has(.admin-bottom-nav) .admin-topbar .admin-brand {
+  body:has(.admin-global-menu) .admin-topbar .admin-brand {
     width: auto;
     min-width: 0;
     justify-content: flex-start;
   }
-
-  .admin-topbar > nav > [data-admin-camp-mail] { display: none; }
 
   html[data-admin-mobile-menu="combined"] .admin-bottom-nav {
     position: fixed;
@@ -1503,4 +1418,33 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     min-height: 44px;
     white-space: normal;
   }
+}
+
+
+.admin-shell .position-report > .panel { min-width: 0; margin: 0; }
+.admin-shell .position-report__table > table { min-width: 34rem; }
+.admin-shell .position-report__table[aria-labelledby="position-nights"] > table { min-width: 0; }
+.admin-shell .position-report__table th { white-space: nowrap; }
+.admin-shell .position-report__table td { overflow-wrap: anywhere; }
+
+.admin-shell .deployment-heading__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+.admin-shell .deployment-heading__title h1 { margin: 0; }
+.admin-shell .deployment-grid { gap: 1.5rem; }
+.admin-shell .deployment-grid .panel { min-width: 0; }
+.admin-shell .deployment-grid .metadata-list div {
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  gap: .5rem;
+}
+.admin-shell .deployment-grid .metadata-list dd,
+.admin-shell .deployment-status code { overflow-wrap: anywhere; }
+.admin-shell .deployment-status pre { white-space: pre-wrap; }
+@media (max-width: 780px) {
+  .admin-shell:has(.deployment-heading) { width: calc(100% - 2rem); }
+  .admin-shell .deployment-grid { gap: 1rem; }
+  .admin-shell .deployment-grid .panel + .panel { margin-top: 0; }
 }

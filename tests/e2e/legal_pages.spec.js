@@ -246,7 +246,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await email.click();
   await expect(email).toHaveAttribute("aria-current", "page");
   await users.click();
-  await page.locator(".admin-topbar .camp-task-nav > summary").click();
+  await page.locator(".admin-topbar .admin-global-menu > summary").click();
   await expect(users).toHaveAttribute("aria-current", "page");
 
   await page.setViewportSize({ width: 390, height: 844 });

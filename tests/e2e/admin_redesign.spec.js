@@ -41,6 +41,63 @@ async function createParticipant(page, campUrl, firstName, lastName) {
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
 }
 
+test("profile and settings open independently above an unchanged header", { tag: "@cross-browser" }, async ({ page }) => {
+  await signInApplicationAdmin(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/camps/");
+    const profile = page.locator(".admin-profile-menu > summary");
+    const settings = page.locator(".admin-global-menu > summary");
+    const header = page.locator(".admin-topbar");
+    const originalHeight = (await header.boundingBox()).height;
+    const url = page.url();
+    for (const [trigger, link] of [
+      [profile, page.getByRole("link", { name: /: Profileinstellungen$/ })],
+      [settings, page.getByRole("link", { name: "Updates", exact: true })],
+    ]) {
+      await trigger.press("Enter");
+      await expect(link).toBeVisible();
+      expect((await header.boundingBox()).height).toBe(originalHeight);
+      await expect(page).toHaveURL(url);
+      await link.press("Escape");
+      await expect(trigger).toBeFocused();
+      await expect(link).toBeHidden();
+    }
+    await page.goto("/legal/impressum/");
+    await expect(profile).toHaveCount(0);
+    await expect(settings).toHaveCount(0);
+  }
+});
+
+test("camp sidebar keeps entries stable and remembers a closed active group", { tag: "@cross-browser" }, async ({ page }) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  const sidebar = page.locator("#admin-sidebar-items");
+  const navigationLinks = sidebar.locator("a");
+  const original = await navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]));
+  const group = sidebar.locator('[data-camp-nav-group="participants"]');
+  const summary = group.locator(":scope > summary");
+  const participants = group.getByRole("link", { name: "Teilnehmerliste" });
+  await participants.click();
+  expect(await navigationLinks.evaluateAll(links => links.map(link => [link.textContent.trim(), link.href]))).toEqual(original);
+  await expect(participants).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link", { name: "Teilnehmer anlegen" })).toHaveCount(0);
+  await expect(page.locator(".admin-content").getByRole("link", { name: "Teilnehmer anlegen" })).toBeVisible();
+  await summary.press("Enter");
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect(summary).toHaveCSS("font-weight", "700");
+  await page.reload();
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect(participants).toBeHidden();
+  await expect(summary).toHaveCSS("font-weight", "700");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(campUrl);
+  await page.locator(".admin-global-menu > summary").click();
+  await expect(group).not.toHaveAttribute("open", "");
+  await summary.click();
+  await expect(participants).toBeVisible();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+});
+
 test("the camp list keeps filtering and sorting usable as mobile records", async ({ page }, testInfo) => {
   const { campUrl } = await setupAdminWithCamp(page);
   await page.goto("/camps/");
@@ -145,7 +202,7 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   expect([(await header.boundingBox()).height, (await content.boundingBox()).y]).toEqual(before);
   const mobileNav = page.locator("#admin-sidebar-items");
   await expect(globalMenu.getByRole("link", { name: "Hilfe" })).toBeVisible();
-  await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await expect(globalMenu.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
   await expect(mobileNav.getByRole("link", { name: "Nutzer", exact: true })).toBeVisible();
   await expect(mobileNav.getByRole("link", { name: "E-Mail", exact: true })).toBeVisible();
   await expect(mobileNav.getByRole("link", { name: "Downloads", exact: true })).toBeVisible();
@@ -171,8 +228,8 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 1280);
 
   await page.setViewportSize({ width: 1100, height: 800 });
-  await expect(taskNav).not.toHaveAttribute("open", "");
-  await expect(globalMenu).toHaveAttribute("open", "");
+  await expect(taskNav).toHaveAttribute("open", "");
+  await expect(globalMenu).not.toHaveAttribute("open", "");
   await page.setViewportSize({ width: 1101, height: 800 });
   await expect(taskNav).toHaveAttribute("open", "");
   await expect(globalMenu).not.toHaveAttribute("open", "");
@@ -180,7 +237,8 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(taskNav).not.toHaveAttribute("open", "");
   await expect(globalMenu).not.toHaveAttribute("open", "");
   await page.setViewportSize({ width: 901, height: 800 });
-  await expect(globalMenu).toHaveAttribute("open", "");
+  await expect(taskNav).toHaveAttribute("open", "");
+  await expect(globalMenu).not.toHaveAttribute("open", "");
 });
 
 test("administrators can reach camp rules from the desktop and mobile settings menus", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
@@ -205,7 +263,7 @@ test("administrators can reach camp rules from the desktop and mobile settings m
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(campUrl);
   await page.locator(".admin-global-menu > summary").press("Enter");
-  const ruleMenu = page.locator("#admin-sidebar-items section").filter({ has: page.getByRole("heading", { name: "Lagerregeln und Unterlagen", exact: true }) });
+  const ruleMenu = page.locator('#admin-sidebar-items [data-camp-nav-group="consent"]');
   for (const [label, route] of [
     ["Regeln einstellen", "rules"],
     ["Einreichungen kontrollieren", "submissions"],
@@ -454,6 +512,7 @@ test("camp navigation and tables remain available without JavaScript", { tag: "@
     await noJsPage.setViewportSize({ width: 390, height: 844 });
     await noJsPage.goto(campUrl);
     await expect(noJsPage.getByRole("heading", { name: "Übersicht", exact: true })).toBeVisible();
+    await noJsPage.locator(".admin-global-menu > summary").click();
     await expect(noJsPage.locator(".admin-global-menu")).toHaveAttribute("open", "");
     await expect(noJsPage.locator(".admin-global-menu").getByRole("link", { name: "Hilfe" })).toBeVisible();
     await expect(noJsPage.locator(".camp-task-nav").getByRole("link", { name: "Lagerdaten & Einstellungen" })).toBeVisible();

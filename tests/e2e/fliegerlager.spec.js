@@ -332,11 +332,11 @@ async function setupFirstAdmin(page) {
 }
 
 async function logout(page) {
-  const globalMenu = page.locator(".admin-global-menu");
-  if (await globalMenu.count() && !(await globalMenu.evaluate(menu => menu.open))) {
-    await globalMenu.locator(":scope > summary").click();
+  const menu = page.locator(".admin-profile-menu");
+  if (!(await menu.evaluate(element => element.open))) {
+    await menu.locator(":scope > summary").click();
   }
-  await page.getByRole("button", { name: "Abmelden" }).click();
+  await menu.getByRole("button", { name: "Abmelden" }).click();
 }
 
 async function loginAsAdmin(page) {
@@ -728,6 +728,7 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
   await setupFirstAdmin(page);
 
   const profileHeader = page.getByRole("navigation", { name: "Kopfzeile" });
+  await profileHeader.locator(".admin-profile-menu > summary").click();
   await profileHeader.getByRole("link", { name: /: Profileinstellungen$/ }).click();
   await page.getByRole("link", { name: "Passkeys verwalten", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
@@ -2257,7 +2258,7 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
     await expect(menuToggle).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
-    await expect(navigation.locator(".admin-global-menu__items button:visible, .admin-global-menu__items a:visible").first()).toBeFocused();
+    await expect(navigation.locator(".admin-global-menu__items :is(button,a,summary):visible").first()).toBeFocused();
     await menuToggle.focus();
     await page.keyboard.press("Enter");
     await expect(navigation.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
@@ -2413,8 +2414,8 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
 test("Role flow: editor cannot see admin functions", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
 
-  await page.locator(".admin-topbar .global-settings-nav > summary").click();
-  await page.locator(".camp-task-nav .camp-task-nav__groups").getByRole("link", { name: "Nutzer", exact: true }).click();
+  await page.locator(".admin-topbar .admin-global-menu > summary").click();
+  await page.locator("#admin-sidebar-items").getByRole("link", { name: "Nutzer", exact: true }).click();
   await page.getByRole("link", { name: "Nutzer anlegen" }).click();
   await page.getByLabel("Benutzername").fill("editor");
   await page.getByLabel("E-Mail").fill("editor@example.test");
@@ -2439,8 +2440,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
-  await page.locator(".admin-topbar .global-settings-nav > summary").click();
-  await page.locator(".camp-task-nav .camp-task-nav__groups").getByRole("link", { name: "E-Mail", exact: true }).click();
+  await page.locator(".admin-topbar .admin-global-menu > summary").click();
+  await page.locator("#admin-sidebar-items").getByRole("link", { name: "E-Mail", exact: true }).click();
   await expect(page.getByRole("heading", { name: "E-Mail & SMTP" })).toBeVisible();
   await page.getByLabel("E-Mail-Versand aktivieren").check();
   await page.getByLabel("SMTP-Host").fill("smtp.example.test");

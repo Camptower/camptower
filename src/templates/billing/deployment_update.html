@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Container-Update{% endblock %}
+{% block title %}System-Update &amp; Version{% endblock %}
 {% block content %}
-  <div class="page-heading">
+  <div class="page-heading deployment-heading">
     <div>
-      <h1>Container-Update</h1>
+      <div class="deployment-heading__title">
+        <h1>System-Update &amp; Version</h1>
+        {% if current.version %}<span class="status-badge">Installiert: {{ current.version }}</span>{% endif %}
+      </div>
       <p>Prüft und installiert das neueste veröffentlichte GHCR-Image.</p>
     </div>
     <form method="post" action="{% url 'deployment-update-check' %}">
@@ -14,33 +17,6 @@
     </form>
   </div>
 
-  {% if version_catalog.environment %}
-    <section class="panel stack">
-      <div>
-        <h2>Verfügbare Versionen</h2>
-        <p><strong>Umgebung: {{ version_catalog.environment|title }}</strong></p>
-        <p>Es werden nur Builds angezeigt, die für diese serverseitig konfigurierte Umgebung freigegeben sind.</p>
-      </div>
-      {% if version_catalog.versions %}
-        <form method="get" class="form-grid">
-          <div>
-            <label for="deployment-version">Version auswählen</label>
-            <select id="deployment-version" name="version">
-              {% for version in version_catalog.versions %}
-                <option value="{{ version.catalog_id }}"{% if version_catalog.selected.catalog_id == version.catalog_id %} selected{% endif %}>
-                  v{{ version.version }} · {{ version.channels|join:", "|title }} · {{ version.revision|slice:":12" }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="actions"><button type="submit" class="button-secondary">Details anzeigen</button></div>
-        </form>
-      {% else %}
-        <p>Für diese Umgebung wurden keine freigegebenen Builds gefunden.</p>
-      {% endif %}
-    </section>
-  {% endif %}
-
   {% if agent_error %}
     <section class="panel notice-warning" role="alert">
       <h2>Update-Agent nicht verfügbar</h2>
@@ -48,9 +24,9 @@
     </section>
   {% endif %}
 
-  <section class="deployment-grid">
+  <section class="deployment-grid" aria-label="Versionsübersicht">
     <article class="panel">
-      <h2>Installierte Version</h2>
+      <h2>Installierter Stand</h2>
       <dl class="metadata-list">
         <div><dt>Version</dt><dd>{{ current.version }}</dd></div>
         <div><dt>Revision</dt><dd><code>{{ current.revision }}</code></dd></div>
@@ -104,6 +80,33 @@
       {% endif %}
     </article>
   </section>
+
+  {% if version_catalog.environment %}
+    <section class="panel stack">
+      <div>
+        <h2>Verfügbare Versionen</h2>
+        <p><strong>Umgebung: {{ version_catalog.environment|title }}</strong></p>
+        <p>Es werden nur Builds angezeigt, die für diese serverseitig konfigurierte Umgebung freigegeben sind.</p>
+      </div>
+      {% if version_catalog.versions %}
+        <form method="get" class="form-grid">
+          <div>
+            <label for="deployment-version">Version auswählen</label>
+            <select id="deployment-version" name="version">
+              {% for version in version_catalog.versions %}
+                <option value="{{ version.catalog_id }}"{% if version_catalog.selected.catalog_id == version.catalog_id %} selected{% endif %}>
+                  v{{ version.version }} · {{ version.channels|join:", "|title }} · {{ version.revision|slice:":12" }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="actions"><button type="submit" class="button-secondary">Details anzeigen</button></div>
+        </form>
+      {% else %}
+        <p>Für diese Umgebung wurden keine freigegebenen Builds gefunden.</p>
+      {% endif %}
+    </section>
+  {% endif %}
 
   {% if deployment_status %}
     <section class="panel deployment-status" data-deployment-status-panel data-deployment-status-url="{% url 'deployment-update-status-json' %}" data-deployment-phase="{{ deployment_status.phase }}">

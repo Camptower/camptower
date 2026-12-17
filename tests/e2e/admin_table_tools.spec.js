@@ -53,12 +53,14 @@ async function setupAdminWithCamp(page) {
 
 async function createParticipant(page, campUrl, firstName, lastName) {
   await page.goto(campUrl);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
   await page.getByLabel("Vorname").fill(firstName);
   await page.getByLabel("Nachname").fill(lastName);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 function settlementTable(page) {

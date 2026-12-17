@@ -78,7 +78,8 @@ def test_platform_icon_fallbacks_redirect_to_app_icon(client, path):
     response = client.get(path)
 
     assert response.status_code == 301
-    assert response["Location"] == static("billing/icons/admin-icon-192.png")
+    asset = "billing/camptower-logo.svg" if path == "/favicon.ico" else "billing/icons/camptower-icon-192.png"
+    assert response["Location"] == static(asset)
 
 
 @pytest.mark.django_db
@@ -144,9 +145,9 @@ def test_switching_kiosk_modes_clears_participant_session(kiosk_client):
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_start", "expected_icon"),
     [
-        ("pwa-manifest-admin", "/", "/camps/", "admin-icon"),
+        ("pwa-manifest-admin", "/", "/camps/", "camptower-icon"),
         ("pwa-manifest-kiosk", "/kiosk/", "/kiosk/", "kiosk-icon"),
-        ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "central-icon"),
+        ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "camptower-icon"),
     ],
 )
 def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, expected_start, expected_icon):
@@ -196,9 +197,9 @@ def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surface
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v66"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v65"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v64"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v67"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v66"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v65"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):

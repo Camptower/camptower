@@ -64,6 +64,7 @@ test("back-office account identity opens and saves personal settings on desktop 
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
+  await header.locator(".admin-profile-menu > summary").press("Enter");
   await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).click();
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Lagerbereich" })).toContainText("E2E-Lagerzugang");
@@ -74,7 +75,10 @@ test("back-office account identity opens and saves personal settings on desktop 
   await page.getByRole("button", { name: "Stammdaten speichern" }).click();
   await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
   await expect(page.getByLabel("Telefon")).toHaveValue("0123 4567");
-  await expect(page.locator("[data-admin-account-slot]").getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
+  const profileMenu = page.locator(".admin-profile-menu > summary");
+  await profileMenu.press("Enter");
+  await expect(page.locator(".admin-profile-menu").getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
+  await profileMenu.press("Escape");
   await expect(page.getByRole("link", { name: "Passkeys verwalten" })).toBeVisible();
   await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-desktop.png"), fullPage: true });
@@ -83,7 +87,7 @@ test("back-office account identity opens and saves personal settings on desktop 
   await page.goto("/camps/");
   const identity = header.getByRole("link", { name: "Mara Muster: Profileinstellungen" });
   await expect(identity).toBeHidden();
-  await header.locator(".admin-global-menu > summary").press("Enter");
+  await header.locator(".admin-profile-menu > summary").press("Enter");
   await identity.press("Enter");
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -115,6 +119,7 @@ test("the profile opens the iOS installation guide and hides installation in sta
   await openProfileTestAccount(page);
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
+  await header.locator(".admin-profile-menu > summary").press("Enter");
   await header.getByRole("link", { name: /: Profileinstellungen$/ }).click();
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /manifest\.webmanifest$/);
   const app = page.getByRole("region", { name: "App", exact: true });
@@ -141,9 +146,7 @@ test("Close returns to the previous admin page on desktop and mobile", async ({ 
     await test.step(`${viewport.width}px`, async () => {
       await page.setViewportSize(viewport);
       await page.goto("/users/");
-      if (viewport.width < 600) {
-        await header.locator(".admin-global-menu > summary").press("Enter");
-      }
+      await header.locator(".admin-profile-menu > summary").press("Enter");
       await account.press("Enter");
       await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
       await expect(close).toHaveAttribute("href", "/users/");

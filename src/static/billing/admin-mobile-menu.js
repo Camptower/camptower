@@ -8,19 +8,37 @@ document.addEventListener("DOMContentLoaded", () => {
   const campContext = document.querySelector(".admin-shell > .camp-context-nav");
   const campContextContainer = campContext?.parentElement;
   const headerContext = document.querySelector("[data-admin-header-context]");
-  const directorySettings = document.querySelector("[data-admin-directory-heading]") ? campNavigation : null;
-  const settingsContainer = directorySettings?.parentElement;
-  const account = headerItems?.querySelector("[data-admin-account]");
-  const accountSlot = document.querySelector("[data-admin-account-slot]");
-  const campMail = campNavigation?.querySelector("[data-admin-camp-mail]");
-  const mailGroup = campMail?.parentElement;
-  const header = globalNavigation?.parentElement;
-  if (!globalNavigation || !headerItems || !menuToggle) return;
+  const directorySettings = Boolean(document.querySelector("[data-admin-directory-heading]"));
+  const profileMenu = document.querySelector(".admin-profile-menu");
+  if (!globalNavigation || !headerItems || !menuToggle || !profileMenu) return;
+
+  const navUser = sidebarItems?.dataset.campNavUser;
+  if (navUser) {
+    const keyFor = (group) => `camptower:camp-navigation:${navUser}:${group.dataset.campNavGroup}`;
+    const savedStates = new WeakMap();
+    for (const group of sidebarItems.querySelectorAll("[data-camp-nav-group]")) {
+      try {
+        const saved = localStorage.getItem(keyFor(group));
+        if (saved !== null) group.open = saved === "open";
+      } catch (_) {
+        // Navigation remains available when local storage is disabled.
+      }
+      savedStates.set(group, group.open);
+      group.addEventListener("toggle", () => {
+        if (savedStates.get(group) === group.open) return;
+        savedStates.set(group, group.open);
+        try {
+          localStorage.setItem(keyFor(group), group.open ? "open" : "closed");
+        } catch (_) {
+          // The current page still reflects the user's selection.
+        }
+      });
+    }
+  }
 
   const desktopSidebar = window.matchMedia("(min-width: 1101px)");
   const desktopHeader = window.matchMedia("(min-width: 901px)");
   const mobileMenu = () => !desktopHeader.matches;
-  const collapsibleMenu = () => mobileMenu() || globalNavigation.hasAttribute("data-admin-desktop-compact");
   let focusReturn = menuToggle;
 
   menuToggle.addEventListener("click", () => { focusReturn = menuToggle; });
@@ -31,56 +49,54 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   globalNavigation.addEventListener("toggle", () => {
     bottomMenu?.setAttribute("aria-expanded", String(globalNavigation.open && mobileMenu()));
+    if (globalNavigation.open) profileMenu.open = false;
+  });
+  profileMenu.addEventListener("toggle", () => {
+    if (profileMenu.open) globalNavigation.open = false;
   });
 
   const syncNavigation = () => {
-    if (directorySettings && settingsContainer) {
-      if (desktopSidebar.matches) headerItems.prepend(directorySettings);
-      else if (directorySettings.parentElement !== settingsContainer) settingsContainer.prepend(directorySettings);
-    }
-    if (campNavigation) campNavigation.open = desktopSidebar.matches && !directorySettings;
+    if (campNavigation) campNavigation.open = !mobileMenu() && !directorySettings;
     if (campContext && headerContext && campContextContainer) {
       if (desktopSidebar.matches) headerContext.append(campContext);
       else if (campContext.parentElement !== campContextContainer) campContextContainer.prepend(campContext);
     }
-    if (account && accountSlot) {
-      if (desktopSidebar.matches && !directorySettings) accountSlot.append(account);
-      else if (account.parentElement !== headerItems) headerItems.append(account);
-    }
-    const compactHeader = desktopSidebar.matches && Boolean(accountSlot) && !directorySettings;
-    globalNavigation.toggleAttribute("data-admin-desktop-compact", compactHeader);
-    globalNavigation.open = desktopHeader.matches && !compactHeader;
-    if (campMail && mailGroup && header) {
-      if (compactHeader) header.insertBefore(campMail, globalNavigation);
-      else if (campMail.parentElement !== mailGroup) mailGroup.append(campMail);
-      mailGroup.hidden = compactHeader;
+    globalNavigation.open = false;
+    profileMenu.open = false;
+    if (sidebarItems) {
+      if (mobileMenu() || directorySettings) headerItems.prepend(sidebarItems);
+      else if (sidebarItems.parentElement !== campNavigation) {
+        campNavigation.querySelector(":scope > summary")?.after(sidebarItems);
+      }
     }
     if (mobileMenu()) {
       document.documentElement.dataset.adminMobileMenu = "combined";
-      if (sidebarItems) headerItems.prepend(sidebarItems);
       menuToggle.setAttribute("aria-controls", "admin-header-menu");
       // Firefox otherwise puts the scrolling panel before its links in the tab order.
       headerItems.setAttribute("tabindex", "-1");
     } else {
-      if (sidebarItems && sidebarItems.parentElement !== campNavigation) {
-        campNavigation.querySelector(":scope > summary")?.after(sidebarItems);
-      }
       delete document.documentElement.dataset.adminMobileMenu;
       menuToggle.removeAttribute("aria-controls");
       headerItems.removeAttribute("tabindex");
     }
   };
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !collapsibleMenu() || !globalNavigation.open) return;
-    if (!globalNavigation.contains(event.target)) return;
-    globalNavigation.open = false;
-    focusReturn.focus();
-    event.preventDefault();
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (profileMenu.open && profileMenu.contains(event.target)) {
+      profileMenu.open = false;
+      profileMenu.querySelector("summary").focus();
+      event.preventDefault();
+    } else if (globalNavigation.open && globalNavigation.contains(event.target)) {
+      globalNavigation.open = false;
+      focusReturn.focus();
+      event.preventDefault();
+    }
   });
   document.addEventListener("pointerdown", (event) => {
-    if (collapsibleMenu() && globalNavigation.open && !globalNavigation.contains(event.target) && !bottomMenu?.contains(event.target)) {
+    if (globalNavigation.open && !globalNavigation.contains(event.target) && !bottomMenu?.contains(event.target)) {
       globalNavigation.open = false;
     }
+    if (profileMenu.open && !profileMenu.contains(event.target)) profileMenu.open = false;
   });
   syncNavigation();
   desktopSidebar.addEventListener("change", syncNavigation);

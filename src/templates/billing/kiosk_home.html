@@ -5,14 +5,17 @@
 {% block kiosk_install %}{% if is_pre_camp or is_post_camp %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block site_header %}
-  {% if kiosk_mode == 'private' and not is_pre_camp and not is_post_camp %}
-    <header class="topbar kiosk-topbar kiosk-live-header">
+  {% if not is_pre_camp and not is_post_camp %}
+    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}">
       <div class="kiosk-live-header__identity">
         <h1>{{ kiosk_actor.full_name }}</h1>
-        <small>{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+        <small>{% if kiosk_mode == "central" %}Zentral-Kiosk · {% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
       </div>
       <nav class="kiosk-nav" aria-label="Kiosk">
-        <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog">Weitere Bereiche öffnen</button>
+        {% include "includes/kiosk_countdown.html" %}
+        <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog" aria-label="Weitere Bereiche öffnen">
+          {% if kiosk_mode == "central" %}<span aria-hidden="true">☰</span> Bereiche{% else %}Weitere Bereiche öffnen{% endif %}
+        </button>
         <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
         </a>
@@ -62,7 +65,7 @@
     {% endif %}
 
     <section class="kiosk-hero{% if not is_post_camp %} kiosk-live-home{% if kiosk_mode == 'central' %} kiosk-live-home--central{% else %} kiosk-live-home--private{% endif %}{% endif %}">
-      {% if kiosk_mode != 'private' or is_post_camp %}
+      {% if is_post_camp %}
       <article class="panel kiosk-hero__intro">
         <div class="kiosk-hero__copy">
           <h1>{{ kiosk_actor.full_name }}</h1>
@@ -89,14 +92,15 @@
           {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}<button type="button" class="button button-secondary" data-open-summary-dialog>Details öffnen</button>{% endif %}
           {% if kiosk_features.donations %}<button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>{% endif %}
         </div>
-        {% if kiosk_features.shifts and participant.target_shifts %}
-          <div class="kiosk-live-home__progress">
-            <label for="kiosk-home-shift-progress">Pflichtdienste</label>
-            <span>{{ participant.completed_shifts }} / {{ participant.target_shifts }} erledigt</span>
-            <progress id="kiosk-home-shift-progress" max="{{ participant.target_shifts }}" value="{{ participant.completed_shifts }}"></progress>
-          </div>
+        {% if kiosk_features.shifts and participant.target_shifts and kiosk_mode == "private" %}
+          {% include "includes/kiosk_shift_progress.html" %}
         {% endif %}
       </aside>{% endif %}
+      {% if not is_post_camp and kiosk_mode == "central" and kiosk_features.shifts and participant.target_shifts %}
+        <aside class="panel kiosk-live-home__progress-card">
+          {% include "includes/kiosk_shift_progress.html" %}
+        </aside>
+      {% endif %}
     </section>
   {% endif %}
 
@@ -174,7 +178,7 @@
       <h2 id="kiosk-menu-dialog-title">Weitere Bereiche</h2>
       <button class="button button-secondary">Schließen</button>
     </form>
-    {% if kiosk_mode == 'private' and not is_pre_camp and not is_post_camp %}
+    {% if not is_pre_camp and not is_post_camp %}
       <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" %}</div>
     {% endif %}
     <nav class="kiosk-menu" aria-label="Kiosk-Bereiche">
@@ -352,7 +356,7 @@
               <p>Buche hier Frühstück, Snacks und Abendessen.</p>
             </div>
           </div>
-          {% if kiosk_mode == 'private' and today_dinner and not kiosk_actor_is_family_member %}
+          {% if today_dinner and not kiosk_actor_is_family_member %}
             <div class="kiosk-meal-today">
               <button type="button" class="button button-secondary" data-dialog-target="meal-calendar-dialog" aria-label="Abendessen heute, Kalender öffnen" aria-describedby="kiosk-today-dinner-status">
                 <span>Abendessen heute</span>
@@ -362,7 +366,7 @@
           {% endif %}
           <div class="stack kiosk-drink-form">
             <div class="drink-card-grid" role="group" aria-label="Verpflegung auswählen">
-              {% if kiosk_mode != 'private' or not today_dinner or kiosk_actor_is_family_member %}
+              {% if not today_dinner or kiosk_actor_is_family_member %}
               <button
                 type="button"
                 class="drink-card drink-card--primary"

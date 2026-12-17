@@ -4,7 +4,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 64
+PWA_CACHE_VERSION = 65
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 2,
     "kiosk": PWA_CACHE_VERSION + 1,
@@ -17,7 +17,7 @@ PWA_SURFACES: dict[str, dict[str, str]] = {
         "short_name": "Verwaltung",
         "scope": "/",
         "start_url": "/camps/",
-        "icon": "admin-icon",
+        "icon": "camptower-icon",
     },
     "kiosk": {
         "name": "Fliegerlager",
@@ -31,7 +31,7 @@ PWA_SURFACES: dict[str, dict[str, str]] = {
         "short_name": "Kiosk",
         "scope": "/central/kiosk/",
         "start_url": "/central/kiosk/",
-        "icon": "central-icon",
+        "icon": "camptower-icon",
     },
 }
 
@@ -98,6 +98,8 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
                 static("billing/fonts/splinesansmono-400-700-latin.woff2"),
                 static("billing/fonts/splinesansmono-400-700-latin-ext.woff2"),
                 static("billing/admin-redesign.css"),
+                static("billing/admin-mobile-menu.css"),
+                static("billing/admin-mobile-menu.js"),
                 static("billing/theme.js"),
                 static("billing/pwa.js"),
                 static("billing/dialog-scroll-lock.js"),

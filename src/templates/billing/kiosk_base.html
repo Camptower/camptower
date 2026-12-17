@@ -5,7 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>
-    <link rel="icon" type="image/png" href="{{ pwa_icon_url }}">
+    {% if pwa_surface == "kiosk" %}
+      <link rel="icon" type="image/png" href="{{ pwa_icon_url }}">
+    {% else %}
+      <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
+    {% endif %}
     <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
     <meta name="theme-color" content="#1f5d42">
@@ -75,27 +79,27 @@
     {% if participant and kiosk_mode == "private" %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">
         <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🏠</span>
+          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 8 6-5 6 5v6H9v-4H7v4H2z"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Kiosk</span>
         </a>
-        {% if kiosk_features.shifts and not is_pre_camp and not is_post_camp %}
-          <a href="{{ kiosk_urls.shifts }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-shifts' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-shifts' %} aria-current="page"{% endif %}>
-            <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">📋</span>
-            <span class="kiosk-mobile-bottom-nav__label">Dienste</span>
-          </a>
-        {% endif %}
         {% if kiosk_features.meals and not is_pre_camp and not is_post_camp %}
           <a href="{{ kiosk_urls.home }}#essen" class="kiosk-mobile-bottom-nav__item">
-            <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🍽️</span>
+            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2v5m3-5v5M3 6c0 2 3 2 3 0M4.5 8v6m7-12c-2 1-2 4-2 6h2v6"/></svg>
             <span class="kiosk-mobile-bottom-nav__label">Essen</span>
           </a>
         {% endif %}
+        {% if kiosk_features.shifts and not is_pre_camp and not is_post_camp %}
+          <a href="{{ kiosk_urls.shifts }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-shifts' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-shifts' %} aria-current="page"{% endif %}>
+            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3V2m6 1V2M2 5h12M2 3h12v11H2zm2 7 2 2 5-5"/></svg>
+            <span class="kiosk-mobile-bottom-nav__label">Dienste</span>
+          </a>
+        {% endif %}
         <a href="{{ kiosk_urls.home }}#menu" class="kiosk-mobile-bottom-nav__item">
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">☰</span>
+          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Mehr</span>
         </a>
         {% if request.resolver_match.url_name != "kiosk-home" or is_pre_camp or is_post_camp %}<a href="{{ kiosk_urls.logout }}" class="kiosk-mobile-bottom-nav__item">
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🚪</span>
+          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 2H2v12h5m0-6h7m-3-3 3 3-3 3"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Abmelden</span>
         </a>{% endif %}
       </nav>
