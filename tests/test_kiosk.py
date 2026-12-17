@@ -4355,7 +4355,10 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
 
     response = kiosk_client.get(reverse("kiosk-home"))
     assert response.status_code == 200
-    assert "Meine Rechnungen" not in response.content.decode("utf-8")
+    disabled_content = response.content.decode("utf-8")
+    assert "Meine Rechnungen" not in disabled_content
+    assert "Aktuelle Abrechnung" not in disabled_content
+    assert "data-open-summary-dialog>Details öffnen</button>" not in disabled_content
 
     pdf_response = kiosk_client.get(reverse("kiosk-current-settlement-pdf"))
     assert pdf_response.status_code == 403
@@ -4367,6 +4370,8 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
     assert response_active.status_code == 200
     content = response_active.content.decode("utf-8")
     assert "Meine Rechnungen" in content
+    assert 'data-open-summary-dialog' in content
+    assert 'id="summary-dialog"' in content
     assert 'data-pdf-preview="true"' in content
     assert 'id="global-pdf-dialog"' in content
 
