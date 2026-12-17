@@ -43,6 +43,12 @@ test("the administration uses the shared Stitch colours in both themes", async (
   await signInApplicationAdmin(page);
   const action = page.getByRole("link", { name: "Lager anlegen" });
   const list = page.getByRole("region", { name: "Lagerliste" });
+  await expect(page.getByRole("heading", { name: "Lager", exact: true })).toHaveCSS("font-family", /^Archivo,/i);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^Lato,/i);
+  expect(await page.evaluate(async () => {
+    const fonts = await Promise.all([document.fonts.load("700 28px Archivo"), document.fonts.load("400 15px Lato")]);
+    return fonts.every((family) => family.some((font) => font.status === "loaded"));
+  })).toBe(true);
   for (const [theme, background, panel, primary, onPrimary] of [
     ["light", "rgb(249, 249, 255)", "rgb(255, 255, 255)", "rgb(0, 68, 128)", "rgb(255, 255, 255)"],
     ["dark", "rgb(17, 19, 24)", "rgb(25, 28, 33)", "rgb(165, 200, 255)", "rgb(0, 49, 94)"],

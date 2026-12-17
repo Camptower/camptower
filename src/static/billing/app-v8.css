@@ -1,3 +1,5 @@
+@import url("stitch-fonts.css");
+
 :root {
   color-scheme: light;
   --bg: #f9f9ff;
@@ -161,7 +163,17 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 15px/1.5 Lato, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: Archivo, system-ui, sans-serif;
+}
+
+.number,
+.kiosk-timer__value {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 a {
