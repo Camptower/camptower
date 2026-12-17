@@ -62,9 +62,10 @@
     <form method="post" action="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-self-register' %}{% else %}{% url 'kiosk-self-register' %}{% endif %}" id="self-registration-form" novalidate>
       {% csrf_token %}
       <header class="wizard-header">
-        <h2 class="wizard-title">📝 Registrierung Fliegerlager</h2>
+        <p class="wizard-context">{{ camp.name|default:"Fliegerlager" }}</p>
+        <h2 class="wizard-title">Selbstregistrierung</h2>
         <p class="wizard-subtitle">
-          In 4 Schritten zum Fliegerlager anmelden. Nach dem Absenden schaltet die Lagerleitung deinen Account frei.
+          Lege dein Teilnehmerkonto für den Kiosk direkt am Campgelände an. Nach dem Absenden schaltet die Lagerleitung deinen Account frei.
         </p>
         <ol class="wizard-progress" aria-label="Registrierungsfortschritt">
           <li class="wizard-progress__step is-active" data-wizard-step-indicator="1">
@@ -94,7 +95,7 @@
 
       <!-- Schritt 1: Persönliche Daten -->
       <section class="wizard-step is-active" data-wizard-step="1">
-        <h3 class="wizard-step__title" tabindex="-1">👤 Persönliche Angaben</h3>
+        <h3 class="wizard-step__title" tabindex="-1">Persönliche Angaben</h3>
         <p class="wizard-step__desc">Gib deinen Vor- und Nachnamen ein. Kontaktdaten sind optional.</p>
 
         <div class="form-group{% if enrollment_form.first_name.errors %} has-error{% endif %}">
@@ -107,12 +108,12 @@
           {{ enrollment_form.last_name }}
           {% if enrollment_form.last_name.errors %}<span class="form-error">{{ enrollment_form.last_name.errors.0 }}</span>{% endif %}
         </div>
-        <div class="form-group{% if enrollment_form.email.errors %} has-error{% endif %}">
+        <div class="form-group wizard-form-group--wide{% if enrollment_form.email.errors %} has-error{% endif %}">
           {{ enrollment_form.email.label_tag }}
           {{ enrollment_form.email }}
           {% if enrollment_form.email.errors %}<span class="form-error">{{ enrollment_form.email.errors.0 }}</span>{% endif %}
         </div>
-        <div class="form-group{% if enrollment_form.phone.errors %} has-error{% endif %}">
+        <div class="form-group wizard-form-group--wide{% if enrollment_form.phone.errors %} has-error{% endif %}">
           {{ enrollment_form.phone.label_tag }}
           {{ enrollment_form.phone }}
           {% if enrollment_form.phone.errors %}<span class="form-error">{{ enrollment_form.phone.errors.0 }}</span>{% endif %}
@@ -121,7 +122,7 @@
 
       <!-- Schritt 2: Aufenthalt & Anreise -->
       <section class="wizard-step" data-wizard-step="2" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">📅 Anreise & Abreise</h3>
+        <h3 class="wizard-step__title" tabindex="-1">Anreise & Abreise</h3>
         <p class="wizard-step__desc">
           Wähle deine geplanten An- und Abreisetage.
           {% if camp and camp.starts_on and camp.ends_on %}
@@ -160,7 +161,7 @@
 
       <!-- Schritt 3: Status & Tarif -->
       <section class="wizard-step" data-wizard-step="3" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">🏷️ Status & Ermäßigungen</h3>
+        <h3 class="wizard-step__title" tabindex="-1">Status & Ermäßigungen</h3>
         <p class="wizard-step__desc">Wähle deine Abrechnungskategorie. Preisrelevante Angaben werden vor der Freigabe von der Lagerleitung geprüft.</p>
 
         <div class="checkbox-group" style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem;">
@@ -181,7 +182,7 @@
 
       <!-- Schritt 4: PIN-Sicherheit -->
       <section class="wizard-step" data-wizard-step="4" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">🔒 PIN festlegen</h3>
+        <h3 class="wizard-step__title" tabindex="-1">PIN festlegen</h3>
         <p class="wizard-step__desc">Mit deiner PIN meldest du dich am Kiosk an. Vergib eine 4- bis 12-stellige PIN.</p>
 
         <div class="form-group{% if enrollment_form.pin.errors %} has-error{% endif %}">
@@ -200,7 +201,7 @@
         <button type="button" class="button button-secondary" onclick="document.getElementById('self-registration-dialog').close();">Abbrechen</button>
         <div class="wizard-footer__nav">
           <button type="button" class="button button-secondary button-step-prev" style="display: none;">← Zurück</button>
-          <button type="button" class="button button-step-next">Weiter →</button>
+          <button type="button" class="button button-step-next">Weiter</button>
           <button type="submit" class="button button-step-submit" style="display: none;">📝 Registrierung absenden</button>
         </div>
       </footer>
