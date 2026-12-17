@@ -176,7 +176,7 @@
   <dialog id="kiosk-menu-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-menu-dialog-title">
     <form method="dialog" class="dialog-heading">
       <h2 id="kiosk-menu-dialog-title">Weitere Bereiche</h2>
-      <button class="button button-secondary">Schließen</button>
+      <button class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     {% if not is_pre_camp and not is_post_camp %}
       <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" %}</div>

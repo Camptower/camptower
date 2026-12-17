@@ -81,7 +81,7 @@ Run commands from the repository root. Use the existing `.venv` and `package-loc
 
 - Use semantic, accessible, mobile-first HTML. Every control needs an associated label or accessible name; actions use `<button>` rather than scripted placeholder links.
 - Keep templates presentational, reuse includes, avoid inline styles and jQuery, and prefer existing vanilla JavaScript, Flexbox, and Grid patterns.
-- Prefer native `<dialog>` workflows for in-context create/edit actions, with progressive enhancement. Confirm destructive or settlement-altering actions and report outcomes through Django messages.
+- Keep small menus anchored to their trigger and layered above content. Use the shared native `<dialog>` for short in-context actions with a standalone fallback. Center the dialog in the visible viewport, keep a labelled X close button at the top right while content scrolls, and restore focus on Escape and close. Retain dedicated flows for complex or sensitive changes. Confirm destructive or settlement-altering actions and report outcomes through Django messages.
 - Format currency and dates consistently with the configured locale.
 - When a static asset listed by `service_worker()` changes, bump `PWA_CACHE_VERSION` and update the exact cache-name regression test so installed PWAs receive the new asset.
 - Before automating UI assertions, exercise the smallest runnable change against real application state with a Playwright-controlled browser at representative desktop and mobile viewports; include light and dark themes when affected.

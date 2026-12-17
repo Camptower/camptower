@@ -1,12 +1,10 @@
 <dialog id="global-pdf-dialog" class="pdf-dialog document-preview" aria-labelledby="global-pdf-dialog-title">
   <div class="dialog-heading">
     <h2 id="global-pdf-dialog-title">PDF-Vorschau</h2>
-    <div class="actions">
-      <a class="button button-secondary" data-pdf-download href="#" download>PDF speichern</a>
-      <form method="dialog">
-        <button type="submit" class="button button-secondary" autofocus>Schließen</button>
-      </form>
-    </div>
+    <a class="button button-secondary" data-pdf-download href="#" download>PDF speichern</a>
+    <form method="dialog">
+      <button type="submit" class="button button-secondary dialog-close" autofocus aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </form>
   </div>
   <iframe id="global-pdf-iframe" class="pdf-dialog__viewer" src="about:blank" title="PDF-Vorschau"></iframe>
   <p class="hint pdf-dialog__fallback">

@@ -101,10 +101,49 @@
     request?.abort();
     fields.replaceChildren();
     save.disabled = true;
-    trigger?.focus({ preventScroll: true });
+    const target = dialog.hasAttribute("data-passkey-mode")
+      ? trigger?.closest("details")?.querySelector("summary")
+      : trigger;
+    target?.focus({ preventScroll: true });
   });
 
-  document.addEventListener("click", async (event) => {
+  const loadContent = async () => {
+    const passkeyMode = dialog.hasAttribute("data-passkey-mode");
+    const controller = new AbortController();
+    request?.abort();
+    request = controller;
+    announce("Wird geladen …");
+    try {
+      const response = await fetch(endpoint, { signal: controller.signal });
+      if (!response.ok || response.redirected) throw new Error("Content unavailable");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const content = page.querySelector(passkeyMode ? "[data-contextual-passkeys]" : "[data-contextual-form]");
+      if (!content || controller.signal.aborted) throw new Error("Content missing");
+      scopeFieldIds(content);
+      if (passkeyMode) {
+        content.querySelector("header")?.remove();
+      } else {
+        content.id = "contextual-dialog-form";
+        content.querySelector(".form-actions")?.remove();
+        save.disabled = false;
+      }
+      fields.replaceChildren(content);
+      announce("");
+      content.querySelector("input:not([type=hidden]),select,textarea")?.focus();
+    } catch (_) {
+      if (!controller.signal.aborted) {
+        announce("Der Inhalt konnte nicht geladen werden.");
+        const fallback = document.createElement("a");
+        fallback.href = endpoint;
+        fallback.textContent = "Als Seite öffnen";
+        fields.replaceChildren(fallback);
+        fallback.focus();
+      }
+    }
+  };
+  dialog.addEventListener("passkey:changed", loadContent);
+
+  document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-edit-dialog]");
     if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (link.origin !== location.origin || dialog.open) return;
@@ -112,33 +151,11 @@
     trigger = link;
     endpoint = link.href;
     title.textContent = link.dataset.editDialog;
+    dialog.toggleAttribute("data-passkey-mode", link.hasAttribute("data-passkey-dialog"));
     beforeEdit = capture();
-    announce("Formular wird geladen …");
     dialog.showModal();
-    const controller = new AbortController();
-    request = controller;
-    try {
-      const response = await fetch(endpoint, { signal: controller.signal });
-      if (!response.ok || response.redirected) throw new Error("Form unavailable");
-      const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      const form = page.querySelector("[data-contextual-form]");
-      if (!form || controller.signal.aborted) throw new Error("Form missing");
-      scopeFieldIds(form);
-      form.id = "contextual-dialog-form";
-      form.querySelector(".form-actions")?.remove();
-      fields.replaceChildren(form);
-      announce("");
-      save.disabled = false;
-      form.querySelector("input:not([type=hidden]),select,textarea")?.focus();
-    } catch (_) {
-      if (!controller.signal.aborted) {
-        announce("Das Formular konnte nicht geladen werden.");
-        const fallback = document.createElement("a");
-        fallback.href = endpoint;
-        fallback.textContent = "Formular als Seite öffnen";
-        fields.replaceChildren(fallback);
-      }
-    }
+    if (link.hasAttribute("data-passkey-dialog")) link.closest("details").open = false;
+    loadContent();
   });
 
   dialog.addEventListener("submit", async (event) => {

@@ -732,13 +732,19 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
   await setupFirstAdmin(page);
 
   const profileHeader = page.getByRole("navigation", { name: "Kopfzeile" });
-  await profileHeader.locator(".admin-profile-menu > summary").click();
-  await profileHeader.getByRole("link", { name: /: Profileinstellungen$/ }).click();
-  await page.getByRole("link", { name: "Passkeys verwalten", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
-  await page.getByLabel("Bezeichnung").fill("Playwright Passkey");
-  await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
-  await expect(page.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  const summary = profileHeader.locator(".admin-profile-menu > summary");
+  const passkeys = profileHeader.getByRole("link", { name: "Passkeys verwalten", exact: true });
+  const overlay = page.getByRole("dialog", { name: "Passkeys verwalten" });
+  const source = page.url();
+  await summary.click();
+  await passkeys.click();
+  await overlay.getByLabel("Bezeichnung").fill("Playwright Passkey");
+  await overlay.getByRole("button", { name: "Passkey hinzufügen" }).click();
+  await expect(overlay.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+  await expect(summary).toBeFocused();
+  await expect(page).toHaveURL(source);
   await page.setViewportSize({ width: 390, height: 844 });
   await assertNoUnexpectedOverflow(page);
   await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
@@ -751,6 +757,18 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
 
   await expect(page).toHaveURL(/\/camps\/?$/);
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+  await summary.click();
+  await passkeys.click();
+  await expect(overlay.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  const remove = overlay.getByRole("button", { name: "Entfernen" });
+  page.once("dialog", confirmation => confirmation.dismiss());
+  await remove.click();
+  await expect(remove).toBeVisible();
+  page.once("dialog", confirmation => confirmation.accept());
+  await remove.click();
+  await expect(overlay.getByText("Keine Passkeys registriert.")).toBeVisible();
+  await overlay.getByRole("button", { name: "Schließen" }).click();
+  await expect(summary).toBeFocused();
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
@@ -3069,21 +3087,18 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   const menuDialog = page.locator("dialog#kiosk-menu-dialog");
   await expect(menuDialog).toBeVisible();
 
-  // Clicking "Mehr" again should close the menu
-  await mehrButton.click({ force: true });
+  const menuBox = await menuDialog.boundingBox();
+  expect(menuBox.y).toBeGreaterThanOrEqual(0);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(844);
+  await menuDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(menuDialog).not.toBeVisible();
+  await expect(mehrButton).toBeFocused();
 
-  // Clicking "Essen" while "Mehr" menu is open should close the menu and open Essen
-  await mehrButton.click();
-  await expect(menuDialog).toBeVisible();
   const essenButton = bottomNav.getByRole("link", { name: "Essen" });
-  await essenButton.click({ force: true });
-  await expect(menuDialog).not.toBeVisible();
+  await essenButton.click();
   const mealDialog = page.locator("dialog#meal-calendar-dialog");
   await expect(mealDialog).toBeVisible();
-
-  // Clean up by closing meal dialog
-  await essenButton.click({ force: true });
+  await mealDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(mealDialog).not.toBeVisible();
 });
 

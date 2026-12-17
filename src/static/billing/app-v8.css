@@ -3170,7 +3170,7 @@ input[placeholder="DD.MM.YYYY"] {
     display: none !important;
   }
 
-  .kiosk-shell:has(.kiosk-mobile-bottom-nav) :is(#kiosk-menu-dialog, #meal-calendar-dialog) {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) #meal-calendar-dialog {
     margin-top: auto;
     margin-bottom: var(--mobile-bottom-nav-total-height);
     width: 100%;
@@ -3179,7 +3179,7 @@ input[placeholder="DD.MM.YYYY"] {
     border-bottom-right-radius: 0;
   }
 
-  .kiosk-shell:has(.kiosk-mobile-bottom-nav) :is(#kiosk-menu-dialog, #meal-calendar-dialog)::backdrop {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) #meal-calendar-dialog::backdrop {
     -webkit-mask-image: linear-gradient(to bottom, black 0%, black calc(100% - var(--mobile-bottom-nav-total-height)), transparent calc(100% - var(--mobile-bottom-nav-total-height)));
     mask-image: linear-gradient(to bottom, black 0%, black calc(100% - var(--mobile-bottom-nav-total-height)), transparent calc(100% - var(--mobile-bottom-nav-total-height)));
   }
@@ -4805,7 +4805,7 @@ th[aria-sort="descending"] .table-sort-button::after {
 }
 
 /* Keep editing and document dialogs centered in the visible viewport. */
-:is(.contextual-dialog, .document-preview):modal {
+:is(.contextual-dialog, .document-preview, #kiosk-menu-dialog):modal {
   inset: auto;
   top: var(--modal-center-y, 50%);
   left: var(--modal-center-x, 50%);
@@ -4832,7 +4832,20 @@ th[aria-sort="descending"] .table-sort-button::after {
 .contextual-dialog .dialog-actions { justify-content: flex-end; }
 .contextual-dialog__content { overflow: auto; overscroll-behavior: contain; padding-inline: 3px; }
 .contextual-dialog button { min-height: 44px; }
-.document-preview:modal { overflow-y: auto; }
+.contextual-dialog[data-passkey-mode] { grid-template-rows: auto minmax(0, 1fr); }
+.contextual-dialog[data-passkey-mode] > .dialog-actions { display: none; }
+.contextual-dialog .passkey-management { padding: 0; border: 0; box-shadow: none; }
+.dialog-close { display: inline-grid; place-items: center; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: .5rem; }
+#kiosk-menu-dialog:modal { display: flex; flex-direction: column; overflow: hidden; }
+#kiosk-menu-dialog > .kiosk-menu { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.document-preview:modal { overflow: hidden; }
+.document-preview > .receipt-preview-dialog__content { overflow: auto; min-height: 0; }
+.pdf-dialog > .dialog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 359px) {
+  .pdf-dialog > .dialog-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .pdf-dialog > .dialog-heading > form { grid-area: 1 / 2; }
+  .pdf-dialog > .dialog-heading > [data-pdf-download] { grid-area: 2 / 1 / auto / -1; justify-self: start; }
+}
 
 .kiosk-menu__item[data-nav-icon] {
   grid-template-columns: 14px minmax(0, 1fr);
