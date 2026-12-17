@@ -41,3 +41,49 @@
     backdrop-filter: none;
   }
 }
+
+.price-rule-inline-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.price-rule-dialog__header {
+  margin-bottom: 16px;
+}
+
+.price-rule-dialog__header h2 {
+  margin: 0;
+}
+
+.price-rule-meal-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.price-rule-meal-input {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.price-rule-number-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 10px 16px;
+}
+
+.price-rule-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.price-rule-dialog__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+}
