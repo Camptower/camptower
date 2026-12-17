@@ -39,3 +39,37 @@
 }
 
 .kiosk-pin-help { justify-content: center; }
+
+.kiosk-page-layout__registration-note { margin-top: 0.75rem; }
+
+.kiosk-page-layout__registration-action {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.kiosk-page-layout__form-error { margin-bottom: 1rem; }
+.kiosk-page-layout__notes-group { margin-top: 0.75rem; }
+
+.kiosk-page-layout__registration-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.kiosk-page-layout__registration-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.kiosk-page-layout__arrival-notice {
+  margin-top: 0.75rem;
+  border-left: 4px solid var(--accent, #1f5d42);
+}
+
+.kiosk-page-layout__arrival-copy {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
