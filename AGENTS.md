@@ -13,6 +13,7 @@
 
 ## Workflow
 
+- For larger assignments, define responsibilities and file ownership before work begins. The lead agent owns shared components and integration. When work can proceed in parallel without overlapping files, delegate at least one self-contained implementation package and assign independent review separately. Keep one writer per file and preserve existing stacks and approval boundaries. Record who implemented and who reviewed the work, with test evidence, in the PR. Briefly explain upfront when work is too tightly coupled or agents are unavailable. Keep small changes together. Put independent work such as local demo data or test startup in its own PR.
 - For every design change intended for a pull request, include representative desktop and mobile screenshots in the PR, using only synthetic placeholder data.
 - For every design change, consult and use the existing Stitch project **Minimalist Fliegerlager Design System** (project ID `10047472687122415544`) before implementation. Record the Stitch screen/reference used and include representative screenshots from the implemented app in the PR; use synthetic placeholder data only. Do not send secrets or personal data to Stitch. If the project or required screen cannot be accessed, stop the design work and report the blocker; do not invent a substitute design or claim Stitch alignment.
 
