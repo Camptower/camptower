@@ -3844,7 +3844,7 @@ dialog::backdrop {
   color: var(--text);
 }
 
-.pdf-dialog {
+.document-preview {
   --pdf-preview-safe-top: env(safe-area-inset-top, 0px);
   --pdf-preview-safe-right: env(safe-area-inset-right, 0px);
   --pdf-preview-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -3852,17 +3852,34 @@ dialog::backdrop {
   box-sizing: border-box;
   width: min(960px, calc(100vw - 2rem));
   max-width: min(960px, calc(100vw - 2rem));
-  height: min(900px, calc(100dvh - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 16px;
+  border-radius: 12px;
   overflow: hidden;
 }
 
-.pdf-dialog[open] {
+.document-preview.pdf-dialog {
+  height: min(900px, calc(100dvh - 2rem));
+}
+
+.document-preview[open] {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+
+.document-preview > .dialog-heading {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.document-preview > .dialog-heading h2 { margin: 0; }
+.document-preview > .dialog-heading .button { min-width: 44px; min-height: 44px; }
 
 .pdf-dialog__viewer {
   flex: 1;
@@ -3875,25 +3892,6 @@ dialog::backdrop {
 
 .pdf-dialog__fallback {
   margin: 0;
-}
-
-.receipt-preview-dialog {
-  width: min(960px, calc(100vw - 2rem));
-  max-width: min(960px, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  padding: 16px;
-  overflow: hidden;
-}
-
-.receipt-preview-dialog[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.receipt-preview-dialog__close {
-  min-width: 44px;
-  min-height: 44px;
 }
 
 .receipt-preview-dialog__content {
@@ -3950,19 +3948,15 @@ dialog::backdrop {
     padding-left: var(--kiosk-maintenance-safe-left);
   }
 
-  .pdf-dialog {
+  .document-preview {
     width: calc(100vw - 1rem - var(--pdf-preview-safe-left) - var(--pdf-preview-safe-right));
     max-width: calc(100vw - 1rem - var(--pdf-preview-safe-left) - var(--pdf-preview-safe-right));
-    height: calc(100dvh - 1rem - var(--pdf-preview-safe-top) - var(--pdf-preview-safe-bottom));
     max-height: calc(100dvh - 1rem - var(--pdf-preview-safe-top) - var(--pdf-preview-safe-bottom));
     padding: 12px;
   }
 
-  .receipt-preview-dialog {
-    width: calc(100vw - 1rem);
-    max-width: calc(100vw - 1rem);
-    max-height: calc(100dvh - 1rem);
-    padding: 12px;
+  .document-preview.pdf-dialog {
+    height: calc(100dvh - 1rem - var(--pdf-preview-safe-top) - var(--pdf-preview-safe-bottom));
   }
 
   .responsive-record-table {
@@ -4062,7 +4056,7 @@ dialog::backdrop {
     padding-left: var(--kiosk-maintenance-safe-left);
   }
 
-  .pdf-dialog {
+  .document-preview.pdf-dialog {
     width: calc(100vw - 2rem - var(--pdf-preview-safe-left) - var(--pdf-preview-safe-right));
     max-width: calc(100vw - 2rem - var(--pdf-preview-safe-left) - var(--pdf-preview-safe-right));
     height: calc(100dvh - 1rem - var(--pdf-preview-safe-top) - var(--pdf-preview-safe-bottom));
@@ -4786,3 +4780,11 @@ th[aria-sort="descending"] .table-sort-button::after {
   width: 100%;
   min-height: 44px;
 }
+
+
+.system-status-card {
+  text-align: center;
+}
+
+.system-status-card .form-actions { justify-content: center; }
+.system-status-card .form-actions > a { min-height: 44px; }

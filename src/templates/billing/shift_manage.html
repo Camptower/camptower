@@ -6,7 +6,7 @@
     <span>Dienste verwalten</span>
   </nav>
 
-  <div class="toolbar">
+  <div class="page-heading">
     <div><h1>Dienste &amp; Essen heute</h1><p>{{ today|date:"l, d.m.Y" }} · {{ camp.name }}</p></div>
     <div class="actions">
       <a class="button button-secondary" href="{% url 'camp-meal-overview' camp.pk %}">Essensübersicht</a>
