@@ -66,7 +66,7 @@
         </strong>
         <p class="kiosk-live-home__balance-state{% if summary.balance > 0 %} negative{% elif summary.balance < 0 %} positive{% endif %}">{% if summary.balance > 0 %}Offener Betrag{% elif summary.balance < 0 %}Guthaben{% else %}Ausgeglichen{% endif %}</p>
         <div class="kiosk-live-home__actions">
-          <button type="button" class="button button-secondary" data-open-summary-dialog>Details öffnen</button>
+          {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}<button type="button" class="button button-secondary" data-open-summary-dialog>Details öffnen</button>{% endif %}
           {% if kiosk_features.donations %}<button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>{% endif %}
         </div>
         {% if kiosk_features.shifts and participant.target_shifts %}
@@ -759,7 +759,7 @@
     </form>
   </dialog>
 
-  <dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
+  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}<dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
     <form method="dialog" class="dialog-heading dialog-heading--flush">
       <h2 id="summary-dialog-title">Aktuelle Abrechnung</h2>
       <button class="button button-secondary">Schließen</button>
@@ -833,7 +833,7 @@
       </table>
     </div>
     </details>
-  </dialog>
+  </dialog>{% endif %}
 
   <dialog id="quick-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-dialog-title">
     <form method="dialog" class="dialog-heading">
