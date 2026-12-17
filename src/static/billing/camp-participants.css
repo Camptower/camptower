@@ -1,0 +1,67 @@
+.camp-participants-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.camp-participants-tabs {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius);
+  padding: 3px;
+  background: var(--admin-surface-muted);
+}
+
+.camp-participants-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--admin-radius-small);
+  color: var(--admin-text);
+  text-decoration: none;
+  font-size: .875rem;
+}
+
+.camp-participants-tabs a[aria-current="page"] {
+  border-color: var(--admin-line);
+  background: var(--admin-surface);
+  font-weight: 700;
+}
+
+.camp-participants-tabs a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 1120px) {
+  .camp-participants-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  }
+
+  .camp-participants-list > .table-tools {
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  .camp-participants-list > .table-responsive {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-shell .camp-participants-heading-actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: stretch;
+  }
+
+  .admin-shell .camp-participants-heading-actions .button {
+    width: auto;
+  }
+}
