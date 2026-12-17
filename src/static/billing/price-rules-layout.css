@@ -11,8 +11,19 @@
   box-sizing: border-box;
   width: min(calc(100vw - 32px), 24rem);
   max-width: min(calc(100vw - 32px), 24rem);
-  max-height: calc(100dvh - 32px);
   padding: clamp(16px, 3vw, 24px);
+}
+
+#price-rule-dialog:modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+#price-rule-dialog:modal > #dialog-form {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .price-rule-dialog .button {
@@ -26,22 +37,6 @@
   margin-bottom: 16px;
 }
 
-@media (min-width: 1000px) {
-  #price-rule-dialog {
-    inset-inline-end: 2rem;
-    inset-block: 20dvh auto;
-    margin-inline-start: auto;
-    margin-inline-end: 0;
-    margin-block: 0;
-    max-height: calc(80dvh - 16px);
-  }
-
-  .price-rule-dialog::backdrop {
-    background: rgb(25 28 33 / .14);
-    backdrop-filter: none;
-  }
-}
-
 .price-rule-inline-field {
   display: flex;
   align-items: center;
@@ -51,6 +46,8 @@
 .price-rule-dialog__header {
   margin-bottom: 16px;
 }
+
+.price-rule-dialog__header form { margin: 0; }
 
 .price-rule-dialog__header h2 {
   margin: 0;

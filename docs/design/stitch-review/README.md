@@ -196,3 +196,8 @@ Die Browserstichproben verwenden synthetische Konten und Lager. Als Ausgangspunk
 **Geänderte Elternansicht.** [Desktop vorher](timeline-guardian-before-desktop.png) · [Desktop nachher](timeline-guardian-after-desktop.png) · [Mobil vorher](timeline-guardian-before-mobile.png) · [Mobil nachher](timeline-guardian-after-mobile.png)
 
 **Lagerübersicht bei 768 px.** [Vorher](timeline-camp-768-before.png) · [Nachher](timeline-camp-768-after.png)
+
+### Nachprüfung · Preisregeln und App-Installation im Profil
+
+- **Preisregeln.** Die Felder und Aktionen folgen der vorhandenen Preisregelansicht `node_13046573533898840049`. Der Dialog benutzt die gemeinsame Zentrierung auf dem sichtbaren Fenster. Im kurzen Querformat scrollt das Formular und die beschriftete Schließen-Schaltfläche bleibt erreichbar. [Desktop vorher](followup-price-dialog-before.png) · [Desktop nachher](followup-price-dialog-desktop.png) · [Mobil](followup-price-dialog-mobile.png) · [Kurzes Querformat](followup-price-dialog-short.png)
+- **Profilinstallation.** Die Profileinstellungen (`node_15435849071504712742`, `node_14480041288672197821)) behalten ihren Einstieg aus dem Profilmenü. Der App-Bereich öffnet die bestehende Installationshilfe (`node_15565797096014379294)) auch bei ausgeschaltetem Push. Die manuelle iOS-Anleitung wurde im emulierten Chromium-Zustand geprüft. Der Profilpfad und die Installationshilfe bleiben ohne JavaScript erreichbar. Eine tatsächliche Installation per Betriebssystem wurde nicht ausgeführt. [Profil Desktop](followup-profile-install-1280.png) · [Profil Mobil](followup-profile-install-390.png) · [iOS-Anleitung](followup-profile-instructions-390.png)

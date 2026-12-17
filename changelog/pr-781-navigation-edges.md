@@ -25,3 +25,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Der PIN-Dialog folgt beim Drehen oder Ändern der Fenstergröße dem sichtbaren Ausschnitt.
 - Auf mittleren Breiten stehen Überschrift und Aktionen der Lagerübersicht wieder zusammen.
 - Die Profileinstellungen zeigen App-Status und Installationshilfe auch im Dialog ohne aktivierte Push-Benachrichtigungen.
+- Der Preisregeldialog bleibt im sichtbaren Fenster zentriert und ist auch bei knapper Höhe scrollbar.

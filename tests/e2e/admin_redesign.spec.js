@@ -459,6 +459,56 @@ test("camp overview keeps actions close to the heading at phone, tablet, and des
   }
 });
 
+test("price rule dialog stays centered and scrollable on desktop, mobile, and short screens", async ({ page }, testInfo) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  await page.goto(campUrl);
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Preise verwalten" }).first().click();
+  const priceUrl = page.url();
+
+  for (const viewport of [
+    { width: 1280, height: 900, name: "desktop" },
+    { width: 390, height: 844, name: "mobile" },
+    { width: 844, height: 390, name: "short" },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto(priceUrl);
+    await page.getByRole("button", { name: "Einzelpreis anlegen" }).click();
+    const dialog = page.locator("#price-rule-dialog");
+    const close = dialog.getByRole("button", { name: "Schließen" });
+    await expect(dialog).toBeVisible();
+    await expect(close).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2), `${viewport.name}: horizontal center`).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2), `${viewport.name}: vertical center`).toBeLessThanOrEqual(1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    await page.screenshot({ path: testInfo.outputPath(`price-rule-dialog-${viewport.name}.png`) });
+    if (viewport.name === "short") {
+      const form = dialog.locator("#dialog-form");
+      const scroll = await form.evaluate((element) => ({ client: element.clientHeight, content: element.scrollHeight }));
+      expect(scroll.content).toBeGreaterThan(scroll.client);
+      await form.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      expect(await form.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await expect(close).toBeVisible();
+      expect(await close.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === element || element.contains(hit);
+      })).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath("price-rule-dialog-short-scrolled.png") });
+      await close.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Einzelpreis anlegen" })).toBeFocused();
+  }
+});
+
 test("technical admin intro precedes model lists and follows the native automatic theme", async ({ page }) => {
   await signInApplicationAdmin(page);
   await page.goto("/admin/");
