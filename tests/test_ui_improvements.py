@@ -45,8 +45,9 @@ def test_base_layout_renders_favicon(client):
     response = client.get(reverse("camp-list"))
 
     assert response.status_code == 200
-    assert 'rel="icon"' in response.content.decode("utf-8")
-    assert "billing/icons/admin-icon-192.png" in response.content.decode("utf-8")
+    html = response.content.decode()
+    assert 'rel="icon" type="image/svg+xml" href="/static/billing/camptower-logo.svg"' in html
+    assert 'rel="apple-touch-icon" sizes="192x192" href="/static/billing/icons/camptower-icon-192.png"' in html
 
 
 @pytest.mark.django_db

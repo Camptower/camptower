@@ -111,7 +111,7 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
     link = f'<a href="{url}">KJFP-Export</a>'
 
@@ -119,7 +119,7 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
         assert url not in sidebar
     else:
         assert sidebar.count(url) == 1
-        reports = sidebar.split("<h2>Berichte und Downloads</h2>", 1)[1].split("</section>", 1)[0]
+        reports = sidebar.split('data-camp-nav-group="reports"', 1)[1].split("</details>", 1)[0]
         assert link in reports
 
 
@@ -136,12 +136,12 @@ def test_camp_task_navigation_links_global_legal_settings_for_admins(client, rol
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("legal-page-settings")
     if role == "editor":
         assert url not in sidebar
     else:
-        section = sidebar.split("<h2>Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
+        section = sidebar.split('data-camp-nav-group="settings"', 1)[1].split("</details>", 1)[0]
         assert f'<a href="{url}">Rechtliches verwalten</a>' in section
 
 
@@ -248,7 +248,7 @@ def test_camp_sidebar_rules_link_preserves_access_and_marks_current_page(client,
     client.force_login(user)
     path = reverse("consent-rules-manage", args=[camp.pk])
     overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
-    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</details>", 1)[0]
+    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert (f'href="{path}"' in sidebar) == (role != "editor")
     response = client.get(path)
     if role != "editor":

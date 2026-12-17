@@ -20,7 +20,7 @@ def test_user_management_subpages_keep_settings_sidebar(client, role, route):
     assert response.status_code == 200
     html = response.content.decode()
     assert html.count('aria-label="Einstellungen"') == 1
-    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{reverse("user-list")}" aria-current="location"' in sidebar
     assert sidebar.count("aria-current=") == 1
     assert 'aria-label="Lagerbereich"' not in html
@@ -49,7 +49,7 @@ def test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_edi
     assert b'aria-label="Einstellungen"' not in response.content
     html = response.content.decode()
     header = html.split('<nav aria-label="Kopfzeile">', 1)[1].split("</nav>", 1)[0]
-    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     for destination in ("user-list", "email-settings"):
         href = f'href="{reverse(destination)}"'
         assert href not in header
@@ -86,8 +86,7 @@ def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
     for slug in ("impressum", "datenschutz"):
         assert f'href="{reverse("legal-page", kwargs={"page_slug": slug})}"' in footer
     assert f'href="{reverse("legal-page-settings")}"' not in footer
-    marker = '<details class="camp-task-nav"' if camp_context else 'aria-label="Einstellungen"'
-    sidebar = html.split(marker, 1)[1].split("</details>", 1)[0]
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{reverse("legal-page-settings")}"' in sidebar
 
 
@@ -116,6 +115,6 @@ def test_global_settings_use_full_sidebar_for_active_camp(client, route, active_
     html = response.content.decode()
     assert html.count('aria-label="Lagerbereich"') == 1
     assert 'aria-label="Einstellungen"' not in html
-    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{reverse("camp-downloads", kwargs={"camp_id": camp.pk})}"' in sidebar
     assert f'href="{reverse(active_route)}" aria-current="{active_kind}"' in sidebar

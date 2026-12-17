@@ -17,7 +17,7 @@
 </nav>
 <details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>
-  <div class="camp-task-nav__groups" id="admin-sidebar-items" data-camp-nav-user="{{ user.pk }}">
+  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Lageraufgaben" data-camp-nav-user="{{ user.pk }}">
     <details data-camp-nav-group="camp" open><summary>Lager</summary>
       <a href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>Übersicht</a>
       <a href="{% url 'camp-edit' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-edit' %} aria-current="page"{% endif %}>Lagerdaten &amp; Einstellungen</a>
@@ -63,7 +63,7 @@
       <a href="{% url 'information-email-compose' active_camp.pk %}"{% if request.resolver_match.url_name == 'information-email-compose' %} aria-current="page"{% endif %}>Information versenden</a>
     </section>
     {% endif %}
-  </div>
+  </nav>
 </details>
 <nav class="admin-bottom-nav" aria-label="Mobile Lager-Navigation">
   <a href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>

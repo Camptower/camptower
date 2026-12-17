@@ -167,7 +167,7 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
 .camp-task-nav__groups > details > summary::after { content: "+"; }
 .camp-task-nav__groups > details[open] > summary::after { content: "−"; }
 .camp-task-nav__groups > details:not([open]) > a { display: none; }
-.camp-task-nav__groups > details:not([open]):has(a[aria-current="page"]) > summary {
+.camp-task-nav__groups > details:not([open]):has(a[aria-current]) > summary {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 700;

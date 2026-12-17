@@ -106,7 +106,7 @@ test("the camp list keeps filtering and sorting usable as mobile records", async
   const name = await camp.textContent();
   await expect(camp).toBeVisible();
   await expect(camp.locator("xpath=ancestor::tr")).toHaveCSS("display", "grid");
-  await expect(page.locator(".admin-topbar .global-settings-nav summary")).toBeVisible();
+  await expect(page.locator(".admin-topbar .admin-global-menu > summary")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("camp-list-desktop.png") });
 
   await page.setViewportSize({ width: 390, height: 844 });
