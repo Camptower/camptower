@@ -1,13 +1,28 @@
 const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
-const { openKiosk } = require("./kioskAccess");
+const { KIOSK_ACCESS_PIN } = require("./kioskAccess");
 
-async function enableSelfRegistration(testInfo) {
+async function seedKioskLayoutCamp(testInfo) {
   const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
   execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
-from billing.models import Camp, CampFeatureOverride
-camp = Camp.objects.get(is_active=True)
+from datetime import timedelta
+from django.utils import timezone
+from billing.models import Camp, CampFeatureOverride, CampKioskAccess, Participant, ParticipantPin
+
+today = timezone.localdate()
+camp, _ = Camp.objects.get_or_create(name="E2E-Kiosk-Layout", year=today.year)
+camp.starts_on = today - timedelta(days=1)
+camp.ends_on = today + timedelta(days=2)
+camp.is_active = True
+camp.save()
+access, _ = CampKioskAccess.objects.get_or_create(camp=camp)
+access.set_pin("${KIOSK_ACCESS_PIN}")
+access.save()
+participant, _ = Participant.objects.get_or_create(camp=camp, first_name="Mira", last_name="Layout")
+pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
+pin.set_pin("246810")
+pin.save()
 CampFeatureOverride.objects.update_or_create(
     camp=camp, feature_id="self_registration", defaults={"enabled": True}
 )
@@ -21,63 +36,76 @@ CampFeatureOverride.objects.update_or_create(
   });
 }
 
-test("kiosk PIN login keeps its portrait stack and uses a visible landscape keypad layout", async ({ page }, testInfo) => {
-  await enableSelfRegistration(testInfo);
+function bottom(box) {
+  return box.y + box.height;
+}
 
-  for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central"]]) {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await openKiosk(page, `${prefix}/login/`);
+function right(box) {
+  return box.x + box.width;
+}
 
-    await expect(page.getByRole("heading", { name: "Kiosk öffnen" })).toBeVisible();
-    await expect(page.locator(".kiosk-login-card__hero p")).not.toContainText("Persönliche PIN");
-    const register = page.getByRole("button", { name: "Selbst registrieren", exact: true });
-    await expect(register).toBeVisible();
-    await expect(register).toBeInViewport();
-    await register.click();
-    await expect(page.locator("#self-registration-dialog")).toBeVisible();
-    await expect(page.locator("#self-registration-dialog").getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#self-registration-dialog")).toBeHidden();
+for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central"]]) {
+  test(`${mode} kiosk PIN login keeps registration by participant selection in portrait and landscape`, async ({ page }, testInfo) => {
+    await seedKioskLayoutCamp(testInfo);
+    for (const [width, height] of [[1280, 900], [844, 390], [740, 390], [390, 844]]) {
+      await page.context().clearCookies();
+      await page.setViewportSize({ width, height });
+      const response = await page.goto(`${prefix}/`);
+      expect(response.status(), "the layout fixture serves the camp access form").toBe(200);
+      await expect(page.getByRole("heading", { name: "Lager-PIN eingeben" })).toBeVisible();
+      await page.getByLabel("Lager-PIN").fill(KIOSK_ACCESS_PIN);
+      await page.getByRole("button", { name: "Weiter", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${prefix}/login/$`));
 
-    const participant = await page.getByLabel("Teilnehmer").boundingBox();
-    const pin = await page.getByLabel("PIN:", { exact: true }).boundingBox();
-    const keypad = await page.getByRole("group", { name: "PIN-Ziffernfeld" }).boundingBox();
-    const submit = await page.getByRole("button", { name: "Anmelden", exact: true }).boundingBox();
-    expect(participant).not.toBeNull();
-    expect(pin).not.toBeNull();
-    expect(keypad).not.toBeNull();
-    expect(submit).not.toBeNull();
-    expect(participant.x + participant.width).toBeLessThanOrEqual(keypad.x + 2);
-    expect(pin.x + pin.width).toBeLessThanOrEqual(keypad.x + 2);
-    expect(submit.x).toBeLessThanOrEqual(participant.x + 2);
-    expect(submit.x + submit.width).toBeGreaterThanOrEqual(keypad.x + keypad.width - 2);
-    await page.screenshot({ path: testInfo.outputPath(`kiosk-pin-${mode}-landscape.png`) });
+      await expect(page.getByRole("heading", { name: "Kiosk öffnen" })).toBeVisible();
+      await expect(page.locator(".kiosk-login-card__hero p")).not.toContainText("Persönliche PIN");
+      const registration = page.getByRole("button", { name: "Selbst registrieren", exact: true });
+      const dialog = page.locator("#self-registration-dialog");
+      await expect(registration).toHaveCount(1);
+      await expect(registration).toBeInViewport();
+      await registration.click();
+      await expect(dialog.getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(registration).toBeFocused();
 
-    for (const width of [844, 740]) {
-      await page.setViewportSize({ width, height: 390 });
-      const shortParticipant = await page.getByLabel("Teilnehmer").boundingBox();
-      const shortPin = await page.getByLabel("PIN:", { exact: true }).boundingBox();
-      const shortKeypad = await page.getByRole("group", { name: "PIN-Ziffernfeld" }).boundingBox();
-      const registration = await register.boundingBox();
-      expect(shortParticipant).not.toBeNull();
-      expect(shortPin).not.toBeNull();
-      expect(shortKeypad).not.toBeNull();
-      expect(registration).not.toBeNull();
-      expect(shortParticipant.x + shortParticipant.width).toBeLessThanOrEqual(shortKeypad.x + 2);
-      expect(shortPin.x + shortPin.width).toBeLessThanOrEqual(shortKeypad.x + 2);
-      expect(registration.y).toBeGreaterThanOrEqual(shortPin.y + shortPin.height - 2);
+      const participant = page.getByLabel("Teilnehmer");
+      const pin = page.getByLabel("PIN:", { exact: true });
+      const keypad = page.getByRole("group", { name: "PIN-Ziffernfeld" });
+      const submit = page.getByRole("button", { name: "Anmelden", exact: true });
+      await expect(keypad).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [participantBox, registerBox, pinBox, keypadBox, submitBox] = await Promise.all(
+        [participant, registration, pin, keypad, submit].map(control => control.boundingBox())
+      );
+      expect(bottom(participantBox)).toBeLessThanOrEqual(registerBox.y);
+      expect(bottom(registerBox)).toBeLessThanOrEqual(pinBox.y);
+      expect(registerBox.x).toBeGreaterThanOrEqual(participantBox.x - 2);
+      expect(right(registerBox)).toBeLessThanOrEqual(right(participantBox) + 2);
+
+      if (width > height) {
+        expect(right(participantBox)).toBeLessThanOrEqual(keypadBox.x + 2);
+        expect(right(pinBox)).toBeLessThanOrEqual(keypadBox.x + 2);
+        expect(submitBox.x).toBeLessThanOrEqual(participantBox.x + 2);
+        expect(right(submitBox)).toBeGreaterThanOrEqual(right(keypadBox) - 2);
+      } else {
+        expect(keypadBox.y - bottom(pinBox)).toBeCloseTo(8, 0);
+        expect(keypadBox.x).toBeCloseTo(pinBox.x, 0);
+      }
+
+      const keySizes = await keypad.getByRole("button").evaluateAll(keys => keys.map(key => {
+        const { width, height } = key.getBoundingClientRect();
+        return Math.min(width, height);
+      }));
+      expect(keySizes).toHaveLength(12);
+      expect(Math.min(...keySizes)).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`kiosk-pin-${mode}-${width}x390.png`) });
-    }
+      await page.screenshot({ path: testInfo.outputPath(`kiosk-pin-${mode}-${width}x${height}.png`) });
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("button", { name: "Selbst registrieren", exact: true })).toBeVisible();
-    const portraitParticipant = await page.getByLabel("Teilnehmer").boundingBox();
-    const portraitPin = await page.getByLabel("PIN:", { exact: true }).boundingBox();
-    const portraitKeypad = await page.getByRole("group", { name: "PIN-Ziffernfeld" }).boundingBox();
-    expect(portraitParticipant.y + portraitParticipant.height).toBeLessThanOrEqual(portraitPin.y + 2);
-    expect(portraitPin.y + portraitPin.height).toBeLessThanOrEqual(portraitKeypad.y + 2);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`kiosk-pin-${mode}-portrait.png`) });
-  }
-});
+      await participant.selectOption({ label: "Mira Layout" });
+      await pin.fill("246810");
+      await submit.click();
+      await expect(page.getByRole("heading", { name: "Mira Layout", exact: true })).toBeVisible();
+    }
+  });
+}
