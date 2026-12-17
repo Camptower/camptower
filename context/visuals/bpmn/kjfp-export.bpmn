@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn" id="kjfp_export_definitions">
+  <bpmn:collaboration id="kjfp_export_collaboration">
+    <bpmn:participant id="kjfp_export_participant" name="CampTower" processRef="kjfp_export_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="kjfp_export_process" name="KJFP: Vorabprüfung und Export" isExecutable="false">
+    <bpmn:laneSet id="kjfp_export_lanes">
+      <bpmn:lane id="kjfp_export_lane0" name="Admin / Superuser"><bpmn:flowNodeRef>kjfp_export_a</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_c</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_d</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="kjfp_export_lane1" name="Anwendung"><bpmn:flowNodeRef>kjfp_export_b</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_e</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_f</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_g</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_h</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_i</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_j</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_k</bpmn:flowNodeRef><bpmn:flowNodeRef>kjfp_export_l</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="kjfp_export_a" name="Vorabprüfung öffnen"><bpmn:outgoing>kjfp_export_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="kjfp_export_b" name="Lagerdaten prüfen;&#10;Hinweise anzeigen"><bpmn:incoming>kjfp_export_flow0</bpmn:incoming><bpmn:outgoing>kjfp_export_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kjfp_export_c" name="XLSX, ZIP oder zurück?" gatewayDirection="Diverging"><bpmn:incoming>kjfp_export_flow1</bpmn:incoming><bpmn:outgoing>kjfp_export_flow2</bpmn:outgoing><bpmn:outgoing>kjfp_export_flow3</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kjfp_export_d" name="Kein Download"><bpmn:incoming>kjfp_export_flow2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kjfp_export_e" name="Zugriff beim&#10;Download erneut prüfen"><bpmn:incoming>kjfp_export_flow3</bpmn:incoming><bpmn:outgoing>kjfp_export_flow4</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kjfp_export_f" name="Zugriff erlaubt?" gatewayDirection="Diverging"><bpmn:incoming>kjfp_export_flow4</bpmn:incoming><bpmn:outgoing>kjfp_export_flow5</bpmn:outgoing><bpmn:outgoing>kjfp_export_flow6</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kjfp_export_g" name="Kein Zugriff"><bpmn:incoming>kjfp_export_flow5</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kjfp_export_h" name="Bericht aus Lagerdaten&#10;neu erstellen"><bpmn:incoming>kjfp_export_flow6</bpmn:incoming><bpmn:outgoing>kjfp_export_flow7</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kjfp_export_i" name="Welches Format?" gatewayDirection="Diverging"><bpmn:incoming>kjfp_export_flow7</bpmn:incoming><bpmn:outgoing>kjfp_export_flow8</bpmn:outgoing><bpmn:outgoing>kjfp_export_flow9</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kjfp_export_j" name="XLSX bereit"><bpmn:incoming>kjfp_export_flow8</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kjfp_export_k" name="Belege sammeln und&#10;Lücken im README nennen"><bpmn:incoming>kjfp_export_flow9</bpmn:incoming><bpmn:outgoing>kjfp_export_flow10</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kjfp_export_l" name="ZIP mit Arbeitsmappe"><bpmn:incoming>kjfp_export_flow10</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="kjfp_export_flow0" sourceRef="kjfp_export_a" targetRef="kjfp_export_b"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow1" sourceRef="kjfp_export_b" targetRef="kjfp_export_c"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow2" sourceRef="kjfp_export_c" targetRef="kjfp_export_d" name="Zurück"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow3" sourceRef="kjfp_export_c" targetRef="kjfp_export_e" name="XLSX / ZIP"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow4" sourceRef="kjfp_export_e" targetRef="kjfp_export_f"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow5" sourceRef="kjfp_export_f" targetRef="kjfp_export_g" name="Nein"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow6" sourceRef="kjfp_export_f" targetRef="kjfp_export_h" name="Ja"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow7" sourceRef="kjfp_export_h" targetRef="kjfp_export_i"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow8" sourceRef="kjfp_export_i" targetRef="kjfp_export_j" name="XLSX"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow9" sourceRef="kjfp_export_i" targetRef="kjfp_export_k" name="ZIP"/>
+    <bpmn:sequenceFlow id="kjfp_export_flow10" sourceRef="kjfp_export_k" targetRef="kjfp_export_l"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="kjfp_export_diagram" name="KJFP: Vorabprüfung und Export">
+    <bpmndi:BPMNPlane id="kjfp_export_plane" bpmnElement="kjfp_export_collaboration">
+      <bpmndi:BPMNShape id="DI_kjfp_export_participant" bpmnElement="kjfp_export_participant" isHorizontal="false"><dc:Bounds x="10" y="12" width="738" height="673"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_lane0" bpmnElement="kjfp_export_lane0" isHorizontal="false"><dc:Bounds x="10" y="42" width="369" height="643"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_lane1" bpmnElement="kjfp_export_lane1" isHorizontal="false"><dc:Bounds x="379" y="42" width="369" height="643"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_a" bpmnElement="kjfp_export_a"><dc:Bounds x="166" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="113.9" y="110" width="132.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_b" bpmnElement="kjfp_export_b"><dc:Bounds x="489.3" y="143" width="141.39999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_c" bpmnElement="kjfp_export_c" isMarkerVisible="true"><dc:Bounds x="164" y="217" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="103.7" y="200" width="152.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_d" bpmnElement="kjfp_export_d"><dc:Bounds x="51" y="219" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="19.3" y="250" width="91.39999999999999" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_e" bpmnElement="kjfp_export_e"><dc:Bounds x="475.7" y="283" width="168.6" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_f" bpmnElement="kjfp_export_f" isMarkerVisible="true"><dc:Bounds x="544" y="357" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="504.1" y="340" width="111.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_g" bpmnElement="kjfp_export_g"><dc:Bounds x="658" y="359" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="629.7" y="390" width="84.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_h" bpmnElement="kjfp_export_h"><dc:Bounds x="475.7" y="423" width="168.6" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_i" bpmnElement="kjfp_export_i" isMarkerVisible="true"><dc:Bounds x="544" y="497" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="507.5" y="480" width="105" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_j" bpmnElement="kjfp_export_j"><dc:Bounds x="659" y="499" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="634.1" y="530" width="77.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_k" bpmnElement="kjfp_export_k"><dc:Bounds x="472.3" y="563" width="175.4" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kjfp_export_l" bpmnElement="kjfp_export_l"><dc:Bounds x="546" y="639" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="490.5" y="670" width="139" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow0" bpmnElement="kjfp_export_flow0"><di:waypoint x="180" y="107"/><di:waypoint x="180" y="128"/><di:waypoint x="560" y="128"/><di:waypoint x="560" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow1" bpmnElement="kjfp_export_flow1"><di:waypoint x="560" y="183"/><di:waypoint x="560" y="198"/><di:waypoint x="180" y="198"/><di:waypoint x="180" y="217"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow2" bpmnElement="kjfp_export_flow2"><di:waypoint x="164" y="233"/><di:waypoint x="79" y="233"/><bpmndi:BPMNLabel><dc:Bounds x="99.6" y="214" width="43.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow3" bpmnElement="kjfp_export_flow3"><di:waypoint x="180" y="249"/><di:waypoint x="180" y="268"/><di:waypoint x="560" y="268"/><di:waypoint x="560" y="283"/><bpmndi:BPMNLabel><dc:Bounds x="334.5" y="251" width="71" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow4" bpmnElement="kjfp_export_flow4"><di:waypoint x="560" y="323"/><di:waypoint x="560" y="357"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow5" bpmnElement="kjfp_export_flow5"><di:waypoint x="576" y="373"/><di:waypoint x="658" y="373"/><bpmndi:BPMNLabel><dc:Bounds x="601.9" y="354" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow6" bpmnElement="kjfp_export_flow6"><di:waypoint x="560" y="389"/><di:waypoint x="560" y="423"/><bpmndi:BPMNLabel><dc:Bounds x="573.7" y="413" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow7" bpmnElement="kjfp_export_flow7"><di:waypoint x="560" y="463"/><di:waypoint x="560" y="497"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow8" bpmnElement="kjfp_export_flow8"><di:waypoint x="576" y="513"/><di:waypoint x="659" y="513"/><bpmndi:BPMNLabel><dc:Bounds x="602.4" y="494" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow9" bpmnElement="kjfp_export_flow9"><di:waypoint x="560" y="529"/><di:waypoint x="560" y="563"/><bpmndi:BPMNLabel><dc:Bounds x="570.3" y="553" width="23.4" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kjfp_export_flow10" bpmnElement="kjfp_export_flow10"><di:waypoint x="560" y="603"/><di:waypoint x="560" y="639"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

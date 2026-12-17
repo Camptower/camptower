@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus kjfp-export.bpmn. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="758" height="695" viewBox="0 0 758 695" role="img" aria-labelledby="title">
+<title id="title">KJFP: Vorabprüfung und Export · BPMN 2.0.2</title>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" fill="#36516b"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#18283e">
+<rect x="10" y="12" width="738" height="673" rx="0" fill="#eff5fb" stroke="#36516b" stroke-width="1.25"/>
+<text x="379" y="31" text-anchor="middle" font-size="13" font-weight="600"><tspan x="379" dy="0">CampTower</tspan></text>
+<rect x="10" y="42" width="369" height="643" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="10" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="194.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="194.5" dy="0">Admin / Superuser</tspan></text>
+<rect x="379" y="42" width="369" height="643" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="379" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="563.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="563.5" dy="0">Anwendung</tspan></text>
+<polyline points="180,107 180,128 560,128 560,143" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="560,183 560,198 180,198 180,217" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="164,233 79,233" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="99.6" y="215" width="43.8" height="13" fill="#fff" opacity=".94"/><text x="121.5" y="225" text-anchor="middle" font-size="10"><tspan x="121.5" dy="0">Zurück</tspan></text>
+<polyline points="180,249 180,268 560,268 560,283" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="334.5" y="252" width="71" height="13" fill="#fff" opacity=".94"/><text x="370" y="262" text-anchor="middle" font-size="10"><tspan x="370" dy="0">XLSX / ZIP</tspan></text>
+<polyline points="560,323 560,357" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,373 658,373" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="601.9" y="355" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="617" y="365" text-anchor="middle" font-size="10"><tspan x="617" dy="0">Nein</tspan></text>
+<polyline points="560,389 560,423" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="573.7" y="414" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="582" y="424" text-anchor="middle" font-size="10"><tspan x="582" dy="0">Ja</tspan></text>
+<polyline points="560,463 560,497" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,513 659,513" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="602.4" y="495" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="617.5" y="505" text-anchor="middle" font-size="10"><tspan x="617.5" dy="0">XLSX</tspan></text>
+<polyline points="560,529 560,563" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="570.3" y="554" width="23.4" height="13" fill="#fff" opacity=".94"/><text x="582" y="564" text-anchor="middle" font-size="10"><tspan x="582" dy="0">ZIP</tspan></text>
+<polyline points="560,603 560,639" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<circle cx="180" cy="93" r="13" stroke="#36516b" stroke-width="1.55" fill="#edf8ef"/>
+<rect x="113.9" y="111" width="132.2" height="14" fill="#fff"/>
+<text x="180" y="121" text-anchor="middle" font-size="12"><tspan x="180" dy="0">Vorabprüfung öffnen</tspan></text>
+<rect x="489.3" y="143" width="141.39999999999998" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="161" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Lagerdaten prüfen;</tspan><tspan x="560" dy="14">Hinweise anzeigen</tspan></text>
+<path d="M180 217L196 233L180 249L164 233Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M175 228L185 238M185 228L175 238" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="103.7" y="201" width="152.6" height="14" fill="#fff"/>
+<text x="180" y="211" text-anchor="middle" font-size="12" font-weight="600"><tspan x="180" dy="0">XLSX, ZIP oder zurück?</tspan></text>
+<circle cx="65" cy="233" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="65" y="261" text-anchor="middle" font-size="12"><tspan x="65" dy="0">Kein Download</tspan></text>
+<rect x="475.7" y="283" width="168.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="301" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Zugriff beim</tspan><tspan x="560" dy="14">Download erneut prüfen</tspan></text>
+<path d="M560 357L576 373L560 389L544 373Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 368L565 378M565 368L555 378" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="504.1" y="341" width="111.8" height="14" fill="#fff"/>
+<text x="560" y="351" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Zugriff erlaubt?</tspan></text>
+<circle cx="672" cy="373" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="672" y="401" text-anchor="middle" font-size="12"><tspan x="672" dy="0">Kein Zugriff</tspan></text>
+<rect x="475.7" y="423" width="168.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="441" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Bericht aus Lagerdaten</tspan><tspan x="560" dy="14">neu erstellen</tspan></text>
+<path d="M560 497L576 513L560 529L544 513Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 508L565 518M565 508L555 518" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="507.5" y="481" width="105" height="14" fill="#fff"/>
+<text x="560" y="491" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Welches Format?</tspan></text>
+<circle cx="673" cy="513" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="673" y="541" text-anchor="middle" font-size="12"><tspan x="673" dy="0">XLSX bereit</tspan></text>
+<rect x="472.3" y="563" width="175.4" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="581" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Belege sammeln und</tspan><tspan x="560" dy="14">Lücken im README nennen</tspan></text>
+<circle cx="560" cy="653" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="560" y="681" text-anchor="middle" font-size="12"><tspan x="560" dy="0">ZIP mit Arbeitsmappe</tspan></text>
+</g>
+</svg>

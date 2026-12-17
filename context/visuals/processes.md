@@ -40,13 +40,13 @@ Die Prüfung einer Auslage, die Erstellung eines Abrechnungslaufs sowie Export u
 
 ## Abdeckung
 
-| Ablauf | Stand |
+| Bereich | Modellierte Abläufe |
 | --- | --- |
-| Selbstregistrierung, Freigabe und Ablehnung | Modelliert |
-| Kiosk, Wartung, Pflichtprüfung und fachliche Prüfung eines Elternnachweises | Modelliert als Ausschnitte |
-| Gemeinschaftsauslage, Abrechnungslauf, Export und Rechnungsfreigabe | Modelliert als getrennte Vorgänge |
-| Verwaltungsimport, Kontaktprüfung und Einladung, alle Einreichungsvarianten, Versionswechsel und Widerruf | Kein BPMN-Modell |
-| Kioskbuchung, Zahlungen und E-Mail-Zustellung mit Wiederholung | Kein BPMN-Modell |
-| Weitere Fachabläufe, z. B. Verpflegung, Anwesenheit, Förderexport und Kontoverwaltung | Kein BPMN-Modell |
+| Kernprozesse auf dieser Seite | Selbstregistrierung; Kiosk und fachliche Prüfung eines Elternnachweises; Gemeinschaftsauslage und Abrechnung |
+| [Lageralltag](processes-camp-operations.md) | Essensfristen, Versandmarke und Wiederöffnung; Anwesenheit; Dienstvergabe und Tausch; Kioskbuchung und separat erfasste Zahlung |
+| [Verwaltung](processes-admin-exports.md) | Teilnehmerimport mit Vorschau und Bestätigung; KJFP-Vorabprüfung und Export |
+| [Zugang und Zustellung](processes-access-communication.md) | Elternkontakt, Einladung, Einlösung und Widerruf; Wiederherstellung von Passwort und Kiosk-PIN; E-Mail-Outbox und Wiederholung |
+
+Nicht im BPMN-Modell: vollständige Varianten von Einwilligung und Versionswechsel, Erinnerungen als eigener Ablauf, Vorlagenverwaltung für Dienste, Zahlungsrückabwicklung und Auszahlungen sowie externe Zahlungsabwicklung. Weitere Umsetzungsdetails stehen in den verlinkten Quellen.
 
 Bei Änderungen die BPMN-Datei und ihre SVG-Vorschau zusammen pflegen. Die Vorschau zeigt dieselben Knoten, Kanten und Positionen wie die Diagrammdaten im XML.
