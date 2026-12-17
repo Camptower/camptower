@@ -207,7 +207,9 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   });
 
   await page.goto(`/camps/${campId}/`);
-  const kjfpLink = page.locator(".exportbar").getByRole("link", { name: "KJFP-Export öffnen" });
+  await page.getByText("Exportieren", { exact: true }).press("Enter");
+  const exports = page.getByRole("navigation", { name: "Lagerberichte und Exporte" });
+  const kjfpLink = exports.getByRole("link", { name: "KJFP-Export öffnen" });
   await expect(kjfpLink).toBeVisible();
   await kjfpLink.click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/export/kjfp/$`));
