@@ -4,6 +4,22 @@
   gap: 16px;
 }
 
+.guardian-code__header {
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.guardian-code__header .brand img {
+  width: 32px;
+  height: 32px;
+}
+
+.guardian-code__header small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .guardian-code .panel {
   padding: 16px;
 }
