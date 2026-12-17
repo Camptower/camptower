@@ -1,18 +1,20 @@
+@import url("stitch-fonts.css");
+
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #f9f9ff;
   --panel: #ffffff;
-  --panel-soft: #fbfcfd;
-  --text: #20252d;
-  --muted: #697386;
-  --line: #dce2ea;
-  --line-strong: #c5ceda;
-  --accent: #005ca9;
-  --accent-dark: #004983;
-  --accent-soft: #e8f1fb;
-  --focus: #7ab6f0;
-  --danger: #b42318;
-  --danger-soft: #fef3f2;
+  --panel-soft: #f2f3fa;
+  --text: #191c21;
+  --muted: #414751;
+  --line: #c1c6d3;
+  --line-strong: #727782;
+  --accent: #004480;
+  --accent-dark: #005ca9;
+  --accent-soft: #ebf1ff;
+  --focus: #004480;
+  --danger: #ba1a1a;
+  --danger-soft: #ffdad6;
   --warning: #8a4b08;
   --warning-soft: #fff7ed;
   --ok: #067647;
@@ -121,26 +123,26 @@ body:has(> .admin-shell) > .site-footer {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101417;
-  --panel: #1a2026;
-  --panel-soft: #222a32;
-  --text: #f1f4f6;
-  --muted: #abb6c2;
-  --line: #35414c;
-  --line-strong: #566574;
-  --accent: #6cbaf0;
-  --accent-dark: #a8d8f8;
+  --bg: #111318;
+  --panel: #191c21;
+  --panel-soft: #1d2025;
+  --text: #e1e2e9;
+  --muted: #c1c6d3;
+  --line: #414751;
+  --line-strong: #8b919c;
+  --accent: #a5c8ff;
+  --accent-dark: #bcd5ff;
   --accent-soft: #183a52;
-  --focus: #83c5f4;
-  --danger: #ff9b93;
+  --focus: #a5c8ff;
+  --danger: #ffb4ab;
   --danger-soft: #452326;
   --warning: #ffd48a;
   --warning-soft: #3b2d17;
   --ok: #6bd7a3;
   --ok-soft: #193a2d;
-  --button-bg: #176fae;
-  --button-hover: #2388cb;
-  --button-text: #ffffff;
+  --button-bg: var(--accent);
+  --button-hover: var(--accent-dark);
+  --button-text: #00315e;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
@@ -161,7 +163,17 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 15px/1.5 Lato, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: Archivo, system-ui, sans-serif;
+}
+
+.number,
+.kiosk-timer__value {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -3835,7 +3847,15 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease-in-out;
+  transition-property: background-color, border-color, color;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-progress__num {
+    transition: none;
+  }
 }
 
 .wizard-progress__label {

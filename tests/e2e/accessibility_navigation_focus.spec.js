@@ -16,7 +16,7 @@ test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross
   await expect(mainContent).toBeFocused();
 });
 
-test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }) => {
+test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await openKiosk(page, "/kiosk/login/");
   const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
   await expect(registerButton).toBeVisible();
@@ -24,6 +24,10 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
 
   const dialog = page.locator("#self-registration-dialog");
   await expect(dialog).toBeVisible();
+  const stepIndicator = dialog.locator(".wizard-progress__num").first();
+  await expect(stepIndicator).toHaveCSS("transition-property", "background-color, border-color, color");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(stepIndicator).toHaveCSS("transition-duration", "0s");
 
   await expect.poll(() => dialog.evaluate((element) => ({
     isModal: element.matches(":modal"),
@@ -45,13 +49,16 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
 
   const announcer = dialog.locator("#wizard-step-announcer");
   await expect(announcer).toHaveText(/Schritt 2 von 4/);
+  await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-desktop.png") });
 
+  await page.setViewportSize({ width: 390, height: 844 });
   const prevButton = dialog.locator(".button-step-prev");
   await prevButton.click();
 
   const step1Title = dialog.getByRole("heading", { name: "👤 Persönliche Angaben" });
   await expect(step1Title).toBeFocused();
   await expect(announcer).toHaveText(/Schritt 1 von 4/);
+  await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-mobile.png") });
 });
 
 test("Kiosk dialog sets initial focus and restores focus to trigger on close", { tag: "@cross-browser" }, async ({ page }) => {
