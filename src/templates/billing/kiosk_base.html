@@ -40,9 +40,11 @@
         {% include "includes/theme_toggle.html" %}
       </div>
       <div class="kiosk-header-actions">
+        {% block kiosk_install %}
         {% if kiosk_mode == "private" and not kiosk_access_prompt %}
           <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
         {% endif %}
+        {% endblock %}
         {% if kiosk_autologout %}
           <div
             class="kiosk-timer"

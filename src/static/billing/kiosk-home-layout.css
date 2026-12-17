@@ -1,0 +1,144 @@
+.kiosk-live-home {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.kiosk-live-home .kiosk-hero__intro {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.kiosk-live-home .kiosk-hero__intro::before,
+.kiosk-live-home .kiosk-summary-card::before {
+  display: none;
+}
+
+.kiosk-live-home .kiosk-hero__intro h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+}
+
+.kiosk-live-home .kiosk-summary-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  background: var(--panel);
+}
+
+.kiosk-live-home .kiosk-summary-card__value {
+  grid-column: 1;
+  font: 700 clamp(1.25rem, 5vw, 2rem)/1.2 "Spline Sans Mono", ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-live-home__balance-state { grid-column: 1; margin: 0; }
+
+.kiosk-live-home__actions {
+  grid-area: 1 / 2 / span 3 / 3;
+  display: grid;
+  gap: 8px;
+}
+
+.kiosk-live-home__actions > .button { min-height: 44px; }
+
+.kiosk-live-home__progress {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.kiosk-live-home__progress span {
+  font: 600 .85rem/1.5 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-live-home__progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--ok);
+}
+
+@media (min-width: 760px) {
+  .kiosk-live-home--central {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    align-items: start;
+  }
+}
+
+.kiosk-live-home ~ .kiosk-masonry .drink-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 8px;
+}
+
+.kiosk-live-home ~ .kiosk-masonry .drink-card {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.kiosk-live-home ~ .kiosk-masonry .drink-card__price {
+  color: var(--accent);
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-shell:has(.kiosk-live-home) {
+  background: var(--bg);
+}
+
+.kiosk-live-home .kiosk-summary-card .kiosk-hero__eyebrow {
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.kiosk-live-home .kiosk-summary-card {
+  box-shadow: none;
+}
+
+#summary-dialog .kiosk-dialog-summary {
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+}
+
+#summary-dialog .kiosk-dialog-summary strong {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-invoice-lines > summary {
+  min-height: 44px;
+  margin-block-start: 12px;
+  padding-block: 8px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.kiosk-shell:has(.kiosk-stitch-shifts) {
+  background: var(--bg);
+}
+
+.kiosk-stitch-shifts .shift-column > .panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.kiosk-stitch-shifts .shift-card {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.kiosk-stitch-shifts .shift-card__title,
+.kiosk-stitch-shifts .kiosk-section-heading h2 {
+  font-family: Archivo, system-ui, sans-serif;
+}

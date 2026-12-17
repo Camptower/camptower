@@ -1,6 +1,9 @@
 {% extends "billing/kiosk_base.html" %}
 {% load static billing_format l10n %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-home-layout.css' %}">{% endblock %}
 {% block title %}Kiosk{% endblock %}
+{% block kiosk_install %}{% if is_pre_camp or is_post_camp %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block kiosk_nav %}
   <button
     type="button"
@@ -40,12 +43,11 @@
       </section>
     {% endif %}
 
-    <section class="kiosk-hero">
-      <article class="panel kiosk-hero__intro kiosk-card--accent">
-        <span class="kiosk-hero__eyebrow">Mein Kiosk</span>
+    <section class="kiosk-hero{% if not is_post_camp %} kiosk-live-home{% if kiosk_mode == 'central' %} kiosk-live-home--central{% endif %}{% endif %}">
+      <article class="panel kiosk-hero__intro">
         <div class="kiosk-hero__copy">
           <h1>{{ kiosk_actor.full_name }}</h1>
-          <p>{% if is_post_camp %}Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.{% else %}Buche Getränke und Essen, verwalte Partner-Vollmachten und behalte deine Abrechnung im Blick, ohne zwischen Seiten zu springen.{% endif %}</p>
+          {% if is_post_camp %}<p>Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.</p>{% endif %}
         </div>
         <div class="kiosk-meta">
           <span class="kiosk-meta__item">{{ participant.camp }}</span>
@@ -54,22 +56,26 @@
           {% else %}
             <span class="kiosk-meta__item">{{ participant.get_status_display }}</span>
           {% endif %}
-          {% if not is_post_camp %}<span class="kiosk-meta__item">{{ participant.completed_shifts }} / {{ participant.target_shifts }} Pflichtdienste</span>{% endif %}
         </div>
       </article>
 
       {% if not is_post_camp %}<aside class="panel kiosk-summary-card">
-        <span class="kiosk-hero__eyebrow">Aktuelle Abrechnung</span>
+        <span class="kiosk-hero__eyebrow">Aktueller Saldo</span>
         <strong class="kiosk-summary-card__value {% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">
           {% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}
         </strong>
-        <div class="kiosk-summary-card__meta">
-          <p>Gezahlt, Förderung und Auslagen werden im Dialog detailliert angezeigt.</p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
-          <button type="button" class="button" data-open-summary-dialog>Details öffnen</button>
+        <p class="kiosk-live-home__balance-state{% if summary.balance > 0 %} negative{% elif summary.balance < 0 %} positive{% endif %}">{% if summary.balance > 0 %}Offener Betrag{% elif summary.balance < 0 %}Guthaben{% else %}Ausgeglichen{% endif %}</p>
+        <div class="kiosk-live-home__actions">
+          <button type="button" class="button button-secondary" data-open-summary-dialog>Details öffnen</button>
           {% if kiosk_features.donations %}<button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>{% endif %}
         </div>
+        {% if kiosk_features.shifts and participant.target_shifts %}
+          <div class="kiosk-live-home__progress">
+            <label for="kiosk-home-shift-progress">Pflichtdienste</label>
+            <span>{{ participant.completed_shifts }} / {{ participant.target_shifts }} erledigt</span>
+            <progress id="kiosk-home-shift-progress" max="{{ participant.target_shifts }}" value="{{ participant.completed_shifts }}"></progress>
+          </div>
+        {% endif %}
       </aside>{% endif %}
     </section>
   {% endif %}
@@ -126,36 +132,6 @@
       {% endif %}
       {% else %}
         <p>Die Rechnungsanzeige ist derzeit deaktiviert. Wende dich bei Fragen bitte an die Lagerleitung.</p>
-      {% endif %}
-    </section>
-  {% endif %}
-
-  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
-    <section class="panel kiosk-card">
-      <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">📄 Meine Rechnungen & Dokumente</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
-        <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">
-          Aktuelle Live-Abrechnung (PDF)
-        </a>
-        {% if latest_settlement %}
-          <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
-            Letzte Abrechnung ({{ latest_settlement.run.created_at|date:"d.m.Y" }})
-          </a>
-        {% endif %}
-      </div>
-      {% if archived_settlements %}
-        <details class="kiosk-archive-accordion" style="margin-top: 0.75rem; background: var(--panel-soft); padding: 0.5rem 0.75rem; border-radius: var(--radius);">
-          <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted);">
-            🗂️ Ältere Abrechnungen & Archiv ({{ archived_settlements|length }})
-          </summary>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
-            {% for item in archived_settlements %}
-              <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
-                {{ item.run.camp.name }} ({{ item.run.created_at|date:"d.m.Y" }})
-              </a>
-            {% endfor %}
-          </div>
-        </details>
       {% endif %}
     </section>
   {% endif %}
@@ -242,6 +218,9 @@
         <span>Kontakt Lagerleitung</span>
         <small>Ansprechpersonen und Kontaktdaten anzeigen.</small>
       </button>
+      {% if kiosk_mode == "private" and not is_pre_camp and not is_post_camp %}
+        <button type="button" class="kiosk-menu__item" data-pwa-install hidden>Installieren</button>
+      {% endif %}
       {% if kiosk_mode == "private" and web_push_enabled and not is_pre_camp %}
         <a class="kiosk-menu__item" href="{% url 'kiosk-notification-settings' %}">
           <span>Benachrichtigungen</span>
@@ -521,6 +500,36 @@
     </div>
   {% endif %}
 
+  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
+    <section class="panel kiosk-card">
+      <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">📄 Meine Rechnungen & Dokumente</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
+        <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">
+          Aktuelle Live-Abrechnung (PDF)
+        </a>
+        {% if latest_settlement %}
+          <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
+            Letzte Abrechnung ({{ latest_settlement.run.created_at|date:"d.m.Y" }})
+          </a>
+        {% endif %}
+      </div>
+      {% if archived_settlements %}
+        <details class="kiosk-archive-accordion" style="margin-top: 0.75rem; background: var(--panel-soft); padding: 0.5rem 0.75rem; border-radius: var(--radius);">
+          <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted);">
+            🗂️ Ältere Abrechnungen & Archiv ({{ archived_settlements|length }})
+          </summary>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
+            {% for item in archived_settlements %}
+              <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
+                {{ item.run.camp.name }} ({{ item.run.created_at|date:"d.m.Y" }})
+              </a>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+    </section>
+  {% endif %}
+
       {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
         <div class="kiosk-table__header">
           <div>
@@ -752,7 +761,7 @@
 
   <dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
     <form method="dialog" class="dialog-heading dialog-heading--flush">
-      <h2 id="summary-dialog-title">Abrechnung</h2>
+      <h2 id="summary-dialog-title">Aktuelle Abrechnung</h2>
       <button class="button button-secondary">Schließen</button>
     </form>
 
@@ -761,6 +770,34 @@
       <span>{{ participant.camp }}</span>
     </div>
 
+    <div class="kiosk-dialog-summary">
+      <div class="kiosk-dialog-summary__row">
+        <span>Brutto Gesamt</span>
+        <strong>{{ summary.total_gross|money_eur }}</strong>
+      </div>
+      <div class="kiosk-dialog-summary__row">
+        <span>Förderung</span>
+        <strong class="positive">{% if summary.total_subsidy %}-{{ summary.total_subsidy|money_eur }}{% else %}0,00 €{% endif %}</strong>
+      </div>
+      <div class="kiosk-dialog-summary__row kiosk-dialog-summary__row--separator">
+        <span>Rechnungsbetrag (Soll)</span>
+        <strong>{{ summary.total_due|money_eur }}</strong>
+      </div>
+      <div class="kiosk-dialog-summary__row">
+        <span>Bereits gezahlt</span>
+        <strong>{% if summary.total_paid %}-{{ summary.total_paid|money_eur }}{% else %}0,00 €{% endif %}</strong>
+      </div>
+      <div class="kiosk-dialog-summary__row">
+        <span>Vorgestreckte Auslagen</span>
+        <strong>{% if summary.total_advanced %}-{{ summary.total_advanced|money_eur }}{% else %}0,00 €{% endif %}</strong>
+      </div>
+      <div class="kiosk-dialog-summary__row kiosk-dialog-summary__row--total">
+        <span>Noch offen</span>
+        <strong class="{% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">{% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}</strong>
+      </div>
+    </div>
+    <details class="kiosk-invoice-lines">
+      <summary>Einzelpositionen anzeigen</summary>
     <div class="kiosk-table__wrapper" style="margin-bottom: 2rem;">
       <table class="data-table">
         <thead>
@@ -795,33 +832,7 @@
         </tbody>
       </table>
     </div>
-
-    <div class="kiosk-dialog-summary">
-      <div class="kiosk-dialog-summary__row">
-        <span>Brutto Gesamt</span>
-        <strong>{{ summary.total_gross|money_eur }}</strong>
-      </div>
-      <div class="kiosk-dialog-summary__row">
-        <span>Förderung</span>
-        <strong class="positive">{% if summary.total_subsidy %}-{{ summary.total_subsidy|money_eur }}{% else %}0,00 €{% endif %}</strong>
-      </div>
-      <div class="kiosk-dialog-summary__row kiosk-dialog-summary__row--separator">
-        <span>Rechnungsbetrag (Soll)</span>
-        <strong>{{ summary.total_due|money_eur }}</strong>
-      </div>
-      <div class="kiosk-dialog-summary__row">
-        <span>Bereits gezahlt</span>
-        <strong>{% if summary.total_paid %}-{{ summary.total_paid|money_eur }}{% else %}0,00 €{% endif %}</strong>
-      </div>
-      <div class="kiosk-dialog-summary__row">
-        <span>Vorgestreckte Auslagen</span>
-        <strong>{% if summary.total_advanced %}-{{ summary.total_advanced|money_eur }}{% else %}0,00 €{% endif %}</strong>
-      </div>
-      <div class="kiosk-dialog-summary__row kiosk-dialog-summary__row--total">
-        <span>Noch offen</span>
-        <strong class="{% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">{% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}</strong>
-      </div>
-    </div>
+    </details>
   </dialog>
 
   <dialog id="quick-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-dialog-title">
