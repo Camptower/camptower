@@ -1302,8 +1302,9 @@ test("Kiosk help controls retain touch size and open their real dialog", async (
     await page.emulateMedia({ colorScheme: viewport.width === 390 ? "dark" : "light" });
     const box = await helpButton.boundingBox();
     expect(box, `${viewport.width}px help button`).not.toBeNull();
-    expect(box.width, `${viewport.width}px help button width`).toBeGreaterThanOrEqual(44);
-    expect(box.height, `${viewport.width}px help button height`).toBeGreaterThanOrEqual(44);
+    // Firefox can report a 44px border box as 43.99997px.
+    expect(Math.round(box.width * 100) / 100, `${viewport.width}px help button width`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box.height * 100) / 100, `${viewport.width}px help button height`).toBeGreaterThanOrEqual(44);
     await helpButton.focus();
     await expect(helpButton).toBeFocused();
     await page.keyboard.press("Enter");
