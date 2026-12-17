@@ -179,7 +179,7 @@
       <button class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     {% if not is_pre_camp and not is_post_camp %}
-      <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" %}</div>
+      <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" with settings_menu=True %}</div>
     {% endif %}
     <nav class="kiosk-menu" aria-label="Kiosk-Bereiche">
       <a data-nav-icon="people" class="kiosk-menu__item" href="{{ kiosk_profile_url }}" data-kiosk-overview-profile>

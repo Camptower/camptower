@@ -26,6 +26,23 @@ async function openCampGroup(page, name) {
   }
 }
 
+async function openAppearanceSwitch(page, name) {
+  const control = page.getByRole("switch", { name });
+  if (!(await control.isVisible())) {
+    const popover = page.locator(".appearance-popover");
+    if (await popover.count()) {
+      await popover.locator(":scope > summary").click();
+    } else {
+      const settings = page.locator(".admin-global-menu");
+      if (await settings.count() && !(await settings.evaluate(menu => menu.open))) {
+        await settings.locator(":scope > summary").click();
+      }
+    }
+  }
+  await expect(control).toBeVisible();
+  return control;
+}
+
 async function configureCampKioskAccess(page) {
   await openCampGroup(page, "settings");
   await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
@@ -54,4 +71,5 @@ module.exports = {
   openCampNavigation,
   openKiosk,
   openCampGroup,
+  openAppearanceSwitch,
 };

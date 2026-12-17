@@ -1,4 +1,4 @@
-const { openCampGroup } = require("./kioskAccess");
+const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
@@ -466,8 +466,9 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
     await page.goto("/camps/new/");
     await expect(page.getByRole("heading", { name: "Lager anlegen" })).toBeVisible();
 
+    const themeSwitch = await openAppearanceSwitch(page, "Dunkles Farbschema");
     const controls = [
-      page.locator("[data-theme-toggle]"),
+      themeSwitch,
       page.getByLabel("Name"),
       page.getByLabel("Jahr"),
       page.getByLabel("Beginn"),
@@ -747,7 +748,7 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
   await expect(page).toHaveURL(source);
   await page.setViewportSize({ width: 390, height: 844 });
   await assertNoUnexpectedOverflow(page);
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
 
@@ -832,7 +833,8 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await expect(manualChargeDialog).toBeHidden();
   await expect(openButton).toBeFocused();
 
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await openButton.click();
   await assertReadableContrast(manualChargeDialog);
   await assertNoUnexpectedOverflow(page);
@@ -2288,7 +2290,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   expect(failedRequests).toEqual([]);
 });
 
-test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag: "@cross-browser" }, async ({ page }) => {
+test("Appearance controls are keyboard reachable from the admin settings menu", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Header-Reihenfolge", 0, 2);
 
@@ -2303,8 +2305,7 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
       const visibleItems = Array.from(nav.children).filter(
         (item) => window.getComputedStyle(item).display !== "none"
       );
-      const key = (item) =>
-        item.classList.contains("theme-toggle") ? "theme-toggle" : item.textContent.trim();
+      const key = (item) => item.textContent.trim();
       return {
         dom: visibleItems.map(key),
         visual: [...visibleItems]
@@ -2318,18 +2319,17 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
     });
     expect(order.visual, `Visuelle Reihenfolge bei ${viewport.width}px`).toEqual(order.dom);
 
-    const themeToggle = navigation.locator(".theme-toggle");
     const menuToggle = navigation.locator(".admin-global-menu > summary");
-    await themeToggle.focus();
-    await page.keyboard.press("Tab");
-    await expect(navigation.getByRole("switch", { name: "Hoher Kontrast" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(menuToggle).toBeFocused();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await expect(navigation.locator(".admin-global-menu__items :is(button,a,summary):visible").first()).toBeFocused();
     await menuToggle.focus();
     await page.keyboard.press("Enter");
+    const settings = navigation.locator(".admin-global-menu__items");
+    const themeSwitch = settings.getByRole("switch", { name: "Dunkles Farbschema" });
+    await expect(themeSwitch).toBeVisible();
+    await themeSwitch.focus();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("switch", { name: "Hoher Kontrast" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menuToggle).toBeFocused();
     await expect(navigation.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
   }
 });
@@ -2338,7 +2338,7 @@ test("Theme switch persists across kiosk and admin layouts", async ({ page }) =>
   await page.emulateMedia({ colorScheme: "light" });
   await openKiosk(page, "/kiosk/login/");
 
-  const themeToggle = page.locator("[data-theme-toggle]");
+  const themeToggle = await openAppearanceSwitch(page, "Dunkles Farbschema");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByLabel("Teilnehmer")).toHaveValue("");
   await expect(page.getByLabel("Teilnehmer").locator("option").first()).toHaveText("Bitte Teilnehmer auswählen");
@@ -2370,7 +2370,7 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
   await setupFirstAdmin(page);
   await createCamp(page, "Dark-Mode-Lager");
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
-  await page.locator("[data-theme-toggle]").click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
   await openKiosk(page, "/kiosk/login/");
   await page.evaluate(() => document.fonts.ready);
   const { browserErrors, failedRequests } = trackPageIssues(page);
@@ -2541,7 +2541,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await assertNoUnexpectedOverflow(page);
 
   await page.setViewportSize({ width: 430, height: 932 });
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await assertNoUnexpectedOverflow(page);
   await page.getByRole("button", { name: "Versand verbindlich bestätigen" }).click();
 
@@ -2628,7 +2629,8 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("button", { name: "Eintragen" }).first().click();
   await expect(page.getByText("Du hast dich für 'Spüldienst' eingetragen.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
   await shiftInfoButton.click();
@@ -2822,7 +2824,8 @@ test("Price rule checkbox and radio labels are touch-sized in portrait and lands
     };
 
     await page.goto(priceManageUrl);
-    await assertTouchTarget(page.getByRole("switch", { name: "Dunkles Farbschema" }), "theme toggle");
+    await assertTouchTarget(await openAppearanceSwitch(page, "Dunkles Farbschema"), "theme toggle");
+    await page.keyboard.press("Escape");
     await assertTouchTarget(page.getByRole("button", { name: "Einzelpreis anlegen" }), "action button");
     await page.getByRole("button", { name: "Einzelpreis anlegen" }).click();
     const priceDialog = page.locator("#price-rule-dialog");
@@ -3242,7 +3245,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await privateProfileLink.click();
   await expect(page).toHaveURL(/\/kiosk\/profile\/\d+\/$/);
 
-  const themeToggle = page.getByRole("switch", { name: "Dunkles Farbschema" });
+  const themeToggle = await openAppearanceSwitch(page, "Dunkles Farbschema");
   if (await themeToggle.isChecked()) await themeToggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await assertKioskProfileLayout(page, 390);

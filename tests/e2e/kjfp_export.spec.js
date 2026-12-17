@@ -1,5 +1,6 @@
 const fs = require("fs");
 const { expect, test } = require("./fixtures");
+const { openAppearanceSwitch } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
@@ -107,7 +108,8 @@ async function createAndApproveExpense(page, campId, { category, description, am
 async function setTheme(page, targetTheme) {
   const current = await page.evaluate(() => document.documentElement.dataset.theme);
   if (current !== targetTheme) {
-    await page.locator("[data-theme-toggle]").click();
+    await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+    await page.keyboard.press("Escape");
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
 }

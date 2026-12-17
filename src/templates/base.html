@@ -11,7 +11,7 @@
     <link rel="manifest" href="{{ pwa_manifest_url }}">
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <script src="{% static 'billing/theme.js' %}?v=3"></script>
+    <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
@@ -41,7 +41,6 @@
       </a>
       <div class="admin-header-context" data-admin-header-context></div>
       <nav aria-label="Kopfzeile">
-        {% include "includes/theme_toggle.html" %}
         {% with route=request.resolver_match.url_name %}
         {% if user.is_authenticated and route != 'legal-page' and route != 'user-guide' and route != 'login' and route != 'pwa-offline' %}
           <details class="admin-global-menu" data-admin-mobile-trigger>
@@ -52,6 +51,7 @@
               <span class="admin-menu-label">Einstellungen</span>
             </summary>
             <div class="admin-global-menu__items" id="admin-header-menu">
+              {% include "includes/theme_toggle.html" with settings_menu=True %}
               <a data-nav-icon="help" class="button button-secondary nav-link{% if request.resolver_match.url_name == 'admin-guide' %} is-active{% endif %}" href="{% url 'admin-guide' %}"{% if request.resolver_match.url_name == 'admin-guide' %} aria-current="page"{% endif %}>Hilfe</a>
               {% if web_push_enabled %}
                 <a data-nav-icon="bell" class="button button-secondary nav-link{% if request.resolver_match.url_name == 'notification-settings' %} is-active{% endif %}" href="{% url 'notification-settings' %}"{% if request.resolver_match.url_name == 'notification-settings' %} aria-current="page"{% endif %}>Benachrichtigungen</a>
@@ -91,7 +91,10 @@
             </div>
           </details>
         {% elif not user.is_authenticated %}
+          {% include "includes/theme_toggle.html" %}
           <button class="button button-secondary nav-link" type="button" data-pwa-install hidden>Installieren</button>
+        {% else %}
+          {% include "includes/theme_toggle.html" %}
         {% endif %}
         {% endwith %}
       </nav>

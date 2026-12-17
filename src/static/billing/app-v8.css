@@ -453,37 +453,101 @@ button:hover,
   background: var(--danger);
 }
 
-.theme-toggle,
-.contrast-toggle {
-  flex: 0 0 38px;
-  width: 38px;
-  min-width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
+.appearance-controls { min-width: 0; }
+.appearance-controls h2 { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.appearance-controls__switches { display: flex; flex-wrap: wrap; gap: .35rem; }
+.appearance-switch {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .55rem;
+  padding: .35rem .5rem;
+  border: 1px solid var(--line, #c8d1db);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text, #1f2937);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
-
-.contrast-toggle svg {
-  display: block;
-  width: 20px;
-  height: 20px;
+.appearance-switch:focus-visible,
+.appearance-popover > summary:focus-visible { outline: 3px solid var(--focus, #2463eb); outline-offset: 3px; }
+.appearance-switch__track {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--panel-soft);
 }
-
-.theme-toggle__icon {
-  font-size: 19px;
-  line-height: 1;
+.appearance-switch__track > span {
+  width: .9rem;
+  height: .9rem;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 140ms ease;
 }
-
-.theme-toggle__icon--dark {
-  display: none;
+.appearance-switch[aria-checked="true"] .appearance-switch__track { background: var(--accent, #174ea6); color: #fff; }
+.appearance-switch[aria-checked="true"] .appearance-switch__track > span { transform: translateX(1rem); }
+.appearance-switch__label { font-size: .9rem; font-weight: 600; }
+.appearance-switch__state { min-width: 2.2em; font-size: .78rem; font-weight: 700; }
+.appearance-popover { position: relative; }
+.appearance-popover > summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .35rem;
+  padding: .4rem .65rem;
+  border: 1px solid var(--line, #c8d1db);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text, #1f2937);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
 }
-
-:root[data-theme="dark"] .theme-toggle__icon--light {
-  display: none;
+.appearance-popover > summary::-webkit-details-marker { display: none; }
+.appearance-popover__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + .35rem);
+  right: 0;
+  display: grid;
+  width: max-content;
+  max-width: min(92vw, 24rem);
+  gap: .3rem;
+  padding: .5rem;
+  border: 1px solid var(--line, #c8d1db);
+  border-radius: .75rem;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(24 34 48 / .16);
 }
-
-:root[data-theme="dark"] .theme-toggle__icon--dark {
-  display: inline;
+.appearance-popover:not([open]) .appearance-popover__panel { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .appearance-switch, .appearance-switch__track > span { transition: none; }
+}
+@media (max-width: 780px) {
+  .appearance-popover[open] .appearance-popover__panel {
+    position: absolute;
+    right: 0;
+    width: min(92vw, 24rem);
+    min-width: min(18rem, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    box-shadow: none;
+  }
+  .appearance-popover__panel .appearance-switch { width: 100%; }
+}
+@media (forced-colors: active) {
+  .appearance-switch__track { border-color: ButtonText; background: Canvas; }
+  .appearance-switch[aria-checked="true"] .appearance-switch__track { border-color: Highlight; background: Highlight; color: HighlightText; }
+  .appearance-switch:focus-visible,
+  .appearance-popover > summary:focus-visible { outline-color: Highlight; }
 }
 
 .notice-warning {
@@ -2892,11 +2956,6 @@ input[placeholder="DD.MM.YYYY"] {
     width: 100%;
   }
 
-  .admin-topbar > nav > .theme-toggle {
-    grid-column: 1;
-    justify-self: start;
-  }
-
   .admin-topbar .nav-user-group {
     min-width: 0;
     flex-direction: row;
@@ -4039,11 +4098,8 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .topbar nav .theme-toggle,
-  .kiosk-header-actions .theme-toggle {
-    align-self: flex-end;
-    width: 38px;
-  }
+  .appearance-popover { align-self: flex-end; }
+  .appearance-popover__panel { right: 0; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -4510,14 +4566,6 @@ code {
 
 /* Mobile Touch Target Standards (Issues #346 & #349) */
 @media (max-width: 780px), (max-width: 900px) and (orientation: landscape) {
-  .theme-toggle {
-    flex: 0 0 44px;
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
-  }
-
   button,
   .button,
   a.button {

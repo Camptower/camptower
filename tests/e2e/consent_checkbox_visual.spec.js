@@ -1,4 +1,5 @@
 const { expect, test } = require("./fixtures");
+const { openAppearanceSwitch } = require("./kioskAccess");
 
 test.use({ serviceWorkers: "block" });
 
@@ -80,7 +81,8 @@ test("camp consent toggle follows the compact design and keeps a large label tar
     await page.screenshot({ path: `${screenshotDirectory}/${viewport.name}-keyboard-focus.png`, fullPage: true });
   }
 
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
   const darkTokens = await checkbox.evaluate((element) => {
     const style = getComputedStyle(element);

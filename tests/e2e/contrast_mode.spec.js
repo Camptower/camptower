@@ -1,6 +1,7 @@
 const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { openAppearanceSwitch } = require("./kioskAccess");
 
 async function signInApplicationAdmin(page, workerIndex) {
   const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
@@ -19,7 +20,7 @@ get_user_model().objects.create_superuser(
 
 test("high contrast is independent from the persisted light and dark theme", async ({ page }, testInfo) => {
   await signInApplicationAdmin(page, testInfo.workerIndex);
-  const contrastToggle = page.getByRole("switch", { name: "Hoher Kontrast" });
+  const contrastToggle = await openAppearanceSwitch(page, "Hoher Kontrast");
   await expect(contrastToggle).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -32,10 +33,12 @@ test("high contrast is independent from the persisted light and dark theme", asy
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  await openAppearanceSwitch(page, "Hoher Kontrast");
   await expect(contrastToggle).toHaveAttribute("aria-checked", "true");
 
   await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
   await page.reload();
+  await openAppearanceSwitch(page, "Hoher Kontrast");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
@@ -47,6 +50,9 @@ test("high contrast is independent from the persisted light and dark theme", asy
   await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
   const createCamp = page.getByRole("link", { name: "Lager anlegen" });
   await createCamp.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(createCamp).toBeFocused();
   await expect(createCamp).toHaveCSS("outline-style", "solid");
   await expect(createCamp).toHaveCSS("outline-width", "3px");
 });

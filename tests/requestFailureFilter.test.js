@@ -57,7 +57,7 @@ test("allows only traced Firefox navigation cancellations for app assets", () =>
   const cancelledPaths = [
     "/static/billing/pwa.js?v=3",
     "/static/billing/app-v8.css",
-    "/static/billing/theme.js?v=2",
+    "/static/billing/theme.js?v=4",
   ];
   for (const path of cancelledPaths) {
     assert.equal(

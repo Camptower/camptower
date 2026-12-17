@@ -22,10 +22,16 @@
 
   const preferredTheme = () => storedTheme() || (colorSchemeQuery.matches ? "dark" : "light");
 
+  const setSwitchState = (toggle, enabled) => {
+    toggle.setAttribute("aria-checked", String(enabled));
+    const state = toggle.querySelector("[data-switch-state]");
+    if (state) state.textContent = enabled ? "An" : "Aus";
+  };
+
   const applyTheme = (theme) => {
     document.documentElement.dataset.theme = theme;
     document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
-      toggle.setAttribute("aria-checked", String(theme === "dark"));
+      setSwitchState(toggle, theme === "dark");
     });
   };
 
@@ -36,7 +42,7 @@
       delete document.documentElement.dataset.contrast;
     }
     document.querySelectorAll("[data-contrast-toggle]").forEach((toggle) => {
-      toggle.setAttribute("aria-checked", String(enabled));
+      setSwitchState(toggle, enabled);
     });
   };
 
@@ -63,7 +69,7 @@
   };
 
   const reportStorageResult = (toggle, saved) => {
-    const region = toggle.closest("dialog") || document.body;
+    const region = toggle.closest(".appearance-controls, .appearance-popover__panel, dialog") || document.body;
     let status = region.querySelector("[data-appearance-status]");
     if (saved && !status) return;
     if (!status) {
@@ -97,6 +103,16 @@
         const saved = storeContrast(enabled);
         if (saved) applyContrast(enabled);
         reportStorageResult(toggle, saved);
+      });
+    });
+
+    document.querySelectorAll(".appearance-popover").forEach((popover) => {
+      popover.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !popover.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        popover.open = false;
+        popover.querySelector("summary").focus();
       });
     });
 

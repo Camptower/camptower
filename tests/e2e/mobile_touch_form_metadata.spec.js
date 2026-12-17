@@ -1,5 +1,5 @@
 const { expect, test } = require("./fixtures");
-const { openKiosk } = require("./kioskAccess");
+const { openKiosk, openAppearanceSwitch } = require("./kioskAccess");
 
 test.use({ serviceWorkers: "block" });
 
@@ -8,7 +8,7 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
 
   test("Theme toggle has at least 44x44px touch target size on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
-    const themeToggle = page.locator(".theme-toggle");
+    const themeToggle = await openAppearanceSwitch(page, "Dunkles Farbschema");
     await expect(themeToggle).toBeVisible();
 
     const box = await themeToggle.boundingBox();

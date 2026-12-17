@@ -1,4 +1,4 @@
-const { openCampGroup } = require("./kioskAccess");
+const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 
 async function signInApplicationAdmin(page) {
@@ -217,7 +217,7 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await mobileNav.getByRole("link", { name: "Nutzer", exact: true }).press("Escape");
   await expect(globalSummary).toBeFocused();
   await expect(taskNav).toBeHidden();
-  await expect(page.locator("[data-theme-toggle]")).toBeVisible();
+  await expect(await openAppearanceSwitch(page, "Dunkles Farbschema")).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
   await page.reload();
@@ -548,7 +548,7 @@ test("appearance switches keep their confirmed state when browser storage fails"
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 884 });
     await page.goto("/settings/email/");
-    const switchControl = page.getByRole("switch", { name: "Dunkles Farbschema" });
+    const switchControl = await openAppearanceSwitch(page, "Dunkles Farbschema");
     await switchControl.press("Space");
     const latest = await switchControl.getAttribute("aria-checked");
     await switchControl.focus();
@@ -561,4 +561,28 @@ test("appearance switches keep their confirmed state when browser storage fails"
     await expect(page.getByText("Die Darstellungseinstellung konnte nicht gespeichert werden.")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "E-Mail-Versand aktivieren" })).toBeVisible();
   }
+});
+
+test("appearance controls live in the settings menu and expose switch state", async ({ page }, testInfo) => {
+  await signInApplicationAdmin(page);
+  await page.goto("/settings/email/");
+  const settings = page.locator(".admin-global-menu");
+  await settings.locator(":scope > summary").click();
+  const appearance = settings.getByRole("region", { name: "Darstellung" });
+  await expect(appearance).toBeVisible();
+  for (const name of ["Dunkles Farbschema", "Hoher Kontrast"]) {
+    const control = appearance.getByRole("switch", { name });
+    await expect(control).toBeVisible();
+    await expect(control).toHaveAttribute("aria-checked", "false");
+    await expect(control.locator("[data-switch-state]")).toHaveText("Aus");
+    const box = await control.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await control.click();
+    await expect(control).toHaveAttribute("aria-checked", "true");
+    await expect(control.locator("[data-switch-state]")).toHaveText("An");
+  }
+  await page.screenshot({ path: testInfo.outputPath("appearance-switches-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("appearance-switches-mobile.png"), fullPage: true });
 });

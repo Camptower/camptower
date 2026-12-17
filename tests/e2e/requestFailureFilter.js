@@ -15,7 +15,7 @@ const PWA_MANIFEST_PATHS = new Set([
 const NAVIGATION_CANCELLED_ASSET_PATHS = new Set([
   "/static/billing/pwa.js?v=3",
   "/static/billing/app-v8.css",
-  "/static/billing/theme.js?v=2",
+  "/static/billing/theme.js?v=4",
 ]);
 const ADMIN_MOBILE_CANCELLED_PATHS = new Set([
   "/service-worker.js",
