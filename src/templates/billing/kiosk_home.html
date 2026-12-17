@@ -11,7 +11,7 @@
     data-open-kiosk-menu
     aria-controls="kiosk-menu-dialog"
     aria-haspopup="dialog"
-  ><span aria-hidden="true" style="margin-right: 6px; display: inline-block;">☰</span> Weitere Bereiche öffnen</button>
+  ><span aria-hidden="true" class="kiosk-page-layout__menu-icon">☰</span> Weitere Bereiche öffnen</button>
   <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
 {% endblock %}
 {% block content %}
@@ -83,32 +83,32 @@
   {% if is_post_camp %}
     <section class="panel kiosk-card kiosk-card--muted">
       <span class="kiosk-hero__eyebrow">🏁 Lager beendet</span>
-      <h2 style="margin: 0.25rem 0 0.5rem; font-size: 1.5rem;">Das Fliegerlager {{ participant.camp.name }} ist beendet</h2>
-      <p style="margin-bottom: 1rem;">Vielen Dank für deine Teilnahme! Nach Lagerende sind keine Änderungen mehr möglich.</p>
+      <h2 class="kiosk-page-layout__post-camp-title">Das Fliegerlager {{ participant.camp.name }} ist beendet</h2>
+      <p class="kiosk-page-layout__post-camp-copy">Vielen Dank für deine Teilnahme! Nach Lagerende sind keine Änderungen mehr möglich.</p>
 
       {% if summary.balance < 0 %}
-        <div style="margin: 1.5rem 0; padding: 1.5rem; background: var(--panel); border: 2px dashed var(--accent); border-radius: var(--radius); text-align: center;">
-          <h3 style="margin-top: 0;">Du hast noch Guthaben! ({{ summary.balance|abs_value|money_eur }})</h3>
-          <p style="margin-bottom: 1rem;">Möchtest du dein verbleibendes Guthaben dem Verein spenden?</p>
+        <div class="kiosk-page-layout__donation-callout">
+          <h3 class="kiosk-page-layout__callout-title">Du hast noch Guthaben! ({{ summary.balance|abs_value|money_eur }})</h3>
+          <p class="kiosk-page-layout__callout-copy">Möchtest du dein verbleibendes Guthaben dem Verein spenden?</p>
           {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
         </div>
       {% else %}
-        <div style="margin: 1.5rem 0; padding: 1.5rem; background: var(--panel); border: 2px dashed var(--accent); border-radius: var(--radius); text-align: center;">
-          <h3 style="margin-top: 0;">Spenden</h3>
-          <p style="margin-bottom: 1rem;">Möchtest du den Verein mit einer Spende unterstützen? Der Betrag wird einfach auf deine Endabrechnung aufgeschlagen.</p>
+        <div class="kiosk-page-layout__donation-callout">
+          <h3 class="kiosk-page-layout__callout-title">Spenden</h3>
+          <p class="kiosk-page-layout__callout-copy">Möchtest du den Verein mit einer Spende unterstützen? Der Betrag wird einfach auf deine Endabrechnung aufgeschlagen.</p>
           {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
         </div>
       {% endif %}
 
       {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}
       {% if latest_settlement %}
-        <div style="margin-bottom: 1.25rem;">
+        <div class="kiosk-page-layout__settlement-action">
           <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
             📄 Letzte Abrechnung herunterladen ({{ latest_settlement.run.created_at|date:"d.m.Y" }} · {{ latest_settlement.balance|abs_value|money_eur }})
           </a>
         </div>
       {% else %}
-        <div style="margin-bottom: 1.25rem;">
+        <div class="kiosk-page-layout__settlement-action">
           <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
             📄 Aktuelle Abrechnung herunterladen (PDF)
           </a>
@@ -116,13 +116,13 @@
       {% endif %}
 
       {% if archived_settlements %}
-        <details class="kiosk-archive-accordion" style="background: var(--panel-soft); padding: 0.75rem 1rem; border-radius: var(--radius);">
-          <summary style="cursor: pointer; font-weight: 600; color: var(--text);">
+        <details class="kiosk-archive-accordion kiosk-page-layout__archive">
+          <summary class="kiosk-page-layout__archive-summary">
             🗂️ Frühere Abrechnungen & Archiv ({{ archived_settlements|length }})
           </summary>
-          <ul style="list-style: none; padding: 0.75rem 0 0; margin: 0;" class="stack stack--compact">
+          <ul class="stack stack--compact kiosk-page-layout__archive-list">
             {% for item in archived_settlements %}
-              <li style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line);">
+              <li class="kiosk-page-layout__archive-item">
                 <span>{{ item.run.camp.name }} · {{ item.run.created_at|date:"d.m.Y H:i" }} ({{ item.balance|abs_value|money_eur }})</span>
                 <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a>
               </li>
@@ -502,8 +502,8 @@
 
   {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
     <section class="panel kiosk-card">
-      <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">📄 Meine Rechnungen & Dokumente</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
+      <h2 class="kiosk-page-layout__documents-title">📄 Meine Rechnungen & Dokumente</h2>
+      <div class="kiosk-page-layout__document-actions">
         <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">
           Aktuelle Live-Abrechnung (PDF)
         </a>
@@ -514,11 +514,11 @@
         {% endif %}
       </div>
       {% if archived_settlements %}
-        <details class="kiosk-archive-accordion" style="margin-top: 0.75rem; background: var(--panel-soft); padding: 0.5rem 0.75rem; border-radius: var(--radius);">
-          <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted);">
+        <details class="kiosk-archive-accordion kiosk-page-layout__archive kiosk-page-layout__archive--compact">
+          <summary class="kiosk-page-layout__archive-summary kiosk-page-layout__archive-summary--compact">
             🗂️ Ältere Abrechnungen & Archiv ({{ archived_settlements|length }})
           </summary>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
+          <div class="kiosk-page-layout__archive-links">
             {% for item in archived_settlements %}
               <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
                 {{ item.run.camp.name }} ({{ item.run.created_at|date:"d.m.Y" }})
@@ -798,15 +798,15 @@
     </div>
     <details class="kiosk-invoice-lines">
       <summary>Einzelpositionen anzeigen</summary>
-    <div class="kiosk-table__wrapper" style="margin-bottom: 2rem;">
+    <div class="kiosk-table__wrapper kiosk-page-layout__invoice-table">
       <table class="data-table">
         <thead>
           <tr>
             <th>Position</th>
-            <th style="text-align: right;">Menge</th>
-            <th style="text-align: right;">Brutto</th>
-            <th style="text-align: right;">Förderung</th>
-            <th style="text-align: right;">Summe</th>
+            <th class="kiosk-page-layout__numeric-cell">Menge</th>
+            <th class="kiosk-page-layout__numeric-cell">Brutto</th>
+            <th class="kiosk-page-layout__numeric-cell">Förderung</th>
+            <th class="kiosk-page-layout__numeric-cell">Summe</th>
           </tr>
         </thead>
         <tbody>
@@ -821,13 +821,13 @@
                   </small>
                 {% endif %}
               </td>
-              <td style="text-align: right;">{{ line.quantity|default:"" }}</td>
-              <td style="text-align: right;">{{ line.gross_total|money_eur }}</td>
-              <td style="text-align: right;">{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% endif %}</td>
-              <td style="text-align: right;"><strong>{{ line.total|money_eur }}</strong></td>
+              <td class="kiosk-page-layout__numeric-cell">{{ line.quantity|default:"" }}</td>
+              <td class="kiosk-page-layout__numeric-cell">{{ line.gross_total|money_eur }}</td>
+              <td class="kiosk-page-layout__numeric-cell">{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% endif %}</td>
+              <td class="kiosk-page-layout__numeric-cell"><strong>{{ line.total|money_eur }}</strong></td>
             </tr>
           {% empty %}
-            <tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 2rem 0;">Noch keine Positionen vorhanden.</td></tr>
+            <tr><td colspan="5" class="kiosk-page-layout__empty-table-cell">Noch keine Positionen vorhanden.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -1336,12 +1336,12 @@
         <input type="hidden" name="action" value="donate">
         <div class="kiosk-dialog__body">
           <p>Vielen Dank, dass du uns unterstützen möchtest!</p>
-          <div class="form-group" style="margin-top: 1rem;">
-            <label for="donation_amount" style="display: block; font-weight: bold; margin-bottom: 0.5rem;">Betrag in €</label>
-            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" value="{% if is_post_camp and summary.balance < 0 %}{{ summary.balance|abs_value|unlocalize }}{% endif %}" required style="font-size: 1.25rem; padding: 0.75rem; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius);">
+          <div class="form-group kiosk-page-layout__donation-field">
+            <label for="donation_amount" class="kiosk-page-layout__donation-label">Betrag in €</label>
+            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" value="{% if is_post_camp and summary.balance < 0 %}{{ summary.balance|abs_value|unlocalize }}{% endif %}" required class="kiosk-page-layout__donation-input">
           </div>
         </div>
-        <div class="kiosk-dialog__footer" style="margin-top: 1.5rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
+        <div class="kiosk-dialog__footer kiosk-page-layout__donation-footer">
           <button type="button" class="button button-secondary" data-close-donate-dialog>Abbrechen</button>
           <button type="submit" class="button button-primary">Spenden eintragen</button>
         </div>

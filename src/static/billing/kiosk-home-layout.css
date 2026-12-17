@@ -142,3 +142,116 @@
 .kiosk-stitch-shifts .kiosk-section-heading h2 {
   font-family: Archivo, system-ui, sans-serif;
 }
+
+/* Static layout rules moved from the kiosk templates; values preserve the
+   existing kiosk composition and design tokens. */
+.kiosk-page-layout__menu-icon {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.kiosk-page-layout__post-camp-title {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.kiosk-page-layout__post-camp-copy,
+.kiosk-page-layout__callout-copy {
+  margin-bottom: 1rem;
+}
+
+.kiosk-page-layout__donation-callout {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: center;
+}
+
+.kiosk-page-layout__callout-title { margin-top: 0; }
+.kiosk-page-layout__settlement-action { margin-bottom: 1.25rem; }
+
+.kiosk-page-layout__archive {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+}
+
+.kiosk-page-layout__archive--compact {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.kiosk-page-layout__archive-summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.kiosk-page-layout__archive-summary--compact {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.kiosk-page-layout__archive-list {
+  margin: 0;
+  padding: 0.75rem 0 0;
+  list-style: none;
+}
+
+.kiosk-page-layout__archive-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kiosk-page-layout__documents-title {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.kiosk-page-layout__document-actions,
+.kiosk-page-layout__archive-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.kiosk-page-layout__document-actions { gap: 0.75rem; }
+.kiosk-page-layout__archive-links { gap: 0.5rem; margin-top: 0.5rem; }
+.kiosk-page-layout__invoice-table { margin-bottom: 2rem; }
+.kiosk-page-layout__numeric-cell { text-align: right; }
+
+.kiosk-page-layout__empty-table-cell {
+  padding: 2rem 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.kiosk-page-layout__donation-field { margin-top: 1rem; }
+
+.kiosk-page-layout__donation-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.kiosk-page-layout__donation-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 1.25rem;
+}
+
+.kiosk-page-layout__donation-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
