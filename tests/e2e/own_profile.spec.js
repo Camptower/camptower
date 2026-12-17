@@ -43,7 +43,14 @@ async function expectProfileFieldSpacing(page) {
   for (const { input, label } of boxes.fieldRects) {
     expect(input.top - label.bottom).toBeCloseTo(4, 0);
   }
-  for (let i = 1; i < boxes.fieldRects.length; i++) {
+  const desktop = page.viewportSize().width >= 900;
+  if (desktop) {
+    const [firstName, lastName, phone] = boxes.fieldRects;
+    expect(firstName.label.top).toBeCloseTo(lastName.label.top, 0);
+    expect(lastName.input.left - firstName.input.right).toBeCloseTo(16, 0);
+    expect(phone.input.width).toBeCloseTo(lastName.input.right - firstName.input.left, 0);
+  }
+  for (let i = desktop ? 2 : 1; i < boxes.fieldRects.length; i++) {
     expect(boxes.fieldRects[i].label.top - boxes.fieldRects[i - 1].input.bottom).toBeCloseTo(16, 0);
   }
   const last = boxes.fieldRects.at(-1).input;

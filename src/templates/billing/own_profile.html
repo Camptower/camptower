@@ -6,13 +6,17 @@
 {% endblock %}
 {% block title %}Profileinstellungen | Fliegerlager{% endblock %}
 {% block content %}
-  <div class="toolbar">
+<div class="own-profile-content">
+  <div class="toolbar own-profile-toolbar">
     <div><h1>Profileinstellungen</h1></div>
     <a class="button button-secondary" href="{{ close_url }}">Schließen</a>
   </div>
   <section class="panel" aria-labelledby="own-contact-heading">
-    <h2 id="own-contact-heading">Meine Stammdaten</h2>
-    <p class="own-profile-account-email">E-Mail-Adresse für die Anmeldung: {{ user.email|default:"Nicht hinterlegt" }}</p>
+    <h2 id="own-contact-heading" class="own-profile-section-heading">Meine Stammdaten</h2>
+    <dl class="own-profile-account-email">
+      <dt>E-Mail-Adresse für die Anmeldung</dt>
+      <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+    </dl>
     <p class="sr-only" role="status" data-profile-save-status></p>
     <p class="sr-only" role="alert" data-profile-save-error></p>
     <form method="post" class="form-grid own-profile-form" data-profile-save>
@@ -44,4 +48,5 @@
     <p class="hint" data-pwa-install-state aria-live="polite"></p>
     <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
   </section>
+</div>
 {% endblock %}
