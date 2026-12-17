@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+skinparam componentStyle uml2
+component "Browser" as B
+package "CampTower" {
+  component "Django-Webanwendung" as A
+  component "Versand-Worker\nE-Mail und Push" as W
+  component "Worker für Pflichtversionen\noptional" as N
+}
+component "PostgreSQL" as D
+component "Persistenter Dateispeicher" as F
+component "SMTP-Dienst" as S
+component "Web-Push-Dienst" as P
+B ..> A : nutzt
+A ..> D : Daten und Aufträge
+A ..> F : Dateien
+A ..> S : direkte E-Mail
+W ..> D : Aufträge
+W ..> S : E-Mail
+W ..> P : Push wenn aktiv
+N ..> D : eigene Aufträge
+N ..> S : E-Mail
+@enduml

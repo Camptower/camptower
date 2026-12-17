@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 374" width="830" height="374" role="img"><title>UML-Komponentendiagramm CampTower</title><style>svg{background:white;color:#182a44}text{font:14px sans-serif;fill:#182a44}.box{fill:#fff;stroke:#182a44}path{stroke:#314864}.dep{fill:none;stroke-dasharray:5 3;marker-end:url(#arrow)}.link{fill:none}</style><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0l8 4-8 4" fill="none"/></marker></defs>
+<rect class="box" x="189" y="15" width="303" height="337" stroke-dasharray="4 3"/>
+<text x="201" y="37">CampTower</text>
+<rect x="20" y="162" width="124" height="52" class="box"/>
+<text x="30" y="184">Browser</text>
+<path d="M110 174h23v21h-23z" fill="#fff"/><path d="M104 179h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="209" y="53" width="261" height="53" class="box"/>
+<text x="219" y="75">Django-Webanwendung</text>
+<path d="M436 65h23v21h-23z" fill="#fff"/><path d="M430 70h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="209" y="162" width="261" height="53" class="box"/>
+<text x="219" y="184">Versand-Worker</text>
+<text x="219" y="201">E-Mail und Push</text>
+<path d="M436 174h23v21h-23z" fill="#fff"/><path d="M430 179h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="209" y="274" width="261" height="53" class="box"/>
+<text x="219" y="296">Worker für Pflichtversionen</text>
+<text x="219" y="313">optional</text>
+<path d="M436 286h23v21h-23z" fill="#fff"/><path d="M430 291h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="621" y="45" width="190" height="52" class="box"/>
+<text x="631" y="67">PostgreSQL</text>
+<path d="M777 57h23v21h-23z" fill="#fff"/><path d="M771 62h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="621" y="121" width="190" height="52" class="box"/>
+<text x="631" y="143">Dateispeicher</text>
+<path d="M777 133h23v21h-23z" fill="#fff"/><path d="M771 138h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="621" y="207" width="190" height="52" class="box"/>
+<text x="631" y="229">SMTP-Dienst</text>
+<path d="M777 219h23v21h-23z" fill="#fff"/><path d="M771 224h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<rect x="621" y="290" width="190" height="52" class="box"/>
+<text x="631" y="312">Web-Push-Dienst</text>
+<path d="M777 302h23v21h-23z" fill="#fff"/><path d="M771 307h11v5h-11zm0 8h11v5h-11z" fill="#fff"/>
+<path class="dep" d="M144 188H166V77H209"/>
+<path class="dep" d="M470 67H621"/>
+<path class="dep" d="M470 81H506V143H621"/>
+<path class="dep" d="M470 95H514V218H621"/>
+<path class="dep" d="M470 176H529V74H621"/>
+<path class="dep" d="M470 188H539V230H621"/>
+<path class="dep" d="M470 202H548V314H621"/>
+<path class="dep" d="M470 291H571V83H621"/>
+<path class="dep" d="M470 306H581V241H621"/>
+</svg>

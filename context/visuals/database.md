@@ -1,24 +1,24 @@
-# Datenbankstruktur
+# Datenbankstruktur: UML-Klassendiagramme
 
 [Visuelle Übersicht](README.md)
 
-Die drei Ausschnitte zeigen Beziehungen aus den Django-Modellen. Sie sind kein vollständiger Tabellenauszug. Die Namen stehen für Modelle, nicht für physische Tabellennamen. Ein Kreis markiert eine optionale Zuordnung.
+Drei Sichten zeigen die wichtigsten Django-Modellbeziehungen. Multiplizitäten stehen am jeweiligen Klassenende: `1` ist verpflichtend, `0..1` optional und höchstens eins, `0..*` optional und mehrfach. Die Diagramme sind kein vollständiges physisches Datenbankschema.
 
 ## Lager und Teilnahme
 
 ```mermaid
-erDiagram
-    CAMP ||--o{ PARTICIPANT : umfasst
-    CAMP ||--o| CAMP_KIOSK_ACCESS : hat
-    CAMP ||--o{ SHIFT : plant
-    PARTICIPANT ||--o{ PARTICIPANT_FAMILY_MEMBER : umfasst
-    PARTICIPANT ||--o{ ATTENDANCE_DAY : Konto
-    PARTICIPANT_FAMILY_MEMBER |o--o{ ATTENDANCE_DAY : Familienziel
-    PARTICIPANT ||--o{ MEAL_SIGNUP : Konto
-    PARTICIPANT_FAMILY_MEMBER |o--o{ MEAL_SIGNUP : Familienziel
-    SHIFT ||--o{ SHIFT_ASSIGNMENT : Belegung
-    PARTICIPANT ||--o{ SHIFT_ASSIGNMENT : Konto
-    PARTICIPANT_FAMILY_MEMBER |o--o{ SHIFT_ASSIGNMENT : Familienziel
+classDiagram
+    Camp "1" -- "0..*" Participant : umfasst
+    Camp "1" -- "0..1" CampKioskAccess : hat
+    Camp "1" -- "0..*" Shift : plant
+    Participant "1" -- "0..*" ParticipantFamilyMember : umfasst
+    Participant "1" -- "0..*" AttendanceDay : Konto
+    ParticipantFamilyMember "0..1" -- "0..*" AttendanceDay : Familienziel
+    Participant "1" -- "0..*" MealSignup : Konto
+    ParticipantFamilyMember "0..1" -- "0..*" MealSignup : Familienziel
+    Shift "1" -- "0..*" ShiftAssignment : Belegung
+    Participant "1" -- "0..*" ShiftAssignment : Konto
+    ParticipantFamilyMember "0..1" -- "0..*" ShiftAssignment : Familienziel
 ```
 
 Das Teilnehmerkonto bleibt bei Anwesenheit, Essen und Diensten die Pflichtreferenz. Die optionale Familienreferenz benennt eine bestimmte Person desselben Kontos.
@@ -26,37 +26,37 @@ Das Teilnehmerkonto bleibt bei Anwesenheit, Essen und Diensten die Pflichtrefere
 ## Zustimmung und Nachweis
 
 ```mermaid
-erDiagram
-    CAMP ||--o{ CAMP_CONSENT_DEFINITION_VERSION : versioniert
-    PARTICIPANT |o--o| CONSENT_PROFILE : Profil
-    PARTICIPANT_FAMILY_MEMBER |o--o| CONSENT_PROFILE : Familienprofil
-    CONSENT_PROFILE ||--o{ CONSENT_GUARDIAN_CONTACT : Kontakte
-    CONSENT_GUARDIAN_CONTACT ||--o{ CONSENT_GUARDIAN_INVITE : Einladung
-    CAMP_CONSENT_DEFINITION_VERSION ||--o{ CONSENT_GUARDIAN_INVITE : "für"
-    CONSENT_PROFILE ||--o{ CONSENT_SUBMISSION : Einreichungen
-    CAMP_CONSENT_DEFINITION_VERSION ||--o{ CONSENT_SUBMISSION : Nachweisversion
-    CONSENT_GUARDIAN_CONTACT |o--o{ CONSENT_SUBMISSION : Portalzuordnung
+classDiagram
+    Camp "1" -- "0..*" CampConsentDefinitionVersion : versioniert
+    Participant "0..1" -- "0..1" ConsentProfile : Profil
+    ParticipantFamilyMember "0..1" -- "0..1" ConsentProfile : Familienprofil
+    ConsentProfile "1" -- "0..*" ConsentGuardianContact : Kontakte
+    ConsentGuardianContact "1" -- "0..*" ConsentGuardianInvite : Einladung
+    CampConsentDefinitionVersion "1" -- "0..*" ConsentGuardianInvite : Pflichtversion
+    ConsentProfile "1" -- "0..*" ConsentSubmission : Einreichungen
+    CampConsentDefinitionVersion "1" -- "0..*" ConsentSubmission : Nachweisversion
+    ConsentGuardianContact "0..1" -- "0..*" ConsentSubmission : Portalzuordnung
 ```
 
-ConsentProfile gehört **genau einem** Teilnehmer oder Familienmitglied, nie beiden. Das erzwingt ein Datenbank-Constraint. Die optionale Portalzuordnung an einer Einreichung ist nicht der Offline-Unterzeichner; diese separate Beziehung ist nicht dargestellt.
+`ConsentProfile` gehört **genau einem** Teilnehmenden oder Familienmitglied, nie beiden. Das erzwingt ein Datenbank-Constraint. Die optionale Portalzuordnung ist nicht der Offline-Unterzeichner; diese separate Beziehung bleibt hier ausgelassen.
 
 ## Geld und Abrechnung
 
 ```mermaid
-erDiagram
-    CAMP ||--o{ PRICE_RULE : Preisregeln
-    PARTICIPANT ||--o{ CHARGE : Buchungen
-    PARTICIPANT ||--o{ PAYMENT : Zahlungen
-    PARTICIPANT ||--o{ CREDIT_PAYOUT : Auszahlungen
-    CAMP ||--o{ EXPENSE : Auslagen
-    PARTICIPANT |o--o{ EXPENSE : optional_vorgestreckt
-    EXPENSE ||--o{ EXPENSE_ALLOCATION : Aufteilung
-    PARTICIPANT ||--o{ EXPENSE_ALLOCATION : Anteil
-    CAMP ||--o{ SETTLEMENT_RUN : Versionen
-    SETTLEMENT_RUN |o--o{ SETTLEMENT : Snapshots
-    PARTICIPANT ||--o{ SETTLEMENT : Ergebnisse
+classDiagram
+    Camp "1" -- "0..*" PriceRule : Preisregeln
+    Participant "1" -- "0..*" Charge : Buchungen
+    Participant "1" -- "0..*" Payment : Zahlungen
+    Participant "1" -- "0..*" CreditPayout : Auszahlungen
+    Camp "1" -- "0..*" Expense : Auslagen
+    Participant "0..1" -- "0..*" Expense : optional vorgestreckt
+    Expense "1" -- "0..*" ExpenseAllocation : Aufteilung
+    Participant "1" -- "0..*" ExpenseAllocation : Anteil
+    Camp "1" -- "0..*" SettlementRun : Versionen
+    SettlementRun "0..1" -- "0..*" Settlement : Snapshots
+    Participant "1" -- "0..*" Settlement : Ergebnisse
 ```
 
-Die Zuordnung einer Abrechnung zu einem Lauf ist im Modell optional. Preisregeln wirken fachlich auf Buchungen; Charge hat dafür keinen Fremdschlüssel auf PriceRule. Diese fachliche Abhängigkeit ist deshalb keine ER-Kante.
+Die Zuordnung einer Abrechnung zu einem Lauf ist optional. Preisregeln wirken fachlich auf Buchungen; `Charge` hat keinen Fremdschlüssel auf `PriceRule`. Diese fachliche Abhängigkeit ist hier keine Assoziation.
 
 **Quelle:** [Django-Modelle und Constraints](../../src/billing/models.py), insbesondere [Profil-Constraint](../../src/billing/models.py#L2884-L2962).

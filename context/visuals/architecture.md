@@ -1,36 +1,29 @@
-# Architektur und Betrieb
+# Architektur: Komponenten und Betrieb
 
 [Visuelle Übersicht](README.md)
 
-Referenzarchitektur aus dem Repository. Sie zeigt nicht, welche Dienste in einer konkreten Installation aktiv sind.
+Zwei Sichten beantworten unterschiedliche Fragen. Die Trennung orientiert sich am Sichtkonzept aus [ISO/IEC/IEEE 42010:2022](https://www.iso.org/standard/74393.html). Sie ist kein Nachweis einer Normkonformität.
 
-```mermaid
-flowchart LR
-    B["Browser: Verwaltung, Kiosk, Elternportal"]
-    R["Reverse Proxy falls eingerichtet"]
-    AU["Authelia falls konfiguriert"]
-    A["App: Gunicorn, Django WSGI"]
-    D[("PostgreSQL 16")]
-    F[("Persistente Medien und Backups")]
-    W["Separate Betriebs- und Versand-Worker"]
-    N["Hinweise zu Pflichtversionen: optionales Consent-Profil"]
-    S["SMTP"]
-    P["Web-Push-Dienst"]
-    B -->|HTTPS in der Proxy-Variante| R
-    R -->|Webanfragen| A
-    R -.->|optionale Anmeldung| AU
-    A -->|Daten und Versandaufträge| D
-    A -->|Dateizugriff| F
-    W -->|Aufträge und Betriebsdaten| D
-    W -->|Sicherungen aus Backup-Diensten| F
-    W -->|E-Mail-Versand| S
-    W -->|Push bei aktivierter Funktion| P
-    N -.->|eigene Aufträge| D
-    N -.->|Versand separat vom allgemeinen Worker| S
-```
+## Komponentensicht
 
-- **Basis:** Das bereitgestellte Image startet Django per WSGI. Compose definiert App, PostgreSQL, persistente Datenträger und seine Betriebshelfer.
-- **Nebenprozesse:** Compose definiert Updater, Abrechnungssicherung, Push-, E-Mail- und Kontowiederherstellungs-Worker. Push ist in der Referenzkonfiguration standardmäßig deaktiviert. Der zusätzliche Worker für Hinweise zu neuen Pflichtversionen benötigt sein eigenes Compose-Profil.
-- **Externe Dienste:** Reverse Proxy und Authelia hängen von der Installation ab. SMTP und Web Push sind keine internen Compose-Dienste. Nicht jeder E-Mail-Pfad ist eine Warteschlange: Das Elternportal kann Einladungen direkt versenden. Siehe [Fachseite Kommunikation](../domains/communication.md).
+Für Entwicklung und Review: Welche Bausteine haben welche Abhängigkeiten?
 
-**Quellen:** [Containerstart](../../Dockerfile#L58-L62), [WSGI-Einstieg](../../src/config/wsgi.py), [Compose: Datenbank und App](../../docker-compose.yml#L20-L92), [Compose: Worker](../../docker-compose.yml#L139-L270), [Betriebsdokumentation](../../docs/operations.html).
+![UML-Komponentendiagramm für Webanwendung, Persistenz und Versand](assets/components.svg)
+
+Gestrichelte Pfeile zeigen Abhängigkeiten und keine zeitliche Abfolge. Die E-Mail-Funktion kann auch direkt über SMTP versenden, etwa bei einer Eltern-Einladung. Der separate Worker für Pflichtversionen benötigt sein eigenes Compose-Profil. Der allgemeine E-Mail-Worker und der Push-Worker erfüllen andere Aufgaben. Einzelne Kommunikationswege stehen in der [Kommunikationsmatrix](communication.md).
+
+[Bearbeitbare PlantUML-Quelle](assets/components.puml)
+
+## Verteilungssicht
+
+Für Betrieb: In welchen Laufzeitumgebungen laufen App, Datenbank und Worker? Was bleibt außerhalb des Compute-Stacks?
+
+![UML-Verteilungsdiagramm der Compose-Referenz und externer Laufzeitumgebungen](assets/deployment.svg)
+
+Die Sicht zeigt die Compose-Referenz, keine konkrete Produktionsinstallation. Reverse Proxy und Authelia hängen von der Installation ab. Push ist in der Referenzkonfiguration standardmäßig aus. Das Diagramm gruppiert Worker, statt jeden Container einzeln zu zeigen; Compose definiert außerdem Updater und Abrechnungssicherung. Datenbank, Medien und Sicherungen liegen auf persistentem Speicher. Rollen und Prozesse stehen im [Kontextindex](../index.md).
+
+[Bearbeitbare PlantUML-Quelle](assets/deployment.puml)
+
+Die SVGs sind lokale statische Vorschauen. Bei Änderungen an einer PlantUML-Quelle aktualisiere und prüfe auch ihre Vorschau.
+
+**Repo-Quellen:** [Containerstart](../../Dockerfile#L58-L62), [WSGI-Einstieg](../../src/config/wsgi.py), [Compose: Datenbank und App](../../docker-compose.yml#L20-L92), [Compose: Worker](../../docker-compose.yml#L139-L270), [Betriebsdokumentation](../../docs/operations.html).

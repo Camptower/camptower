@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+node "Endgerät" as client <<device>> {
+  node "Browser" <<executionEnvironment>>
+}
+node "Proxy-Umgebung (optional)" as ingress <<executionEnvironment>> {
+  artifact "Reverse Proxy" as proxy
+  artifact "Authelia (optional)" as auth
+  proxy ..> auth : Anmeldung
+}
+node "Docker-Host" as host <<device>> {
+  node "App-Container" as app <<executionEnvironment>> {
+    artifact "Gunicorn / Django WSGI"
+  }
+  node "DB-Container" as db <<executionEnvironment>> {
+    artifact "PostgreSQL 16"
+  }
+  node "Worker-Container" as workers <<executionEnvironment>> {
+    artifact "Versand und Betrieb"
+    artifact "Pflichtversionen (Profil)"
+  }
+  artifact "Persistenter Speicher" as volumes
+  db ..> volumes
+  app ..> volumes
+  workers ..> volumes
+  app -- db : PostgreSQL
+  workers -- db : PostgreSQL
+}
+node "Externe Dienstumgebung" as external <<executionEnvironment>> {
+  artifact "SMTP"
+  artifact "Web Push (wenn aktiv)"
+}
+client -- ingress : HTTPS in Proxy-Variante
+ingress -- app : Webverkehr
+app -- external : SMTP
+workers -- external : Versand
+@enduml
