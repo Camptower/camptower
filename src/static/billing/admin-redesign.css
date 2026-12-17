@@ -1452,3 +1452,52 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     width: calc(100% - 32px);
   }
 }
+
+.admin-detail-grid {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+}
+
+.admin-detail-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-shell .admin-detail-grid > .panel { margin-top: 0; }
+
+.admin-detail-facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.admin-detail-facts dt { color: var(--muted); }
+.admin-detail-facts dd { margin: 0; font-weight: 700; }
+.admin-detail-metrics .metric { border-radius: 12px; box-shadow: none; }
+
+@media (min-width: 1101px) {
+  .admin-detail-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .admin-detail-grid--list { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .admin-detail-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.admin-detail-metrics { margin-block-end: 24px; }
+
+@media (max-width: 560px) {
+  .admin-shell.page:has(.admin-detail-grid, .admin-detail-metrics) {
+    width: calc(100% - 32px);
+  }
+
+  .admin-content:has(.admin-detail-metrics) > .page-heading > .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-content:has(.admin-detail-metrics) > .page-heading > .actions > .button {
+    width: auto;
+    min-height: 44px;
+    white-space: normal;
+  }
+}

@@ -6,3 +6,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 
 - Buchungen und Zahlungseingänge stehen im Teilnehmerdetail vor den Stammdaten. Die private Kiosk-Startseite nutzt eine kompakte Kopfzeile und ein Getränkeraster. Ersteinrichtung und Wiederherstellung teilen das Layout der Anmeldekarte.
 - Der private Kiosk zeigt den aktiven Abendessenstatus aus dem Kalender. Der Rechtstexteditor bündelt Validierungsfehler mit Feldlinks und erhält den Entwurf.
+- Auslagenprüfung, Abrechnungsdetails und Elternkontakte zeigen Zusammenfassung, Aufgaben und Status in getrennten Bereichen. Vorbestellungen nutzen den gemeinsamen Verwaltungsformular-Aufbau.

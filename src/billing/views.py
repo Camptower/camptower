@@ -1566,7 +1566,7 @@ def settlement_run_create(request, camp_id):
 def settlement_run_detail(request, run_id):
     run = get_object_or_404(SettlementRun.objects.select_related("camp", "calculated_by"), pk=run_id)
     snapshots = run.settlements.select_related("participant").all()
-    return render(request, "billing/settlement_run_detail.html", {"run": run, "snapshots": snapshots})
+    return render(request, "billing/settlement_run_detail.html", {"run": run, "camp": run.camp, "snapshots": snapshots})
 
 
 @editor_required
@@ -2447,6 +2447,7 @@ def shared_expense_approve(request, expense_id):
         {
             "form": form,
             "title": f"Umlage genehmigen: {expense.description}",
+            "expense": _annotate_receipt_preview([expense])[0],
             "camp": camp,
             "cancel_url": reverse("camp-detail", args=[camp.pk]),
         },
