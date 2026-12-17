@@ -1290,6 +1290,13 @@ test("Shift template time fields remain stacked on mobile", async ({ page }) => 
   await expect(dialog).toBeHidden();
 });
 
+function expectMinimumTouchSize(box, description) {
+  expect(box, description).not.toBeNull();
+  // Firefox can report a 44px border box as 43.99997px.
+  expect(Math.round(box.width * 100) / 100, `${description} width`).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box.height * 100) / 100, `${description} height`).toBeGreaterThanOrEqual(44);
+}
+
 test("Kiosk help controls retain touch size and open their real dialog", async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Hilfe Touch");
   const helpButton = page.locator(".kiosk-help-button").first();
@@ -1300,11 +1307,7 @@ test("Kiosk help controls retain touch size and open their real dialog", async (
   ]) {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: viewport.width === 390 ? "dark" : "light" });
-    const box = await helpButton.boundingBox();
-    expect(box, `${viewport.width}px help button`).not.toBeNull();
-    // Firefox can report a 44px border box as 43.99997px.
-    expect(Math.round(box.width * 100) / 100, `${viewport.width}px help button width`).toBeGreaterThanOrEqual(44);
-    expect(Math.round(box.height * 100) / 100, `${viewport.width}px help button height`).toBeGreaterThanOrEqual(44);
+    expectMinimumTouchSize(await helpButton.boundingBox(), `${viewport.width}px help button`);
     await helpButton.focus();
     await expect(helpButton).toBeFocused();
     await page.keyboard.press("Enter");
@@ -2727,9 +2730,7 @@ test("Price rule checkbox and radio labels are touch-sized in portrait and lands
 
     const assertTouchTarget = async (locator, description) => {
       await expect(locator, `${viewport.name}: ${description} is visible`).toBeVisible();
-      const box = await locator.boundingBox();
-      expect(box.width, `${viewport.name}: ${description} width`).toBeGreaterThanOrEqual(44);
-      expect(box.height, `${viewport.name}: ${description} height`).toBeGreaterThanOrEqual(44);
+      expectMinimumTouchSize(await locator.boundingBox(), `${viewport.name}: ${description}`);
     };
 
     await page.goto(priceManageUrl);
@@ -2753,12 +2754,8 @@ test("Price rule checkbox and radio labels are touch-sized in portrait and lands
       const label = page.locator(`label[for="${id}"]`);
       await expect(label, `${viewport.name}: label for ${id} is visible`).toBeVisible();
 
-      const inputBox = await control.boundingBox();
-      const labelBox = await label.boundingBox();
-      expect(inputBox.width, `${viewport.name}: ${id} input width`).toBeGreaterThanOrEqual(44);
-      expect(inputBox.height, `${viewport.name}: ${id} input height`).toBeGreaterThanOrEqual(44);
-      expect(labelBox.width, `${viewport.name}: ${id} label width`).toBeGreaterThanOrEqual(44);
-      expect(labelBox.height, `${viewport.name}: ${id} label height`).toBeGreaterThanOrEqual(44);
+      expectMinimumTouchSize(await control.boundingBox(), `${viewport.name}: ${id} input`);
+      expectMinimumTouchSize(await label.boundingBox(), `${viewport.name}: ${id} label`);
 
       await control.focus();
       await expect(control).toBeFocused();
