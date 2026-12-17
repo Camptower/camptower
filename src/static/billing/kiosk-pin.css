@@ -1,0 +1,41 @@
+.kiosk-pin-layout .kiosk-login-card {
+  width: min(100%, 30rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "form" "tips";
+  gap: 20px;
+}
+
+.kiosk-pin-layout .kiosk-login-card__hero {
+  justify-items: center;
+  text-align: center;
+}
+
+.kiosk-pin-layout input[name="pin"] {
+  text-align: center;
+  font: 700 1.4rem/1.2 "Spline Sans Mono", ui-monospace, monospace;
+  letter-spacing: .35em;
+  min-height: 48px;
+}
+
+.kiosk-pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kiosk-pin-pad > .button {
+  min-height: 56px;
+  font: 700 1.375rem/1 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-pin-pad > .kiosk-pin-pad__utility {
+  background: var(--panel-soft);
+  font: 700 .9rem/1 Lato, system-ui, sans-serif;
+}
+
+.kiosk-pin-layout .form-actions > button[type="submit"] {
+  width: 100%;
+  min-height: 44px;
+}
+
+.kiosk-pin-help { justify-content: center; }
