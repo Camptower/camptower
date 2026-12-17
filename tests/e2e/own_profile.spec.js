@@ -157,56 +157,61 @@ test("Close returns to the previous admin page on desktop and mobile", async ({ 
   await expect(close).toHaveAttribute("href", "/camps/");
 });
 
-test("profile save keeps its position, rejects duplicate submits and recovers from a failed response", async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openProfileTestAccount(page);
-  await page.goto("/account/profile/");
+test.describe("intercepted profile requests", () => {
+  // A service worker can bypass Playwright's request interception in WebKit.
+  test.use({ serviceWorkers: "block" });
 
-  const section = page.getByRole("region", { name: "Meine Stammdaten" });
-  const firstName = section.getByLabel("Vorname");
-  const save = section.getByRole("button", { name: "Stammdaten speichern" });
-  await firstName.fill("Alex");
-  const initialBox = await save.boundingBox();
-  let requests = 0;
-  let releaseFirstRequest;
-  const firstRequest = new Promise((resolve) => { releaseFirstRequest = resolve; });
+  test("profile save keeps its position, rejects duplicate submits and recovers from a failed response", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openProfileTestAccount(page);
+    await page.goto("/account/profile/");
 
-  await page.route(/\/account\/profile\//, async (route) => {
-    if (route.request().method() !== "POST") {
+    const section = page.getByRole("region", { name: "Meine Stammdaten" });
+    const firstName = section.getByLabel("Vorname");
+    const save = section.getByRole("button", { name: "Stammdaten speichern" });
+    await firstName.fill("Alex");
+    const initialBox = await save.boundingBox();
+    let requests = 0;
+    let releaseFirstRequest;
+    const firstRequest = new Promise((resolve) => { releaseFirstRequest = resolve; });
+
+    await page.route(/\/account\/profile\//, async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.continue();
+        return;
+      }
+      requests += 1;
+      if (requests === 1) {
+        await firstRequest;
+        await route.fulfill({ status: 503, body: "Synthetic server failure" });
+        return;
+      }
       await route.continue();
-      return;
-    }
-    requests += 1;
-    if (requests === 1) {
-      await firstRequest;
-      await route.fulfill({ status: 503, body: "Synthetic server failure" });
-      return;
-    }
-    await route.continue();
+    });
+
+    await save.click({ noWaitAfter: true });
+    const pendingButton = section.getByRole("button", { name: "Speichert …", exact: true });
+    await expect(pendingButton).toHaveAttribute("aria-disabled", "true");
+    await expect(section.getByRole("status")).toHaveText("Speichert …");
+    expect(await pendingButton.boundingBox()).toEqual(initialBox);
+    await expect(page.getByText("Profileinstellungen gespeichert.")).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("profile-mobile-pending.png") });
+    await pendingButton.press("Enter");
+    await firstName.press("Enter");
+    releaseFirstRequest();
+
+    await expect(section.getByRole("alert")).toContainText("konnten nicht gespeichert werden");
+    await expect(firstName).toHaveValue("Alex");
+    await expect(save).toBeEnabled();
+    expect(requests).toBe(1);
+    await page.screenshot({ path: testInfo.outputPath("profile-mobile-save-error.png") });
+
+    await save.click();
+    await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
+    expect(requests).toBe(2);
+    await expect(firstName).toHaveValue("Alex");
+    await page.screenshot({ path: testInfo.outputPath("profile-mobile-saved.png") });
   });
-
-  await save.click({ noWaitAfter: true });
-  const pendingButton = section.getByRole("button", { name: "Speichert …", exact: true });
-  await expect(pendingButton).toHaveAttribute("aria-disabled", "true");
-  await expect(section.getByRole("status")).toHaveText("Speichert …");
-  expect(await pendingButton.boundingBox()).toEqual(initialBox);
-  await expect(page.getByText("Profileinstellungen gespeichert.")).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("profile-mobile-pending.png") });
-  await pendingButton.press("Enter");
-  await firstName.press("Enter");
-  releaseFirstRequest();
-
-  await expect(section.getByRole("alert")).toContainText("konnten nicht gespeichert werden");
-  await expect(firstName).toHaveValue("Alex");
-  await expect(save).toBeEnabled();
-  expect(requests).toBe(1);
-  await page.screenshot({ path: testInfo.outputPath("profile-mobile-save-error.png") });
-
-  await save.click();
-  await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
-  expect(requests).toBe(2);
-  await expect(firstName).toHaveValue("Alex");
-  await page.screenshot({ path: testInfo.outputPath("profile-mobile-saved.png") });
 });
 
 test("profile save shows a server validation error at the field and retains the entered values", async ({ page }, testInfo) => {
