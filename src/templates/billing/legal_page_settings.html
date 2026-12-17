@@ -13,37 +13,42 @@
 
   <div class="stack">
     <p class="legal-editor-notice">
-      Die Beispiele sind vollständig formuliert und beziehen sich auf die Fliegerlager-App. Übernehmen Sie jedes
-      Beispiel bei Bedarf in das jeweilige Feld, ergänzen Sie die markierten Betreiberangaben und prüfen Sie die
-      tatsächliche Konfiguration. Erst „Rechtstexte speichern und veröffentlichen“ macht Änderungen öffentlich.
+      Prüfen und ergänzen Sie die Betreiberangaben in übernommenen Beispielen.
+      Änderungen werden erst beim Speichern veröffentlicht.
     </p>
     {% if content.updated_at %}<p>Zuletzt geändert: <time datetime="{{ content.updated_at|date:'c' }}">{{ content.updated_at }}</time></p>{% endif %}
     <form method="post" class="stack" data-legal-editor>
       {% csrf_token %}
       {{ form.non_field_errors }}
-      <fieldset class="panel stack legal-layout__document">
-        <legend>Impressum</legend>
-        {{ form.imprint_text.label_tag }}
-        {{ form.imprint_text }}
-        {{ form.imprint_text.errors }}
+      <section class="panel stack legal-layout__document" aria-labelledby="imprint-document">
+        <header class="legal-layout__document-heading">
+          <h2 id="imprint-document">Impressum</h2>
+          {% if content.imprint_text %}<span class="status-badge status-badge--ok">Veröffentlicht</span>{% endif %}
+        </header>
         <div class="actions">
           <button type="button" class="button button-secondary" data-legal-template="imprint">Impressum-Beispiel übernehmen</button>
         </div>
-        <h2>Klartext-Vorschau</h2>
+        {{ form.imprint_text.label_tag }}
+        {{ form.imprint_text }}
+        {{ form.imprint_text.errors }}
+        <h3>Klartext-Vorschau (Impressum)</h3>
         <pre class="legal-preview" data-legal-preview="imprint">{{ form.imprint_text.value|default_if_none:"" }}</pre>
-      </fieldset>
+      </section>
 
-      <fieldset class="panel stack legal-layout__document">
-        <legend>Datenschutz</legend>
-        {{ form.privacy_text.label_tag }}
-        {{ form.privacy_text }}
-        {{ form.privacy_text.errors }}
+      <section class="panel stack legal-layout__document" aria-labelledby="privacy-document">
+        <header class="legal-layout__document-heading">
+          <h2 id="privacy-document">Datenschutz</h2>
+          {% if content.privacy_text %}<span class="status-badge status-badge--ok">Veröffentlicht</span>{% endif %}
+        </header>
         <div class="actions">
           <button type="button" class="button button-secondary" data-legal-template="privacy">Datenschutz-Beispiel übernehmen</button>
         </div>
-        <h2>Klartext-Vorschau</h2>
+        {{ form.privacy_text.label_tag }}
+        {{ form.privacy_text }}
+        {{ form.privacy_text.errors }}
+        <h3>Klartext-Vorschau (Datenschutz)</h3>
         <pre class="legal-preview" data-legal-preview="privacy">{{ form.privacy_text.value|default_if_none:"" }}</pre>
-      </fieldset>
+      </section>
 
       <div class="form-actions">
         <button type="submit">Rechtstexte speichern und veröffentlichen</button>

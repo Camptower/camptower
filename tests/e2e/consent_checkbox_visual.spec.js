@@ -5,7 +5,7 @@ test.use({ serviceWorkers: "block" });
 test("camp consent toggle follows the compact design and keeps a large label target", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
-    await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
     await page.locator("#id_username").fill("admin@example.test");
     await page.locator("#id_password").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();

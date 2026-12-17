@@ -2,7 +2,7 @@
   width: min(100%, 30rem);
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "hero" "form" "tips";
-  gap: 20px;
+  gap: 24px;
 }
 
 .kiosk-pin-layout .kiosk-login-card__hero {
@@ -39,6 +39,49 @@
 }
 
 .kiosk-pin-help { justify-content: center; }
+
+.kiosk-pin-layout .kiosk-login-card__hero .kiosk-hero__copy {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.kiosk-pin-layout .kiosk-login-card__hero :is(h1, p) { margin: 0; }
+
+.kiosk-pin-layout .kiosk-login-card__form > form { gap: 16px; }
+
+.kiosk-pin-field { display: grid; gap: 4px; }
+
+.kiosk-pin-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.kiosk-pin-help > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 8px;
+  font-size: .8125rem;
+}
+
+@media (max-width: 600px) {
+  .kiosk-pin-layout .kiosk-login-card {
+    gap: 16px;
+  }
+
+  .kiosk-pin-layout input[name="pin"] {
+    min-height: 44px;
+  }
+
+  .kiosk-pin-pad > .button {
+    border-radius: 12px;
+  }
+}
+
 
 .kiosk-page-layout__registration-note { margin-top: 0.75rem; }
 

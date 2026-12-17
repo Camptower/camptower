@@ -26,15 +26,18 @@
         <a href="?bereich=teilnehmende&amp;status=archiv"{% if current_filter == 'archiv' %} aria-current="page"{% endif %}>Archiviert ({{ archived_participants|length }})</a>
       </nav>
       <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnehmerliste">
-        <table class="responsive-record-table" role="table" data-sortable data-filterable>
+        <table class="responsive-record-table" role="table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
           <thead role="rowgroup"><tr role="row">
             <th scope="col" role="columnheader">Teilnehmende</th>
             {% if current_filter == 'archiv' %}
               <th scope="col" role="columnheader" data-sort-type="date">Archiviert am</th>
             {% else %}
-              <th scope="col" role="columnheader">Status</th>
-              {% if can_view_pin_status %}<th scope="col" role="columnheader">Kiosk-PIN</th>{% endif %}
+              {% if can_view_pin_status %}
+                <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
+                <th scope="col" role="columnheader">Kiosk-PIN</th>
+              {% endif %}
               <th scope="col" role="columnheader" data-sort-type="number">Offen</th>
+              <th scope="col" role="columnheader" data-sort="none" class="camp-participants-manage">Aktion</th>
             {% endif %}
           </tr></thead>
           <tbody role="rowgroup">
@@ -48,16 +51,26 @@
             {% else %}
               {% for result in rows %}
                 <tr role="row">
-                  <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
-                  <td role="cell" data-label="Status"><span class="status-badge">{{ result.participant.get_status_display }}</span></td>
+                  <td role="cell" data-label="Teilnehmende" class="camp-participants-identity">
+                    <a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a>
+                    <span>{{ result.participant.get_status_display }}</span>
+                  </td>
                   {% if can_view_pin_status %}
+                    <td role="cell" data-label="Zeitraum" data-sort-value="{{ result.participant.arrival_date|date:'Ymd' }}">
+                      {% if result.participant.arrival_date and result.participant.departure_date %}
+                        {{ result.participant.arrival_date|date:"d.m." }}–{{ result.participant.departure_date|date:"d.m." }}
+                      {% else %}–{% endif %}
+                    </td>
                     <td role="cell" data-label="Kiosk-PIN">
                       {% if result.participant.pk in active_pin_ids %}<span class="status-badge status-badge--ok">Eingerichtet</span>{% else %}<span class="status-badge status-badge--warning">Ausstehend</span>{% endif %}
                     </td>
                   {% endif %}
-                  <td role="cell" data-label="Offen" data-sort-value="{{ result.balance }}" class="number{% if result.balance > 0 %} negative{% endif %}">{{ result.balance|money_eur }}</td>
+                  <td role="cell" data-label="Offen" data-sort-value="{{ result.balance }}" class="number {% if result.balance > 0 %}negative{% else %}positive{% endif %}">{{ result.balance|money_eur }}</td>
+                  <td role="cell" data-label="Aktion" class="camp-participants-manage">
+                    <a href="{% url 'participant-detail' result.participant.pk %}" aria-label="{{ result.participant.full_name }} verwalten">Verwalten</a>
+                  </td>
                 </tr>
-              {% empty %}<tr role="row"><td role="cell" colspan="{% if can_view_pin_status %}4{% else %}3{% endif %}">Keine Teilnehmenden für diese Auswahl.</td></tr>{% endfor %}
+              {% empty %}<tr role="row"><td role="cell" colspan="{% if can_view_pin_status %}5{% else %}3{% endif %}">Keine Teilnehmenden für diese Auswahl.</td></tr>{% endfor %}
             {% endif %}
           </tbody>
         </table>

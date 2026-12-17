@@ -18,16 +18,16 @@
   html[data-admin-mobile-menu="combined"] body .admin-global-menu[open] .admin-global-menu__items {
     position: absolute;
     inset-block-start: 100%;
-    inset-inline: calc(8px + var(--mobile-safe-area-left)) calc(8px + var(--mobile-safe-area-right));
+    inset-inline: calc(16px + var(--mobile-safe-area-left)) calc(16px + var(--mobile-safe-area-right));
     z-index: 20;
     width: auto;
-    margin-top: 0;
-    max-height: min(65dvh, 30rem, calc(100dvh - 5rem - var(--mobile-safe-area-top)));
+    margin-top: 16px;
+    max-height: calc(100dvh - 6rem - var(--mobile-safe-area-top));
     overscroll-behavior: contain;
   }
 
   html[data-admin-mobile-menu="combined"] body:has(.admin-bottom-nav) .admin-global-menu[open] .admin-global-menu__items {
-    max-height: min(65dvh, 30rem, calc(100dvh - 9rem - var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)));
+    max-height: calc(100dvh - 10rem - var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom));
   }
 
   html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups {
@@ -38,7 +38,8 @@
 
   html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups section {
     display: grid;
-    gap: .25rem;
+    gap: 4px;
+    padding-inline: 8px;
   }
 
   html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups a {

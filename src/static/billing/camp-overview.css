@@ -5,6 +5,8 @@
 
 .camp-overview-finances__primary .metric {
   padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
 }
 
 .camp-overview-finances__primary .metric strong {
@@ -27,8 +29,12 @@
 .camp-overview-sections {
   display: flex;
   flex-wrap: wrap;
+  width: fit-content;
   gap: 4px;
-  margin-block-end: 12px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-soft);
 }
 
 .camp-overview-actions .button,
@@ -73,5 +79,127 @@
 
   .admin-shell .camp-overview-actions .button {
     width: auto;
+  }
+}
+
+.camp-overview-sections .button {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 8px;
+}
+
+.camp-overview-sections .button:hover,
+.camp-overview-sections .button:focus-visible {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+@media (min-width: 1101px) {
+  .admin-shell .participant-settlements {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .participant-settlements h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .participant-settlements .camp-overview-sections {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .admin-shell .participant-settlements .table-tools {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  .participant-settlements .table-tools__filter > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-shell .participant-settlements .table-tools__filter input[type="search"] {
+    width: min(100%, 288px);
+  }
+
+  .camp-overview-finances__details {
+    margin-block: 4px 0;
+  }
+
+  .camp-overview-finances__details > summary {
+    min-height: 32px;
+    padding-block: 4px;
+    font-size: .875rem;
+  }
+
+  .participant-settlements > .table-scroll-hint,
+  .participant-settlements > .comparison-table-viewport {
+    grid-column: 1 / -1;
+  }
+}
+
+.camp-overview-sections > a:first-child {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+.admin-shell .camp-overview .comparison-table-viewport > .comparison-table {
+  width: 100%;
+}
+
+.camp-overview .comparison-table tbody td {
+  padding-block: 12px;
+}
+
+.camp-overview-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+@media (min-width: 1101px) {
+  .admin-shell .camp-detail-heading {
+    align-items: flex-end;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-shell .participant-settlements {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .participant-settlements > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-shell .camp-overview-sections > .button {
+    width: auto;
+  }
+
+  .camp-overview-finances__details {
+    margin-block-end: 0;
   }
 }

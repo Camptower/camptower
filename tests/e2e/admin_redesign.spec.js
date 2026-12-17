@@ -12,7 +12,7 @@ async function signInApplicationAdmin(page) {
     return;
   }
   await page.goto("/login/");
-  if (await page.getByRole("heading", { name: "Anmelden" }).isVisible().catch(() => false)) {
+  if (await page.getByRole("heading", { name: "Lager-Abrechnung" }).isVisible().catch(() => false)) {
     await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
     await page.getByLabel("Passwort:").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -48,6 +48,8 @@ test("the camp list keeps filtering and sorting usable as mobile records", async
   const camp = list.locator(`a[href="${new URL(campUrl).pathname}"]`);
   const name = await camp.textContent();
   await expect(camp).toBeVisible();
+  await expect(camp.locator("xpath=ancestor::tr")).toHaveCSS("display", "grid");
+  await expect(page.locator(".admin-topbar .global-settings-nav summary")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("camp-list-desktop.png") });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -69,7 +71,7 @@ test("the administration uses the shared Stitch colours in both themes", async (
   await signInApplicationAdmin(page);
   const action = page.getByRole("link", { name: "Lager anlegen" });
   const list = page.getByRole("region", { name: "Lagerliste" });
-  await expect(page.getByRole("heading", { name: "Lager", exact: true })).toHaveCSS("font-family", /^Archivo,/i);
+  await expect(page.getByRole("heading", { name: "Alle Lager", exact: true })).toHaveCSS("font-family", /^Archivo,/i);
   await expect(page.locator("body")).toHaveCSS("font-family", /^Lato,/i);
   expect(await page.evaluate(async () => {
     const fonts = await Promise.all([document.fonts.load("700 28px Archivo"), document.fonts.load("400 15px Lato")]);
@@ -82,7 +84,7 @@ test("the administration uses the shared Stitch colours in both themes", async (
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.locator("body")).toHaveCSS("background-color", background);
-    await expect(list).toHaveCSS("background-color", panel);
+    await expect(list.locator("tbody tr").first()).toHaveCSS("background-color", panel);
     await expect(action).toHaveCSS("background-color", primary);
     await expect(action).toHaveCSS("color", onPrimary);
     await page.screenshot({ path: testInfo.outputPath(`stitch-palette-${theme}.png`) });
@@ -160,7 +162,12 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(taskNav).toHaveAttribute("open", "");
-  await expect(globalMenu).toHaveAttribute("open", "");
+  await expect(globalMenu).not.toHaveAttribute("open", "");
+  await expect(globalSummary).toBeVisible();
+  await globalSummary.press("Enter");
+  await globalMenu.getByRole("link", { name: "Hilfe" }).press("Escape");
+  await expect(globalSummary).toBeFocused();
+  await expect(globalMenu).not.toHaveAttribute("open", "");
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 1280);
 
   await page.setViewportSize({ width: 1100, height: 800 });
@@ -168,7 +175,7 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(globalMenu).toHaveAttribute("open", "");
   await page.setViewportSize({ width: 1101, height: 800 });
   await expect(taskNav).toHaveAttribute("open", "");
-  await expect(globalMenu).toHaveAttribute("open", "");
+  await expect(globalMenu).not.toHaveAttribute("open", "");
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(taskNav).not.toHaveAttribute("open", "");
   await expect(globalMenu).not.toHaveAttribute("open", "");
@@ -198,7 +205,7 @@ test("administrators can reach camp rules from the desktop and mobile settings m
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(campUrl);
   await page.locator(".admin-global-menu > summary").press("Enter");
-  const ruleMenu = page.locator("#admin-sidebar-items section").filter({ has: page.getByRole("heading", { name: "Regeln", exact: true }) });
+  const ruleMenu = page.locator("#admin-sidebar-items section").filter({ has: page.getByRole("heading", { name: "Lagerregeln und Unterlagen", exact: true }) });
   for (const [label, route] of [
     ["Regeln einstellen", "rules"],
     ["Einreichungen kontrollieren", "submissions"],
@@ -322,6 +329,10 @@ test("camp overview groups finance figures and keeps wide tables inside the page
       expect(dimensions.tableScroll, `${width}px wide table scrolls inside its region`).toBeGreaterThan(dimensions.table);
     }
     if (width === 1440) {
+      await expect(page.locator(".admin-topbar").getByRole("navigation", { name: "Lagerbereich" })).toBeVisible();
+      const sectionNav = await page.getByRole("navigation", { name: "Abschnitte der Lagerübersicht" }).boundingBox();
+      const search = await page.locator(".participant-settlements").getByRole("searchbox").boundingBox();
+      expect(Math.abs(sectionNav.y + sectionNav.height / 2 - search.y - search.height / 2)).toBeLessThan(12);
       expect(dimensions.overview + dimensions.rail, "wide layout fills the space beside the rail").toBeGreaterThan(1370);
     }
     if (width === 320) {
@@ -445,7 +456,7 @@ test("camp navigation and tables remain available without JavaScript", { tag: "@
     await expect(noJsPage.getByRole("heading", { name: "Übersicht", exact: true })).toBeVisible();
     await expect(noJsPage.locator(".admin-global-menu")).toHaveAttribute("open", "");
     await expect(noJsPage.locator(".admin-global-menu").getByRole("link", { name: "Hilfe" })).toBeVisible();
-    await expect(noJsPage.locator(".camp-task-nav").getByRole("link", { name: "Lager bearbeiten" })).toBeVisible();
+    await expect(noJsPage.locator(".camp-task-nav").getByRole("link", { name: "Lagerdaten & Einstellungen" })).toBeVisible();
     await expect(noJsPage.locator(".admin-table-scroll").first()).toBeVisible();
     expect(await noJsPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   } finally {

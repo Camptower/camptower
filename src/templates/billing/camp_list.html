@@ -2,15 +2,15 @@
 {% load billing_format static %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}">{% endblock %}
 {% block content %}
-  <header class="page-heading camp-list-heading">
-    <div><h1>Lager</h1></div>
+  <header class="page-heading camp-list-heading" data-admin-directory-heading>
+    <div><h1>Alle Lager</h1><p>Aktive und archivierte Lager</p></div>
     {% if user|can_manage_users %}
       <div class="actions"><a class="button" href="{% url 'camp-create' %}">Lager anlegen</a><a class="button button-secondary" href="{% url 'preorder-settings' %}">Vorbestellungen</a></div>
     {% endif %}
   </header>
   <section class="panel camp-list-panel" aria-label="Lagerliste">
   <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Lagertabelle">
-    <table class="responsive-record-table" role="table" data-sortable data-filterable>
+    <table class="responsive-record-table" role="table" data-sortable data-filterable data-filter-placeholder="Lager suchen …">
     <thead role="rowgroup">
       <tr role="row">
         <th scope="col" role="columnheader">Name</th>

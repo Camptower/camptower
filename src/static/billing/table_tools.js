@@ -220,10 +220,12 @@
     if (withFilter) {
       const label = document.createElement("label");
       label.className = "table-tools__filter";
-      label.append("Filtern ");
+      const labelText = document.createElement("span");
+      labelText.textContent = "Filtern";
+      label.appendChild(labelText);
       const input = document.createElement("input");
       input.type = "search";
-      input.placeholder = "Zeilen filtern …";
+      input.placeholder = table.dataset.filterPlaceholder || "Zeilen filtern …";
       label.appendChild(input);
       toolbar.appendChild(label);
       state.filterInput = input;

@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import BooleanField, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -408,6 +408,14 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
         )
         .order_by("status", "-submitted_at", "pk")
     )
+    status_totals = submissions.filter(is_current=True).aggregate(
+        submitted=Count("pk", filter=Q(status="submitted")),
+        approved=Count("pk", filter=Q(status="approved")),
+        rejected=Count("pk", filter=Q(status="rejected")),
+    )
+    status_totals["contacts"] = ConsentGuardianContact.objects.filter(
+        Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
+    ).count()
     if pending_filter in ("submitted", "approved", "rejected"):
         submissions = submissions.filter(status=pending_filter)
     prior_attempts = ConsentSubmission.objects.filter(
@@ -461,6 +469,7 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
             "history_for_id": history_for_id,
             "status_filter": pending_filter,
             "resume_submission_id": resume_submission_id,
+            "status_totals": status_totals,
         },
     )
 

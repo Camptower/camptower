@@ -283,7 +283,8 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   const backLink = toolbarActions.getByRole("link", { name: "Zur Übersicht", exact: true });
   const xlsxButton = toolbarActions.getByRole("link", { name: /Excel-Arbeitsmappe/ });
   const zipButton = toolbarActions.getByRole("link", { name: /KJFP-Paket herunterladen/ });
-  await backLink.focus();
+  await xlsxButton.focus();
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(xlsxButton).toBeFocused();
   expect(await xlsxButton.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
@@ -291,6 +292,8 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.keyboard.press("Tab");
   await expect(zipButton).toBeFocused();
   expect(await zipButton.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Tab");
+  await expect(backLink).toBeFocused();
 
   // Zero failed requests or console/HTTP errors across all desktop/mobile light/dark interactions
   expect(issues.consoleErrors).toEqual([]);

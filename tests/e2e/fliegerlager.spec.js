@@ -341,7 +341,7 @@ async function logout(page) {
 
 async function loginAsAdmin(page) {
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
   await page.locator("#id_username").fill("admin@example.test");
   await page.locator("#id_password").fill("strong-test-pass-123");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -2783,7 +2783,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   await logout(page);
 
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
 
   // Submit 5 failed password attempts
   for (let i = 0; i < 5; i++) {

@@ -4,9 +4,26 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
-<header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Einreichungen kontrollieren</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
-<p><a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a></p>
-<p><a href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis erfassen</a></p>
+<header class="toolbar consent-review-page-heading">
+  <div>
+    <h1>Einreichungen kontrollieren</h1>
+    <p>{{ camp.name }}{% if camp.starts_on and camp.ends_on %} · {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="button button-secondary" href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export</a>
+    <a class="button" href="{% url 'consent-rules-manage' camp.pk %}">Regeln einstellen</a>
+  </div>
+</header>
+<dl class="metrics consent-review-metrics" aria-label="Aktueller Prüfstand">
+  <div class="metric"><dt>In Prüfung</dt><dd><strong>{{ status_totals.submitted }}</strong></dd></div>
+  <div class="metric"><dt>Freigegeben</dt><dd class="positive"><strong>{{ status_totals.approved }}</strong></dd></div>
+  <div class="metric"><dt>Korrektur</dt><dd class="negative"><strong>{{ status_totals.rejected }}</strong></dd></div>
+  <div class="metric"><dt>Elternkontakte</dt><dd><strong>{{ status_totals.contacts }}</strong></dd></div>
+</dl>
+<nav class="consent-review-links" aria-label="Weitere Unterlagen-Aktionen">
+  <a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a>
+  <a href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis erfassen</a>
+</nav>
 <section class="stack consent-review-queue" aria-labelledby="review-heading">
 <h2 id="review-heading" class="sr-only">Einreichungen prüfen</h2>
 <form method="get" class="consent-review-filter">

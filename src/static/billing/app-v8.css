@@ -3045,6 +3045,13 @@ input[placeholder="DD.MM.YYYY"] {
     flex-direction: column;
   }
 
+  #summary-dialog > .dialog-heading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
   .dialog-heading .button {
     width: auto;
     align-self: flex-start;
@@ -3259,18 +3266,146 @@ input[placeholder="DD.MM.YYYY"] {
   }
 }
 
-.offline-page {
+body:has(.login-card) > .page {
   display: grid;
-  min-height: 100vh;
-  place-content: center;
+  place-items: center;
+  width: 100%;
+  margin: 0;
+  min-height: 100dvh;
+  padding: 16px;
+  background: var(--panel-soft);
+}
+
+body:has(.login-card) > .page > .admin-content {
+  width: min(100%, 448px);
+}
+
+.login-card,
+.offline-page__card {
+  display: grid;
+  padding: clamp(24px, 6vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.login-card {
+  gap: 24px;
+}
+
+.login-card__intro {
+  display: grid;
   justify-items: center;
-  gap: 16px;
-  max-width: 620px;
+  gap: 4px;
   text-align: center;
 }
 
-.offline-page img {
-  object-fit: contain;
+.login-card__intro img {
+  margin-bottom: 4px;
+}
+
+.login-card__intro h1,
+.offline-page__card h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.login-card__intro p,
+.offline-page__card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.login-card__form {
+  display: grid;
+  gap: 16px;
+}
+
+.login-card__field {
+  display: grid;
+  gap: 4px;
+}
+
+.login-card__field > input {
+  width: 100%;
+}
+
+.login-card__field-heading,
+.login-card__footer nav,
+.login-card__preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.login-card__field-heading {
+  justify-content: space-between;
+}
+
+.login-card__field label,
+.login-card a {
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.login-card__alternatives,
+.login-card__footer {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.login-card__footer nav,
+.login-card__preferences {
+  justify-content: center;
+  align-items: center;
+}
+
+.login-card__footer a {
+  padding-block: 4px;
+}
+
+.login-card .button,
+.offline-page__card .button {
+  min-height: 44px;
+}
+
+.offline-page {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 16px;
+  background: var(--panel-soft);
+}
+
+.offline-page__card {
+  width: min(100%, 448px);
+  gap: 16px;
+  text-align: center;
+}
+
+.offline-page__card h1 {
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+}
+
+.offline-page__card p {
+  line-height: 1.45;
+}
+
+.offline-page__icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  justify-self: center;
+  border-radius: 50%;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 .notification-settings {

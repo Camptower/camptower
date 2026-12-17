@@ -1,1 +1,5 @@
 Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände greifen auch in der mobilen Verwaltungsnavigation. Auf schmalen Zentral-Tablets bleiben Menü und Abmeldung sichtbar. Der aktive Navigationspunkt ist farblich erkennbar.
+
+- Verwaltungsnavigation, Lagerübersicht, Lagerliste, Anmeldung, Rechtstexteditor, SMTP-Einstellungen und Offline-Seite folgen den zugeordneten Stitch-Vorlagen enger.
+- KJFP-Export und die Zugänge für Lagerregeln, Einreichungen und Elternkontakte sind nach den ergänzenden Stitch-Vorlagen gruppiert. Die Prüfübersicht zeigt die vorhandenen Statusdaten. Die KJFP-Seite folgt den neuen Desktop- und Mobilvorlagen.
+- Nutzer- und Teilnehmerverzeichnisse verwenden kompakte Identitätszeilen und die vorhandenen rollenabhängigen Aktionen.

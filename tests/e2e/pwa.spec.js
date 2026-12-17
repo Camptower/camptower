@@ -43,7 +43,7 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", { 
   if (browserName === "chromium") {
     await context.setOffline(true);
     await page.goto("/kiosk/login/?offline-check=1");
-    await expect(page.getByRole("heading", { name: "Du bist offline" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Keine Internetverbindung" })).toBeVisible();
     await context.setOffline(false);
   }
 });

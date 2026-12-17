@@ -47,6 +47,9 @@ def test_login_shell_pwa_contract(client, kiosk_client, surface):
 
     assert response.status_code == 200
     if surface in {"admin", "private"}:
+        if surface == "admin":
+            assert b"login-card" in response.content
+            assert b"camptower-logo.svg" in response.content
         assert b"/static/billing/app-v8.css" in response.content
         assert b"viewport-fit=cover" in response.content
         assert b"dialog-scroll-lock.js" in response.content
@@ -193,9 +196,9 @@ def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surface
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v61"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v60"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v59"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v62"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v61"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v60"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
@@ -221,7 +224,10 @@ def test_offline_page_contains_no_business_data(client):
     response = client.get(reverse("pwa-offline"))
 
     assert response.status_code == 200
-    assert b"Du bist offline" in response.content
+    assert b"Keine Internetverbindung" in response.content
+    assert b"offline-page__card" in response.content
+    assert b"billing/theme.js" in response.content
+    assert b"logo.jpg" not in response.content
     assert b"participant" not in response.content.lower()
 
 

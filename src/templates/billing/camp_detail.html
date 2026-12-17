@@ -6,8 +6,10 @@
   <header class="toolbar camp-detail-heading">
     <div>
       <h1>Übersicht</h1>
-      {% if user|can_manage_users %}<a href="{% url 'consent-rules-manage' camp.pk %}">Lagerregeln und Unterlagen</a>{% endif %}
-      {% if camp.starts_on and camp.ends_on %}<p>{{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}</p>{% endif %}
+      <p class="camp-overview-context">
+        {% if camp.starts_on and camp.ends_on %}<span>{{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}</span>{% endif %}
+        {% if user|can_manage_users %}<a href="{% url 'consent-rules-manage' camp.pk %}">Lagerregeln und Unterlagen</a>{% endif %}
+      </p>
       {% if camp.notes %}<p>{{ camp.notes }}</p>{% endif %}
     </div>
     <div class="actions camp-overview-actions">
@@ -39,18 +41,18 @@
     </details>
   </section>
 
-  <nav class="camp-overview-sections" aria-label="Abschnitte der Lagerübersicht">
-    <a class="button button-secondary" href="#participant-settlements">Teilnehmende ({{ settlements|length }})</a>
-    {% if pending_registration_rows %}
-      <a class="button button-secondary" href="#pending-registrations">Anfragen ({{ pending_registration_rows|length }})</a>
-    {% endif %}
-    <a class="button button-secondary" href="#settlement-runs">Läufe ({{ settlement_runs|length }})</a>
-  </nav>
-
   <section id="participant-settlements" class="panel stack participant-settlements">
     <h2>Teilnehmerabrechnungen</h2>
+    <nav class="camp-overview-sections" aria-label="Abschnitte der Lagerübersicht">
+      <a class="button button-secondary" href="#participant-settlements">Teilnehmende ({{ settlements|length }})</a>
+      {% if pending_registration_rows %}
+        <a class="button button-secondary" href="#pending-registrations">Anfragen ({{ pending_registration_rows|length }})</a>
+      {% endif %}
+      <a class="button button-secondary" href="#settlement-runs">Läufe ({{ settlement_runs|length }})</a>
+    </nav>
+
     <p id="participant-settlements-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
-    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table" data-sortable data-filterable>
+    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
         <thead>
           <tr>
             <th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Nächte</th><th data-sort-type="number">Soll</th><th data-sort-type="number">Gezahlt</th><th data-sort-type="number">Vorgestreckt</th><th data-sort-type="number">Offen</th>
