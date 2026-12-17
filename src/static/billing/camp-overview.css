@@ -1,0 +1,65 @@
+.admin-shell .camp-overview-finances__primary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.camp-overview-finances__primary .metric {
+  padding: clamp(12px, 2vw, 24px);
+}
+
+.camp-overview-finances__primary .metric strong {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
+.camp-overview-finances__details {
+  margin-block: 8px 20px;
+}
+
+.camp-overview-finances__details > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+.camp-overview-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-end: 12px;
+}
+
+.camp-overview-actions .button,
+.camp-overview-sections .button {
+  min-height: 44px;
+}
+
+.camp-overview-export > nav {
+  position: absolute;
+  z-index: 5;
+  min-width: max-content;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.camp-overview-export > nav > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 700px) {
+  .admin-shell .camp-overview-finances__primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .camp-overview-export > nav {
+    position: static;
+    min-width: 0;
+  }
+}

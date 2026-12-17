@@ -391,7 +391,9 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await expect(page.getByRole("link", { name: "Preise verwalten" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Auslage erfassen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
+  await page.getByText("Exportieren", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Downloads öffnen", exact: true })).toBeVisible();
+  await page.getByText("Exportieren", { exact: true }).click();
   await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
 
@@ -416,6 +418,7 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
 test("Camp download links meet the mobile touch target contract", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Export-Touchziele", 0, 2);
+  await page.getByText("Exportieren", { exact: true }).click();
   await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
 
@@ -3023,6 +3026,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
 
+  await page.getByText("Exportieren", { exact: true }).click();
   await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
   const xlsxLink = page.getByRole("link", { name: "Anwesenheit als Arbeitsmappe herunterladen" });
   await expect(xlsxLink).toBeVisible();
