@@ -449,7 +449,9 @@ def test_kiosk_pin_change_rejects_wrong_current_pin_and_counts_attempt(kiosk_cli
 
     assert response.status_code == 200
     assert "Die aktuelle PIN ist nicht korrekt." in response.content.decode("utf-8")
-    assert b'id="pin-change-dialog" data-auto-open-dialog' in response.content
+    dialog = re.search(rb'<dialog\b(?=[^>]*\sid="pin-change-dialog")[^>]*>', response.content)
+    assert dialog is not None
+    assert re.search(rb"\sdata-auto-open-dialog(?=[\s=>])", dialog.group())
     participant.pin.refresh_from_db()
     assert participant.pin.failed_attempts == 1
     assert participant.pin.check_pin("2468") is True
