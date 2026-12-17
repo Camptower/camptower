@@ -8,26 +8,32 @@
     {% endif %}
   </header>
   <section class="panel camp-list-panel" aria-label="Lagerliste">
-  <div class="table-responsive"><table data-sortable data-filterable>
-    <thead>
-      <tr><th>Name</th><th data-sort-type="number">Jahr</th><th data-sort-type="date">Zeitraum</th><th>Status</th></tr>
+  <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Lagertabelle">
+    <table class="responsive-record-table" role="table" data-sortable data-filterable>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Name</th>
+        <th scope="col" role="columnheader" data-sort-type="number">Jahr</th>
+        <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
+        <th scope="col" role="columnheader">Status</th>
+      </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {% for camp in camps %}
-        <tr>
-          <td>
+        <tr role="row">
+          <td role="cell" data-label="Name"><span class="responsive-record-table__label" aria-hidden="true">Name</span>
             {% if user|is_huebers_user %}
               <a href="{% url 'camp-meal-overview' camp.pk %}">{{ camp.name }}</a>
             {% else %}
               <a href="{% url 'camp-detail' camp.pk %}">{{ camp.name }}</a>
             {% endif %}
           </td>
-          <td>{{ camp.year }}</td>
-          <td>{{ camp.starts_on|default:"" }} - {{ camp.ends_on|default:"" }}</td>
-          <td>{% if camp.is_active %}Aktiv{% else %}Archiv{% endif %}</td>
+          <td role="cell" data-label="Jahr"><span class="responsive-record-table__label" aria-hidden="true">Jahr</span>{{ camp.year }}</td>
+          <td role="cell" data-label="Zeitraum"><span class="responsive-record-table__label" aria-hidden="true">Zeitraum</span>{{ camp.starts_on|default:"" }} - {{ camp.ends_on|default:"" }}</td>
+          <td role="cell" data-label="Status"><span class="responsive-record-table__label" aria-hidden="true">Status</span>{% if camp.is_active %}Aktiv{% else %}Archiv{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="4">Noch keine Lager vorhanden.</td></tr>
+        <tr role="row"><td role="cell" colspan="4">Noch keine Lager vorhanden.</td></tr>
       {% endfor %}
     </tbody>
   </table></div>

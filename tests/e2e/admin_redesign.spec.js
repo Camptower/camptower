@@ -39,6 +39,30 @@ async function createParticipant(page, campUrl, firstName, lastName) {
   await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
 }
 
+test("the camp list keeps filtering and sorting usable as mobile records", async ({ page }, testInfo) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  await page.goto("/camps/");
+  const list = page.getByRole("region", { name: "Lagerliste" });
+  const camp = list.locator(`a[href="${new URL(campUrl).pathname}"]`);
+  const name = await camp.textContent();
+  await expect(camp).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("camp-list-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(camp.locator("xpath=ancestor::tr")).toHaveCSS("display", "grid");
+  const sort = list.locator(".table-tools__sort select");
+  await expect(sort).toBeVisible();
+  await sort.selectOption({ label: "Name (aufsteigend)" });
+  await list.locator("input[type=search]").fill(name.trim());
+  await expect(list.locator("tbody tr:visible")).toHaveCount(1);
+  await expect(camp).toBeVisible();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  await page.screenshot({ path: testInfo.outputPath("camp-list-mobile.png") });
+  await camp.focus();
+  await camp.press("Enter");
+  await expect(page).toHaveURL(campUrl);
+});
+
 test("administration footer stays at the end of short and long pages", { tag: "@cross-browser" }, async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     await page.setViewportSize(viewport);
