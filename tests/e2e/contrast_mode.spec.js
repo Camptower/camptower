@@ -1,25 +1,24 @@
-const { expect, test } = require("./fixtures");
+const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 
-async function signInApplicationAdmin(page) {
-  await page.goto("/setup/");
-  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-  }
+async function signInApplicationAdmin(page, workerIndex) {
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+from django.contrib.auth import get_user_model
+get_user_model().objects.create_superuser(
+    username="contrast-demo", email="contrast-demo@example.test", password="synthetic-demo-42",
+)
+`], { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } });
   await page.goto("/login/");
-  if (await page.getByRole("heading", { name: "Anmelden" }).isVisible().catch(() => false)) {
-    await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
-    await page.getByLabel("Passwort:").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  }
+  await page.getByLabel("Benutzername oder E-Mail:").fill("contrast-demo@example.test");
+  await page.getByLabel("Passwort:").fill("synthetic-demo-42");
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/camps\/?$/);
 }
 
 test("high contrast is independent from the persisted light and dark theme", async ({ page }, testInfo) => {
-  await signInApplicationAdmin(page);
+  await signInApplicationAdmin(page, testInfo.workerIndex);
   const contrastToggle = page.getByRole("switch", { name: "Hoher Kontrast" });
   await expect(contrastToggle).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
