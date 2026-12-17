@@ -29,7 +29,7 @@
     <article class="meal-overview-summary__card" data-meal-summary="breakfast">
       <h2>Frühstück</h2>
       {% if next_order_day %}
-        <p class="meal-overview-summary__value"><strong>{{ next_order_day.breakfast.active_total }}</strong><span>Portionen</span></p>
+        <p class="meal-overview-summary__value"><strong>{{ next_order_day.breakfast.active_total }}</strong> <span>Portionen</span></p>
         <p class="meal-overview-summary__date">{{ next_order_date|date:"D, d.m.Y" }}</p>
       {% else %}
         <p class="meal-overview-summary__empty">Keine Mahlzeitendaten</p>
@@ -38,7 +38,7 @@
     <article class="meal-overview-summary__card" data-meal-summary="dinner">
       <h2>Abendessen</h2>
       {% if next_order_day %}
-        <p class="meal-overview-summary__value"><strong>{{ next_order_day.dinner.active_total }}</strong><span>Portionen</span></p>
+        <p class="meal-overview-summary__value"><strong>{{ next_order_day.dinner.active_total }}</strong> <span>Portionen</span></p>
         <p class="meal-overview-summary__date">{{ next_order_date|date:"D, d.m.Y" }}</p>
       {% else %}
         <p class="meal-overview-summary__empty">Keine Mahlzeitendaten</p>
