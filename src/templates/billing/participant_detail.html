@@ -200,7 +200,7 @@
         <thead>
           <tr>
             {% if user|can_manage_users %}
-              <th style="width: 36px; text-align: center;">
+              <th class="participant-selection participant-selection--heading">
                 <input type="checkbox" id="select-all-charges" class="mobile-touch-target" aria-label="Alle Buchungen auswählen">
               </th>
             {% endif %}
@@ -211,7 +211,7 @@
           {% for charge in charges %}
             <tr>
               {% if user|can_manage_users %}
-                <td data-label="Auswahl" style="text-align: center;">
+                <td class="participant-selection" data-label="Auswahl">
                   <input type="checkbox" name="selected_charges" value="{{ charge.pk }}" class="charge-checkbox mobile-touch-target" aria-label="Buchung {{ charge.booking_reference }} auswählen">
                 </td>
               {% endif %}
@@ -273,7 +273,7 @@
             <td data-label="Notiz">{{ payment.note|default:"-" }}</td>
             <td data-label="Aktionen">
               {% if user|can_manage_users %}
-                <form method="post" action="{% url 'payment-delete' payment.pk %}" style="display: inline;">
+                <form method="post" action="{% url 'payment-delete' payment.pk %}" class="participant-inline-action">
                   {% csrf_token %}
                   <button
                     type="submit"
@@ -331,7 +331,7 @@
             </td>
             <td data-label="Aktion">
               {% if user|can_manage_users and log.action == "deleted" and log.payment.deleted_at and log.participant %}
-                <form method="post" action="{% url 'payment-audit-restore' log.pk %}" style="display: inline;">
+                <form method="post" action="{% url 'payment-audit-restore' log.pk %}" class="participant-inline-action">
                   {% csrf_token %}
                   <button
                     type="submit"
@@ -475,7 +475,7 @@
         <thead>
           <tr>
             {% if user|can_manage_users %}
-              <th style="width: 36px; text-align: center;">
+              <th class="participant-selection participant-selection--heading">
                 <input type="checkbox" id="select-all-audit-logs" class="mobile-touch-target" aria-label="Alle gelöschten Buchungen auswählen">
               </th>
             {% endif %}
@@ -486,7 +486,7 @@
           {% for log in audit_logs %}
             <tr>
               {% if user|can_manage_users %}
-                <td data-label="Auswahl" style="text-align: center;">
+                <td class="participant-selection" data-label="Auswahl">
                   {% if log.action == "deleted" and log.charge.deleted_at and log.participant %}
                     <input type="checkbox" name="selected_audit_logs" value="{{ log.pk }}" class="audit-log-checkbox mobile-touch-target" aria-label="Gelöschte Buchung {{ log.charge.description }} auswählen">
                   {% endif %}
@@ -525,7 +525,7 @@
               </td>
               <td data-label="Aktion">
                 {% if user|can_manage_users and log.action == "deleted" and log.charge.deleted_at and log.participant %}
-                  <form method="post" action="{% url 'booking-audit-restore' log.pk %}" style="display: inline;">
+                  <form method="post" action="{% url 'booking-audit-restore' log.pk %}" class="participant-inline-action">
                     {% csrf_token %}
                     <button
                       type="submit"
@@ -555,10 +555,10 @@
       aria-labelledby="manual-charge-dialog-title"
       {% if manual_charge_form.errors %}data-auto-open-dialog{% endif %}
     >
-      <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
-        <h2 id="manual-charge-dialog-title" style="margin: 0;">Manuelle Buchung</h2>
+      <div class="toolbar compact-toolbar participant-booking-dialog__header">
+        <h2 id="manual-charge-dialog-title">Manuelle Buchung</h2>
         <form method="dialog">
-          <button class="button button-secondary" style="min-height: 32px; padding: 6px 10px;">Schließen</button>
+          <button class="button button-secondary participant-booking-dialog__close">Schließen</button>
         </form>
       </div>
       <form method="post" class="form-grid">
@@ -618,7 +618,7 @@
           {% endif %}
         </p>
 
-        <div class="form-actions" style="margin-top: 14px;">
+        <div class="form-actions participant-booking-dialog__actions">
           <button type="submit" class="button">Buchen</button>
         </div>
       </form>
