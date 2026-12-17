@@ -8,7 +8,7 @@
   {% if kiosk_mode == 'private' and not is_pre_camp and not is_post_camp %}
     <header class="topbar kiosk-topbar kiosk-live-header">
       <div class="kiosk-live-header__identity">
-        <strong>{{ kiosk_actor.full_name }}</strong>
+        <h1>{{ kiosk_actor.full_name }}</h1>
         <small>{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
       </div>
       <nav class="kiosk-nav" aria-label="Kiosk">
@@ -62,7 +62,8 @@
     {% endif %}
 
     <section class="kiosk-hero{% if not is_post_camp %} kiosk-live-home{% if kiosk_mode == 'central' %} kiosk-live-home--central{% else %} kiosk-live-home--private{% endif %}{% endif %}">
-      <article class="panel kiosk-hero__intro{% if kiosk_mode == 'private' and not is_post_camp %} sr-only{% endif %}">
+      {% if kiosk_mode != 'private' or is_post_camp %}
+      <article class="panel kiosk-hero__intro">
         <div class="kiosk-hero__copy">
           <h1>{{ kiosk_actor.full_name }}</h1>
           {% if is_post_camp %}<p>Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.</p>{% endif %}
@@ -76,6 +77,7 @@
           {% endif %}
         </div>
       </article>
+      {% endif %}
 
       {% if not is_post_camp %}<aside class="panel kiosk-summary-card">
         <span class="kiosk-hero__eyebrow">Aktueller Saldo</span>

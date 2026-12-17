@@ -280,7 +280,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.setViewportSize({ width: 1280, height: 900 });
   await setTheme(page, "light");
   const toolbarActions = page.locator(".camp-overview > .toolbar .actions");
-  const backLink = toolbarActions.getByRole("link", { name: "Zur Übersicht", exact: true });
+  const backLink = page.getByRole("navigation", { name: "Lagerbereich" }).getByRole("link", { name: /Zur Lagerübersicht/ });
   const xlsxButton = toolbarActions.getByRole("link", { name: /Excel-Arbeitsmappe/ });
   const zipButton = toolbarActions.getByRole("link", { name: /KJFP-Paket herunterladen/ });
   await xlsxButton.focus();
@@ -292,8 +292,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.keyboard.press("Tab");
   await expect(zipButton).toBeFocused();
   expect(await zipButton.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
-  await page.keyboard.press("Tab");
-  await expect(backLink).toBeFocused();
+  await expect(backLink).toHaveAttribute("href", `/camps/${campId}/`);
 
   // Zero failed requests or console/HTTP errors across all desktop/mobile light/dark interactions
   expect(issues.consoleErrors).toEqual([]);

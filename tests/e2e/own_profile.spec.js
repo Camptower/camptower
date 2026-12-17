@@ -74,7 +74,7 @@ test("back-office account identity opens and saves personal settings on desktop 
   await page.getByRole("button", { name: "Stammdaten speichern" }).click();
   await expect(page.getByText("Profileinstellungen gespeichert.")).toBeVisible();
   await expect(page.getByLabel("Telefon")).toHaveValue("0123 4567");
-  await expect(header.getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-admin-account-slot]").getByRole("link", { name: "Mara Muster: Profileinstellungen" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Passkeys verwalten" })).toBeVisible();
   await expectProfileFieldSpacing(page);
   await page.screenshot({ path: testInfo.outputPath("profile-desktop.png"), fullPage: true });

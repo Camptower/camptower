@@ -70,3 +70,17 @@ Die Entscheidung je Restpunkt folgt der vorhandenen Referenz und der Abgrenzung 
 | Kontoanlage, Bearbeitung und administratives Kennwort | **Bewusst beibehalten.** Ohne passende Einzelvorlagen nutzen diese Einstiege das gemeinsame Verwaltungsformular, mit eigenem Berechtigungs- und Validierungskontext. |
 | Kiosk-Registrierung, Profil, Familie, Partner, Auslagen und App-Installation | **Bewusst beibehalten.** Die in der Arbeitsliste belegten Zustände nutzen ihre bestehenden Komponenten, die gemeinsame Beleg- und PDF-Vorschau wirkt auch im Kiosk. Registrierung, Partneraktionen und Installation behalten ihre zustandsabhängigen Texte und Wege. |
 | Technischer Django-Admin und generische 403-/500-Seiten | **Außerhalb dieser Nacharbeit.** Für diese technischen Seiten liegt keine bestätigte Stitch-Zuordnung vor. Die fachliche 404-Seite ist oben separat berücksichtigt. |
+
+## Visuelle Abnahme nach CI-Rückmeldung
+
+Verglichen wurden echte Stitch-Originale aus dem bestehenden Projekt und frische App-Aufnahmen mit synthetischen Daten. Diese Stichprobe ergänzt die früheren Zuordnungen. Die übrigen Einträge oben belegen ihre damalige Prüfung oder die dokumentierte Abgrenzung.
+
+| Route und Rolle | Vorlage | Zustand | Befund und Nachweis |
+| --- | --- | --- | --- |
+| `/camps/<id>/`, Lagerverwaltung | `node_16575472322395816165` | Desktop, hell, vorhandene Teilnehmende | Bestehender Anmeldestatus in einer Marke. Der Name bleibt der Einstieg. [App](camp-overview-desktop.png) |
+| `/camps/<id>/consent/rules/`, Lagerverwaltung | `node_7644217041665680256` | 390 px, hell, Menü offen | Symbole, Gruppentrenner und Schließen-Symbol. Bestehende zusätzliche Ziele bleiben scrollend erreichbar. [App](consent-menu-mobile.png) |
+| `/camps/<id>/export/kjfp/`, Lagerverwaltung | `node_2540349706232290438`, mobil `node_13674150878564804684` | 1280 px, hell | Vier Kennzahlen auf Desktop. Mobil bleibt die ZIP-Aktion primär, der Rückweg zur Lagerübersicht steht in der Brotkrume. [App](kjfp-desktop.png) |
+| PDF-Belegdialog, berechtigte Lagerverwaltung | Dokumentvorschau gemäß vorhandenem Dialogmuster | Desktop, hell, synthetischer einseitiger Beleg | Chromium mit PDF-Viewer zeigt die PDF-Seite. Der Download aus dem Dialogkopf verwendet dieselbe autorisierte URL. Der Direktlink bleibt. Dateiname und Seitenzahl kommen aus dem nativen Viewer, soweit dieser sie kennt. [App](document-pdf-desktop.png) |
+| `/settings/email/`, Verwaltung | Gemeinsame CampTower-Darstellungssteuerung, kein eigener Fehlerzustand in Stitch | Desktop und 390 px | Dunkles Farbschema und Kontrast verwenden den gemeinsamen Schalter. Bei Speicherfehler bleibt der bestätigte Zustand erhalten. E-Mail-Versand bleibt eine Checkbox, da das Formular erst beim Speichern übernommen wird. [Desktop](switch-and-checkbox-desktop.png) · [Mobil](switch-and-checkbox-mobile.png) |
+
+Die geprüften Checkboxen für Einwilligung, Bestätigung, Mehrfachauswahl, Vorbestellung, SMTP und weitere gespeicherte Formularoptionen bleiben Checkboxen. In den geprüften Vorlagen gab es keine weitere unmittelbar gespeicherte Ein/Aus-Checkbox, die ohne Änderung ihres Ablaufs in einen Schalter überführt werden konnte.

@@ -68,6 +68,9 @@
 .kjfp-layout__costs h3 { margin: 0; }
 
 @media (min-width: 1101px) {
+  .admin-shell .kjfp-layout__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kjfp-layout__metrics strong { overflow-wrap: anywhere; }
+
   .kjfp-layout__check {
     padding: 16px 24px;
     column-gap: 16px;

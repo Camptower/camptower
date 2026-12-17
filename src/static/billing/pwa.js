@@ -8,6 +8,7 @@
   const installStatus = installDialog?.querySelector("[data-pwa-install-status]");
   const pdfDialog = document.getElementById("global-pdf-dialog");
   const pdfFrame = document.getElementById("global-pdf-iframe");
+  const pdfDownload = pdfDialog?.querySelector("[data-pdf-download]");
   const pdfExternalLink = pdfDialog?.querySelector("[data-pdf-open-external]");
   const receiptDialog = document.getElementById("global-receipt-dialog");
   const receiptImage = document.getElementById("global-receipt-image");
@@ -127,6 +128,7 @@
     pdfTrigger = link;
     pdfFrame.src = pdfUrl.href;
     if (pdfExternalLink) pdfExternalLink.href = pdfUrl.href;
+    if (pdfDownload) pdfDownload.href = pdfUrl.href;
     pdfDialog.showModal();
   });
 
@@ -163,6 +165,7 @@
   pdfDialog?.addEventListener("close", () => {
     if (pdfFrame) pdfFrame.src = "about:blank";
     if (pdfExternalLink) pdfExternalLink.href = "#";
+    if (pdfDownload) pdfDownload.href = "#";
     const trigger = pdfTrigger;
     pdfTrigger = undefined;
     window.requestAnimationFrame(() => trigger?.focus());

@@ -3197,7 +3197,7 @@ input[placeholder="DD.MM.YYYY"] {
     border-top: 1px solid var(--line);
     height: var(--mobile-bottom-nav-total-height);
     min-height: var(--mobile-bottom-nav-total-height);
-    padding: 4px calc(8px + var(--mobile-safe-area-right)) calc(4px + var(--mobile-safe-area-bottom)) calc(8px + var(--mobile-safe-area-left));
+    padding: 4px calc(4px + var(--mobile-safe-area-right)) calc(6px + var(--mobile-safe-area-bottom)) calc(4px + var(--mobile-safe-area-left));
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
   }
 
@@ -3234,6 +3234,10 @@ input[placeholder="DD.MM.YYYY"] {
 
   html:has(.kiosk-mobile-bottom-nav) {
     scroll-padding-bottom: var(--mobile-bottom-nav-total-height);
+  }
+
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) > .kiosk-page {
+    padding-bottom: var(--mobile-bottom-nav-total-height);
   }
 
   .kiosk-site-footer--mobile-nav {
@@ -4788,3 +4792,14 @@ th[aria-sort="descending"] .table-sort-button::after {
 
 .system-status-card .form-actions { justify-content: center; }
 .system-status-card .form-actions > a { min-height: 44px; }
+
+.appearance-save-status {
+  position: fixed;
+  z-index: 100;
+  inset: auto 16px 72px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}

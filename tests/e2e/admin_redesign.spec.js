@@ -463,3 +463,23 @@ test("camp navigation and tables remain available without JavaScript", { tag: "@
     await noJsContext.close();
   }
 });
+
+test("appearance switches keep their confirmed state when browser storage fails", async ({ page }) => {
+  await signInApplicationAdmin(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 884 });
+    await page.goto("/settings/email/");
+    const switchControl = page.getByRole("switch", { name: "Dunkles Farbschema" });
+    await switchControl.press("Space");
+    const latest = await switchControl.getAttribute("aria-checked");
+    await switchControl.focus();
+    expect(await switchControl.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new Error("Storage unavailable"); };
+    });
+    await switchControl.press("Space");
+    await expect(switchControl).toHaveAttribute("aria-checked", latest);
+    await expect(page.getByText("Die Darstellungseinstellung konnte nicht gespeichert werden.")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "E-Mail-Versand aktivieren" })).toBeVisible();
+  }
+});

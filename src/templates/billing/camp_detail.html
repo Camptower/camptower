@@ -62,7 +62,7 @@
           {% for result in settlements %}
             <tr>
               <td><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
-              <td>{{ result.participant.get_status_display }}</td>
+              <td><span class="status-badge{% if result.participant.status == 'active' %} status-badge--ok{% endif %}">{{ result.participant.get_status_display }}</span></td>
               <td>{{ result.participant.actual_nights }}</td>
               <td>{{ result.total_due }}</td>
               <td>{{ result.total_paid }}</td>

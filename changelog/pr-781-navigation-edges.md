@@ -8,3 +8,5 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Der private Kiosk zeigt den aktiven Abendessenstatus aus dem Kalender. Der Rechtstexteditor bündelt Validierungsfehler mit Feldlinks und erhält den Entwurf.
 - Auslagenprüfung, Abrechnungsdetails und Elternkontakte zeigen Zusammenfassung, Aufgaben und Status in getrennten Bereichen. Vorbestellungen nutzen den gemeinsamen Verwaltungsformular-Aufbau.
 - PDF- und Bildbelegvorschau teilen den Dialograhmen mit sichtbarem Schließen. Die 404-Seite nutzt die Statuskarte. Verwaltungsseiten für Import, PIN, Auswertung, Dienstplan, Hilfe und Kommunikation nutzen die vorhandenen Seitenkopf- und Formularmuster.
+- Lagerübersicht, Verwaltungsmenü, KJFP und PDF-Vorschau an die visuelle Nachprüfung angepasst.
+- Mobile Kiosk-Überschrift, Safe Area und Scrollrückkehr nach Dialogen korrigiert. Darstellungsschalter behalten bestätigte Einstellungen bei Speicherfehlern.

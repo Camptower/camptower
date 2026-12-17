@@ -43,8 +43,9 @@
   const storeTheme = (theme) => {
     try {
       window.localStorage.setItem(storageKey, theme);
+      return true;
     } catch {
-      // The selected theme still applies for this page when storage is unavailable.
+      return false;
     }
   };
 
@@ -55,9 +56,25 @@
       } else {
         window.localStorage.removeItem(contrastStorageKey);
       }
+      return true;
     } catch {
-      // The selected contrast still applies for this page when storage is unavailable.
+      return false;
     }
+  };
+
+  const reportStorageResult = (toggle, saved) => {
+    const region = toggle.closest("dialog") || document.body;
+    let status = region.querySelector("[data-appearance-status]");
+    if (saved && !status) return;
+    if (!status) {
+      status = document.createElement("p");
+      status.dataset.appearanceStatus = "";
+      status.className = "appearance-save-status";
+      status.setAttribute("role", "status");
+      region.append(status);
+    }
+    status.textContent = saved ? "" : "Die Darstellungseinstellung konnte nicht gespeichert werden.";
+    status.hidden = saved;
   };
 
   applyTheme(preferredTheme());
@@ -69,15 +86,17 @@
     document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
       toggle.addEventListener("click", () => {
         const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        storeTheme(theme);
-        applyTheme(theme);
+        const saved = storeTheme(theme);
+        if (saved) applyTheme(theme);
+        reportStorageResult(toggle, saved);
       });
     });
     document.querySelectorAll("[data-contrast-toggle]").forEach((toggle) => {
       toggle.addEventListener("click", () => {
         const enabled = document.documentElement.dataset.contrast !== "high";
-        storeContrast(enabled);
-        applyContrast(enabled);
+        const saved = storeContrast(enabled);
+        if (saved) applyContrast(enabled);
+        reportStorageResult(toggle, saved);
       });
     });
 

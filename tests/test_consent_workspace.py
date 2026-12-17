@@ -22,7 +22,7 @@ def test_rules_show_operational_sidebar_only_when_enabled(client):
         url = reverse(route, args=[camp.pk])
         response = client.get(url)
         assert response.status_code == 200
-        assert f'href="{url}" aria-current="page"><strong>{label}</strong></a>'.encode() in response.content
+        assert f'href="{url}" aria-current="page">{label}</a>'.encode() in response.content
     assert not client.get(settings).context.get("submissions")
 
 

@@ -56,7 +56,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   await page.goto("/settings/legal/");
 
   await expect(page.getByRole("heading", { name: "Globale Rechtstexte" })).toBeVisible();
-  await expect(page.getByText(/Die Beispiele sind vollständig formuliert/i)).toBeVisible();
+  await expect(page.getByText(/Prüfen und ergänzen Sie die Betreiberangaben/i)).toBeVisible();
   await expect(page.locator(".site-footer")).toContainText("Built with love by Jan Sellerbeck 🦫");
   await expect(page.locator(".site-footer").getByRole("link", { name: "Impressum" })).toHaveAttribute(
     "href",
@@ -246,6 +246,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await email.click();
   await expect(email).toHaveAttribute("aria-current", "page");
   await users.click();
+  await page.locator(".admin-topbar .camp-task-nav > summary").click();
   await expect(users).toHaveAttribute("aria-current", "page");
 
   await page.setViewportSize({ width: 390, height: 844 });

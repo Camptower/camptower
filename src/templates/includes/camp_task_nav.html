@@ -3,6 +3,8 @@
   <a href="{% url 'camp-list' %}">Alle Lager</a>
   {% if request.resolver_match.url_name == 'user-list' %}
     <span aria-current="page">Nutzerverwaltung</span>
+  {% elif request.resolver_match.url_name == 'camp-kjfp-export' %}
+    <a href="{% url 'camp-detail' active_camp.pk %}" aria-label="{{ active_camp.name }} · Zur Lagerübersicht">{{ active_camp.name }} · {{ active_camp.year }}</a>
   {% else %}
     <span>{{ active_camp.name }} · {{ active_camp.year }}</span>
   {% endif %}

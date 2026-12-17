@@ -270,6 +270,8 @@
   overflow-wrap: anywhere;
 }
 
+.kiosk-live-header__identity h1 { margin: 0; font: inherit; font-weight: 700; }
+
 .kiosk-live-header__identity small { color: var(--muted); }
 
 .kiosk-live-header .kiosk-nav {
@@ -343,7 +345,8 @@
   font-size: 1rem;
 }
 
-.kiosk-live-home--private .kiosk-hero__intro.sr-only { position: absolute; }
+
+.kiosk-hero__copy h1 { overflow-wrap: anywhere; min-width: 0; }
 
 @media (max-width: 780px) {
   .kiosk-page:has(.kiosk-live-home--private) { margin-block-start: 24px; }
