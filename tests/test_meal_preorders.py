@@ -55,10 +55,8 @@ def test_preorder_settings_are_admin_only(client):
 def test_admin_navigation_links_to_preorders_and_non_admin_does_not_see_it(client):
     client.force_login(SuperUserFactory())
     admin_content = client.get(reverse("camp-list")).content.decode()
-    toolbar = admin_content.split('<header class="page-heading">', 1)[1].split("</header>", 1)[0]
-
-    assert reverse("preorder-settings") in admin_content
-    assert toolbar.count("Vorbestellungen") == 1
+    preorder_link = f'href="{reverse("preorder-settings")}"'
+    assert admin_content.count(preorder_link) == 1
     assert reverse("preorder-settings") not in client.get(reverse("admin-guide")).content.decode()
 
     client.force_login(UserFactory())
