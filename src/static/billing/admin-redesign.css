@@ -624,7 +624,16 @@ body:has(.admin-shell) .admin-topbar {
   border-bottom: 1px solid var(--admin-line);
 }
 body:has(.admin-shell) .admin-topbar .nav-link { white-space: nowrap; }
-body:has(.admin-shell) .admin-brand__context { background: var(--admin-accent-soft); color: var(--admin-accent); }
+body:has(.admin-shell) .admin-brand__copy {
+  grid-template-columns: minmax(0, 1fr);
+}
+body:has(.admin-shell) .admin-brand__context {
+  display: block;
+  max-width: 100%;
+  margin-inline-start: 0;
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+}
 body:has(.admin-shell) .admin-global-menu { position: relative; }
 body:has(.admin-shell) .admin-global-menu > summary {
   display: none;
