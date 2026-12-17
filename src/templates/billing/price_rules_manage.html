@@ -51,7 +51,7 @@
                 {% endfor %}
               </td>
               <td>
-                <label for="{{ row.foerdersatz.id_for_label }}" style="display: flex; align-items: center; gap: 0.25rem;">
+                <label for="{{ row.foerdersatz.id_for_label }}" class="price-rule-inline-field">
                   {{ row.foerdersatz }} %
                 </label>
                 {% for error in row.foerdersatz.errors %}
@@ -163,8 +163,8 @@
   </section>
 
   <dialog id="price-rule-dialog" class="price-rule-dialog" closedby="any" aria-labelledby="dialog-title">
-    <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
-      <h2 id="dialog-title" style="margin: 0;">Preisregel anlegen</h2>
+    <div class="toolbar compact-toolbar price-rule-dialog__header">
+      <h2 id="dialog-title">Preisregel anlegen</h2>
       <form method="dialog">
         <button class="button button-secondary" type="submit">Schließen</button>
       </form>
@@ -179,14 +179,14 @@
       </p>
 
       <p id="meal-fields" style="display: none;">
-        <label for="id_meal_type" style="display: block; margin-bottom: 4px;">Mahlzeit</label>
-        <select name="meal_type" id="id_meal_type" style="width: 100%; margin-bottom: 14px;">
+        <label for="id_meal_type" class="price-rule-meal-label">Mahlzeit</label>
+        <select name="meal_type" id="id_meal_type" class="price-rule-meal-input">
           <option value="breakfast">Frühstück</option>
           <option value="dinner">Abendessen</option>
         </select>
 
-        <label for="id_meal_date" style="display: block; margin-bottom: 4px;">Datum (für Tagespreis)</label>
-        <input type="date" name="meal_date" id="id_meal_date" style="width: 100%; margin-bottom: 14px;">
+        <label for="id_meal_date" class="price-rule-meal-label">Datum (für Tagespreis)</label>
+        <input type="date" name="meal_date" id="id_meal_date" class="price-rule-meal-input">
       </p>
 
       <p>
@@ -194,40 +194,40 @@
         <input type="number" name="unit_price" id="id_unit_price" step="0.01" min="0" required>
       </p>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; margin-top: 10px;">
+      <div class="price-rule-number-fields">
         <label for="id_foerdersatz">
           Fördersatz
-          <div style="display: flex; align-items: center; gap: 0.25rem;">
+          <div class="price-rule-inline-field">
             <input type="number" name="foerdersatz" id="id_foerdersatz" step="0.01" min="0" max="100" value="0" required> %
           </div>
         </label>
-        <label for="id_is_default" id="label-is-default" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_is_default" id="label-is-default" class="price-rule-check-label">
           <input type="checkbox" name="is_default" id="id_is_default">
           <span>Standardregel</span>
         </label>
       </div>
 
       <div id="participant-type-checkboxes">
-        <label for="id_applies_to_children" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_applies_to_children" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_children" id="id_applies_to_children" checked>
           <span>Für Kinder</span>
         </label>
-        <label for="id_applies_to_adults" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_applies_to_adults" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_adults" id="id_applies_to_adults" checked>
           <span>Für Erwachsene</span>
         </label>
-        <label for="id_applies_to_companions" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_applies_to_companions" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_companions" id="id_applies_to_companions" checked>
           <span>Für Begleitpersonen</span>
         </label>
       </div>
 
-      <div class="form-actions" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
+      <div class="form-actions price-rule-dialog__actions">
         <button type="submit" class="button">Speichern</button>
         <button type="submit" id="delete-btn" form="delete-form" class="button button--danger" style="display: none;" onclick="return confirm('Möchtest du diese Preisregel wirklich löschen?');">Löschen</button>
       </div>
     </form>
-    <form id="delete-form" method="post" style="display: none;">
+    <form id="delete-form" method="post" hidden>
       {% csrf_token %}
     </form>
   </dialog>
