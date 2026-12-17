@@ -439,6 +439,26 @@ test("camp overview groups finance figures and keeps wide tables inside the page
   expect(transitionDuration).toBe("0s");
 });
 
+test("camp overview keeps actions close to the heading at phone, tablet, and desktop widths", async ({ page }, testInfo) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(campUrl);
+    const heading = page.locator(".camp-detail-heading > div:first-child");
+    const actions = page.locator(".camp-overview-actions");
+    const headingBox = await heading.locator(":scope > :last-child").boundingBox();
+    const actionsBox = await actions.boundingBox();
+    expect(headingBox).not.toBeNull();
+    expect(actionsBox).not.toBeNull();
+    if (width === 1280) {
+      expect(actionsBox.y).toBeLessThan(headingBox.y + headingBox.height + 4);
+    } else {
+      expect(actionsBox.y - (headingBox.y + headingBox.height), `Actions directly follow the heading at ${width}px`).toBeLessThanOrEqual(48);
+    }
+    if (width === 768) await page.screenshot({ path: testInfo.outputPath("camp-overview-tablet-actions.png") });
+  }
+});
+
 test("technical admin intro precedes model lists and follows the native automatic theme", async ({ page }) => {
   await signInApplicationAdmin(page);
   await page.goto("/admin/");

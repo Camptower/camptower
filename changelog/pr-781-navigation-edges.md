@@ -23,3 +23,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Die Kiosk-PIN-Wiederherstellung führt in den passenden Kiosk zurück und nutzt dessen Tab-Symbol und gemeinsame Fußzeile. Auf kurzen Seiten steht die Fußzeile am unteren Rand, bei langen Inhalten folgt sie der Seite.
 - Im Elternbereich heißt die Aktion durchgehend „Erklärung einreichen“. Wenn Antworten oder Datei möglich sind, steht der Hinweis vor den Eingaben.
 - Der PIN-Dialog folgt beim Drehen oder Ändern der Fenstergröße dem sichtbaren Ausschnitt.
+- Auf mittleren Breiten stehen Überschrift und Aktionen der Lagerübersicht wieder zusammen.

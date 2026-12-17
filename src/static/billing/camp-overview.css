@@ -104,6 +104,12 @@
   gap: 4px 16px;
 }
 
+@media (min-width: 561px) and (max-width: 780px) {
+  .admin-shell .camp-detail-heading > div:first-child {
+    flex-basis: auto;
+  }
+}
+
 @media (min-width: 1101px) {
   .admin-shell .camp-detail-heading {
     align-items: flex-end;
