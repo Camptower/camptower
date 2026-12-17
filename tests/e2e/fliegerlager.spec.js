@@ -895,6 +895,9 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   await expect(page.getByRole("dialog", { name: "PDF-Vorschau" })).toBeVisible();
   await expect(previewDialog).toBeVisible();
   await expect(previewDialog.getByRole("button", { name: "Schließen" })).toBeFocused();
+  const downloadLink = previewDialog.getByRole("link", { name: "PDF speichern" });
+  await expect(downloadLink).toHaveAttribute("href", /\/export\/settlement\.pdf$/);
+  await expect(downloadLink).toHaveAttribute("download", "");
   const fallbackLink = previewDialog.locator("[data-pdf-open-external]");
   await expect(fallbackLink).toBeVisible();
   await expect(fallbackLink).toHaveAttribute("href", /\/export\/settlement\.pdf$/);
@@ -1047,6 +1050,7 @@ test("expense PDF receipts allow only same-origin internal preview framing", { t
   const campUrl = page.url();
   await createParticipant(page, "Ada", "Lovelace");
 
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.goto(campUrl);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });

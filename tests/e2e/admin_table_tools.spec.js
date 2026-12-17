@@ -36,6 +36,7 @@ async function setupAdminWithCamp(page) {
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Lager anlegen" })).toBeVisible();
@@ -45,6 +46,8 @@ async function setupAdminWithCamp(page) {
   await page.getByLabel("Jahr").fill(String(year));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
+  // Setup immediately leaves the page. Let its first-use fonts settle before navigating.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return { campName, campUrl: page.url() };
 }
 

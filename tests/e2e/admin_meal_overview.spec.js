@@ -238,6 +238,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     await kioskPage.locator("dialog#breakfast-meal-dialog input[data-breakfast-meal-date-checkbox]:not([disabled])").first().check();
     await kioskPage.locator("dialog#breakfast-meal-dialog").getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
     await expect(kioskPage.getByText(/Essensanmeldung wurde für 1 Tag und 1 Person gespeichert\./)).toBeVisible();
+    await kioskPage.evaluate(() => document.fonts.ready.then(() => undefined));
     await kioskPage.goto("/kiosk/");
     await kioskPage.locator('[data-kiosk-card="food"] [data-dialog-target="meal-calendar-dialog"]').click();
     await kioskPage.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();

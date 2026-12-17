@@ -34,13 +34,25 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     expect(selectBox.height).toBeGreaterThanOrEqual(44);
   });
 
-  test("Checkbox/radio label touch targets are at least 44px high on mobile", { tag: "@cross-browser" }, async ({ page }) => {
+  test("Kiosk registration checkbox labels are at least 44px high on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
-    const label = page.locator("label").first();
-    await expect(label).toBeVisible();
+    await page.getByRole("button", { name: /Für Fliegerlager registrieren/ }).click();
+    const dialog = page.locator("#self-registration-dialog");
+    const nextButton = dialog.getByRole("button", { name: "Weiter" });
+    await dialog.getByLabel("Vorname").fill("Ada");
+    await dialog.getByLabel("Nachname").fill("Lovelace");
+    await nextButton.click();
+    const today = new Date().toISOString().slice(0, 10);
+    await dialog.locator("#id_enrollment_arrival_date").fill(today);
+    await dialog.locator("#id_enrollment_departure_date").fill(today);
+    await nextButton.click();
 
+    const checkbox = page.getByRole("checkbox", { name: /Ermäßigter Kindertarif/ });
+    await expect(checkbox).toBeVisible();
+    const label = dialog.locator("label").filter({ has: checkbox });
     const labelBox = await label.boundingBox();
-    expect(labelBox).not.toBeNull();
-    expect(labelBox.height).toBeGreaterThanOrEqual(44);
+    expect(labelBox?.height).toBeGreaterThanOrEqual(44);
+    await label.click();
+    await expect(checkbox).toBeChecked();
   });
 });
