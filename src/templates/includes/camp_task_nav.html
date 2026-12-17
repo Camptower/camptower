@@ -56,3 +56,23 @@
     {% endif %}
   </div>
 </details>
+<nav class="admin-bottom-nav" aria-label="Mobile Lager-Navigation">
+  <a href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' %} aria-current="page"{% endif %}>
+    <span aria-hidden="true">▦</span>Übersicht
+  </a>
+  <a href="{% url 'camp-detail' active_camp.pk %}#participant-settlements"{% if current_participant %} aria-current="location"{% endif %}>
+    <span aria-hidden="true">♙</span>Teilnehmende
+  </a>
+  {% if user|can_manage_users and active_camp|consent_enabled %}
+    <a href="{% url 'consent-submissions' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-submissions' %} aria-current="page"{% endif %}>
+      <span aria-hidden="true">▤</span>Unterlagen
+    </a>
+  {% elif user|can_access_camp_downloads %}
+    <a href="{% url 'camp-downloads' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-downloads' %} aria-current="page"{% endif %}>
+      <span aria-hidden="true">▤</span>Downloads
+    </a>
+  {% endif %}
+  <button type="button" aria-controls="admin-header-menu" aria-expanded="false" data-admin-bottom-more>
+    <span aria-hidden="true">☰</span>Mehr
+  </button>
+</nav>

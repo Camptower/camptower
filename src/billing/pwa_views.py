@@ -4,7 +4,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 52
+PWA_CACHE_VERSION = 57
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION,
     "kiosk": PWA_CACHE_VERSION + 1,
@@ -88,12 +88,21 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
             "static_assets": [
                 "/offline/",
                 static("billing/app-v8.css"),
+                static("billing/stitch-fonts.css"),
+                static("billing/fonts/archivo-400-800-latin.woff2"),
+                static("billing/fonts/archivo-400-800-latin-ext.woff2"),
+                static("billing/fonts/lato-400-latin.woff2"),
+                static("billing/fonts/lato-400-latin-ext.woff2"),
+                static("billing/fonts/lato-700-latin.woff2"),
+                static("billing/fonts/lato-700-latin-ext.woff2"),
+                static("billing/fonts/splinesansmono-400-700-latin.woff2"),
+                static("billing/fonts/splinesansmono-400-700-latin-ext.woff2"),
                 static("billing/admin-redesign.css"),
                 static("billing/theme.js"),
                 static("billing/pwa.js"),
                 static("billing/dialog-scroll-lock.js"),
                 static("billing/table_tools.js"),
-                static("billing/logo.jpg"),
+                static("billing/camptower-logo.svg"),
                 static(f"billing/icons/{config['icon']}-192.png"),
                 static(f"billing/icons/{config['icon']}-512.png"),
             ],
