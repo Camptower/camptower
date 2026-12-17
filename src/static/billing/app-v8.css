@@ -3835,7 +3835,15 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease-in-out;
+  transition-property: background-color, border-color, color;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-progress__num {
+    transition: none;
+  }
 }
 
 .wizard-progress__label {
