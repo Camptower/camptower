@@ -63,3 +63,15 @@
     min-width: 0;
   }
 }
+
+@media (max-width: 560px) {
+  .admin-shell .camp-overview-actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: flex-start;
+  }
+
+  .admin-shell .camp-overview-actions .button {
+    width: auto;
+  }
+}
