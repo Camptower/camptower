@@ -752,12 +752,28 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
 
-  await logout(page);
-  await expect(page).toHaveURL(/\/login\/?$/);
-  await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
+  for (const signedIn of [true, false]) {
+    if (signedIn) await page.goto("/login/");
+    else await logout(page);
+    await expect(page).toHaveURL(/\/login\/?$/);
+    await expect(page.locator('script[src$="/billing/passkeys.js"]')).toHaveCount(1);
 
-  await expect(page).toHaveURL(/\/camps\/?$/);
-  await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+    let optionsRequests = 0;
+    const countOptions = (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/passkeys/authentication/options/") {
+        optionsRequests += 1;
+      }
+    };
+    page.on("request", countOptions);
+    try {
+      await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
+      await expect(page).toHaveURL(/\/camps\/?$/);
+      await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+      expect(optionsRequests, `Authentication options requests with signedIn=${signedIn}`).toBe(1);
+    } finally {
+      page.off("request", countOptions);
+    }
+  }
   await summary.click();
   await passkeys.click();
   await expect(overlay.getByText("Playwright Passkey", { exact: true })).toBeVisible();

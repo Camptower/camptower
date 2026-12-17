@@ -18,7 +18,7 @@
     <script src="{% static 'billing/admin-mobile-menu.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
-    {% if passkey_enabled and user.is_authenticated %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}
+    {% block passkey_scripts %}{% if passkey_enabled and user.is_authenticated %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
     <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
     <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
     {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}

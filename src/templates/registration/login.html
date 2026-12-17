@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Anmelden | CampTower{% endblock %}
+{% block passkey_scripts %}{% if passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
 {% block content %}
   <section class="login-card" aria-labelledby="admin-login-title">
@@ -39,7 +40,6 @@
         >Mit Passkey anmelden</button>
         <p class="message error" role="alert" data-passkey-status hidden></p>
       </div>
-      <script src="{% static 'billing/passkeys.js' %}" defer></script>
     {% endif %}
     <footer class="login-card__footer">
       <nav aria-label="Weitere Optionen">

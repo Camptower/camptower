@@ -26,3 +26,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Auf mittleren Breiten stehen Überschrift und Aktionen der Lagerübersicht wieder zusammen.
 - Die Profileinstellungen zeigen App-Status und Installationshilfe auch im Dialog ohne aktivierte Push-Benachrichtigungen.
 - Der Preisregeldialog bleibt im sichtbaren Fenster zentriert und ist auch bei knapper Höhe scrollbar.
+- Die Anmeldeseite lädt das Passkey-Skript auch bei bestehender Sitzung einmal pro Seite.
