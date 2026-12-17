@@ -20,7 +20,7 @@
     }
   };
 
-  for (const modal of document.querySelectorAll(".contextual-dialog, .document-preview, #kiosk-menu-dialog")) {
+  for (const modal of document.querySelectorAll(".contextual-dialog, .document-preview, #kiosk-menu-dialog, [data-kiosk-edit-dialog]")) {
     let press;
     let backdropClick = false;
     const outside = (event) => {
@@ -57,6 +57,34 @@
       if (backdropClick) requestClose(modal);
       backdropClick = false;
     });
+  }
+
+  for (const modal of document.querySelectorAll("[data-kiosk-edit-dialog]")) {
+    let initial = [];
+    const read = field => field.matches("input[type=checkbox], input[type=radio]") ? field.checked : field.value;
+    const remember = () => {
+      initial = [...modal.querySelectorAll("input:not([type=hidden]), select, textarea")]
+        .map(field => [field, read(field)]);
+    };
+    if (modal.open) remember();
+    modal.addEventListener("kiosk:dialog-opening", remember);
+    modal.addEventListener("close", () => { initial = []; });
+    modal.addEventListener("cancel", event => {
+      const changed = initial.filter(([field, value]) => read(field) !== value);
+      if (!changed.length) return;
+      if (!window.confirm("Ungespeicherte Änderungen verwerfen?")) {
+        event.preventDefault();
+        return;
+      }
+      for (const [field, value] of changed) {
+        if (typeof value === "boolean") field.checked = value;
+        else field.value = value;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    for (const button of modal.querySelectorAll("[data-dismiss-kiosk-dialog]")) {
+      button.addEventListener("click", () => requestClose(modal));
+    }
   }
 
   const controls = () => [...document.querySelectorAll(".table-tools input[type=search], .table-tools__sort select, main input[type=search]")];

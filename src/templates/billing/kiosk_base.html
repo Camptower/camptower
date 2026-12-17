@@ -196,6 +196,7 @@
 
         const show = (dialog, focusTarget) => {
           if (!dialog || dialog.open) return;
+          dialog.dispatchEvent(new Event("kiosk:dialog-opening"));
           dialog.showModal();
           window.requestAnimationFrame(() => {
             if (dialog.open) {

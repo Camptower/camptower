@@ -1360,6 +1360,7 @@ async function expectOnlyModal(page, dialogId) {
 }
 
 async function expectButtonHitTestable(button) {
+  await button.scrollIntoViewIfNeeded();
   await expect.poll(() => button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const hitTarget = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -1636,8 +1637,11 @@ test("Kiosk food quick booking shows busy feedback and creates one booking after
 
 test("Kiosk meal calendar saves multiple dinner dates", async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Essenskalender");
+  const mealCalendar = page.locator("dialog#meal-calendar-dialog");
+  const bookMeal = mealCalendar.getByRole("button", { name: "Essen buchen" });
   await page.locator('[data-kiosk-card="food"]').getByRole("button", { name: /Abendessen/ }).click();
-  await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
+  await waitForKioskDialogReady(page, mealCalendar, "meal-calendar-dialog", bookMeal);
+  await bookMeal.click();
   await expect(page.locator("dialog#meal-dialog")).toBeVisible();
   const mealDateChoices = page.locator("dialog#meal-dialog input[data-meal-date-checkbox]:not([disabled])");
   await mealDateChoices.nth(0).check();
@@ -1648,7 +1652,8 @@ test("Kiosk meal calendar saves multiple dinner dates", async ({ page }) => {
   await expect(page.getByText("Essensanmeldung wurde für 2 Tage und 1 Person gespeichert.")).toBeVisible();
   await expect(page).toHaveURL(/.*\/kiosk\/$/);
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
-  await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
+  await waitForKioskDialogReady(page, mealCalendar, "meal-calendar-dialog", bookMeal);
+  await bookMeal.click();
   await expect(page.locator("dialog#meal-dialog").getByText("Gebucht für Marie Curie").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
@@ -1910,8 +1915,24 @@ test("Kiosk user sees validation errors when changing PIN incorrectly", async ({
   const pinDialog = page.locator("dialog#pin-change-dialog");
   const submitPinChange = pinDialog.getByRole("button", { name: "PIN ändern" });
   await waitForKioskDialogReady(page, pinDialog, "pin-change-dialog", submitPinChange);
+  const closePin = pinDialog.getByRole("button", { name: "Schließen", exact: true });
+  await expect(closePin.locator("svg")).toBeVisible();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    const bounds = await pinDialog.boundingBox();
+    const close = await closePin.boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
+    expect(close.x).toBeGreaterThan(bounds.x + bounds.width / 2);
+    expect(close.height).toBeGreaterThanOrEqual(43.99);
+    await pinDialog.locator(".kiosk-edit-dialog__body").evaluate(body => { body.scrollTop = body.scrollHeight; });
+    await expect(closePin).toBeInViewport();
+  }
 
   await pinDialog.getByLabel("Aktuelle PIN").fill("9999");
+  page.once("dialog", (prompt) => prompt.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(pinDialog.getByLabel("Aktuelle PIN")).toHaveValue("9999");
   await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("864297");
   await pinDialog.getByLabel("Neue PIN wiederholen").fill("864297");
   await expectButtonHitTestable(submitPinChange);
@@ -1974,7 +1995,7 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
   await expect(mealDayDetail).toBeHidden();
   await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(1);
   await expect(mealDialog.locator("#meal-step-persons")).toBeVisible();
-  await expect(mealDialog.locator("#meal-dialog-close")).toBeHidden();
+  await expect(mealDialog.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
   await expect(mealDialog.getByRole("button", { name: "Zurück", exact: true })).toHaveCount(1);
   await mealDialog.locator("#meal-back-to-dates").click();
   await expect(mealDayDetail).toBeVisible();
@@ -1989,11 +2010,26 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
   await expect(mealDialog.locator("#meal-dialog-close")).toBeVisible();
   await mealDialog.locator("input[data-meal-date-checkbox]:not([disabled])").first().check();
   await mealDialog.getByRole("button", { name: "Weiter" }).click();
-  await expect(mealDialog.locator("#meal-dialog-close")).toBeHidden();
+  await expect(mealDialog.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
   await expect(mealDialog.getByRole("button", { name: "Zurück", exact: true })).toHaveCount(1);
   await mealDialog.locator("#meal-back-to-dates").click();
   await expect(mealDialog.locator("#meal-step-date")).toBeVisible();
   await expect(mealDialog.locator("#meal-dialog-close")).toBeVisible();
+  const closeMeal = mealDialog.getByRole("button", { name: "Schließen", exact: true });
+  let confirmation;
+  page.once("dialog", async (prompt) => {
+    confirmation = prompt.message();
+    await prompt.dismiss();
+  });
+  await closeMeal.click();
+  await expect.poll(() => confirmation).toContain("verwerfen");
+  await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(1);
+  const bounds = await mealDialog.boundingBox();
+  page.once("dialog", (prompt) => prompt.accept());
+  await page.mouse.click(2, bounds.y + bounds.height / 2);
+  await expect(mealDialog).toBeHidden();
+  await expect(mealCalendarDialog).toBeVisible();
+  await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(0);
 });
 
 test("Partner meal retraction requires explicit confirmation", async ({ page }) => {

@@ -257,14 +257,15 @@
     </nav>
   </dialog>
 
-  <dialog id="pin-change-dialog"{% if pin_change_form.errors %} data-auto-open-dialog{% endif %} class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="pin-change-dialog-title">
+  <dialog id="pin-change-dialog" data-kiosk-edit-dialog{% if pin_change_form.errors %} data-auto-open-dialog{% endif %} class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--compact" aria-labelledby="pin-change-dialog-title">
     <div class="dialog-heading">
       <div>
         <h2 id="pin-change-dialog-title">Eigene PIN ändern</h2>
         <p class="dialog-heading__meta">Bestätige zuerst deine aktuelle PIN. Anschließend wirst du abgemeldet.</p>
       </div>
-      <button type="button" class="button button-secondary" data-close-dialog>Schließen</button>
+      <button type="button" class="button button-secondary dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </div>
+    <div class="kiosk-edit-dialog__body">
     <form method="post" class="form-grid">
       {% csrf_token %}
       <input type="hidden" name="action" value="pin_change">
@@ -286,6 +287,7 @@
       </p>
       <button type="submit">PIN ändern</button>
     </form>
+    </div>
   </dialog>
 
   {% if kiosk_features.meals and is_pre_camp and preorder_meals %}
@@ -1122,14 +1124,15 @@
   {% endif %}
 
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "dinner" in preorder_meals %}
-  <dialog id="meal-dialog" class="kiosk-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="meal-dialog-title">
-    <form method="dialog" class="dialog-heading">
+  <dialog id="meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="meal-dialog-title">
+    <div class="dialog-heading">
       <div>
         <h2 id="meal-dialog-title">Abendessen buchen</h2>
         <p class="dialog-heading__meta" id="meal-dialog-meta">Wähle zuerst einen Lagertag aus.</p>
       </div>
-      <button class="button button-secondary" id="meal-dialog-close">Schließen</button>
-    </form>
+      <button type="button" class="button button-secondary dialog-close" id="meal-dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </div>
+    <div class="kiosk-edit-dialog__body">
 
     {% if meal_form.errors %}
       <div class="kiosk-note meal-booking-errors" role="alert">
@@ -1201,18 +1204,20 @@
         <button type="submit" form="meal-booking-form" class="button">Essensanmeldung speichern</button>
       </div>
     </div>
+    </div>
   </dialog>
   {% endif %}
 
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-  <dialog id="breakfast-meal-dialog" class="kiosk-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
-    <form method="dialog" class="dialog-heading">
+  <dialog id="breakfast-meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
+    <div class="dialog-heading">
       <div>
         <h2 id="breakfast-meal-dialog-title">Frühstück vorbestellen</h2>
         <p class="dialog-heading__meta" id="breakfast-meal-dialog-meta">Wähle zuerst einen Lagertag aus.</p>
       </div>
-      <button class="button button-secondary" id="breakfast-meal-dialog-close">Schließen</button>
-    </form>
+      <button type="button" class="button button-secondary dialog-close" id="breakfast-meal-dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </div>
+    <div class="kiosk-edit-dialog__body">
     <div id="breakfast-meal-step-date" class="stack">
       <div class="kiosk-note" id="breakfast-booking-target-summary-dialog" aria-live="polite">
         <strong>Für: <span id="breakfast-booking-target-names-dialog">Keine Person ausgewählt</span></strong>
@@ -1234,6 +1239,7 @@
       </div>
       <div class="dialog-actions"><button type="submit" class="button" id="breakfast-meal-continue-to-persons" disabled>Frühstücksvorbestellung speichern</button></div>
       </form>
+    </div>
     </div>
   </dialog>
   {% endif %}
@@ -1484,7 +1490,6 @@
       const mealInput = document.getElementById("id_meal-meal");
       const mealDialogTitle = document.getElementById("meal-dialog-title");
       const mealDialogMeta = document.getElementById("meal-dialog-meta");
-      const mealDialogClose = document.getElementById("meal-dialog-close");
       const mealSelectedDate = document.getElementById("meal-selected-date");
       const familyDialog = document.getElementById("family-dialog");
       const checkinDialog = document.getElementById("checkin-dialog");
@@ -1739,7 +1744,6 @@
       const showMealDateStep = () => {
         updateMealType();
         mealDialogMeta.textContent = "Wähle einen oder mehrere Lagertage aus.";
-        mealDialogClose.hidden = false;
         mealStepDate.style.display = "block";
         mealStepPersons.style.display = "none";
         updateMealDateSelection();
@@ -1756,7 +1760,6 @@
         const mealLabel = mealInput.value === "breakfast" ? "Frühstück" : "Abendessen";
         mealSelectedDate.textContent =
           selected.length === 1 ? `${mealLabel} am ${labels[0]}` : `${selected.length} Tage ausgewählt: ${labels.join(", ")}`;
-        mealDialogClose.hidden = true;
         mealStepDate.style.display = "none";
         mealStepPersons.style.display = "block";
       };
@@ -1767,7 +1770,7 @@
       let mealReturnToDetail = false;
       mealBackButton?.addEventListener("click", () => {
         if (mealReturnToDetail) {
-          mealDialog.close();
+          mealDialog.querySelector("[data-dismiss-kiosk-dialog]").click();
         } else {
           showMealDateStep();
         }
@@ -1776,7 +1779,6 @@
       document.querySelectorAll("[data-open-meal-dialog-new]").forEach((button) => {
         button.addEventListener("click", () => {
           mealReturnToDetail = false;
-          mealDialogClose.textContent = "Zurück";
           mealInput.value = button.dataset.meal || "dinner";
           mealDateCheckboxes.forEach((checkbox) => {
             checkbox.checked = false;
@@ -1789,7 +1791,6 @@
       document.querySelectorAll("[data-open-meal-dialog]").forEach((button) => {
         button.addEventListener("click", () => {
           mealReturnToDetail = true;
-          mealDialogClose.textContent = "Zurück";
           mealInput.value = button.dataset.meal || "";
           mealDialogTitle.textContent = `${button.dataset.mealLabel || "Mahlzeit"} buchen`;
           mealDateCheckboxes.forEach((checkbox) => {

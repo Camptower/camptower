@@ -4805,7 +4805,7 @@ th[aria-sort="descending"] .table-sort-button::after {
 }
 
 /* Keep editing and document dialogs centered in the visible viewport. */
-:is(.contextual-dialog, .document-preview, #kiosk-menu-dialog):modal {
+:is(.contextual-dialog, .document-preview, #kiosk-menu-dialog, .kiosk-edit-dialog):modal {
   inset: auto;
   top: var(--modal-center-y, 50%);
   left: var(--modal-center-x, 50%);
@@ -4852,6 +4852,30 @@ th[aria-sort="descending"] .table-sort-button::after {
   gap: .5rem;
 }
 #kiosk-menu-dialog > .kiosk-menu { grid-auto-rows: max-content; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+dialog.kiosk-edit-dialog:modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  max-width: calc(100% - 1rem - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
+  top: calc(var(--modal-center-y, 50%) + (var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)) / 2);
+  left: calc(var(--modal-center-x, 50%) + (var(--mobile-safe-area-left) - var(--mobile-safe-area-right)) / 2);
+}
+dialog.kiosk-edit-dialog.kiosk-dialog--compact {
+  width: min(32.5rem, calc(100% - 1.5rem));
+}
+.kiosk-edit-dialog > .dialog-heading {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: .5rem;
+  margin-bottom: .75rem;
+  text-align: start;
+}
+.kiosk-edit-dialog__body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .2rem;
+}
 .document-preview:modal { overflow: hidden; }
 .document-preview > .receipt-preview-dialog__content { overflow: auto; min-height: 0; }
 .pdf-dialog > .dialog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
