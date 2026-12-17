@@ -1,15 +1,37 @@
 {% extends base_template %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
 {% block title %}{{ title }}{% endblock %}
-{% block content %}
-  <div class="toolbar">
-    <div><h1>{{ title }}</h1></div>
-    <div class="actions">
+{% block site_header %}
+  <header class="topbar legal-layout__header">
+    {% if kiosk_mode %}
+      <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}" aria-label="CampTower · Kiosk-Anmeldung">
+        <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower"><span>CampTower</span>
+      </a>
+    {% else %}
+      <a class="brand" href="{% url 'camp-list' %}">
+        <img src="{% static 'billing/camptower-logo.svg' %}" alt=""><span>CampTower</span>
+      </a>
+    {% endif %}
+    <nav class="actions" aria-label="Rechtstext-Navigation">
+      {% include "includes/theme_toggle.html" %}
+      {% include "includes/kiosk_countdown.html" %}
       {% if kiosk_mode == "central" %}
         <a class="button button-secondary" href="{% url 'central-kiosk-home' %}">Zurück zum Kiosk</a>
       {% elif kiosk_mode %}
         <a class="button button-secondary" href="{% url 'kiosk-home' %}">Zurück zum Kiosk</a>
-      {% elif user|can_manage_users %}
+      {% else %}
+        <a class="button button-secondary" href="{% url 'camp-list' %}">Zurück</a>
+      {% endif %}
+    </nav>
+  </header>
+{% endblock %}
+{% block content %}
+<div class="legal-layout">
+  <div class="toolbar">
+    <div><h1>{{ title }}</h1></div>
+    <div class="actions">
+      {% if not kiosk_mode and user|can_manage_users %}
         <a class="button button-secondary" href="{% url 'legal-page-settings' %}">Rechtstexte verwalten</a>
       {% endif %}
     </div>
@@ -24,4 +46,5 @@
       <p>Der globale Administrator hat noch keinen Inhalt für diese Seite hinterlegt.</p>
     </section>
   {% endif %}
+</div>
 {% endblock %}

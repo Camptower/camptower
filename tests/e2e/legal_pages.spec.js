@@ -55,7 +55,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   await setupFirstAdmin(page);
   await page.goto("/settings/legal/");
 
-  await expect(page.getByRole("heading", { name: "Impressum und Datenschutz" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Globale Rechtstexte" })).toBeVisible();
   await expect(page.getByText(/Die Beispiele sind vollständig formuliert/i)).toBeVisible();
   await expect(page.locator(".site-footer")).toContainText("Built with love by Jan Sellerbeck 🦫");
   await expect(page.locator(".site-footer").getByRole("link", { name: "Impressum" })).toHaveAttribute(
@@ -77,10 +77,10 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   await expect(privacyField).toHaveValue(/\[Vor- und Nachname des Verantwortlichen\]/);
   await expect(privacyField).toHaveValue(/Art. 6 Abs. 1 lit. b DSGVO/);
   await expect(page.locator('[data-legal-preview="privacy"]')).toContainText("Browser-Speicher und installierbare Web-App");
-  await testInfo.attach("legal-editor-desktop.png", {
-    body: await page.screenshot({ fullPage: true }),
-    contentType: "image/png",
-  });
+  await page.screenshot({ path: testInfo.outputPath("legal-editor-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("legal-editor-mobile.png"), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await imprintField.fill("Beispielzeile\n<script>window.injected = true</script>");
   await expect(imprintPreview).toHaveText("Beispielzeile\n<script>window.injected = true</script>");
@@ -101,10 +101,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/legal/datenschutz/");
   await expect(page.locator(".legal-page-text")).toContainText("Fliegerlager-App");
-  await testInfo.attach("legal-page-mobile.png", {
-    body: await page.screenshot({ fullPage: true }),
-    contentType: "image/png",
-  });
+  await page.screenshot({ path: testInfo.outputPath("legal-page-mobile.png"), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -240,7 +237,7 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(settings).toBeVisible();
   await legal.press("Enter");
-  await expect(page.getByRole("heading", { name: "Impressum und Datenschutz" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Globale Rechtstexte" })).toBeVisible();
   await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(legal).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: testInfo.outputPath("settings-navigation-mobile.png") });
