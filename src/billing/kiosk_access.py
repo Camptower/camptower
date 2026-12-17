@@ -34,6 +34,7 @@ PUBLIC_KIOSK_ROUTES = frozenset(
         "pwa-worker-central",
         "kiosk-access",
         "central-kiosk-access",
+        "kiosk-pin-recovery-sent",
         "central-kiosk-pin-recovery-confirm",
     }
 )

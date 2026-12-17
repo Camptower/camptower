@@ -377,6 +377,12 @@ urlpatterns = [
         name="kiosk-pin-recovery-request",
     ),
     path(
+        "kiosk/pin/recovery/sent/",
+        account_recovery.account_recovery_sent,
+        {"kiosk_mode": "private"},
+        name="kiosk-pin-recovery-sent",
+    ),
+    path(
         "kiosk/notifications/subscriptions/",
         notification_views.kiosk_notification_subscribe,
         name="kiosk-notification-subscribe",

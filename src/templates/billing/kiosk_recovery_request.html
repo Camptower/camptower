@@ -1,0 +1,17 @@
+{% extends "billing/kiosk_base.html" %}
+{% load static %}
+{% block title %}PIN zurücksetzen{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">{% endblock %}
+{% block content %}
+  <section class="kiosk-recovery-page panel" aria-labelledby="kiosk-recovery-title">
+    <p class="kiosk-recovery-page__eyebrow">CampTower · Kiosk</p>
+    <h1 id="kiosk-recovery-title">PIN zurücksetzen</h1>
+    <p>Wir senden einen zeitlich begrenzten Einmal-Link an die hinterlegte E-Mail-Adresse und an aktive Push-Geräte.</p>
+    <form method="post" class="kiosk-recovery-page__form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions"><button type="submit" class="button">Link anfordern</button></div>
+    </form>
+    <p class="kiosk-recovery-page__back"><a class="button button-secondary" href="{{ kiosk_login_url }}">Zurück zur Kiosk-Anmeldung</a></p>
+  </section>
+{% endblock %}

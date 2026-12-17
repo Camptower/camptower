@@ -173,18 +173,41 @@ def _kiosk_login_route(kiosk_mode: str) -> str:
 
 
 def _kiosk_recovery_sent_route(kiosk_mode: str) -> str:
-    return (
-        "central-kiosk-pin-recovery-sent"
-        if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL
-        else "account-recovery-sent"
-    )
+    if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL:
+        return "central-kiosk-pin-recovery-sent"
+    return "kiosk-pin-recovery-sent"
 
 
-def _rate_limited_response(request: HttpRequest, *, kiosk_mode: str = "private") -> HttpResponse:
+def _kiosk_recovery_template_context(kiosk_mode: str) -> dict[str, Any]:
+    from .pwa_views import pwa_template_context
+
+    login_route = _kiosk_login_route(kiosk_mode)
+    surface = "central" if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL else "kiosk"
+    return {
+        **pwa_template_context(surface),
+        "kiosk_mode": kiosk_mode,
+        "kiosk_access_prompt": True,
+        "kiosk_urls": {"login": reverse(login_route)},
+        "kiosk_login_url": reverse(login_route),
+    }
+
+
+def _rate_limited_response(request: HttpRequest, *, kiosk_mode: str | None = None) -> HttpResponse:
+    if kiosk_mode is None:
+        response = render(
+            request,
+            "billing/account_recovery_sent.html",
+            {"message": GENERIC_RECOVERY_MESSAGE, "kiosk_login_url": reverse("kiosk-login")},
+            status=429,
+        )
+        response["Retry-After"] = str(max(1, int(getattr(settings, "ACCOUNT_RECOVERY_REQUEST_WINDOW_SECONDS", 900))))
+        return response
+    context = _kiosk_recovery_template_context(kiosk_mode)
+    context["message"] = GENERIC_RECOVERY_MESSAGE
     response = render(
         request,
-        "billing/account_recovery_sent.html",
-        {"message": GENERIC_RECOVERY_MESSAGE, "kiosk_login_url": reverse(_kiosk_login_route(kiosk_mode))},
+        "billing/kiosk_recovery_sent.html",
+        context,
         status=429,
     )
     response["Retry-After"] = str(max(1, int(getattr(settings, "ACCOUNT_RECOVERY_REQUEST_WINDOW_SECONDS", 900))))
@@ -259,7 +282,15 @@ def _deliver_recovery(
     )
 
 
-def _render_request_form(request: HttpRequest, *, form: forms.Form, title: str) -> HttpResponse:
+def _render_request_form(
+    request: HttpRequest, *, form: forms.Form, title: str, kiosk_mode: str | None = None
+) -> HttpResponse:
+    if kiosk_mode is not None:
+        return render(
+            request,
+            "billing/kiosk_recovery_request.html",
+            {**_kiosk_recovery_template_context(kiosk_mode), "form": form, "title": title},
+        )
     return render(request, "billing/account_recovery_request.html", {"form": form, "title": title})
 
 
@@ -421,12 +452,12 @@ def kiosk_pin_recovery_request(request: HttpRequest, kiosk_mode: str = "private"
     """Accept a visible kiosk identity or email while returning a non-enumerating response."""
     form = KioskPinRecoveryRequestForm(request.POST or None)
     if request.method != "POST":
-        return _render_request_form(request, form=form, title="PIN zurücksetzen")
+        return _render_request_form(request, form=form, title="PIN zurücksetzen", kiosk_mode=kiosk_mode)
     if not form.is_valid():
         invalid_participant = form.errors.as_data().get("participant", [])
         if any(error.code == "invalid_choice" for error in invalid_participant):
             return redirect(_kiosk_recovery_sent_route(kiosk_mode))
-        return _render_request_form(request, form=form, title="PIN zurücksetzen")
+        return _render_request_form(request, form=form, title="PIN zurücksetzen", kiosk_mode=kiosk_mode)
     identifier = form.cleaned_data["identifier"]
     if not _consume_recovery_attempt(request, identifier):
         return _rate_limited_response(request, kiosk_mode=kiosk_mode)
@@ -442,17 +473,31 @@ def kiosk_pin_recovery_request(request: HttpRequest, kiosk_mode: str = "private"
     return redirect(_kiosk_recovery_sent_route(kiosk_mode))
 
 
-def account_recovery_sent(request: HttpRequest, kiosk_mode: str = "private") -> HttpResponse:
+def account_recovery_sent(request: HttpRequest, kiosk_mode: str | None = None) -> HttpResponse:
     """Render the same completion response for matching and unknown identifiers."""
+    if kiosk_mode is not None:
+        context = _kiosk_recovery_template_context(kiosk_mode)
+        context["message"] = GENERIC_RECOVERY_MESSAGE
+        return render(request, "billing/kiosk_recovery_sent.html", context)
     return render(
         request,
         "billing/account_recovery_sent.html",
-        {"message": GENERIC_RECOVERY_MESSAGE, "kiosk_login_url": reverse(_kiosk_login_route(kiosk_mode))},
+        {"message": GENERIC_RECOVERY_MESSAGE, "kiosk_login_url": reverse("kiosk-login")},
     )
 
 
-def _invalid_token_response(request: HttpRequest) -> HttpResponse:
-    return _protect_token_response(render(request, "billing/account_recovery_invalid.html", status=400))
+def _invalid_token_response(request: HttpRequest, kiosk_mode: str | None = None) -> HttpResponse:
+    if kiosk_mode is not None:
+        context = _kiosk_recovery_template_context(kiosk_mode)
+        context["recovery_url"] = reverse(
+            "central-kiosk-pin-recovery-request"
+            if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL
+            else "kiosk-pin-recovery-request"
+        )
+        response = render(request, "billing/kiosk_recovery_invalid.html", context, status=400)
+    else:
+        response = render(request, "billing/account_recovery_invalid.html", status=400)
+    return _protect_token_response(response)
 
 
 def _protect_token_response(response: HttpResponse) -> HttpResponse:
@@ -463,18 +508,23 @@ def _protect_token_response(response: HttpResponse) -> HttpResponse:
 
 
 @sensitive_post_parameters("new_password1", "new_password2", "pin", "pin_repeat")
-def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str = "private") -> HttpResponse:
+def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str | None = None) -> HttpResponse:
     """Consume one valid recovery token after a replacement credential passes validation."""
     recovery = find_valid_account_recovery(token)
     if recovery is None:
-        return _invalid_token_response(request)
-    if recovery.kind != AccountRecoveryToken.Kind.USER_PASSWORD:
-        if recovery.kiosk_mode != kiosk_mode:
-            return _invalid_token_response(request)
+        return _invalid_token_response(request, kiosk_mode)
+    # Legacy private PIN URLs still use the shared confirm path. Keep its effective
+    # mode private so a central token cannot be replayed against that legacy route.
+    effective_kiosk_mode = kiosk_mode or AccountRecoveryDeliveryRequest.KioskMode.PRIVATE
+    is_pin_recovery = recovery.kind != AccountRecoveryToken.Kind.USER_PASSWORD
+    response_kiosk_mode = effective_kiosk_mode if is_pin_recovery else None
+    if is_pin_recovery:
+        if recovery.kiosk_mode != effective_kiosk_mode:
+            return _invalid_token_response(request, kiosk_mode or effective_kiosk_mode)
         participant = recovery.participant or (recovery.family_member.guardian if recovery.family_member else None)
         if participant is not None and participant.camp.kiosk_maintenance_enabled:
-            return _protect_token_response(maintenance_response(request, participant.camp, kiosk_mode))
-    if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL:
+            return _protect_token_response(maintenance_response(request, participant.camp, effective_kiosk_mode))
+    if is_pin_recovery and effective_kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL:
         clear_kiosk_identity_session(request)
         request.session[KIOSK_MODE_SESSION_KEY] = kiosk_mode
         request.session.set_expiry(120)
@@ -489,13 +539,21 @@ def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str =
         title = "Neue PIN festlegen"
     if request.method != "POST" or not form.is_valid():
         return _protect_token_response(
-            render(request, "billing/account_recovery_confirm.html", {"form": form, "title": title})
+            render(
+                request,
+                "billing/kiosk_recovery_confirm.html" if is_pin_recovery else "billing/account_recovery_confirm.html",
+                {
+                    **(_kiosk_recovery_template_context(effective_kiosk_mode) if is_pin_recovery else {}),
+                    "form": form,
+                    "title": title,
+                },
+            )
         )
 
     with transaction.atomic():
         locked_result = lock_valid_account_recovery(recovery.pk, token)
         if locked_result is None:
-            return _invalid_token_response(request)
+            return _invalid_token_response(request, response_kiosk_mode)
         locked_recovery, owner = locked_result
         if locked_recovery.kind == AccountRecoveryToken.Kind.USER_PASSWORD:
             assert isinstance(form, SetPasswordForm)
@@ -511,13 +569,13 @@ def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str =
             owner.pin.save()
             revoke_owner_recovery_push_subscriptions(kind=locked_recovery.kind, owner=owner)
             success_message = "PIN wurde geändert. Du kannst dich jetzt anmelden."
-            destination = _kiosk_login_route(kiosk_mode)
+            destination = _kiosk_login_route(effective_kiosk_mode)
         else:
             owner.pin.set_pin(form.cleaned_data["pin"])
             owner.pin.save()
             revoke_owner_recovery_push_subscriptions(kind=locked_recovery.kind, owner=owner)
             success_message = "PIN wurde geändert. Du kannst dich jetzt anmelden."
-            destination = _kiosk_login_route(kiosk_mode)
+            destination = _kiosk_login_route(effective_kiosk_mode)
         locked_recovery.used_at = timezone.now()
         locked_recovery.save(update_fields=["used_at", "updated_at"])
     messages.success(request, success_message)

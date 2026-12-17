@@ -512,6 +512,24 @@ def test_kiosk_recovery_reuses_public_login_identity_choices(kiosk_client):
     assert response.status_code == 200
     assert f'value="participant-{participant.pk}"' in response.content.decode()
     assert participant.full_name in response.content.decode()
+    content = response.content.decode()
+    assert 'href="/kiosk/manifest.webmanifest"' in content
+    assert 'data-pwa-worker="/kiosk/service-worker.js"' in content
+    assert 'href="/static/billing/icons/kiosk-icon-192.png"' in content
+    assert 'href="/kiosk/login/"' in content
+    assert "CampTower · Kiosk" in content
+    assert "Zum Admin-Login" not in content
+
+
+@pytest.mark.django_db
+def test_private_recovery_sent_page_is_public_and_returns_to_the_private_kiosk():
+    response = Client().get(reverse("kiosk-pin-recovery-sent"))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'href="/kiosk/login/"' in content
+    assert "CampTower · Kiosk" in content
+    assert "Zum Admin-Login" not in content
 
 
 @pytest.mark.django_db
@@ -848,6 +866,8 @@ def test_central_kiosk_recovery_keeps_central_routes_and_session_semantics(kiosk
     sent_content = sent_page.content.decode()
     assert f'href="{reverse("central-kiosk-login")}"' in sent_content
     assert f'href="{reverse("kiosk-login")}"' not in sent_content
+    assert "CampTower · Kiosk" in sent_content
+    assert "Zum Admin-Login" not in sent_content
     queued = AccountRecoveryDeliveryRequest.objects.get()
     assert queued.kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL
 
@@ -862,6 +882,36 @@ def test_central_kiosk_recovery_keeps_central_routes_and_session_semantics(kiosk
     assert reset.redirect_chain[-1][0] == reverse("central-kiosk-login")
     assert kiosk_client.session[KIOSK_MODE_SESSION_KEY] == "central"
     assert 0 < kiosk_client.session.get_expiry_age() <= 120
+
+
+@pytest.mark.django_db
+def test_private_legacy_pin_recovery_url_uses_kiosk_branding(kiosk_client):
+    participant = ParticipantFactory(email="private-recovery@example.test")
+    participant.pin.set_pin("2468")
+    participant.pin.save()
+    kiosk_client.post(reverse("kiosk-pin-recovery-request"), {"email": participant.email})
+    assert send_due_account_recovery_requests() == 1
+    _send_recovery_emails()
+    legacy_path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
+
+    browser = Client()
+    page = browser.get(legacy_path)
+    content = page.content.decode()
+
+    assert page.status_code == 200
+    assert page["Cache-Control"] == "no-store"
+    assert 'href="/kiosk/manifest.webmanifest"' in content
+    assert 'href="/static/billing/icons/kiosk-icon-192.png"' in content
+    assert 'href="/kiosk/login/"' in content
+    assert "CampTower · Kiosk" in content
+    assert "Zum Admin-Login" not in content
+
+    response = browser.post(
+        legacy_path,
+        {"pin": "864297", "pin_repeat": "864297"},
+    )
+    assert response.status_code == 302
+    assert response.url == reverse("kiosk-login")
 
 
 @pytest.mark.django_db
@@ -1062,6 +1112,7 @@ def test_recovery_requests_are_rate_limited_per_client_without_disclosure(client
 
     assert [response.status_code for response in responses] == [302, 302, 302, 429]
     assert responses[-1]["Retry-After"] == "900"
+    assert 'href="/kiosk/login/"' in responses[-1].content.decode()
     send_due_account_recovery_requests()
     assert EmailDelivery.objects.count() == 3
 
@@ -1294,7 +1345,7 @@ def test_kiosk_push_only_account_can_start_recovery_with_kiosk_identifier(kiosk_
     response = kiosk_client.post(reverse("kiosk-pin-recovery-request"), {"participant": identifier})
 
     assert response.status_code == 302
-    assert response.url == reverse("account-recovery-sent")
+    assert response.url == reverse("kiosk-pin-recovery-sent")
     assert send_due_account_recovery_requests() == 1
     assert AccountRecoveryToken.objects.filter(
         **({"participant": owner.pk} if owner_kind == "participant" else {"family_member": owner.pk})
