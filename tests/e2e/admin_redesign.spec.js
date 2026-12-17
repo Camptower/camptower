@@ -221,9 +221,16 @@ test("camp overview groups finance figures and keeps wide tables inside the page
     await page.setViewportSize({ width, height: 900 });
     await page.goto(campUrl);
 
-    await expect(page.locator(".overview-summary__group")).toHaveCount(2);
+    await expect(page.locator(".camp-overview-finances__primary .metric")).toHaveCount(4);
     await expect(page.locator(".metric")).toHaveCount(6);
+    const additionalFigures = page.getByText("Weitere Abrechnungswerte", { exact: true });
+    await additionalFigures.press("Enter");
+    await expect(page.locator(".camp-overview-finances__details .metric").first()).toBeVisible();
+    await additionalFigures.press("Enter");
+    const exports = page.getByText("Exportieren", { exact: true });
+    await exports.press("Enter");
     await expect(page.getByRole("navigation", { name: "Lagerberichte und Exporte" }).getByRole("link").first()).toBeVisible();
+    await exports.press("Enter");
     const firstTableViewport = page.locator(".admin-table-scroll").first();
     await expect(firstTableViewport).toHaveAttribute("role", "region");
     const firstTableHasOverflow = await firstTableViewport.evaluate((element) => {
@@ -247,6 +254,7 @@ test("camp overview groups finance figures and keeps wide tables inside the page
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
       overview: document.querySelector(".admin-shell").getBoundingClientRect().width,
+      rail: document.querySelector("#admin-sidebar").getBoundingClientRect().width,
       table: document.querySelector(".admin-table-scroll").getBoundingClientRect().width,
       tableScroll: document.querySelector(".admin-table-scroll").scrollWidth,
     }));
@@ -255,7 +263,9 @@ test("camp overview groups finance figures and keeps wide tables inside the page
     if (width <= 390) {
       expect(dimensions.tableScroll, `${width}px wide table scrolls inside its region`).toBeGreaterThan(dimensions.table);
     }
-    if (width === 1440) expect(dimensions.overview, "wide camp overview uses available width").toBeGreaterThan(1300);
+    if (width === 1440) {
+      expect(dimensions.overview + dimensions.rail, "wide layout fills the space beside the rail").toBeGreaterThan(1370);
+    }
     if (width === 320) {
       await expect(page.locator(".participant-settlements tbody tr").first()).toContainText("Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
       await page.locator(".metric strong").first().evaluate((element) => {
