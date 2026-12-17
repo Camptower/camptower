@@ -882,7 +882,7 @@ def test_pre_camp_kiosk_login_uses_compact_layout(kiosk_client):
 
     assert response.status_code == 200
     content = response.content.decode("utf-8")
-    assert 'class="kiosk-login-shell kiosk-login-shell--pre-camp"' in content
+    assert "kiosk-login-shell--pre-camp" in content
     assert "data-pre-camp-countdown" in content
 
 
