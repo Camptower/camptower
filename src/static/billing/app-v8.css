@@ -1,18 +1,20 @@
+@import url("stitch-fonts.css");
+
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
+  --bg: #f9f9ff;
   --panel: #ffffff;
-  --panel-soft: #fbfcfd;
-  --text: #20252d;
-  --muted: #697386;
-  --line: #dce2ea;
-  --line-strong: #c5ceda;
-  --accent: #005ca9;
-  --accent-dark: #004983;
-  --accent-soft: #e8f1fb;
-  --focus: #7ab6f0;
-  --danger: #b42318;
-  --danger-soft: #fef3f2;
+  --panel-soft: #f2f3fa;
+  --text: #191c21;
+  --muted: #414751;
+  --line: #c1c6d3;
+  --line-strong: #727782;
+  --accent: #004480;
+  --accent-dark: #005ca9;
+  --accent-soft: #ebf1ff;
+  --focus: #004480;
+  --danger: #ba1a1a;
+  --danger-soft: #ffdad6;
   --warning: #8a4b08;
   --warning-soft: #fff7ed;
   --ok: #067647;
@@ -121,26 +123,26 @@ body:has(> .admin-shell) > .site-footer {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101417;
-  --panel: #1a2026;
-  --panel-soft: #222a32;
-  --text: #f1f4f6;
-  --muted: #abb6c2;
-  --line: #35414c;
-  --line-strong: #566574;
-  --accent: #6cbaf0;
-  --accent-dark: #a8d8f8;
+  --bg: #111318;
+  --panel: #191c21;
+  --panel-soft: #1d2025;
+  --text: #e1e2e9;
+  --muted: #c1c6d3;
+  --line: #414751;
+  --line-strong: #8b919c;
+  --accent: #a5c8ff;
+  --accent-dark: #bcd5ff;
   --accent-soft: #183a52;
-  --focus: #83c5f4;
-  --danger: #ff9b93;
+  --focus: #a5c8ff;
+  --danger: #ffb4ab;
   --danger-soft: #452326;
   --warning: #ffd48a;
   --warning-soft: #3b2d17;
   --ok: #6bd7a3;
   --ok-soft: #193a2d;
-  --button-bg: #176fae;
-  --button-hover: #2388cb;
-  --button-text: #ffffff;
+  --button-bg: var(--accent);
+  --button-hover: var(--accent-dark);
+  --button-text: #00315e;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
@@ -161,7 +163,17 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 15px/1.5 Lato, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: Archivo, system-ui, sans-serif;
+}
+
+.number,
+.kiosk-timer__value {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -3835,7 +3847,15 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease-in-out;
+  transition-property: background-color, border-color, color;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-progress__num {
+    transition: none;
+  }
 }
 
 .wizard-progress__label {
@@ -3887,6 +3907,223 @@ dialog::backdrop {
 .wizard-footer__nav {
   display: flex;
   gap: 0.5rem;
+}
+
+/* Registration follows the compact, calm Kiosk self-registration screen in Stitch. */
+.wizard-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 2rem));
+  max-width: 560px;
+  max-height: min(880px, 88dvh);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.wizard-dialog::backdrop {
+  background: rgb(17 24 39 / 58%);
+  backdrop-filter: blur(2px);
+}
+
+.wizard-header {
+  margin: 0 0 1rem;
+  padding: 0 0 1rem;
+  border: 0;
+}
+
+.wizard-context {
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.wizard-title {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.wizard-subtitle {
+  margin: 0 0 1rem;
+  max-width: 42ch;
+  line-height: 1.5;
+}
+
+.wizard-progress {
+  gap: 0.35rem;
+}
+
+.wizard-progress::before {
+  background: var(--line);
+}
+
+.wizard-progress__step {
+  min-width: 0;
+}
+
+.wizard-progress__num {
+  width: 32px;
+  height: 32px;
+  border-color: var(--line-strong);
+  background: var(--panel);
+}
+
+.wizard-progress__step.is-active .wizard-progress__num,
+.wizard-progress__step.is-completed .wizard-progress__num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--button-text);
+}
+
+.wizard-progress__step.is-active .wizard-progress__label,
+.wizard-progress__step.is-completed .wizard-progress__label {
+  color: var(--accent);
+}
+
+.wizard-progress__label {
+  overflow-wrap: anywhere;
+}
+
+.wizard-step:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.wizard-step__title,
+.wizard-step__desc,
+.wizard-step > .kiosk-note {
+  grid-column: 1 / -1;
+}
+
+.wizard-step__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.wizard-step__desc {
+  margin: -0.5rem 0 0;
+  line-height: 1.5;
+}
+
+.wizard-step .form-group {
+  min-width: 0;
+  margin: 0;
+}
+
+.wizard-step .wizard-form-group--wide {
+  grid-column: 1 / -1;
+}
+
+.wizard-step .form-group label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.wizard-step .form-group input:not([type="checkbox"]),
+.wizard-step .form-group select,
+.wizard-step .form-group textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.wizard-step .form-group input:focus-visible,
+.wizard-step .form-group select:focus-visible,
+.wizard-step .form-group textarea:focus-visible,
+.wizard-footer button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wizard-footer {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 1;
+  margin: 1rem -1.25rem -1.25rem;
+  padding: 0.875rem 1.25rem max(0.875rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.wizard-footer button {
+  min-height: 48px;
+  border-radius: 9px;
+}
+
+.wizard-footer__nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .wizard-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .wizard-header {
+    padding-bottom: 0.875rem;
+  }
+
+  .wizard-progress__label {
+    font-size: 0.6875rem;
+  }
+
+  .wizard-step:not([hidden]) {
+    gap: 0.85rem 0.625rem;
+    padding: 1rem;
+  }
+
+  .wizard-footer {
+    bottom: 0;
+    margin: 0 -1rem;
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .wizard-footer > button,
+  .wizard-footer__nav > button {
+    flex: 1 1 auto;
+  }
+
+  .wizard-footer__nav {
+    flex: 1 1 100%;
+  }
+
+  .wizard-footer__nav .button-step-submit {
+    flex-basis: 100%;
+  }
 }
 
 /* Accessibility & Skip Links */
