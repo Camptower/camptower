@@ -38,7 +38,12 @@ PENDING_LINK_SESSION_KEY = "consent_guardian_pending_link"
 
 class GuardianCodeForm(forms.Form):
     ticket_id = forms.UUIDField(label="Einladung")
-    code = forms.RegexField(label="Einmalcode", regex=r"\A[0-9]{8}\Z", max_length=8)
+    code = forms.RegexField(
+        label="Einmalcode",
+        regex=r"\A[0-9]{8}\Z",
+        max_length=8,
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
 
 
 def _secure(response: HttpResponse) -> HttpResponse:
