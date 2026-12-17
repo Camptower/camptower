@@ -7,8 +7,8 @@
 <header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Einreichungen kontrollieren</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
 <p><a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a></p>
 <p><a href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis erfassen</a></p>
-<section class="panel stack" aria-labelledby="review-heading">
-<h2 id="review-heading">Einreichungen prüfen</h2>
+<section class="stack consent-review-queue" aria-labelledby="review-heading">
+<h2 id="review-heading" class="sr-only">Einreichungen prüfen</h2>
 <form method="get" class="consent-review-filter">
 <label for="review-status">Prüfstatus</label>
 <select name="status" id="review-status">
@@ -23,16 +23,19 @@
 <article class="consent-review-item" id="submission-{{ item.pk }}"{% if item.pk == resume_submission_id %} tabindex="-1" data-consent-review-resume{% endif %}>
 <header class="consent-review-heading"><div>
 <h3>{% if item.profile.participant %}{{ item.profile.participant }}{% else %}{{ item.profile.family_member }}{% endif %}</h3>
-<p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
-</div><strong>{{ item.get_status_display }}</strong></header>
-<p>Eingereicht am {{ item.submitted_at|date:"d.m.Y H:i" }}</p>
+<p>{{ item.definition.title }}</p>
+</div><span class="status-badge {% if item.status == 'approved' %}status-badge--ok{% else %}status-badge--warning{% endif %}">{{ item.get_status_display }}</span></header>
+<dl class="consent-review-facts">
+  <div><dt>Fassung</dt><dd>Version {{ item.definition.version }} · Einreichung {{ item.revision }}</dd></div>
+  <div><dt>Eingereicht</dt><dd>{{ item.submitted_at|date:"d.m.Y H:i" }}</dd></div>
+</dl>
 {% if item.intake_source == 'paper' %}<p>Papiernachweis mit Scan · Rolle: {% if item.paper_declarant_role == 'guardian' %}Erziehungsberechtigte Vertretung{% else %}Selbst{% endif %} · durch {{ item.received_by|default:"ehemalige Leitung" }} erfasst</p>{% endif %}
 {% if item.intake_source == 'kiosk_upload' %}<p>Offline unterschriebene Vertretungsunterlage · durch die eingeloggte teilnehmende Person hochgeladen · als unterschreibende Vertretung benannt: {{ item.guardian_signer_name }} · Zuordnung separat geprüft</p>{% endif %}
 {% if item.guardian_contact %}<p>Einreichende Vertretung: {{ item.guardian_contact.name }} · {{ item.guardian_contact.email }}</p>{% endif %}
 {% if not item.is_current %}<p>Diese Fassung wurde abgelöst. Eine Prüfung ist hier nicht mehr möglich.</p>{% endif %}
 {% if item.reviewed_at %}<p>Geprüft am {{ item.reviewed_at|date:"d.m.Y H:i" }} · {{ item.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
 {% if item.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ item.rejection_reason }}</p>{% endif %}
-<details><summary>Fassung und Einreichung ansehen</summary>
+<details class="consent-review-disclosure"><summary>Fassung und Einreichung ansehen</summary>
 <div class="consent-review-body">{{ item.definition.text|linebreaksbr }}</div>
 {% if item.answer_fields %}<section aria-label="Online-Antworten"><h4>Antworten · Version {{ item.definition.version }}</h4>
 {% for answer in item.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
