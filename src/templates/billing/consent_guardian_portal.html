@@ -1,12 +1,27 @@
 {% extends "base.html" %}
+{% load static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">{% endblock %}
+{% block site_header %}{% include "includes/guardian_portal_header.html" %}{% endblock %}
 {% block title %}Unterlagen · {{ definition.title }}{% endblock %}
 {% block content %}
-<div class="stack">
+<div class="guardian-code stack">
 <header class="panel stack">
   <p>Geschützter Elternbereich · {{ subject }}</p>
   <h1>{{ definition.title }}</h1>
   <p>Version {{ definition.version }} · {{ definition.get_target_group_display }}</p>
   </header>
+  {% if form_errors and can_submit %}
+    <section class="message error" id="guardian-errors" tabindex="-1" aria-labelledby="guardian-errors-title">
+      <h2 id="guardian-errors-title">Bitte prüfe deine Angaben</h2>
+      <ul>
+        {% for item in form_fields %}{% for error in item.errors %}
+          <li><a href="#guardian-answer-{{ item.field.key }}">{{ item.field.label }}: {{ error }}</a></li>
+        {% endfor %}{% endfor %}
+        {% for error in form_errors.attachment %}<li><a href="#guardian-attachment">{{ error }}</a></li>{% endfor %}
+        {% for key, errors in form_errors.items %}{% if key == "__all__" %}{% for error in errors %}<li>{{ error }}</li>{% endfor %}{% endif %}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
   <section class="panel stack" aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div>
   {% if definition.pdf_data %}
     <p>
@@ -40,18 +55,6 @@
         {% csrf_token %}
         <input type="hidden" name="version" value="{{ definition.pk }}">
         <input type="hidden" name="previous" value="{{ previous_submission }}">
-        {% if form_errors %}
-          <section class="message error" id="guardian-errors" tabindex="-1" aria-labelledby="guardian-errors-title">
-            <h3 id="guardian-errors-title">Bitte prüfe deine Angaben</h3>
-            <ul>
-              {% for item in form_fields %}{% for error in item.errors %}
-                <li><a href="#guardian-answer-{{ item.field.key }}">{{ item.field.label }}: {{ error }}</a></li>
-              {% endfor %}{% endfor %}
-              {% for error in form_errors.attachment %}<li><a href="#guardian-attachment">{{ error }}</a></li>{% endfor %}
-              {% for key, errors in form_errors.items %}{% if key == "__all__" %}{% for error in errors %}<li>{{ error }}</li>{% endfor %}{% endif %}{% endfor %}
-            </ul>
-          </section>
-        {% endif %}
         {% if definition.input_mode != "upload" %}
           {% for item in form_fields %}
             {% with field=item.field %}

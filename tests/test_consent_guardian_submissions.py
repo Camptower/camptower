@@ -442,7 +442,7 @@ def test_guardian_submission_rejects_missing_required_answers_and_invalid_pdf():
     )
     assert missing_answer.status_code == 422
     assert b'href="#guardian-answer-contact_name"' in missing_answer.content
-    assert b'Synthetischer Hinweis' in missing_answer.content
+    assert b"Synthetischer Hinweis" in missing_answer.content
     assert not ConsentSubmission.objects.filter(profile=profile, definition=online_definition).exists()
 
     _, _, upload_profile, upload_contact, upload_definition = _guardian_setup(
