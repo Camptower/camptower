@@ -23,10 +23,10 @@
   <body>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
     {% block site_header %}<header class="topbar admin-topbar">
-      <a class="brand admin-brand" href="{% url 'camp-list' %}">
+      <a class="brand admin-brand" href="{% url 'camp-list' %}" aria-label="CampTower · Fliegerlager-Abrechnung">
         <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
         <span class="admin-brand__copy">
-          <span>Fliegerlager-Abrechnung</span>
+          <span>CampTower</span>
         {% if camp %}
             <span class="status-badge admin-brand__context">{{ camp.name }} · {{ camp.year }}</span>
         {% elif participant %}
