@@ -31,12 +31,20 @@
       <section class="kiosk-login-card__form" aria-label="Kiosk-Anmeldung">
         <form method="post" class="form-grid kiosk-pin-form" data-kiosk-pin-form>
           {% csrf_token %}
-          {% if form.non_field_errors %}<div class="kiosk-pin-form__errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+          {% if form.non_field_errors %}
+            <div id="kiosk-pin-login-errors" class="kiosk-pin-form__errors" role="alert"{% for error in form.non_field_errors.as_data %}{% if error.code == "invalid_pin" %} data-invalid-kiosk-pin{% endif %}{% endfor %}>{{ form.non_field_errors }}</div>
+          {% endif %}
           <div class="kiosk-pin-form__fields">
             <div class="kiosk-pin-field kiosk-pin-field--participant">
               {{ form.participant.label_tag }}
               {{ form.participant }}
               {{ form.participant.errors }}
+              {% if kiosk_features.self_registration and not is_post_camp %}
+                <div class="kiosk-pin-registration">
+                  <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help">Selbst registrieren</button>
+                  <p id="kiosk-registration-help">Du fehlst in der Liste? Die Lagerleitung gibt deine Anmeldung frei.</p>
+                </div>
+              {% endif %}
             </div>
             <div class="kiosk-pin-field kiosk-pin-field--pin">
               {{ form.pin.label_tag }}
@@ -59,13 +67,6 @@
             <a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-pin-recovery-request' %}{% else %}{% url 'kiosk-pin-recovery-request' %}{% endif %}">PIN vergessen?</a>
           </nav>
         </form>
-        {% if kiosk_features.self_registration and not is_post_camp %}<div class="kiosk-note kiosk-page-layout__registration-note">
-          <strong>Du fehlst in der Liste?</strong>
-          <p>Melde dich hier direkt für das Fliegerlager an. Nach der Freigabe durch die Lagerleitung kannst du dich anmelden.</p>
-          <button type="button" class="button button-secondary kiosk-page-layout__registration-action" data-dialog-target="self-registration-dialog">
-            Selbst registrieren
-          </button>
-        </div>{% endif %}
       </section>
 
       <div class="kiosk-login-card__tips">

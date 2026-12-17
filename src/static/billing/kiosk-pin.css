@@ -84,12 +84,17 @@
 }
 
 
-.kiosk-page-layout__registration-note { margin-top: 0.75rem; }
-
-.kiosk-page-layout__registration-action {
-  width: 100%;
-  margin-top: 0.5rem;
+.kiosk-pin-registration {
+  display: grid;
+  justify-items: start;
+  font-size: .875rem;
 }
+
+.kiosk-pin-registration > button {
+  min-height: 44px;
+}
+
+.kiosk-pin-registration > p { margin: 0; }
 
 .kiosk-page-layout__form-error { margin-bottom: 1rem; }
 .kiosk-page-layout__notes-group { margin-top: 0.75rem; }

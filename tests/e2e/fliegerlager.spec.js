@@ -2932,12 +2932,16 @@ test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ pa
     await page.getByLabel("PIN:", { exact: true }).fill("9999");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
+    await expect(page.getByLabel("PIN:", { exact: true })).toBeFocused();
+    await expect(page.getByLabel("PIN:", { exact: true })).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
   }
 
   // 6th attempt shows locked message
   await page.getByLabel("PIN:", { exact: true }).fill("9999");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page.getByText("Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.")).toBeVisible();
+
+  await expect(page.getByLabel("PIN:", { exact: true })).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
 
   // Admin logs in and unlocks participant
   await loginAsAdmin(page);

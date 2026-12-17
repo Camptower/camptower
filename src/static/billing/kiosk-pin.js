@@ -11,4 +11,12 @@
     if (key && /^[0-9]$/.test(key) && pin.value.length < 12) pin.value += key;
   });
   pad.hidden = false;
+
+  const invalidPinError = form.querySelector("[data-invalid-kiosk-pin]");
+  if (invalidPinError) {
+    const descriptions = pin.getAttribute("aria-describedby");
+    pin.setAttribute("aria-describedby", descriptions ? `${descriptions} ${invalidPinError.id}` : invalidPinError.id);
+    pin.setAttribute("aria-invalid", "true");
+    pin.focus();
+  }
 })();
