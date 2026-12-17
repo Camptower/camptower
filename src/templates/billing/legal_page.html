@@ -4,9 +4,18 @@
 {% block title %}{{ title }}{% endblock %}
 {% block site_header %}
   <header class="topbar legal-layout__header">
-    <div class="brand"><img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower"><span>CampTower</span></div>
+    {% if kiosk_mode %}
+      <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}" aria-label="CampTower · Kiosk-Anmeldung">
+        <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower"><span>CampTower</span>
+      </a>
+    {% else %}
+      <a class="brand" href="{% url 'camp-list' %}">
+        <img src="{% static 'billing/camptower-logo.svg' %}" alt=""><span>CampTower</span>
+      </a>
+    {% endif %}
     <nav class="actions" aria-label="Rechtstext-Navigation">
       {% include "includes/theme_toggle.html" %}
+      {% include "includes/kiosk_countdown.html" %}
       {% if kiosk_mode == "central" %}
         <a class="button button-secondary" href="{% url 'central-kiosk-home' %}">Zurück zum Kiosk</a>
       {% elif kiosk_mode %}

@@ -43,18 +43,7 @@
         {% if kiosk_mode == "private" and not kiosk_access_prompt %}
           <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
         {% endif %}
-        {% if kiosk_autologout %}
-          <div
-            class="kiosk-timer"
-            aria-live="polite"
-            aria-atomic="true"
-            data-kiosk-countdown-root
-            data-timeout-ms="120000"
-          >
-            <span class="kiosk-timer__label">Abmeldung in</span>
-            <strong class="kiosk-timer__value" data-kiosk-countdown>02:00</strong>
-          </div>
-        {% endif %}
+        {% include "includes/kiosk_countdown.html" %}
         {% if participant and kiosk_features.consent and not kiosk_access_prompt %}
           <a href="{{ kiosk_urls.consent }}" class="button button-secondary kiosk-consent-nav-link">Lagerregeln und Unterlagen</a>
         {% endif %}

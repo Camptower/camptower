@@ -107,11 +107,12 @@ def test_legal_editor_rejects_unbounded_text(client):
 
     response = client.post(
         reverse("legal-page-settings"),
-        {"imprint_text": "x" * 100_001, "privacy_text": ""},
+        {"imprint_text": "x" * 100_001, "privacy_text": "Synthetischer Entwurf"},
     )
 
     assert response.status_code == 200
     assert "imprint_text" in response.context["form"].errors
+    assert b'data-legal-preview="privacy">Synthetischer Entwurf</pre>' in response.content
     assert LegalPageContent.objects.count() == 0
 
 

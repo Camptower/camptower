@@ -30,7 +30,7 @@
           <button type="button" class="button button-secondary" data-legal-template="imprint">Impressum-Beispiel übernehmen</button>
         </div>
         <h2>Klartext-Vorschau</h2>
-        <pre class="legal-preview" data-legal-preview="imprint">{{ content.imprint_text }}</pre>
+        <pre class="legal-preview" data-legal-preview="imprint">{{ form.imprint_text.value|default_if_none:"" }}</pre>
       </fieldset>
 
       <fieldset class="panel stack legal-layout__document">
@@ -42,7 +42,7 @@
           <button type="button" class="button button-secondary" data-legal-template="privacy">Datenschutz-Beispiel übernehmen</button>
         </div>
         <h2>Klartext-Vorschau</h2>
-        <pre class="legal-preview" data-legal-preview="privacy">{{ content.privacy_text }}</pre>
+        <pre class="legal-preview" data-legal-preview="privacy">{{ form.privacy_text.value|default_if_none:"" }}</pre>
       </fieldset>
 
       <div class="form-actions">
