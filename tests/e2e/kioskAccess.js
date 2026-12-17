@@ -43,10 +43,20 @@ async function openAppearanceSwitch(page, name) {
   return control;
 }
 
-async function configureCampKioskAccess(page) {
+async function openCampKioskAccessSettings(page) {
+  const navigation = page.getByRole("navigation", { name: "Lageraufgaben", exact: true, includeHidden: true });
+  const settings = navigation.locator('details[data-camp-nav-group="settings"]');
+  await expect(settings).toBeAttached();
   await openCampGroup(page, "settings");
-  await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
-  await expect(page.getByRole("heading", { name: "Lager-PIN verwalten" })).toBeVisible();
+  await expect(settings).toHaveAttribute("open", "");
+  const link = settings.getByRole("link", { name: "Lager-PIN verwalten", exact: true });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Lager-PIN verwalten", exact: true })).toBeVisible();
+}
+
+async function configureCampKioskAccess(page) {
+  await openCampKioskAccessSettings(page);
   await page.getByLabel("Neue Lager-PIN").fill(KIOSK_ACCESS_PIN);
   await page.getByLabel("Lager-PIN wiederholen").fill(KIOSK_ACCESS_PIN);
   await page.getByRole("button", { name: /Lager-PIN (einrichten|ändern)/ }).click();
@@ -68,6 +78,7 @@ async function openKiosk(page, path = "/kiosk/login/") {
 module.exports = {
   KIOSK_ACCESS_PIN,
   configureCampKioskAccess,
+  openCampKioskAccessSettings,
   openCampNavigation,
   openKiosk,
   openCampGroup,

@@ -1,6 +1,5 @@
-const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
-const { configureCampKioskAccess } = require("./kioskAccess");
+const { configureCampKioskAccess, openCampKioskAccessSettings } = require("./kioskAccess");
 
 test("maintenance shows the public notice instead of either kiosk login until manual release", { tag: "@cross-browser" }, async ({ page, browser, baseURL }, testInfo) => {
   const maintenanceMessage = `Die Testinstanz wird aktualisiert. ${"Bei schmalen Geräten bleibt dieser Wartungshinweis vollständig lesbar. ".repeat(5)}`;
@@ -20,9 +19,10 @@ test("maintenance shows the public notice instead of either kiosk login until ma
   const activeCamp = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Aktiv", exact: true }) });
   await expect(activeCamp).toHaveCount(1);
   await activeCamp.getByRole("link").click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+  await expect(page.getByRole("heading", { name: "Übersicht", exact: true })).toBeVisible();
   await configureCampKioskAccess(page);
-  await openCampGroup(page, "settings");
-  await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
+  await openCampKioskAccessSettings(page);
   await page.getByLabel("Öffentlicher Hinweis").fill(maintenanceMessage);
   await page.getByLabel("Voraussichtliches Ende").fill("2030-07-12T14:30");
   await page.getByRole("button", { name: "Wartungsmodus aktivieren" }).click();
