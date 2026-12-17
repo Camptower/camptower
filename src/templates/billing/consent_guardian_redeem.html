@@ -6,13 +6,7 @@
 {% endblock %}
 {% block site_header %}
   {% if kind == "code" %}
-    <header class="topbar guardian-code__header">
-      <a class="brand" href="{% url 'camp-list' %}">
-        <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
-        <span>Elternportal<small>Einladung ohne Konto</small></span>
-      </a>
-      {% include "includes/theme_toggle.html" %}
-    </header>
+    {% include "includes/guardian_portal_header.html" %}
   {% else %}{{ block.super }}{% endif %}
 {% endblock %}
 {% block content %}
