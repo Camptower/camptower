@@ -13,3 +13,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Profil- und Einstellungsmenüs öffnen getrennt. Die Campnavigation merkt sich eingeklappte Gruppen. Positionsauswertung, Update-Ansicht und zentraler Kiosk folgen ihren Stitch-Referenzen enger.
 - Öffentliche und zentrale Tabs nutzen das CampTower-Icon. Die private Kiosk-Installation verwendet weiterhin das Vereinslogo.
 - Auslagen erfassen und Buchungen bearbeiten öffnen über ihren Listen in einem zentrierten Dialog. Kiosk-Stammdaten führen zur jeweiligen Übersicht zurück. Die Campnavigation öffnet standardmäßig nur Lager und nutzt passende Symbole für ihre Ziele.
+- Passkeys lassen sich aus dem Profilmenü im Dialog verwalten. Das Kioskmenü bleibt bei kleinen Fensterhöhen vollständig bedienbar.

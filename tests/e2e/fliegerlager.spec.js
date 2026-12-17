@@ -3090,6 +3090,14 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   const menuBox = await menuDialog.boundingBox();
   expect(menuBox.y).toBeGreaterThanOrEqual(0);
   expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(844);
+  const menuHeading = await menuDialog.getByRole("heading", { name: "Weitere Bereiche" }).boundingBox();
+  const menuClose = await menuDialog.getByRole("button", { name: "Schließen" }).boundingBox();
+  expect(menuClose.x).toBeGreaterThanOrEqual(menuHeading.x + menuHeading.width);
+  expect(menuClose.y).toBeLessThanOrEqual(menuHeading.y);
+  expect(await menuDialog.locator(".kiosk-menu__item small:visible").evaluateAll(descriptions =>
+    descriptions.every(description => description.getBoundingClientRect().bottom <=
+      description.closest(".kiosk-menu__item").getBoundingClientRect().bottom)
+  )).toBe(true);
   await menuDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(menuDialog).not.toBeVisible();
   await expect(mehrButton).toBeFocused();
