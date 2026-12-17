@@ -146,6 +146,57 @@ body:has(> .admin-shell) > .site-footer {
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
+/* Explicit high contrast keeps the light/dark choice intact while strengthening every shared token. */
+@media not (forced-colors: active) {
+  :root[data-contrast="high"][data-theme="light"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-soft: #f2f2f2;
+    --text: #000000;
+    --muted: #262626;
+    --line: #595959;
+    --line-strong: #000000;
+    --accent: #004480;
+    --accent-dark: #00315e;
+    --accent-soft: #e4efff;
+    --focus: #000000;
+    --danger: #9f0000;
+    --danger-soft: #ffe0e0;
+    --warning: #6b3d00;
+    --warning-soft: #fff0cc;
+    --ok: #005b2e;
+    --ok-soft: #daf2e2;
+    --button-bg: var(--accent);
+    --button-hover: var(--accent-dark);
+    --button-text: #ffffff;
+  }
+
+  :root[data-contrast="high"][data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #000000;
+    --panel: #080808;
+    --panel-soft: #1a1a1a;
+    --text: #ffffff;
+    --muted: #f0f0f0;
+    --line: #a6a6a6;
+    --line-strong: #ffffff;
+    --accent: #b9d8ff;
+    --accent-dark: #d9eaff;
+    --accent-soft: #163451;
+    --focus: #ffffff;
+    --danger: #ffaaaa;
+    --danger-soft: #4c0000;
+    --warning: #ffe093;
+    --warning-soft: #422b00;
+    --ok: #94f2ba;
+    --ok-soft: #103a25;
+    --button-bg: var(--accent);
+    --button-hover: var(--accent-dark);
+    --button-text: #002a4a;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -402,6 +453,12 @@ button:hover,
   height: 38px;
   min-height: 38px;
   padding: 0;
+}
+
+.contrast-toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .theme-toggle__icon {

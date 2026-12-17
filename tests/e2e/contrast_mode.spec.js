@@ -1,0 +1,53 @@
+const { expect, test } = require("./fixtures");
+
+async function signInApplicationAdmin(page) {
+  await page.goto("/setup/");
+  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_email").fill("admin@example.test");
+    await page.locator("#id_password1").fill("strong-test-pass-123");
+    await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  }
+  await page.goto("/login/");
+  if (await page.getByRole("heading", { name: "Anmelden" }).isVisible().catch(() => false)) {
+    await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
+    await page.getByLabel("Passwort:").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/camps\/?$/);
+}
+
+test("high contrast is independent from the persisted light and dark theme", async ({ page }, testInfo) => {
+  await signInApplicationAdmin(page);
+  const contrastToggle = page.getByRole("switch", { name: "Hoher Kontrast" });
+  await expect(contrastToggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await contrastToggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(0, 0, 0)");
+  await page.screenshot({ path: testInfo.outputPath("high-contrast-desktop.png"), fullPage: true });
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  await expect(contrastToggle).toHaveAttribute("aria-checked", "true");
+
+  await page.evaluate(() => localStorage.setItem("fliegerlager-theme", "dark"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("high-contrast-mobile-dark.png"), fullPage: true });
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+  const createCamp = page.getByRole("link", { name: "Lager anlegen" });
+  await createCamp.focus();
+  await expect(createCamp).toHaveCSS("outline-style", "solid");
+  await expect(createCamp).toHaveCSS("outline-width", "3px");
+});

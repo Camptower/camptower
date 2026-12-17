@@ -481,6 +481,20 @@ body:has(.admin-shell) {
   --camp-feature-checkbox-surface: #191c21;
   --camp-feature-checkbox-mark: #00315e;
 }
+@media not (forced-colors: active) {
+  html[data-contrast="high"][data-theme="light"] .admin-shell .camp-feature-toggle input[type="checkbox"] {
+    --camp-feature-checkbox-accent: #004480;
+    --camp-feature-checkbox-outline: #000000;
+    --camp-feature-checkbox-surface: #ffffff;
+    --camp-feature-checkbox-mark: #ffffff;
+  }
+  html[data-contrast="high"][data-theme="dark"] .admin-shell .camp-feature-toggle input[type="checkbox"] {
+    --camp-feature-checkbox-accent: #b9d8ff;
+    --camp-feature-checkbox-outline: #ffffff;
+    --camp-feature-checkbox-surface: #000000;
+    --camp-feature-checkbox-mark: #002a4a;
+  }
+}
 @media (forced-colors: active) {
   .admin-shell .camp-feature-toggle input[type="checkbox"] { border-color: ButtonText; background: Canvas; forced-color-adjust: none; }
   .admin-shell .camp-feature-toggle input[type="checkbox"]:checked { border-color: Highlight; background: Highlight; }
@@ -643,6 +657,36 @@ body.admin-redesign-root {
   --button-bg: #315fc3;
   --button-hover-bg: #4774d5;
   color-scheme: dark;
+}
+
+@media not (forced-colors: active) {
+  html[data-contrast="high"][data-theme="light"] body.admin-redesign-root,
+  html[data-contrast="high"][data-theme="dark"] body.admin-redesign-root {
+    --primary: var(--accent);
+    --secondary: var(--muted);
+    --link-fg: var(--accent);
+    --link-hover-color: var(--accent-dark);
+    --body-bg: var(--bg);
+    --body-fg: var(--text);
+    --body-quiet-color: var(--muted);
+    --body-loud-color: var(--text);
+    --header-bg: var(--panel-soft);
+    --header-color: var(--text);
+    --header-link-color: var(--text);
+    --breadcrumbs-bg: var(--panel-soft);
+    --breadcrumbs-fg: var(--text);
+    --breadcrumbs-link-fg: var(--accent);
+    --darkened-bg: var(--panel-soft);
+    --selected-bg: var(--accent-soft);
+    --selected-row: var(--accent-soft);
+    --hairline-color: var(--line);
+    --border-color: var(--line-strong);
+    --default-button-bg: var(--button-bg);
+    --default-button-hover-bg: var(--button-hover);
+    --button-bg: var(--accent);
+    --button-hover-bg: var(--accent-dark);
+    color-scheme: inherit;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

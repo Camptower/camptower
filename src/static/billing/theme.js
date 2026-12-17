@@ -1,5 +1,6 @@
 (() => {
   const storageKey = "fliegerlager-theme";
+  const contrastStorageKey = "fliegerlager-contrast";
   const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
   const storedTheme = () => {
@@ -8,6 +9,14 @@
       return value === "light" || value === "dark" ? value : null;
     } catch {
       return null;
+    }
+  };
+
+  const highContrastEnabled = () => {
+    try {
+      return window.localStorage.getItem(contrastStorageKey) === "high";
+    } catch {
+      return false;
     }
   };
 
@@ -20,6 +29,17 @@
     });
   };
 
+  const applyContrast = (enabled) => {
+    if (enabled) {
+      document.documentElement.dataset.contrast = "high";
+    } else {
+      delete document.documentElement.dataset.contrast;
+    }
+    document.querySelectorAll("[data-contrast-toggle]").forEach((toggle) => {
+      toggle.setAttribute("aria-checked", String(enabled));
+    });
+  };
+
   const storeTheme = (theme) => {
     try {
       window.localStorage.setItem(storageKey, theme);
@@ -28,15 +48,36 @@
     }
   };
 
+  const storeContrast = (enabled) => {
+    try {
+      if (enabled) {
+        window.localStorage.setItem(contrastStorageKey, "high");
+      } else {
+        window.localStorage.removeItem(contrastStorageKey);
+      }
+    } catch {
+      // The selected contrast still applies for this page when storage is unavailable.
+    }
+  };
+
   applyTheme(preferredTheme());
+  applyContrast(highContrastEnabled());
 
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(preferredTheme());
+    applyContrast(highContrastEnabled());
     document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
       toggle.addEventListener("click", () => {
         const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
         storeTheme(theme);
         applyTheme(theme);
+      });
+    });
+    document.querySelectorAll("[data-contrast-toggle]").forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const enabled = document.documentElement.dataset.contrast !== "high";
+        storeContrast(enabled);
+        applyContrast(enabled);
       });
     });
 
