@@ -42,10 +42,11 @@
       <a class="button button-secondary" href="{% url 'passkey-manage' %}">Passkeys verwalten</a>
     </section>
   {% endif %}
-  <section class="panel" aria-labelledby="own-app-heading">
+  <section class="panel" aria-labelledby="own-app-heading" data-contextual-profile-install>
     <h2 id="own-app-heading">App</h2>
     <p class="hint" data-pwa-install-state aria-live="polite"></p>
     <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+    <noscript><p class="hint">Auf iPhone und iPad: Öffne diese Seite in Safari und wähle „Teilen“ und „Zum Home-Bildschirm“.</p></noscript>
   </section>
 </div>
 {% endblock %}

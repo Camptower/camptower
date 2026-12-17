@@ -2,7 +2,6 @@
   const root = document.documentElement;
   const workerUrl = root.dataset.pwaWorker;
   const workerScope = root.dataset.pwaScope;
-  const installButtons = document.querySelectorAll("[data-pwa-install]");
   const installDialog = document.querySelector("[data-pwa-install-dialog]");
   const nativeInstallButton = installDialog?.querySelector("[data-pwa-native-install]");
   const installStatus = installDialog?.querySelector("[data-pwa-install-status]");
@@ -40,15 +39,19 @@
     });
   };
 
+  const syncInstallControls = (container, installed) => {
+    container.querySelectorAll("[data-pwa-install]").forEach((button) => {
+      button.hidden = installed;
+    });
+    container.querySelectorAll("[data-pwa-install-state]").forEach((element) => {
+      element.textContent = installed ? "Installiert" : "Noch nicht installiert";
+    });
+  };
+
   const updateInstallState = () => {
     const installed = isStandalone();
     root.dataset.pwaInstalled = installed ? "true" : "false";
-    installButtons.forEach((button) => {
-      button.hidden = installed;
-    });
-    document.querySelectorAll("[data-pwa-install-state]").forEach((element) => {
-      element.textContent = installed ? "Installiert" : "Noch nicht installiert";
-    });
+    syncInstallControls(document, installed);
     if (nativeInstallButton) nativeInstallButton.hidden = installed || !installPrompt;
     window.dispatchEvent(new CustomEvent("pwa:statechange", { detail: { installed } }));
   };
@@ -71,11 +74,14 @@
     updateInstallState();
   });
 
-  installButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      selectPlatformInstructions();
-      installDialog?.showModal();
-    });
+  document.addEventListener("pwa:controls-added", (event) => {
+    syncInstallControls(event.target, isStandalone());
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-pwa-install]")) return;
+    selectPlatformInstructions();
+    installDialog?.showModal();
   });
 
   nativeInstallButton?.addEventListener("click", async () => {

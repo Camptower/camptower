@@ -135,6 +135,57 @@ test("the profile opens the iOS installation guide and hides installation in sta
   await expect(app.locator("[data-pwa-install]")).toBeHidden();
 });
 
+test("profile dialog offers installation with push disabled", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "iPhone Safari" });
+  });
+  await openProfileTestAccount(page);
+  const source = page.url();
+  const menu = page.locator(".admin-profile-menu > summary");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await menu.click();
+    await page.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+    const profile = page.getByRole("dialog", { name: "Profileinstellungen" });
+    await expect(profile.getByLabel("Vorname")).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath(`profile-install-${width}.png`) });
+    const app = profile.getByRole("region", { name: "App", exact: true });
+    const install = app.getByRole("button", { name: "Installieren", exact: true });
+    await expect(app.getByText("Noch nicht installiert", { exact: true })).toBeVisible();
+    await install.click();
+    const instructions = page.getByRole("dialog", { name: "App installieren" });
+    await expect(instructions.getByText("Zum Home-Bildschirm", { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`profile-instructions-${width}.png`) });
+    await instructions.getByRole("button", { name: "Schließen" }).click();
+    await expect(install).toBeFocused();
+    await expect(page).toHaveURL(source);
+    await page.keyboard.press("Escape");
+    await expect(profile).toBeHidden();
+    await expect(menu).toBeFocused();
+  }
+});
+
+test("profile installation instructions and saving still work without JavaScript", async ({ page, browser, baseURL }) => {
+  await openProfileTestAccount(page);
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    await context.addCookies(await page.context().cookies());
+    const fallback = await context.newPage();
+    await fallback.goto(new URL(page.url()).pathname);
+    await fallback.locator(".admin-profile-menu > summary").click();
+    await fallback.getByRole("link", { name: /: Profileinstellungen$/ }).click();
+    await expect(fallback.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
+    const app = fallback.getByRole("region", { name: "App", exact: true });
+    await expect(app.getByText(/Zum Home-Bildschirm/)).toBeVisible();
+    await expect(app.getByRole("button", { name: "Installieren", exact: true })).toBeHidden();
+    await fallback.getByLabel("Vorname").fill("Mira");
+    await fallback.getByRole("button", { name: "Stammdaten speichern" }).click();
+    await expect(fallback.getByText("Profileinstellungen gespeichert.")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test("Close returns to the previous admin page on desktop and mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openProfileTestAccount(page);

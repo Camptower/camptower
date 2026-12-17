@@ -24,3 +24,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Im Elternbereich heißt die Aktion durchgehend „Erklärung einreichen“. Wenn Antworten oder Datei möglich sind, steht der Hinweis vor den Eingaben.
 - Der PIN-Dialog folgt beim Drehen oder Ändern der Fenstergröße dem sichtbaren Ausschnitt.
 - Auf mittleren Breiten stehen Überschrift und Aktionen der Lagerübersicht wieder zusammen.
+- Die Profileinstellungen zeigen App-Status und Installationshilfe auch im Dialog ohne aktivierte Push-Benachrichtigungen.

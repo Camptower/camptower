@@ -168,7 +168,9 @@
       field.id = ids.get(field.id);
     }
     for (const attribute of ["for", "aria-describedby", "aria-labelledby"]) {
-      for (const field of root.querySelectorAll(`[${attribute}]`)) {
+      const labelled = [...root.querySelectorAll(`[${attribute}]`)];
+      if (root.hasAttribute(attribute)) labelled.push(root);
+      for (const field of labelled) {
         const references = field.getAttribute(attribute).split(/\s+/);
         field.setAttribute(attribute, references.map(id => ids.get(id) ?? id).join(" "));
       }
@@ -217,7 +219,14 @@
         content.removeAttribute("data-profile-save");
         save.disabled = false;
       }
-      fields.replaceChildren(content);
+      const install = !passkeyMode && page.querySelector("[data-contextual-profile-install]");
+      if (install) {
+        scopeFieldIds(install);
+        fields.replaceChildren(content, install);
+        install.dispatchEvent(new Event("pwa:controls-added", { bubbles: true }));
+      } else {
+        fields.replaceChildren(content);
+      }
       initialFields = fieldState();
       announce("");
       content.querySelector("input:not([type=hidden]),select,textarea")?.focus();
