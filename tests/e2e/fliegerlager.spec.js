@@ -1995,7 +1995,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
       navigationCenter: Math.round(navigation.top + navigation.height / 2),
     };
   });
-  expect(adminHeaderLayout.height, "Aktive Admin-Kopfzeile bleibt kompakt").toBeLessThanOrEqual(72);
+  expect(adminHeaderLayout.height, "Desktop-Kopfzeile entspricht der Stitch-Höhe").toBe(76);
   expect(
     Math.abs(adminHeaderLayout.identityCenter - adminHeaderLayout.navigationCenter),
     "Lagerkontext und Navigation sind in einer Zeile ausgerichtet"
