@@ -1422,6 +1422,12 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 
 
 .admin-shell .position-report > .panel { min-width: 0; margin: 0; }
+@media (min-width: 1101px) {
+  .admin-shell .position-report > .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+}
+.admin-shell .position-report > .metrics .metric strong { overflow-wrap: anywhere; }
 .admin-shell .position-report__table > table { min-width: 34rem; }
 .admin-shell .position-report__table[aria-labelledby="position-nights"] > table { min-width: 0; }
 .admin-shell .position-report__table th { white-space: nowrap; }

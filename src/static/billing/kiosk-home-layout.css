@@ -280,7 +280,7 @@
   gap: 8px;
 }
 
-.kiosk-live-header .kiosk-nav .button { min-height: 44px; }
+.kiosk-live-header .kiosk-nav .button { min-width: 44px; min-height: 44px; }
 
 .kiosk-live-header__preferences {
   display: flex;
@@ -377,7 +377,22 @@
   padding: 0;
   border: 0;
 }
-.kiosk-live-home__progress-card { box-shadow: none; }
+.kiosk-live-home .kiosk-live-home__progress-card { box-shadow: none; margin: 0; }
+.kiosk-live-home--central ~ .kiosk-masonry .drink-card-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 720px) {
+  .kiosk-live-home--central ~ .kiosk-masonry {
+    grid-template:
+      "drinks shifts" auto
+      "food check-in" auto / repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .kiosk-live-home--central ~ .kiosk-masonry [data-kiosk-card="drinks"] { grid-area: drinks !important; }
+  .kiosk-live-home--central ~ .kiosk-masonry [data-kiosk-card="food"] { grid-area: food !important; }
+  .kiosk-live-home--central ~ .kiosk-masonry [data-kiosk-card="shifts"] { grid-area: shifts !important; }
+  .kiosk-live-home--central ~ .kiosk-masonry [data-kiosk-card="check-in"] { grid-area: check-in !important; }
+}
 .kiosk-live-home--central ~ .kiosk-masonry :is([data-kiosk-card="food"], [data-kiosk-card="shifts"], [data-kiosk-card="check-in"]) {
   padding: 16px;
   box-shadow: none;
@@ -392,4 +407,5 @@
   }
   .kiosk-live-header--central [data-open-kiosk-menu] { padding-inline: 10px; }
   .kiosk-live-header--central .kiosk-nav { gap: 4px; }
+  .kiosk-live-header--central .kiosk-live-header__menu-label { display: none; }
 }

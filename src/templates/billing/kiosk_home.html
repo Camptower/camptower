@@ -14,7 +14,7 @@
       <nav class="kiosk-nav" aria-label="Kiosk">
         {% include "includes/kiosk_countdown.html" %}
         <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog" aria-label="Weitere Bereiche öffnen">
-          {% if kiosk_mode == "central" %}<span aria-hidden="true">☰</span> Bereiche{% else %}Weitere Bereiche öffnen{% endif %}
+          {% if kiosk_mode == "central" %}<span aria-hidden="true">☰</span><span class="kiosk-live-header__menu-label">Bereiche</span>{% else %}Weitere Bereiche öffnen{% endif %}
         </button>
         <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
@@ -1405,12 +1405,13 @@
         ? Array.from(masonryGrid.querySelectorAll(":scope > .kiosk-card, :scope > form > .kiosk-card"))
         : [];
       const masonryBreakpoint = window.matchMedia("(min-width: 781px)");
+      const centralLiveLayout = Boolean(document.querySelector(".kiosk-live-home--central"));
       let masonryFrame;
 
       const updateMasonry = () => {
         if (!masonryGrid) return;
 
-        if (!masonryBreakpoint.matches) {
+        if (!masonryBreakpoint.matches || centralLiveLayout) {
           masonryGrid.classList.remove("is-enhanced");
           masonryCards.forEach((card) => {
             card.style.removeProperty("grid-column");
