@@ -1,0 +1,7 @@
+# Anmeldung und Konto
+
+**Geprüft:** 17.12.2026 gegen [CampTower main](https://github.com/Camptower/camptower/tree/be19b5eca96a4fdbf5d5f9279dd7fbf5a5f5316a). Code und vorhandene Testassertionen gelesen; keine Tests ausgeführt.
+
+- **Verwaltung:** Das [Passwort-Backend](../../src/billing/auth.py#L45-L62) nutzt Benutzernamen oder eine eindeutige E-Mail eines aktiven Kontos. Optionales Authelia-SSO ist getrennt und vergibt keine Rollen. [SSO und Passwort-Fallback](../../tests/test_authelia_sso.py#L21-L68).
+- **Eigenes Profil und Passkeys:** Das [Profil](../../src/billing/own_profile_views.py#L64-L103) erlaubt Vorname, Nachname und Telefon, nicht Login-Adresse oder Rollen. [Profiltest](../../tests/test_own_profile.py#L11-L51). [Passkeys](../../docs/passkeys.md) sind optional und für das eigene Konto. [Regression für eigene Passkeys](../../tests/test_passkeys.py#L186-L212).
+- **Kiosk:** Gemeinsamer Lager-PIN für den [Gerätezugang](../../src/billing/kiosk_access.py#L99-L116), anschließend [persönliche Anmeldung](../../src/billing/views.py#L2682-L2707). Beide Stufen getrennt prüfen. [Regression](../../tests/test_kiosk_access.py#L156-L202). Wartung und offene Pflichten stehen unter [Einwilligungen und Kiosk](consent-kiosk.md).

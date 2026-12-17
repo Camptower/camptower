@@ -7,6 +7,13 @@ Dieser Index ergänzt [AGENTS.md](../AGENTS.md), nicht den Code. Öffne nur den 
 | Einwilligungssperre, Kiosk-Wartung, Rollen und Regressionstests | [Einwilligungen und Kiosk](domains/consent-kiosk.md) |
 | Abrechnungsläufe, historische Exporte, Guthaben und Zahlungs-Audit | [Finanzen und Abrechnung](domains/finance-accounting.md) |
 | Admin-Rollen, Einstellungsmenü, Lagerkontext und Seitenauswahl | [Verwaltung und Navigation](domains/admin-navigation.md) |
+| Lager, Registrierung, Familien, Archiv und CSV/XLSX-Import | [Lager und Teilnehmende](domains/camps-participants.md) |
+| Verpflegung, Buchungen, Anwesenheit, Dienste und Tausch | [Lageralltag](domains/camp-operations.md) |
+| Preisregeln, Förderung, Auslagen, Downloads und KJFP | [Preise, Förderung, Auslagen und Exporte](domains/pricing-subsidy-expenses.md) |
+| Elternzugang, Einwilligungen von Sorgeberechtigten und Leitungsprüfung | [Elternportal und Einreichungsprüfung](domains/guardian-portal.md) |
+| Impressum, Datenschutz, Vorschau und Zugriff | [Impressum und Datenschutz](domains/legal-pages.md) |
+| Verwaltungslogin, eigenes Profil, Passkeys und Kiosk-PIN | [Anmeldung und Konto](domains/authentication-account.md) |
+| Information, Rechnungsversand, Einwilligungsnachrichten und Push | [E-Mail, Einwilligungsnachrichten und Push](domains/communication.md) |
 | Testauswahl, CI-Einstiege und Betriebsdokumentation | [Betrieb und CI](operations-ci.md) |
 | Vergleich der Token-Nutzung mit und ohne Kontextseiten | [Token-Messung](benchmarks.md) |
 
