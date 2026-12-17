@@ -66,6 +66,8 @@ test("back-office account identity opens and saves personal settings on desktop 
   await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
   await header.getByRole("link", { name: "demo@example.test: Profileinstellungen" }).click();
   await expect(page.getByRole("heading", { name: "Profileinstellungen", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Lagerbereich" })).toContainText("E2E-Lagerzugang");
+  await expect(page.locator("#admin-sidebar-items").getByRole("link", { name: "Übersicht", exact: true })).toBeVisible();
   await page.getByLabel("Vorname").fill("Mara");
   await page.getByLabel("Nachname").fill("Muster");
   await page.getByLabel("Telefon").fill("0123 4567");
