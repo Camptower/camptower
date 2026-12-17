@@ -20,7 +20,7 @@
 </form>
 <p>Prüfentscheidungen gelten nur für die angezeigte Person und Fassung. Frühere Einreichungen bleiben im Verlauf erhalten.</p>
 {% for item in submissions %}
-<article class="consent-review-item" id="submission-{{ item.pk }}">
+<article class="consent-review-item" id="submission-{{ item.pk }}"{% if item.pk == resume_submission_id %} tabindex="-1" data-consent-review-resume{% endif %}>
 <header class="consent-review-heading"><div>
 <h3>{% if item.profile.participant %}{{ item.profile.participant }}{% else %}{{ item.profile.family_member }}{% endif %}</h3>
 <p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
@@ -43,6 +43,9 @@
 {% if item.status == "submitted" and item.is_current %}
 <form method="post" action="{% url 'consent-review' camp.pk item.pk %}" class="stack">
 {% csrf_token %}
+<input type="hidden" name="return_page" value="{{ page_obj.number }}">
+<input type="hidden" name="return_status" value="{{ status_filter }}">
+<input type="hidden" name="return_position" value="{{ forloop.counter0 }}">
 <label for="reason-{{ item.pk }}">Begründung bei Rückgabe</label>
 <textarea name="reason" id="reason-{{ item.pk }}" maxlength="2000" rows="3" aria-describedby="reason-help-{{ item.pk }}"></textarea>
 <p id="reason-help-{{ item.pk }}">Für eine Rückgabe ist eine Begründung erforderlich. Die betroffene Person kann sie lesen und erneut einreichen.</p>
@@ -81,5 +84,5 @@
 </nav>{% endif %}
 </section>
 </div>
-<script src="{% static 'billing/consent-review.js' %}?v=2" defer></script>
+<script src="{% static 'billing/consent-review.js' %}?v=3" defer></script>
 {% endblock %}

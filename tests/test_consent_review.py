@@ -71,6 +71,34 @@ def test_admin_can_approve_latest_pending_submission(client):
     assert not mail.outbox
 
 
+def test_review_resume_preserves_filtered_position_across_ten_decisions(client):
+    camp = CampFactory()
+    definition = make_published_definition(camp)
+    for _ in range(12):
+        make_submission(ParticipantFactory(camp=camp), definition)
+    client.force_login(SuperUserFactory())
+    path = reverse("consent-submissions", args=[camp.pk])
+    response = client.get(path, {"status": "submitted", "page": 1})
+
+    for _ in range(10):
+        before = list(response.context["submissions"])
+        submitted = before[1]
+        assert response.context["status_filter"] == "submitted"
+        response = client.post(
+            review_url(camp, submitted),
+            {"decision": "approved", "return_status": "submitted", "return_page": "1", "return_position": "1"},
+            follow=True,
+        )
+        assert response.status_code == 200
+        assert response.request["PATH_INFO"] == path
+        assert response.context["status_filter"] == "submitted"
+        assert response.context["page_obj"].number == 1
+        assert response.context["resume_submission_id"] == before[2].pk
+        assert [row.pk for row in response.context["submissions"]] == [row.pk for row in before if row != submitted]
+        submitted.refresh_from_db()
+        assert submitted.status == ConsentSubmission.Status.APPROVED
+
+
 def test_admin_cannot_approve_kiosk_upload_after_signer_assignment_is_revoked(client):
     from billing.models import ConsentGuardianContact
 
