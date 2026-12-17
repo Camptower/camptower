@@ -50,11 +50,12 @@
       press = null;
     });
     modal.addEventListener("click", event => {
-      if (!backdropClick || event.target !== modal || !outside(event)) return;
-      backdropClick = false;
+      if (event.target !== modal || !outside(event)) return;
       event.preventDefault();
+      // The legacy kiosk listener must not reinterpret a drag as a backdrop click.
       event.stopPropagation();
-      requestClose(modal);
+      if (backdropClick) requestClose(modal);
+      backdropClick = false;
     });
   }
 

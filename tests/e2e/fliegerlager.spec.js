@@ -3101,6 +3101,17 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
     descriptions.every(description => description.getBoundingClientRect().bottom <=
       description.closest(".kiosk-menu__item").getBoundingClientRect().bottom)
   )).toBe(true);
+  const backdropY = menuBox.y + 12;
+  await page.mouse.move(menuHeading.x + 8, menuHeading.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(2, backdropY, { steps: 10 });
+  await page.mouse.up();
+  await expect(menuDialog).toBeVisible();
+  await page.mouse.click(2, backdropY);
+  await expect(menuDialog).not.toBeVisible();
+  await expect(mehrButton).toBeFocused();
+  await expect(page.locator("#meal-calendar-dialog")).toBeHidden();
+  await mehrButton.click();
   await menuDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(menuDialog).not.toBeVisible();
   await expect(mehrButton).toBeFocused();
