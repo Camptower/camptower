@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-participants.css' %}">{% endblock %}
 {% block content %}
   <header class="page-heading">
     <div>
       <h1>Teilnehmerverwaltung</h1>
       <p>{{ active_count }} aktiv · {{ pending_count }} offene Anfragen · {{ archived_participants|length }} archiviert</p>
     </div>
-    <div class="actions">
+    <div class="actions camp-participants-heading-actions">
       <a class="button button-secondary" href="{% url 'participant-import' camp.pk %}">Importieren</a>
       <a class="button" href="{% url 'participant-create' camp.pk %}">Teilnehmer anlegen</a>
     </div>
@@ -18,47 +19,49 @@
         <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}#pending-registrations">Anfragen prüfen</a>
       </section>
     {% endif %}
-    <nav class="actions" aria-label="Teilnehmerstatus">
-      <a class="button{% if current_filter %} button-secondary{% endif %}" href="?bereich=teilnehmende"{% if not current_filter %} aria-current="page"{% endif %}>Aktiv ({{ active_count }})</a>
-      <a class="button{% if current_filter != 'offen' %} button-secondary{% endif %}" href="?bereich=teilnehmende&amp;status=offen"{% if current_filter == 'offen' %} aria-current="page"{% endif %}>Offener Saldo ({{ open_count }})</a>
-      <a class="button{% if current_filter != 'archiv' %} button-secondary{% endif %}" href="?bereich=teilnehmende&amp;status=archiv"{% if current_filter == 'archiv' %} aria-current="page"{% endif %}>Archiviert ({{ archived_participants|length }})</a>
-    </nav>
-    <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnehmerliste">
-      <table class="responsive-record-table" role="table" data-sortable data-filterable>
-        <thead role="rowgroup"><tr role="row">
-          <th scope="col" role="columnheader">Teilnehmende</th>
-          {% if current_filter == 'archiv' %}
-            <th scope="col" role="columnheader" data-sort-type="date">Archiviert am</th>
-          {% else %}
-            <th scope="col" role="columnheader">Status</th>
-            {% if can_view_pin_status %}<th scope="col" role="columnheader">Kiosk-PIN</th>{% endif %}
-            <th scope="col" role="columnheader" data-sort-type="number">Offen</th>
-          {% endif %}
-        </tr></thead>
-        <tbody role="rowgroup">
-          {% if current_filter == 'archiv' %}
-            {% for participant in archived_participants %}
-              <tr role="row">
-                <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' participant.pk %}">{{ participant.full_name }}</a></td>
-                <td role="cell" data-label="Archiviert am">{{ participant.archived_at|date:"d.m.Y" }}</td>
-              </tr>
-            {% empty %}<tr role="row"><td role="cell" colspan="2">Keine archivierten Teilnehmenden.</td></tr>{% endfor %}
-          {% else %}
-            {% for result in rows %}
-              <tr role="row">
-                <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
-                <td role="cell" data-label="Status"><span class="status-badge">{{ result.participant.get_status_display }}</span></td>
-                {% if can_view_pin_status %}
-                  <td role="cell" data-label="Kiosk-PIN">
-                    {% if result.participant.pk in active_pin_ids %}<span class="status-badge status-badge--ok">Eingerichtet</span>{% else %}<span class="status-badge status-badge--warning">Ausstehend</span>{% endif %}
-                  </td>
-                {% endif %}
-                <td role="cell" data-label="Offen" data-sort-value="{{ result.balance }}" class="number{% if result.balance > 0 %} negative{% endif %}">{{ result.balance|money_eur }}</td>
-              </tr>
-            {% empty %}<tr role="row"><td role="cell" colspan="{% if can_view_pin_status %}4{% else %}3{% endif %}">Keine Teilnehmenden für diese Auswahl.</td></tr>{% endfor %}
-          {% endif %}
-        </tbody>
-      </table>
+    <div class="camp-participants-list">
+      <nav class="camp-participants-tabs" aria-label="Teilnehmerstatus">
+        <a href="?bereich=teilnehmende"{% if not current_filter %} aria-current="page"{% endif %}>Aktiv ({{ active_count }})</a>
+        <a href="?bereich=teilnehmende&amp;status=offen"{% if current_filter == 'offen' %} aria-current="page"{% endif %}>Offener Saldo ({{ open_count }})</a>
+        <a href="?bereich=teilnehmende&amp;status=archiv"{% if current_filter == 'archiv' %} aria-current="page"{% endif %}>Archiviert ({{ archived_participants|length }})</a>
+      </nav>
+      <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnehmerliste">
+        <table class="responsive-record-table" role="table" data-sortable data-filterable>
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader">Teilnehmende</th>
+            {% if current_filter == 'archiv' %}
+              <th scope="col" role="columnheader" data-sort-type="date">Archiviert am</th>
+            {% else %}
+              <th scope="col" role="columnheader">Status</th>
+              {% if can_view_pin_status %}<th scope="col" role="columnheader">Kiosk-PIN</th>{% endif %}
+              <th scope="col" role="columnheader" data-sort-type="number">Offen</th>
+            {% endif %}
+          </tr></thead>
+          <tbody role="rowgroup">
+            {% if current_filter == 'archiv' %}
+              {% for participant in archived_participants %}
+                <tr role="row">
+                  <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' participant.pk %}">{{ participant.full_name }}</a></td>
+                  <td role="cell" data-label="Archiviert am">{{ participant.archived_at|date:"d.m.Y" }}</td>
+                </tr>
+              {% empty %}<tr role="row"><td role="cell" colspan="2">Keine archivierten Teilnehmenden.</td></tr>{% endfor %}
+            {% else %}
+              {% for result in rows %}
+                <tr role="row">
+                  <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
+                  <td role="cell" data-label="Status"><span class="status-badge">{{ result.participant.get_status_display }}</span></td>
+                  {% if can_view_pin_status %}
+                    <td role="cell" data-label="Kiosk-PIN">
+                      {% if result.participant.pk in active_pin_ids %}<span class="status-badge status-badge--ok">Eingerichtet</span>{% else %}<span class="status-badge status-badge--warning">Ausstehend</span>{% endif %}
+                    </td>
+                  {% endif %}
+                  <td role="cell" data-label="Offen" data-sort-value="{{ result.balance }}" class="number{% if result.balance > 0 %} negative{% endif %}">{{ result.balance|money_eur }}</td>
+                </tr>
+              {% empty %}<tr role="row"><td role="cell" colspan="{% if can_view_pin_status %}4{% else %}3{% endif %}">Keine Teilnehmenden für diese Auswahl.</td></tr>{% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 {% endblock %}
