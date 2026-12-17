@@ -893,6 +893,12 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   const previewDialog = page.locator("#global-pdf-dialog");
   await expect(page.getByRole("dialog", { name: "PDF-Vorschau" })).toBeVisible();
   await expect(previewDialog).toBeVisible();
+  await expect(previewDialog.getByRole("button", { name: "Schließen" })).toBeFocused();
+  const fallbackLink = previewDialog.locator("[data-pdf-open-external]");
+  await expect(fallbackLink).toBeVisible();
+  await expect(fallbackLink).toHaveAttribute("href", /\/export\/settlement\.pdf$/);
+  await expect(fallbackLink).toHaveAttribute("target", "_blank");
+  await expect(fallbackLink).toHaveAttribute("rel", "noopener");
   const dialogBounds = await previewDialog.boundingBox();
   expect(dialogBounds).not.toBeNull();
   expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
@@ -902,6 +908,48 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   await expect(previewDialog.locator("iframe")).toHaveAttribute("src", /\/export\/settlement\.pdf$/);
   await expect(page).toHaveURL(participantUrl);
   expect(browserErrors).toEqual([]);
+
+  for (const [viewport, safeInsets] of [
+    [{ width: 390, height: 560 }, { top: "24px", right: "20px", bottom: "34px", left: "20px" }],
+    [{ width: 844, height: 390 }, { top: "12px", right: "34px", bottom: "12px", left: "34px" }],
+  ]) {
+    await page.setViewportSize(viewport);
+    await previewDialog.evaluate((dialog, insets) => {
+      for (const [side, value] of Object.entries(insets)) {
+        dialog.style.setProperty(`--pdf-preview-safe-${side}`, value);
+      }
+    }, safeInsets);
+    const viewportLayout = await page.evaluate(() => {
+      const dialog = document.querySelector("#global-pdf-dialog");
+      const frame = dialog.querySelector("iframe");
+      const close = dialog.querySelector('form[method="dialog"] button');
+      const bounds = (element) => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, height: rect.height };
+      };
+      return {
+        viewport: { width: innerWidth, height: innerHeight },
+        dialog: bounds(dialog),
+        frame: bounds(frame),
+        close: bounds(close),
+        documentWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(viewportLayout.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
+    expect(viewportLayout.dialog.x).toBeGreaterThanOrEqual(Number.parseFloat(safeInsets.left));
+    expect(viewportLayout.dialog.y).toBeGreaterThanOrEqual(Number.parseFloat(safeInsets.top));
+    expect(viewportLayout.dialog.right).toBeLessThanOrEqual(viewport.width - Number.parseFloat(safeInsets.right) + 1);
+    expect(viewportLayout.dialog.bottom).toBeLessThanOrEqual(viewport.height - Number.parseFloat(safeInsets.bottom) + 1);
+    expect(viewportLayout.frame.height).toBeGreaterThan(120);
+    expect(viewportLayout.close.height).toBeGreaterThanOrEqual(44);
+    await expect(previewDialog.getByRole("button", { name: "Schließen" })).toBeVisible();
+    await expect(fallbackLink).toBeVisible();
+    await previewDialog.evaluate((dialog) => {
+      for (const side of ["top", "right", "bottom", "left"]) {
+        dialog.style.removeProperty(`--pdf-preview-safe-${side}`);
+      }
+    });
+  }
 
   await previewDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(previewDialog).toBeHidden();
