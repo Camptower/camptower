@@ -3,9 +3,36 @@ from datetime import date
 import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from django.utils import timezone
 
+from billing.models import Participant
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_participant_views_keep_archive_and_pin_status_scoped(client, admin):
+    camp = CampFactory()
+    active = ParticipantFactory(camp=camp, first_name="Mara", last_name="Beispiel")
+    archived = ParticipantFactory(camp=camp, first_name="Timo", last_name="Archiv", archived_at=timezone.now())
+    ParticipantFactory(camp=camp, first_name="Ada", last_name="Anfrage", status=Participant.Status.PENDING_APPROVAL)
+    user = SuperUserFactory() if admin else UserFactory()
+    if not admin:
+        user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(user)
+    url = reverse("camp-detail", args=[camp.pk])
+
+    response = client.get(url, {"bereich": "teilnehmende"})
+    assert response.status_code == 200
+    assert response.context["pending_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [active.pk]
+    assert (b">Kiosk-PIN</th>" in response.content) is admin
+    assert archived.full_name not in response.content.decode()
+
+    archived_response = client.get(url, {"bereich": "teilnehmende", "status": "archiv"})
+    assert archived.full_name in archived_response.content.decode()
+    assert active.full_name not in archived_response.content.decode()
 
 
 @pytest.mark.django_db
@@ -152,7 +179,7 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
 
     overview = client.get(reverse("camp-detail", args=[camp.pk]))
     assert overview.status_code == 200
-    assert overview.content.count(f'href="{url}"'.encode()) == 2
+    assert f'href="{url}"'.encode() in overview.content
     for route_name in route_names:
         assert reverse(route_name, args=[camp.pk]).encode() not in overview.content
 

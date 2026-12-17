@@ -1149,6 +1149,37 @@ def camp_detail(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     settlements = calculate_camp_settlements(camp)
     archived_participants = camp.participants.filter(archived_at__isnull=False).order_by("last_name", "first_name")
+    if request.GET.get("bereich") == "teilnehmende":
+        active = [result for result in settlements if result.participant.status != Participant.Status.PENDING_APPROVAL]
+        open_balances = [result for result in active if result.balance > 0]
+        current_filter = request.GET.get("status", "")
+        if current_filter not in {"offen", "archiv"}:
+            current_filter = ""
+        can_view_pin_status = is_admin(request.user)
+        active_pin_ids = (
+            set(
+                ParticipantPin.objects.filter(participant__camp=camp, must_set_pin=False)
+                .exclude(pin_hash="")
+                .values_list("participant_id", flat=True)
+            )
+            if can_view_pin_status
+            else set()
+        )
+        return render(
+            request,
+            "billing/camp_participants.html",
+            {
+                "camp": camp,
+                "rows": open_balances if current_filter == "offen" else active,
+                "active_count": len(active),
+                "open_count": len(open_balances),
+                "pending_count": len(settlements) - len(active),
+                "archived_participants": archived_participants,
+                "current_filter": current_filter,
+                "can_view_pin_status": can_view_pin_status,
+                "active_pin_ids": active_pin_ids,
+            },
+        )
     settlement_runs = camp.settlement_runs.select_related("calculated_by").all()
     totals = {
         "gross": sum(result.total_gross for result in settlements),
