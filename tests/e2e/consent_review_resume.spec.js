@@ -3,17 +3,13 @@ const { existsSync } = require("node:fs");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 
 test("reviewing ten submissions keeps the filter and advances keyboard focus", async ({ page }, testInfo) => {
-  await page.goto("/setup/");
-  await page.locator("#id_username").fill("review-demo");
-  await page.locator("#id_email").fill("review-demo@example.test");
-  await page.locator("#id_password1").fill("synthetic-demo-42");
-  await page.locator("#id_password2").fill("synthetic-demo-42");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
-  await expect(page).toHaveURL(/\/camps\/$/);
-
   const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
   const campId = execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+from django.contrib.auth import get_user_model
 from billing.models import Camp, CampConsentDefinitionVersion, ConsentProfile, ConsentSubmission, Participant
+get_user_model().objects.create_superuser(
+    username="review-demo", email="review-demo@example.test", password="synthetic-demo-42",
+)
 camp = Camp.objects.get(name="E2E-Lagerzugang")
 definition = CampConsentDefinitionVersion.objects.create(
     camp=camp, key="review-resume", version=1, kind=CampConsentDefinitionVersion.Kind.RULE,
@@ -27,6 +23,11 @@ for index in range(12):
 print(camp.pk)
 `], { encoding: "utf8", env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } }).trim();
 
+  await page.goto("/login/");
+  await page.getByLabel("Benutzername oder E-Mail:").fill("review-demo@example.test");
+  await page.getByLabel("Passwort:").fill("synthetic-demo-42");
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/camps\/$/);
   await page.goto(`/camps/${campId}/consent/submissions/?status=submitted`);
   const cards = page.locator(".consent-review-item");
   await expect(cards).toHaveCount(12);
