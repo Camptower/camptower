@@ -1354,7 +1354,9 @@ function expectMinimumTouchSize(box, description) {
 
 test("Kiosk help controls retain touch size and open their real dialog", async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Hilfe Touch");
-  const helpButton = page.locator(".kiosk-help-button").first();
+  const helpButton = page.getByRole("button", { name: "Buchungshilfe", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Getränk buchen", exact: true });
+  const closeButton = dialog.getByRole("button", { name: "Schließen", exact: true });
 
   for (const viewport of [
     { width: 390, height: 844 },
@@ -1362,13 +1364,23 @@ test("Kiosk help controls retain touch size and open their real dialog", async (
   ]) {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: viewport.width === 390 ? "dark" : "light" });
+    await expect(helpButton).toBeVisible();
+    await expectButtonHitTestable(helpButton);
     expectMinimumTouchSize(await helpButton.boundingBox(), `${viewport.width}px help button`);
     await helpButton.focus();
     await expect(helpButton).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator("dialog#kiosk-help-dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("dialog#kiosk-help-dialog")).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Letzte Schnellbuchungen");
+    await waitForKioskDialogReady(page, dialog, "kiosk-help-dialog", closeButton);
+
+    if (viewport.width === 390) {
+      await closeButton.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await expect(dialog).toBeHidden();
+    await expect(helpButton).toBeFocused();
     await assertNoUnexpectedOverflow(page);
   }
 });
