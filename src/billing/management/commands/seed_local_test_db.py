@@ -426,7 +426,7 @@ class Command(BaseCommand):
             ("Maja", "Ried"): (("Nora Ried", "nora.ried@example.test"), ("David Wald", "david.wald@example.test")),
             ("Luca", "Ried"): (("Nora Ried", "nora.ried@example.test"),),
         }
-        meal_day = worked.starts_on + timedelta(days=2)
+        meal_day = timezone.localdate(worked.created_at)
         for camp, names in people:
             for index, (first, last) in enumerate(names):
                 minor = (first, last) in contacts or camp == consent and index < 6
