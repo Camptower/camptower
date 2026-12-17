@@ -14,6 +14,7 @@
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
+    {% block extra_styles %}{% endblock %}
   </head>
   <body class="kiosk-shell">
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>

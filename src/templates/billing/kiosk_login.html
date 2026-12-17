@@ -1,4 +1,9 @@
 {% extends "billing/kiosk_base.html" %}
+{% load static %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/kiosk-pin.css' %}">
+  <script src="{% static 'billing/kiosk-pin.js' %}" defer></script>
+{% endblock %}
 {% block title %}Kiosk-Login{% endblock %}
 {% block content %}
   {% if is_pre_camp and camp %}
@@ -12,31 +17,33 @@
     </section>
   {% endif %}
 
-  <section class="kiosk-login-shell{% if is_pre_camp %} kiosk-login-shell--pre-camp{% endif %}">
+  <section class="kiosk-login-shell kiosk-pin-layout{% if is_pre_camp %} kiosk-login-shell--pre-camp{% endif %}">
     <div class="kiosk-login-card">
-      <article class="panel kiosk-login-card__hero kiosk-card--accent">
-        <span class="kiosk-hero__eyebrow">Selbstbedienung</span>
+      <article class="kiosk-login-card__hero">
         <div class="kiosk-hero__copy">
-          <h1>Kiosk</h1>
-          <p>Melde dich mit deinem Namen und deiner PIN an, um Getränke zu buchen, Essen zu verwalten und deine Abrechnung im Blick zu behalten.</p>
+          <h1>Kiosk öffnen</h1>
+          <p>{% if camp %}{{ camp.name }} · {% endif %}Persönliche PIN</p>
         </div>
       </article>
 
-      <section class="panel kiosk-login-card__form">
-        <div class="kiosk-card__header-main">
-          <span class="kiosk-card__eyebrow">Anmeldung</span>
-          <h2>Teilnehmer auswählen</h2>
-          <p>Wähle deinen Namen und gib deine PIN ein.</p>
-        </div>
-        <form method="post" class="form-grid">
+      <section class="kiosk-login-card__form" aria-label="Kiosk-Anmeldung">
+        <form method="post" class="form-grid" data-kiosk-pin-form>
           {% csrf_token %}
           {{ form.as_p }}
+          <div class="kiosk-pin-pad" role="group" aria-label="PIN-Ziffernfeld" data-kiosk-pin-pad hidden>
+            {% for digit in '123456789' %}<button type="button" class="button button-secondary" data-pin-key="{{ digit }}">{{ digit }}</button>{% endfor %}
+            <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="clear">Leeren</button>
+            <button type="button" class="button button-secondary" data-pin-key="0">0</button>
+            <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="delete" aria-label="Letzte Ziffer löschen">⌫</button>
+          </div>
           <div class="form-actions">
+            <button type="submit" class="button">Anmelden</button>
+          </div>
+          <nav class="actions kiosk-pin-help" aria-label="Weitere Anmeldeoptionen">
             <a class="button button-secondary" href="{% url 'user-guide' %}">Hilfe</a>
             <a class="button button-secondary" href="{% url 'login' %}">Admin-Interface</a>
             <a class="button button-secondary" href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-pin-recovery-request' %}{% else %}{% url 'kiosk-pin-recovery-request' %}{% endif %}">PIN vergessen?</a>
-            <button type="submit" class="button">Anmelden</button>
-          </div>
+          </nav>
         </form>
       </section>
 
