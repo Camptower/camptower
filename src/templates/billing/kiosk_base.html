@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     {% block extra_styles %}{% endblock %}
   </head>
-  <body class="kiosk-shell">
+  <body class="kiosk-shell{% if kiosk_mode == "central" %} kiosk-shell--central{% endif %}{% if participant %} kiosk-shell--signed-in{% endif %}">
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
     {% block site_header %}<header class="topbar kiosk-topbar">
       <div class="kiosk-topbar__brand">
@@ -74,7 +74,7 @@
     </footer>
     {% if participant and kiosk_mode == "private" %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">
-        <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' and not request.path|slice:'-5:' == '#essen' and not request.path|slice:'-5:' == '#menu' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
+        <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
           <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🏠</span>
           <span class="kiosk-mobile-bottom-nav__label">Kiosk</span>
         </a>

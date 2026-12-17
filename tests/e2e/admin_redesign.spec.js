@@ -8,6 +8,8 @@ async function signInApplicationAdmin(page) {
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Admin anlegen" }).click();
+    await expect(page).toHaveURL(/\/camps\/?$/);
+    return;
   }
   await page.goto("/login/");
   if (await page.getByRole("heading", { name: "Anmelden" }).isVisible().catch(() => false)) {
@@ -208,7 +210,7 @@ test("administrators can reach camp rules from the desktop and mobile settings m
   }
 });
 
-test("camp task menu follows desktop scrolling and is replaced by the header control on mobile", { tag: "@cross-browser" }, async ({ page }) => {
+test("camp task menu follows desktop scrolling and is replaced by the header control on mobile", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const { campUrl } = await setupAdminWithCamp(page);
   const taskNav = page.locator(".camp-task-nav");
@@ -217,6 +219,8 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
   await expect(taskNav).toHaveAttribute("open", "");
   await page.evaluate(() => window.scrollTo(0, 360));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  const header = page.locator(".admin-topbar");
+  await expect.poll(async () => (await header.boundingBox()).y).toBeCloseTo(0, 0);
   const railTop = await page.locator(".admin-brand").evaluate((brand) => brand.getBoundingClientRect().bottom);
   await expect.poll(async () => (await taskNav.boundingBox()).y).toBeCloseTo(railTop, 0);
 
@@ -230,16 +234,40 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
   await page.goto(campUrl);
   await adminContent.evaluate((content) => { content.style.minHeight = "1600px"; });
   await expect(taskNav).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 360));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await expect.poll(async () => (await header.boundingBox()).y).toBeCloseTo(0, 0);
   const toggle = page.locator(".admin-global-menu > summary");
   await toggle.press("Enter");
   await expect(page.locator("#admin-sidebar-items")).toBeVisible();
   await expect(page.locator("#admin-header-menu")).toHaveCSS("position", "absolute");
   await toggle.press("Escape");
   const more = page.getByRole("navigation", { name: "Mobile Lager-Navigation" }).getByRole("button", { name: "Mehr" });
+  const bottomNav = page.getByRole("navigation", { name: "Mobile Lager-Navigation" });
+  await expect.poll(async () => {
+    const { y, height } = await bottomNav.boundingBox();
+    return y + height;
+  }).toBeCloseTo(700, 0);
   await more.press("Enter");
   await expect(more).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
+
+  await page.setViewportSize({ width: 844, height: 300 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--mobile-safe-area-left", "24px");
+    document.documentElement.style.setProperty("--mobile-safe-area-right", "20px");
+  });
+  await more.press("Enter");
+  const menu = page.locator("#admin-header-menu");
+  const menuBox = await menu.boundingBox();
+  const barBox = await bottomNav.boundingBox();
+  await expect(bottomNav).toHaveCSS("padding-left", "32px");
+  await expect(bottomNav).toHaveCSS("padding-right", "28px");
+  expect(menuBox.x).toBeGreaterThanOrEqual(32);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(barBox.y + 1);
+  await page.screenshot({ path: testInfo.outputPath("admin-navigation-short-landscape.png") });
+
 });
 
 test("camp overview groups finance figures and keeps wide tables inside the page", async ({ page }) => {

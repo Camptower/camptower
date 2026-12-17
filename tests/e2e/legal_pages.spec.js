@@ -126,7 +126,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   expect(pageErrors).toEqual([]);
 });
 
-test("private and central kiosk menus link to the same protected legal pages", { tag: "@cross-browser" }, async ({ page }) => {
+test("private and central kiosk menus link to the same protected legal pages", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
   await page.goto("/settings/legal/");
   await page.locator("#id_imprint_text").fill("Gemeinsamer globaler Rechtstext");
@@ -163,6 +163,10 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/kiosk/");
   await expect(page.locator(".kiosk-mobile-bottom-nav")).toBeVisible();
+  const activeKioskLink = page.locator('.kiosk-mobile-bottom-nav [aria-current="page"]');
+  await expect(activeKioskLink).toHaveAccessibleName("Kiosk");
+  expect(await activeKioskLink.evaluate((link) => getComputedStyle(link).backgroundColor))
+    .not.toBe("rgba(0, 0, 0, 0)");
   await expect(page.locator(".kiosk-site-footer")).toHaveClass(/kiosk-site-footer--mobile-nav/);
   const footerLinks = page.locator(".kiosk-site-footer nav a");
   await expect(footerLinks).toHaveCount(2);
@@ -194,6 +198,18 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await page.getByLabel("PIN:", { exact: true }).fill("246813");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
+  await page.setViewportSize({ width: 768, height: 844 });
+  await expect(page.getByRole("link", { name: "Abmelden", exact: true })).toBeVisible();
+  await page.locator(".kiosk-page").evaluate((content) => { content.style.minHeight = "1600px"; });
+  await page.evaluate(() => window.scrollTo(0, 360));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await expect.poll(() => page.locator(".kiosk-topbar").evaluate((header) => ({
+    top: Math.round(header.getBoundingClientRect().top),
+    position: getComputedStyle(header).position,
+    bodyOverflowX: getComputedStyle(document.body).overflowX,
+  }))).toEqual({ top: 0, position: "sticky", bodyOverflowX: "clip" });
+  await expect(page.locator(".kiosk-mobile-bottom-nav")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("central-navigation-tablet.png") });
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
   const centralMenu = page.locator("dialog#kiosk-menu-dialog");
   await expect(centralMenu.getByRole("link", { name: "Impressum", exact: true })).toHaveAttribute(

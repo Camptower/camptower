@@ -1,0 +1,1 @@
+Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände greifen auch in der mobilen Verwaltungsnavigation. Auf schmalen Zentral-Tablets bleiben Menü und Abmeldung sichtbar. Der aktive Navigationspunkt ist farblich erkennbar.

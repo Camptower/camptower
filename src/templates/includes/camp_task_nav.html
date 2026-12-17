@@ -10,32 +10,32 @@
   <div class="camp-task-nav__groups" id="admin-sidebar-items">
     <section><h2>Lager</h2>
       <a href="{% url 'camp-detail' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>Übersicht</a>
-      <a href="{% url 'camp-edit' active_camp.pk %}">Lager bearbeiten</a>
+      <a href="{% url 'camp-edit' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-edit' %} aria-current="page"{% endif %}>Lager bearbeiten</a>
     </section>
     <section><h2>Teilnehmende</h2>
       <a href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.GET.bereich == 'teilnehmende' %} aria-current="page"{% endif %}>Teilnehmerliste</a>
-      {% if request.resolver_match.url_name != "camp-detail" %}<a href="{% url 'participant-create' active_camp.pk %}">Teilnehmer anlegen</a>{% endif %}
-      <a href="{% url 'participant-import' active_camp.pk %}">Teilnehmer importieren</a>
-      {% if user|can_manage_users %}<a href="{% url 'camp-attendance-overview' active_camp.pk %}">Anwesenheit</a>{% endif %}
-      <a href="{% url 'camp-meal-overview' active_camp.pk %}">Essensübersicht</a>
+      {% if request.resolver_match.url_name != "camp-detail" %}<a href="{% url 'participant-create' active_camp.pk %}"{% if request.resolver_match.url_name == 'participant-create' %} aria-current="page"{% endif %}>Teilnehmer anlegen</a>{% endif %}
+      <a href="{% url 'participant-import' active_camp.pk %}"{% if request.resolver_match.url_name == 'participant-import' %} aria-current="page"{% endif %}>Teilnehmer importieren</a>
+      {% if user|can_manage_users %}<a href="{% url 'camp-attendance-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-attendance-overview' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
+      <a href="{% url 'camp-meal-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-meal-overview' %} aria-current="page"{% endif %}>Essensübersicht</a>
     </section>
     <section><h2>Finanzen</h2>
-      <a href="{% url 'price-rules-manage' active_camp.pk %}">Preise verwalten</a>
-      <a href="{% url 'expense-create' active_camp.pk %}">Auslage erfassen</a>
+      <a href="{% url 'price-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'price-rules-manage' %} aria-current="page"{% endif %}>Preise verwalten</a>
+      <a href="{% url 'expense-create' active_camp.pk %}"{% if request.resolver_match.url_name == 'expense-create' %} aria-current="page"{% endif %}>Auslage erfassen</a>
     </section>
     {% if user|can_access_camp_downloads %}
     <section><h2>Berichte und Downloads</h2>
       <a href="{% url 'camp-downloads' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-downloads' %} aria-current="page"{% endif %}>Downloads</a>
       {% if user|can_manage_users %}
-        <a href="{% url 'camp-position-report' active_camp.pk %}">Positionsauswertung</a>
-        <a href="{% url 'camp-kjfp-export' active_camp.pk %}">KJFP-Export öffnen</a>
+        <a href="{% url 'camp-position-report' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-position-report' %} aria-current="page"{% endif %}>Positionsauswertung</a>
+        <a href="{% url 'camp-kjfp-export' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kjfp-export' %} aria-current="page"{% endif %}>KJFP-Export öffnen</a>
       {% endif %}
     </section>
     {% endif %}
     {% if user|can_manage_users %}
     {% with rules_enabled=active_camp|consent_enabled %}
     <section><h2>Einstellungen</h2>
-      <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}">Lager-PIN verwalten</a>
+      <a href="{% url 'camp-kiosk-access-settings' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-kiosk-access-settings' %} aria-current="page"{% endif %}>Lager-PIN verwalten</a>
       {% if not rules_enabled %}
       <a href="{% url 'consent-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-rules-manage' %} aria-current="page"{% endif %}>{% if request.resolver_match.url_name == 'consent-rules-manage' %}<strong>Regeln einstellen</strong>{% else %}Regeln einstellen{% endif %}</a>
       {% endif %}
@@ -52,7 +52,7 @@
     {% endif %}
     {% endwith %}
     <section><h2>Kommunikation</h2>
-      <a href="{% url 'information-email-compose' active_camp.pk %}">Information versenden</a>
+      <a href="{% url 'information-email-compose' active_camp.pk %}"{% if request.resolver_match.url_name == 'information-email-compose' %} aria-current="page"{% endif %}>Information versenden</a>
     </section>
     {% endif %}
   </div>

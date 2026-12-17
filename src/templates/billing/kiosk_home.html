@@ -11,7 +11,8 @@
     data-open-kiosk-menu
     aria-controls="kiosk-menu-dialog"
     aria-haspopup="dialog"
-  ><span aria-hidden="true" class="kiosk-page-layout__menu-icon">☰</span> Weitere Bereiche öffnen</button>
+    {% if kiosk_mode == "central" %}aria-label="Weitere Bereiche öffnen"{% endif %}
+  ><span aria-hidden="true" class="kiosk-page-layout__menu-icon">☰</span> {% if kiosk_mode == "central" %}Bereiche{% else %}Weitere Bereiche öffnen{% endif %}</button>
   <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
 {% endblock %}
 {% block content %}

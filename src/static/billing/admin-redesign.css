@@ -618,12 +618,25 @@ body:has(.admin-shell) {
 .admin-shell dialog :focus-visible { outline-offset: 1px; }
 
 /* Global application navigation. Details remains usable without JavaScript. */
+html:has(.admin-shell) {
+  scroll-padding-top: calc(5rem + var(--mobile-safe-area-top));
+}
+
 body:has(.admin-shell) .admin-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
   background: var(--admin-surface);
   color: var(--admin-text);
   border-bottom: 1px solid var(--admin-line);
 }
 body:has(.admin-shell) .admin-topbar .nav-link { white-space: nowrap; }
+body:has(.admin-shell) .camp-task-nav__groups a[aria-current] {
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 body:has(.admin-shell) .admin-brand__copy {
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
@@ -1192,7 +1205,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 
   .admin-shell:has(.camp-task-nav) .camp-task-nav__groups a {
     min-height: 40px;
-    padding: .5rem .65rem;
+    padding: .5rem .75rem;
   }
 
   .admin-shell.page:has(.camp-task-nav) {
@@ -1223,7 +1236,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 16px;
+    padding-block: calc(8px + var(--mobile-safe-area-top)) 8px;
+    padding-inline: calc(16px + var(--mobile-safe-area-left)) calc(16px + var(--mobile-safe-area-right));
     background: var(--panel);
   }
 
@@ -1244,7 +1258,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     display: flex;
     justify-content: space-evenly;
     gap: 4px;
-    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    padding-block: 4px calc(4px + var(--mobile-safe-area-bottom));
+    padding-inline: calc(8px + var(--mobile-safe-area-left)) calc(8px + var(--mobile-safe-area-right));
     border-top: 1px solid var(--line);
     background: var(--panel);
   }
@@ -1275,6 +1290,10 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   }
 
   .admin-bottom-nav span { font-size: 1.125rem; line-height: 1.1; }
-  body:has(.admin-bottom-nav) .admin-shell.page { padding-bottom: 4rem; }
-  body:has(.admin-bottom-nav) .site-footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) {
+    scroll-padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
+  }
+  html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .site-footer {
+    padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
+  }
 }

@@ -210,6 +210,13 @@ html, body {
   max-width: 100vw;
 }
 
+html:has(.admin-shell, .kiosk-shell--signed-in),
+body:has(.admin-shell),
+body.kiosk-shell--signed-in {
+  /* Keep the viewport, rather than the body, as the sticky scroll container. */
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -1158,6 +1165,17 @@ textarea {
   gap: 24px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
+}
+
+html:has(.kiosk-shell--signed-in) {
+  scroll-padding-top: calc(6rem + var(--mobile-safe-area-top));
+}
+
+.kiosk-shell--signed-in > .kiosk-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  padding-top: var(--mobile-safe-area-top);
 }
 
 .kiosk-topbar__brand {
@@ -2835,6 +2853,7 @@ input[placeholder="DD.MM.YYYY"] {
 }
 
 :root {
+  --mobile-safe-area-top: env(safe-area-inset-top, 0px);
   --mobile-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --mobile-safe-area-left: env(safe-area-inset-left, 0px);
   --mobile-safe-area-right: env(safe-area-inset-right, 0px);
@@ -3111,16 +3130,40 @@ input[placeholder="DD.MM.YYYY"] {
     max-width: 100%;
   }
 
-  .kiosk-nav {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) .kiosk-nav {
     display: none !important;
+  }
+
+  .kiosk-shell--signed-in > .kiosk-topbar {
+    padding-block: calc(8px + var(--mobile-safe-area-top)) 8px;
+    padding-inline: calc(16px + var(--mobile-safe-area-left)) calc(16px + var(--mobile-safe-area-right));
+  }
+
+  .kiosk-shell--central .kiosk-header-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .kiosk-shell--central .kiosk-nav {
+    gap: 8px;
+  }
+
+  .kiosk-shell--central .kiosk-nav .button {
+    width: auto;
+  }
+
+  .kiosk-shell--signed-in .kiosk-nav :is(a, button) {
+    min-height: 44px;
   }
 
   .hide-on-mobile {
     display: none !important;
   }
 
-  #kiosk-menu-dialog,
-  #meal-calendar-dialog {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) :is(#kiosk-menu-dialog, #meal-calendar-dialog) {
     margin-top: auto;
     margin-bottom: var(--mobile-bottom-nav-total-height);
     width: 100%;
@@ -3129,8 +3172,7 @@ input[placeholder="DD.MM.YYYY"] {
     border-bottom-right-radius: 0;
   }
 
-  #kiosk-menu-dialog::backdrop,
-  #meal-calendar-dialog::backdrop {
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) :is(#kiosk-menu-dialog, #meal-calendar-dialog)::backdrop {
     -webkit-mask-image: linear-gradient(to bottom, black 0%, black calc(100% - var(--mobile-bottom-nav-total-height)), transparent calc(100% - var(--mobile-bottom-nav-total-height)));
     mask-image: linear-gradient(to bottom, black 0%, black calc(100% - var(--mobile-bottom-nav-total-height)), transparent calc(100% - var(--mobile-bottom-nav-total-height)));
   }
@@ -3148,7 +3190,7 @@ input[placeholder="DD.MM.YYYY"] {
     border-top: 1px solid var(--line);
     height: var(--mobile-bottom-nav-total-height);
     min-height: var(--mobile-bottom-nav-total-height);
-    padding: 6px calc(4px + var(--mobile-safe-area-right)) calc(6px + var(--mobile-safe-area-bottom)) calc(4px + var(--mobile-safe-area-left));
+    padding: 4px calc(8px + var(--mobile-safe-area-right)) calc(4px + var(--mobile-safe-area-bottom)) calc(8px + var(--mobile-safe-area-left));
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
   }
 
@@ -3172,9 +3214,10 @@ input[placeholder="DD.MM.YYYY"] {
   }
 
   .kiosk-mobile-bottom-nav__item:hover,
-  .kiosk-mobile-bottom-nav__item:focus-visible {
-    color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 8%, transparent);
+  .kiosk-mobile-bottom-nav__item:focus-visible,
+  .kiosk-mobile-bottom-nav__item[aria-current] {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 
   .kiosk-mobile-bottom-nav__icon {
@@ -3182,12 +3225,37 @@ input[placeholder="DD.MM.YYYY"] {
     line-height: 1;
   }
 
-  .kiosk-page {
-    padding-bottom: var(--mobile-bottom-nav-total-height);
+  html:has(.kiosk-mobile-bottom-nav) {
+    scroll-padding-bottom: var(--mobile-bottom-nav-total-height);
   }
 
   .kiosk-site-footer--mobile-nav {
     padding-bottom: calc(var(--mobile-bottom-nav-total-height) + 24px);
+  }
+}
+
+@media (min-width: 720px) and (max-width: 780px) {
+  .kiosk-shell--central.kiosk-shell--signed-in > .kiosk-topbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-inline: calc(24px + var(--mobile-safe-area-left)) calc(24px + var(--mobile-safe-area-right));
+  }
+
+  .kiosk-shell--central .kiosk-topbar__brand {
+    flex: 1 1 220px;
+    width: auto;
+  }
+
+  .kiosk-shell--central .kiosk-brand {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .kiosk-shell--central .kiosk-brand__copy {
+    align-items: flex-start;
+    gap: 4px;
   }
 }
 
