@@ -2189,7 +2189,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await expenseSection.getByRole("button", { name: "Schließen" }).click();
   await expect(menuDialog).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-theme-toggle]").click();
+  await page.locator("[data-theme-toggle]").press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await menuButton.click();
   await menuDialog.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
