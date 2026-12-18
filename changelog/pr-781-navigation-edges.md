@@ -35,3 +35,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Der gemeinsame Lager-PIN erklärt die gültige Länge und zeigt einen zugänglichen Fehler. Der Check-in ordnet schreibgeschützte Namen und Rollen gruppiert zu und verwendet für serverseitige Fehler einen sichtbaren Alert. Bei der Essensbuchung sind Personen und Varianten als eigene Gruppe erkennbar.
 - Im laufenden Lager stehen Getränke und Verpflegung auf breiten Ansichten nebeneinander und mobil vor Saldo und Dokumenten. Pflichtdienstfortschritt und Dienstplan teilen sich einen Bereich.
 - Die aktive Kiosk-Kopfzeile nutzt einen kompakten Bereiche-Auslöser, einen platzsparenden Zentral-Timer und einzeilige Namens- und Lagerangaben bei langen Bezeichnungen.
+- Das Profilmenü im Verwaltungskopf zeigt kompakte Zeilen mit jeweils einem Symbol. Profil und Einstellungen bleiben getrennte Überlagerungen mit Fokus-Rückgabe.

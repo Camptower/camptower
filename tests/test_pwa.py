@@ -197,9 +197,9 @@ def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surface
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v80"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v79"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v78"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v81"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v80"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v79"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):

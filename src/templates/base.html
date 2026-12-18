@@ -73,7 +73,10 @@
             </div>
           </details>
           <details class="admin-profile-menu">
-            <summary>Profil</summary>
+            <summary aria-label="Profilmenü">
+              <svg class="admin-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1.5a7 7 0 0 1 14 0V20z"/></svg>
+              <span class="admin-profile-menu__label">Profil</span>
+            </summary>
             <div class="admin-profile-menu__items">
               <div class="nav-user-group">
                 <a data-nav-icon="people" class="button button-secondary nav-link" data-edit-dialog="Profileinstellungen" aria-haspopup="dialog" href="{% url 'own-profile' %}{% if request.resolver_match.url_name != 'own-profile' and request.path %}?next={{ request.path|urlencode:'' }}{% endif %}" aria-label="{{ user.get_full_name|default:user.email|default:user.username }}: Profileinstellungen"{% if request.resolver_match.url_name == 'own-profile' %} aria-current="page"{% endif %}>Profileinstellungen</a>
@@ -82,7 +85,7 @@
                 {% endif %}
                 <form method="post" action="{% url 'logout' %}">
                   {% csrf_token %}
-                  <button class="button button-secondary" data-nav-icon="exit" type="submit" aria-label="Abmelden" title="Abmelden">
+                  <button class="button button-secondary admin-profile-logout" type="submit" aria-label="Abmelden" title="Abmelden">
                     <svg class="admin-account-logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
                     <span>Abmelden</span>
                   </button>
