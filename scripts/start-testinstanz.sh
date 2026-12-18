@@ -44,7 +44,11 @@ local_env=(
 )
 
 "${local_env[@]}" "$venv_python" src/manage.py migrate --noinput
-"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db --consent-demo --visual-demo
+seed_calendar=(--active-today)
+if [[ -n "${TEST_CAMP_DATE:-}" ]]; then
+    seed_calendar=(--active-on "$TEST_CAMP_DATE")
+fi
+"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db --consent-demo --visual-demo --realistic-demo "${seed_calendar[@]}"
 server_options=(--noreload)
 if (( live_ui )); then
     # Route development assets through WhiteNoise and the no-store middleware.
