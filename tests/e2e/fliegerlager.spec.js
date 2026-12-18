@@ -172,9 +172,12 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
         };
       }),
       groupGaps: fieldGroups.slice(1).map((group, index) => {
-        const previousRect = fieldGroups[index].getBoundingClientRect();
-        return group.getBoundingClientRect().top - previousRect.bottom;
+        const previous = fieldGroups[index].getBoundingClientRect();
+        const next = group.getBoundingClientRect();
+        return next.top >= previous.bottom ? next.top - previous.bottom : next.left - previous.right;
       }),
+      cardWidth: profileForm.closest(".kiosk-profile-layout__main").clientWidth,
+      cardPadding: parseFloat(getComputedStyle(profileForm.closest(".kiosk-profile-layout__main")).paddingInlineStart),
       actions: actionElements.map((action) => {
         const actionRect = action.getBoundingClientRect();
         return { height: actionRect.height, width: actionRect.width };
@@ -182,8 +185,8 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
     };
   });
 
-  expect(layout.form.width).toBeLessThanOrEqual(640);
-  if (expectedViewportWidth <= 520) expect(layout.form.width).toBeGreaterThanOrEqual(expectedViewportWidth - 40);
+  expect(layout.form.width).toBeCloseTo(layout.cardWidth - 2 * layout.cardPadding, 0);
+  if (expectedViewportWidth <= 520) expect(layout.form.width).toBeGreaterThanOrEqual(expectedViewportWidth - 60);
   expect(layout.controls).toHaveLength(7);
   for (const control of layout.controls) {
     expect(control.left).toBeGreaterThanOrEqual(layout.form.left - 1);
@@ -197,7 +200,11 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
   expect(Math.abs(layout.actions[0].width - layout.actions[1].width)).toBeLessThanOrEqual(1);
   for (const action of layout.actions) {
     expect(action.height).toBeGreaterThanOrEqual(44);
-    expect(action.width).toBeLessThanOrEqual(160);
+    if (expectedViewportWidth <= 520) {
+      expect(action.width).toBeCloseTo((layout.form.width - 12) / 2, 0);
+    } else {
+      expect(action.width).toBeLessThanOrEqual(160);
+    }
   }
   await expect(editableControls).toHaveCount(7);
   await assertNoUnexpectedOverflow(page);
@@ -3418,7 +3425,8 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   const tabOrder = [];
-  for (let index = 0; index < profileFields.length + 4 && tabOrder.length < profileFields.length + 1; index += 1) {
+  // The native date picker has internal tab stops that share the input's ID.
+  for (let index = 0; index < profileFields.length + 6 && tabOrder.length < profileFields.length + 2; index += 1) {
     const focusState = await page.evaluate(() => {
       const element = document.activeElement;
       return {
@@ -3436,11 +3444,12 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(tabOrder).toEqual([
     "id_first_name",
     "id_last_name",
+    "id_birth_date",
+    "id_gender",
     "id_email",
     "id_phone",
-    "id_birth_date",
     "id_postal_code",
-    "id_gender",
+    "Abbrechen",
     "Speichern",
   ]);
 

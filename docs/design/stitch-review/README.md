@@ -260,6 +260,8 @@ Die [Auslagenabnahme](admin-expenses.md) zeigt die eigenständige campbezogene V
 
 ### Offene LoP · Kiosk-Stammdatenbearbeitung
 
-- [ ] Die Stammdatenbearbeitung aus Teilnehmersicht im privaten und zentralen Kiosk mit der [Stitch-Familienreferenz `node_9361864154535287890`](kiosk-stitch-code-1812.md#exporte) abgleichen. Das gemeinsame Template `kiosk_profile.html` und die bestehenden Unterschiede bei Rollen, Berechtigungen und Funktionen erhalten.
-- [ ] Je Kioskmodus das eigene Profil, Erziehungsberechtigte mit Kind, Begleitpersonen mit eigenem Datensatz sowie den deaktivierten Schalter mit Lesemodus prüfen. Für Desktop, Mobil im Hochformat und Querformat jeweils Einstieg, Feldgruppen, Validierungsfehler, Speichern und Abbrechen sowie den Rückweg im passenden Kioskmodus dokumentieren.
-- [ ] Fehlende Zustände für eine spätere Ergänzung im bestehenden Stitch-Projekt `10047472687122415544` erfassen.
+- [x] Die Stammdatenbearbeitung aus Teilnehmersicht im privaten und zentralen Kiosk mit der [Stitch-Familienreferenz `node_9361864154535287890`](kiosk-stitch-code-1812.md#exporte) abgleichen. Das gemeinsame Template `kiosk_profile.html` und die bestehenden Unterschiede bei Rollen, Berechtigungen und Funktionen erhalten.
+- [x] Je Kioskmodus das eigene Profil, Erziehungsberechtigte mit Kind, Begleitpersonen mit eigenem Datensatz sowie den deaktivierten Schalter mit Lesemodus prüfen. Für Desktop, Mobil im Hochformat und Querformat jeweils Einstieg, Feldgruppen, Validierungsfehler, Speichern und Abbrechen sowie den Rückweg im passenden Kioskmodus dokumentieren.
+- [x] Fünf ergänzte Zustände aus dem bestehenden Stitch-Projekt `10047472687122415544` wurden per HTML-Export abgeglichen. Die [Vergleichsbilder und Prüfrouten](kiosk-stammdaten.md) zeigen Desktop, Mobil und Tablet quer.
+
+Der gezielte Gesamtlauf für die vier Pakete umfasste 123 Django- und 20 Chromium-Tests. Die native Smartphone-Tastatur und ein physischer Passkey bleiben gesonderte Geräteabnahmen.

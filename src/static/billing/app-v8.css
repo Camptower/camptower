@@ -1092,47 +1092,156 @@ textarea {
   color: var(--danger);
 }
 
-.kiosk-profile-form {
+.kiosk-profile-layout {
   display: grid;
+  align-items: start;
   gap: 16px;
   width: 100%;
-  max-width: 640px;
-  margin-top: 20px;
+  max-width: 1152px;
+  margin-inline: auto;
 }
 
+.kiosk-profile-layout__main,
+.kiosk-profile-layout__related > .kiosk-card {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.kiosk-profile-layout__related,
+.kiosk-profile-form,
+.kiosk-profile-form__groups {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.kiosk-profile-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+}
+
+.kiosk-profile-heading h1 {
+  margin: 0;
+  font-size: clamp(1.125rem, 2vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.kiosk-profile-heading p,
+.kiosk-profile-notice p {
+  margin-block: 4px 0;
+}
+
+.kiosk-profile-notice {
+  padding: 12px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.kiosk-profile-layout__main > .kiosk-profile-notice {
+  margin-bottom: 16px;
+}
+
+.kiosk-profile-notice--info {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kiosk-profile-notice--error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.kiosk-profile-form { margin-top: 16px; }
+
+.kiosk-profile-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.kiosk-profile-form legend {
+  padding-inline: 0 8px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.kiosk-profile-form__grid,
 .kiosk-profile-form__field {
   display: grid;
-  gap: 6px;
+  align-content: start;
   min-width: 0;
 }
 
-.kiosk-profile-form__field .helptext {
-  margin-top: 0;
-}
+.kiosk-profile-form__grid { gap: 12px; }
+.kiosk-profile-form__field { gap: 6px; margin: 0; }
+.kiosk-profile-form__field .helptext { margin-top: 0; }
+.kiosk-profile-form__field label { font-size: .8125rem; font-weight: 700; }
 
-.kiosk-profile-form input:not([type="hidden"]):not([disabled]):not([readonly]),
-.kiosk-profile-form select:not([disabled]),
-.kiosk-profile-form textarea:not([disabled]):not([readonly]) {
+.kiosk-profile-form__field :is(input, select) {
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   box-sizing: border-box;
 }
 
-.kiosk-profile-form input:focus,
-.kiosk-profile-form .button:focus {
+.kiosk-profile-form__field [aria-invalid="true"] { border-color: var(--danger); }
+
+.kiosk-profile-form :is(input, select, .button):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 .kiosk-profile-form__actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-.kiosk-profile-form__actions .button {
-  flex: 0 0 120px;
-  width: 120px;
+.kiosk-profile-form__actions .button { min-width: 0; min-height: 44px; }
+
+.kiosk-profile-family-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
   min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 45rem) {
+  .kiosk-profile-layout:not(:has(.kiosk-profile-layout__related)),
+  .kiosk-profile-layout--companion { max-width: 53rem; }
+
+  .kiosk-profile-layout:not(.kiosk-profile-layout--companion) .kiosk-profile-form__grid,
+  .kiosk-profile-layout--companion .kiosk-profile-form__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kiosk-profile-layout:not(.kiosk-profile-layout--companion) [data-profile-field="email"] {
+    grid-column: 1 / -1;
+  }
+
+  .kiosk-profile-form__actions {
+    grid-auto-columns: minmax(120px, max-content);
+    justify-content: end;
+  }
+}
+
+@media (min-width: 68rem) {
+  .kiosk-profile-layout:not(.kiosk-profile-layout--companion):has(.kiosk-profile-layout__related) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
 }
 
 .kiosk-check {
