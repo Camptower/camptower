@@ -47,8 +47,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(data.title || "Fliegerlager", {
     body: data.body || "Es gibt eine neue Nachricht.",
     lang: "de-DE",
-    icon: "/static/billing/icons/icon-192.png",
-    badge: "/static/billing/icons/icon-192.png",
+    icon: "{{ notification_icon_url|escapejs }}",
+    badge: "{{ notification_icon_url|escapejs }}",
     data: {url: data.url || "/"},
     tag: data.tag || undefined,
   }));

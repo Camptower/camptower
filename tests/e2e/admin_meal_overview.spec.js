@@ -194,11 +194,9 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     trackedPage.on("pageerror", (error) => browserErrors.push(error.message));
     trackedPage.on("requestfailed", (request) => {
       const details = requestFailureDetails(request);
-      const isMissingE2ePwaIcon = details.url.endsWith("/static/billing/icons/kiosk-icon-192.png");
       if (
         !isBenignPageRequestFailure(details) &&
-        !isAllowedAdminMobileCancelledFailure(details) &&
-        !isMissingE2ePwaIcon
+        !isAllowedAdminMobileCancelledFailure(details)
       ) {
         failedRequests.push(`${details.method} ${details.url}`);
       }

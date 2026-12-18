@@ -515,7 +515,7 @@ def test_kiosk_recovery_reuses_public_login_identity_choices(kiosk_client):
     content = response.content.decode()
     assert 'href="/kiosk/manifest.webmanifest"' in content
     assert 'data-pwa-worker="/kiosk/service-worker.js"' in content
-    assert 'href="/static/billing/icons/kiosk-icon-192.png"' in content
+    assert 'href="/static/billing/icons/camptower-icon-192.png"' in content
     assert 'href="/kiosk/login/"' in content
     assert "CampTower · Kiosk" in content
     assert "Zum Admin-Login" not in content
@@ -905,7 +905,7 @@ def test_private_pin_recovery_url_and_legacy_url_use_kiosk_branding(kiosk_client
     assert page.status_code == 200
     assert page["Cache-Control"] == "no-store"
     assert 'href="/kiosk/manifest.webmanifest"' in content
-    assert 'href="/static/billing/icons/kiosk-icon-192.png"' in content
+    assert 'href="/static/billing/icons/camptower-icon-192.png"' in content
     assert 'href="/kiosk/login/"' in content
     assert "CampTower · Kiosk" in content
     assert "Zum Admin-Login" not in content

@@ -1,10 +1,29 @@
 const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
 
 const INSTALL_GUIDE_ACCESS_PIN = "593172";
+
+async function expectStandardKioskBrand(page, manifest) {
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/static/billing/camptower-logo.svg");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    "/static/billing/icons/camptower-icon-192.png",
+  );
+  for (const icon of manifest.icons) {
+    expect(icon.src).toBe(`/static/billing/icons/camptower-icon-${icon.sizes.split("x")[0]}.png`);
+    const response = await page.request.get(icon.src);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()["content-type"]).toMatch(/^image\/png/);
+    expect(await response.body()).toEqual(readFileSync(`src${icon.src}`));
+  }
+  const tabIcon = await page.request.get("/static/billing/camptower-logo.svg");
+  expect(tabIcon.ok()).toBeTruthy();
+  expect(tabIcon.headers()["content-type"]).toMatch(/^image\/svg\+xml/);
+  expect(await tabIcon.body()).toEqual(readFileSync("src/static/billing/camptower-logo.svg"));
+}
 
 async function expectInstallGuide(browser, baseURL, userAgent, expectedInstructions) {
   const context = await browser.newContext({ baseURL, userAgent });
@@ -42,6 +61,7 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", { 
 
   await openKiosk(page, "/kiosk/login/");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/kiosk/manifest.webmanifest");
+  await expectStandardKioskBrand(page, manifest);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
@@ -74,6 +94,7 @@ test("Central kiosk exposes a distinct scope without a public login timer", { ta
     "/central/kiosk/manifest.webmanifest",
   );
   await expect(page.locator("[data-pwa-install]")).toHaveCount(0);
+  await expectStandardKioskBrand(page, manifest);
   await expect(page.locator("[data-kiosk-countdown-root]")).toHaveCount(0);
   expect((await request.get("/central/kiosk/notifications/")).status()).toBe(404);
 });

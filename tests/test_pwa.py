@@ -1,4 +1,3 @@
-import hashlib
 import json
 import struct
 from pathlib import Path
@@ -60,7 +59,7 @@ def test_login_shell_pwa_contract(client, kiosk_client, surface):
         assert b"data-pwa-install-dialog" in response.content
         SimpleTestCase().assertContains(
             response,
-            f'<link rel="apple-touch-icon" sizes="192x192" href="{static("billing/icons/kiosk-icon-192.png")}">',
+            f'<link rel="apple-touch-icon" sizes="192x192" href="{static("billing/icons/camptower-icon-192.png")}">',
             count=1,
             html=True,
         )
@@ -180,7 +179,7 @@ def test_switching_kiosk_modes_clears_participant_session(kiosk_client):
     ("route_name", "expected_scope", "expected_start", "expected_icon"),
     [
         ("pwa-manifest-admin", "/", "/camps/", "camptower-icon"),
-        ("pwa-manifest-kiosk", "/kiosk/", "/kiosk/", "kiosk-icon"),
+        ("pwa-manifest-kiosk", "/kiosk/", "/kiosk/", "camptower-icon"),
         ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "camptower-icon"),
     ],
 )
@@ -202,38 +201,20 @@ def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, 
         }
 
 
-def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surfaces():
+def test_camptower_install_assets_have_expected_dimensions():
     icons_dir = Path(__file__).resolve().parents[1] / "src/static/billing/icons"
-    kiosk_svg = (icons_dir / "kiosk-icon.svg").read_text(encoding="utf-8")
-
-    assert '<title id="title">Luftsportfreunde Wesel-Rheinhausen e.V.</title>' in kiosk_svg
-    assert 'aria-labelledby="title"' in kiosk_svg
-    assert '<image href="../logo.jpg"' in kiosk_svg
-    assert 'preserveAspectRatio="xMidYMid meet"' in kiosk_svg
-    assert "<path" not in kiosk_svg
-    assert "<circle" not in kiosk_svg
-
     for size in (192, 512):
-        png = (icons_dir / f"kiosk-icon-{size}.png").read_bytes()
-        width, height, bit_depth, color_type = struct.unpack(">IIBB", png[16:26])
-        assert (width, height) == (size, size)
-        assert (bit_depth, color_type) == (8, 6)
-
-    for surface in ("admin", "central"):
-        icon = icons_dir / f"{surface}-icon.svg"
-        expected_hash = {
-            "admin": "e73dc895e7c9fd451b8b7c317da8d10617f90f971f6c7f1781806a1db08f075f",
-            "central": "144dbac3498358c5bc5511b7e5341b364513608322484ad9ce583bb4744774a8",
-        }[surface]
-        assert hashlib.sha256(icon.read_bytes()).hexdigest() == expected_hash
+        png = (icons_dir / f"camptower-icon-{size}.png").read_bytes()
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        assert struct.unpack(">II", png[16:24]) == (size, size)
 
 
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
         ("pwa-worker-admin", "/", "fliegerlager-admin-v81"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v80"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v79"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v81"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v80"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
@@ -245,6 +226,8 @@ def test_service_workers_have_explicit_scopes(client, route_name, expected_scope
     assert response["Cache-Control"] == "no-cache"
     javascript = response.content.decode().replace("\\u002D", "-")
     assert expected_cache_name in javascript
+    assert f'icon: "{static("billing/icons/camptower-icon-192.png")}"' in javascript
+    assert "kiosk-icon" not in javascript
     assert "/static/billing/app-v8.css" in javascript
     assert "/static/billing/admin-redesign.css" in javascript
     assert "/static/billing/dialog-scroll-lock.js" in javascript

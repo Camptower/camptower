@@ -8,8 +8,8 @@ from django.templatetags.static import static
 PWA_CACHE_VERSION = 79
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 2,
-    "kiosk": PWA_CACHE_VERSION + 1,
-    "central": PWA_CACHE_VERSION,
+    "kiosk": PWA_CACHE_VERSION + 2,
+    "central": PWA_CACHE_VERSION + 1,
 }
 
 PWA_SURFACES: dict[str, dict[str, str]] = {
@@ -25,7 +25,7 @@ PWA_SURFACES: dict[str, dict[str, str]] = {
         "short_name": "Fliegerlager",
         "scope": "/kiosk/",
         "start_url": "/kiosk/",
-        "icon": "kiosk-icon",
+        "icon": "camptower-icon",
     },
     "central": {
         "name": "Fliegerlager Kiosk",
@@ -87,6 +87,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
             "cache_prefix": f"fliegerlager-{surface}-",
             "local_live_ui": settings.LOCAL_TEST_LIVE_UI,
             "offline_url": "/offline/",
+            "notification_icon_url": static(f"billing/icons/{config['icon']}-192.png"),
             "static_assets": [
                 "/offline/",
                 static("billing/app-v8.css"),
