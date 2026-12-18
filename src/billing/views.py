@@ -3098,19 +3098,21 @@ def _split_kiosk_attendance_records(
     family_members: Iterable[ParticipantFamilyMember] = (),
 ) -> None:
     """Assign preloaded attendance records to their exact kiosk target objects."""
-    records = getattr(participant, "prefetched_attendance_days", None)
-    if records is None:
-        records = list(AttendanceDay.objects.filter(participant=participant).order_by("date", "pk"))
-    setattr(
-        participant,
-        _ATTENDANCE_PREFETCH_ATTRIBUTE,
-        [record for record in records if record.family_member_id is None],
-    )
-    records_by_family_member_id: dict[int, list[AttendanceDay]] = {}
-    for record in records:
-        if record.family_member_id is not None:
-            records_by_family_member_id.setdefault(record.family_member_id, []).append(record)
-    setattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id)
+    records_by_family_member_id = getattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, None)
+    if records_by_family_member_id is None:
+        records = getattr(participant, _ATTENDANCE_PREFETCH_ATTRIBUTE, None)
+        if records is None:
+            records = list(AttendanceDay.objects.filter(participant=participant).order_by("date", "pk"))
+        setattr(
+            participant,
+            _ATTENDANCE_PREFETCH_ATTRIBUTE,
+            [record for record in records if record.family_member_id is None],
+        )
+        records_by_family_member_id = {}
+        for record in records:
+            if record.family_member_id is not None:
+                records_by_family_member_id.setdefault(record.family_member_id, []).append(record)
+        setattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id)
     for member in family_members:
         setattr(member, _ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id.get(member.pk, []))
 
@@ -5783,7 +5785,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
 
     return render(
         request,
-        "billing/form.html",
+        "billing/kiosk_shared_expense_request.html",
         {
             "form": form,
             "title": "Gemeinschaftsausgabe beantragen",

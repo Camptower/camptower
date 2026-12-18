@@ -978,3 +978,29 @@ def test_editor_cannot_see_profile_pii_on_participant_detail(client):
     assert "+49 999 417" not in content
     assert "02.01.1990" not in content
     assert "Stammdaten" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route_name", ["kiosk-home", "central-kiosk-home"])
+def test_checkin_accepts_unchanged_prefetched_family_attendance(kiosk_client, monkeypatch, route_name):
+    monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 10))
+    participant = ParticipantFactory(camp=camp, arrival_date=date(2026, 7, 3), departure_date=date(2026, 7, 6))
+    member = ParticipantFamilyMemberFactory(
+        guardian=participant, arrival_date=date(2026, 7, 3), departure_date=date(2026, 7, 6)
+    )
+    AttendanceDay.objects.create(
+        participant=participant, family_member=member, date=date(2026, 7, 3), is_present=True
+    )
+    _set_kiosk_identity(kiosk_client, participant=participant)
+
+    targets, _response = _checkin_targets(kiosk_client, route_name)
+    response = kiosk_client.post(
+        reverse(route_name),
+        _attendance_payload(targets[f"family-{member.pk}"], departure="2026-07-07", present=["2026-07-03"]),
+    )
+
+    assert response.status_code == 302
+    member.refresh_from_db()
+    assert member.departure_date == date(2026, 7, 7)
+    assert member.attendance_days.get(date=date(2026, 7, 3)).is_present

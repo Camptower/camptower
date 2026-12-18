@@ -1,0 +1,24 @@
+{% extends "billing/kiosk_base.html" %}
+{% block title %}{{ title }} | Kiosk{% endblock %}
+{% block kiosk_nav %}
+  <a class="button button-secondary" href="{{ cancel_url }}">Zurück zum Kiosk</a>
+  <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
+{% endblock %}
+{% block content %}
+  <section class="card kiosk-card" aria-labelledby="kiosk-expense-title">
+    <header class="kiosk-card__header">
+      <div class="kiosk-card__header-main">
+        <p class="kiosk-card__eyebrow">{{ camp.name }}</p>
+        <h1 class="kiosk-title" id="kiosk-expense-title">{{ title }}</h1>
+      </div>
+    </header>
+    <form method="post" class="form-grid" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Speichern</button>
+        <a class="button button-secondary" href="{{ cancel_url }}">Abbrechen</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

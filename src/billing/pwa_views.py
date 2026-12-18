@@ -5,7 +5,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 75
+PWA_CACHE_VERSION = 76
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 2,
     "kiosk": PWA_CACHE_VERSION + 1,

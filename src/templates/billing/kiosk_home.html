@@ -446,8 +446,10 @@
               data-open-meal-day-detail="meal-day-detail-{{ day.date|date:'Y-m-d' }}"
               aria-label="{{ day.date|date:'D d.m.Y' }}. Abendessen: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
-              <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
-              <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              <span class="meal-status-day__when">
+                <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
+                <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              </span>
               <span class="meal-status-day__offer">
                 <span class="meal-status-day__meal">Abendessen · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
                 <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>
@@ -490,8 +492,10 @@
               data-open-meal-day-detail="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}"
               aria-label="{{ day.date|date:'D d.m.Y' }}. Frühstück: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
-              <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
-              <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              <span class="meal-status-day__when">
+                <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
+                <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              </span>
               <span class="meal-status-day__offer">
                 <span class="meal-status-day__meal">Frühstück · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
                 <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>

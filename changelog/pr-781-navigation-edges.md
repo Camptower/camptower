@@ -27,3 +27,7 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Die Profileinstellungen zeigen App-Status und Installationshilfe auch im Dialog ohne aktivierte Push-Benachrichtigungen.
 - Der Preisregeldialog bleibt im sichtbaren Fenster zentriert und ist auch bei knapper Höhe scrollbar.
 - Die Anmeldeseite lädt das Passkey-Skript auch bei bestehender Sitzung einmal pro Seite.
+
+- Gemeinschaftsauslagen öffnen im Kiosk-Rahmen. Kiosk-Stammdaten verwenden deutsche Feldnamen und der Essenskalender zeigt kompakte Tageszeilen.
+- Der Check-in behält den geladenen Familien-Anwesenheitsstand auch dann bei, wenn er mehrfach für dieselbe Anzeige zugeordnet wird. So lässt sich ein unveränderter Stand erneut speichern.
+- Neue Links zur PIN-Wiederherstellung bleiben auch nach Ablauf oder Verwendung im richtigen Kiosk und bieten dort einen neuen Link an.

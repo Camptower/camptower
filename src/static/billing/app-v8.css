@@ -2238,15 +2238,17 @@ input[placeholder="DD.MM.YYYY"] {
 
 .meal-status-calendar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 10px;
 }
 
 .meal-status-day {
   display: grid;
-  gap: 4px;
-  min-height: 124px;
-  padding: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .35rem .75rem;
+  min-height: 64px;
+  padding: .625rem .75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: #ffffff;
@@ -2260,6 +2262,11 @@ input[placeholder="DD.MM.YYYY"] {
   transform: translateY(-1px);
 }
 
+.meal-status-day__when {
+  display: grid;
+  gap: .15rem;
+}
+
 .meal-status-day__weekday {
   color: var(--muted);
   font-size: 12px;
@@ -2268,14 +2275,15 @@ input[placeholder="DD.MM.YYYY"] {
 }
 
 .meal-status-day__date {
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 850;
-  line-height: 1.05;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .meal-status-day__state {
-  align-self: end;
+  align-self: center;
+  max-width: 11ch;
   font-size: 11px;
   font-weight: 800;
   line-height: 1.2;
@@ -2286,8 +2294,6 @@ input[placeholder="DD.MM.YYYY"] {
   display: grid;
   gap: 2px;
   min-width: 0;
-  padding-top: 5px;
-  border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent);
 }
 
 .meal-status-day__meal {
@@ -3154,10 +3160,6 @@ input[placeholder="DD.MM.YYYY"] {
 
   .shift-card {
     flex-direction: column;
-  }
-
-  .meal-status-calendar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .meal-booking-day {
