@@ -13,6 +13,9 @@ def test_price_rules_move_to_shared_finance_route_with_read_only_editor_access(c
     rule = PriceRule.objects.create(camp=camp, name="Apfelsaft", kind=PriceRule.Kind.DRINK, unit_price="1.50")
     prices_url = reverse("price-rules-manage", args=[camp.pk])
     overview_url = reverse("camp-detail", args=[camp.pk])
+    anonymous = client.get(prices_url)
+    assert anonymous.status_code == 302
+    assert anonymous.url.startswith(reverse("login") + "?")
     client.force_login(UserFactory())
     assert client.get(prices_url).status_code == 302
 
@@ -27,17 +30,26 @@ def test_price_rules_move_to_shared_finance_route_with_read_only_editor_access(c
     read_response = client.get(prices_url)
     assert read_response.status_code == 200
     read_html = read_response.content.decode()
+    assert list(read_response.context["price_rules"]) == [rule]
     assert "Apfelsaft" in read_html
+    assert "Einzelpreis anlegen" not in read_html
+    assert 'id="price-rule-dialog"' not in read_html
     assert 'method="post"' not in read_html.split('class="price-rules-layout"', 1)[1]
-    assert client.post(prices_url, {"action": "camp_flat"}).status_code == 403
+    assert client.head(prices_url).status_code == 200
+    before = list(camp.price_rules.values())
+    for action in ("camp_flat", "meal_standard"):
+        assert client.post(prices_url, {"action": action}).status_code == 403
+    for method in (client.put, client.patch, client.delete):
+        assert method(prices_url).status_code == 403
     for name, pk in (
         ("price-rule-create", camp.pk),
         ("price-rule-edit", rule.pk),
         ("price-rule-delete", rule.pk),
     ):
-        assert client.post(reverse(name, args=[pk]), {"name": "Verändert", "unit_price": "2.00"}).status_code == 302
-    rule.refresh_from_db()
-    assert rule.name == "Apfelsaft"
+        response = client.post(reverse(name, args=[pk]), {"name": "Verändert", "unit_price": "2.00"})
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("login") + "?")
+    assert list(camp.price_rules.values()) == before
 
     client.force_login(SuperUserFactory())
     admin_overview = client.get(overview_url).content.decode()
