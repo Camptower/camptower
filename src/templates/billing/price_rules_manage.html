@@ -2,6 +2,7 @@
 {% load billing_format static %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/price-rules-layout.css' %}">{% endblock %}
 {% block content %}
+{% with can_manage=user|can_manage_users %}
 <div class="price-rules-layout">
   <div class="toolbar">
     <div>
@@ -10,10 +11,11 @@
     </div>
     <div class="actions">
       <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zurück zum Lager</a>
-      <button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>
+      {% if can_manage %}<button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>{% endif %}
     </div>
   </div>
 
+  {% if can_manage %}
   <details class="info-callout info-callout--compact">
     <summary>Kurzhilfe zur Preislogik</summary> Die Abrechnung prüft Preise in folgender Reihenfolge:
     1. Gibt es einen speziellen Tagespreis (z.B. Grillfest am 15.08.)? Wenn ja, gilt dieser.
@@ -252,8 +254,12 @@
       {% csrf_token %}
     </form>
   </dialog>
+{% else %}
+  {% include "billing/includes/price_rules_readonly.html" %}
+{% endif %}
 </div>
 
+{% if can_manage %}
   <script nonce="{{ request.csp_nonce }}">
     function openCreateDialog(kind, kindLabel) {
       const dialog = document.getElementById('price-rule-dialog');
@@ -342,4 +348,6 @@
       dialog.showModal();
     }
   </script>
+{% endif %}
+{% endwith %}
 {% endblock %}
