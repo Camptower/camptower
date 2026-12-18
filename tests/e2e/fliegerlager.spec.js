@@ -2531,7 +2531,7 @@ test("Import flow: upload CSV and confirm", async ({ page }) => {
 
 test("Finance flow: payments and expenses", async ({ page }) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "Sommerlager Finance");
+  const campName = await createCamp(page, "Sommerlager Finance");
   await createParticipant(page, "Marie", "Curie");
 
   const primaryFigures = page.locator(".participant-finances__primary .metric");
@@ -2545,7 +2545,7 @@ test("Finance flow: payments and expenses", async ({ page }) => {
 
   // Create an expense
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
-  await page.getByText("Sommerlager Finance").click(); // Click on the camp link in the list
+  await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampExpenses(page);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
   const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
