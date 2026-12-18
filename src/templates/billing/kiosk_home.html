@@ -1,6 +1,34 @@
 {% extends "billing/kiosk_base.html" %}
 {% load static billing_format l10n %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-home-layout.css' %}">{% endblock %}
 {% block title %}Kiosk{% endblock %}
+{% block kiosk_install %}{% if is_pre_camp or is_post_camp %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block site_header %}
+  {% if not is_pre_camp %}
+    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% else %} kiosk-live-header--active{% endif %}">
+      <div class="kiosk-live-header__brand">
+        <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+        <div class="kiosk-live-header__identity">
+          {% if is_post_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
+          <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+        </div>
+      </div>
+      <nav class="kiosk-nav" aria-label="Kiosk">
+        {% if is_post_camp %}{% include "includes/kiosk_countdown.html" %}{% else %}{% include "includes/kiosk_countdown.html" with compact=True %}{% endif %}
+        <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog" aria-label="Weitere Bereiche öffnen">
+          {% if is_post_camp %}<span aria-hidden="true">☰</span>{% else %}
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          {% endif %}<span class="kiosk-live-header__menu-label">Bereiche</span>
+        </button>
+        <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
+        </a>
+      </nav>
+    </header>
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
 {% block kiosk_nav %}
   <button
     type="button"
@@ -8,19 +36,23 @@
     data-open-kiosk-menu
     aria-controls="kiosk-menu-dialog"
     aria-haspopup="dialog"
-  ><span aria-hidden="true" style="margin-right: 6px; display: inline-block;">☰</span> Weitere Bereiche öffnen</button>
+    {% if kiosk_mode == "central" %}aria-label="Weitere Bereiche öffnen"{% endif %}
+  ><span aria-hidden="true" class="kiosk-page-layout__menu-icon">☰</span> {% if kiosk_mode == "central" %}Bereiche{% else %}Weitere Bereiche öffnen{% endif %}</button>
   <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
 {% endblock %}
 {% block content %}
   {% if is_pre_camp %}
     <section class="panel kiosk-pre-camp-overview" data-pre-camp-overview>
-      <span class="kiosk-hero__eyebrow">⏳ Lagerbeginn</span>
+      <div class="kiosk-pre-camp-overview__status">
+        <span class="kiosk-hero__eyebrow">Vorlager</span>
+        <time datetime="{{ participant.camp.starts_on|date:'Y-m-d' }}">{{ participant.camp.starts_on|date:"d.m.Y" }}</time>
+      </div>
       <div class="kiosk-pre-camp-overview__identity">
         <h1>{{ kiosk_actor.full_name }}</h1>
         {% if kiosk_actor_is_family_member %}<p>Begleitperson von {{ participant.full_name }}</p>{% endif %}
       </div>
       <div class="kiosk-pre-camp-countdown">
-        <strong class="kiosk-pre-camp-countdown__value">{{ days_until_start }}</strong>
+        <strong class="kiosk-pre-camp-countdown__value" aria-hidden="true">{{ days_until_start }}</strong>
         <div>
           <h2>{% if days_until_start == 1 %}Noch ein Tag bis Lagerbeginn{% else %}Noch {{ days_until_start }} Tage bis Lagerbeginn{% endif %}</h2>
           <p>{{ participant.camp.name }} beginnt am {{ participant.camp.starts_on|date:"d.m.Y" }}.</p>
@@ -40,122 +72,53 @@
       </section>
     {% endif %}
 
-    <section class="kiosk-hero">
-      <article class="panel kiosk-hero__intro kiosk-card--accent">
-        <span class="kiosk-hero__eyebrow">Mein Kiosk</span>
-        <div class="kiosk-hero__copy">
-          <h1>{{ kiosk_actor.full_name }}</h1>
-          <p>{% if is_post_camp %}Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.{% else %}Buche Getränke und Essen, verwalte Partner-Vollmachten und behalte deine Abrechnung im Blick, ohne zwischen Seiten zu springen.{% endif %}</p>
-        </div>
-        <div class="kiosk-meta">
-          <span class="kiosk-meta__item">{{ participant.camp }}</span>
-          {% if kiosk_actor_is_family_member %}
-            <span class="kiosk-meta__item">Begleitperson von {{ participant.full_name }}</span>
-          {% else %}
-            <span class="kiosk-meta__item">{{ participant.get_status_display }}</span>
-          {% endif %}
-          {% if not is_post_camp %}<span class="kiosk-meta__item">{{ participant.completed_shifts }} / {{ participant.target_shifts }} Pflichtdienste</span>{% endif %}
-        </div>
-      </article>
-
-      {% if not is_post_camp %}<aside class="panel kiosk-summary-card">
-        <span class="kiosk-hero__eyebrow">Aktuelle Abrechnung</span>
-        <strong class="kiosk-summary-card__value {% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">
-          {% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}
-        </strong>
-        <div class="kiosk-summary-card__meta">
-          <p>Gezahlt, Förderung und Auslagen werden im Dialog detailliert angezeigt.</p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
-          <button type="button" class="button" data-open-summary-dialog>Details öffnen</button>
-          {% if kiosk_features.donations %}<button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>{% endif %}
-        </div>
-      </aside>{% endif %}
-    </section>
   {% endif %}
 
   {% if is_post_camp %}
-    <section class="panel kiosk-card kiosk-card--muted">
-      <span class="kiosk-hero__eyebrow">🏁 Lager beendet</span>
-      <h2 style="margin: 0.25rem 0 0.5rem; font-size: 1.5rem;">Das Fliegerlager {{ participant.camp.name }} ist beendet</h2>
-      <p style="margin-bottom: 1rem;">Vielen Dank für deine Teilnahme! Nach Lagerende sind keine Änderungen mehr möglich.</p>
-
-      {% if summary.balance < 0 %}
-        <div style="margin: 1.5rem 0; padding: 1.5rem; background: var(--panel); border: 2px dashed var(--accent); border-radius: var(--radius); text-align: center;">
-          <h3 style="margin-top: 0;">Du hast noch Guthaben! ({{ summary.balance|abs_value|money_eur }})</h3>
-          <p style="margin-bottom: 1rem;">Möchtest du dein verbleibendes Guthaben dem Verein spenden?</p>
-          {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
-        </div>
-      {% else %}
-        <div style="margin: 1.5rem 0; padding: 1.5rem; background: var(--panel); border: 2px dashed var(--accent); border-radius: var(--radius); text-align: center;">
-          <h3 style="margin-top: 0;">Spenden</h3>
-          <p style="margin-bottom: 1rem;">Möchtest du den Verein mit einer Spende unterstützen? Der Betrag wird einfach auf deine Endabrechnung aufgeschlagen.</p>
-          {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
-        </div>
-      {% endif %}
+    <section class="kiosk-post-camp" aria-labelledby="kiosk-post-title">
+      <header class="kiosk-post-camp__heading">
+        <h1 id="kiosk-post-title">Lager beendet</h1>
+        <p>
+          {% if participant.camp.starts_on and participant.camp.ends_on %}{{ participant.camp.starts_on|date:"d.m." }} – {{ participant.camp.ends_on|date:"d.m.Y" }} · {% endif %}
+          {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}Deine Abrechnungen und hinterlegten Unterlagen bleiben abrufbar.{% else %}Deine freigegebenen Unterlagen bleiben abrufbar.{% endif %}
+        </p>
+      </header>
 
       {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}
-      {% if latest_settlement %}
-        <div style="margin-bottom: 1.25rem;">
-          <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
-            📄 Letzte Abrechnung herunterladen ({{ latest_settlement.run.created_at|date:"d.m.Y" }} · {{ latest_settlement.balance|abs_value|money_eur }})
-          </a>
+        <div class="panel kiosk-post-camp__invoice">
+          {% if latest_settlement %}
+            {% include "includes/kiosk_post_balance.html" with balance=latest_settlement.balance settled=True %}
+            <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' latest_settlement.pk %}{% else %}{% url 'kiosk-settlement-pdf' latest_settlement.pk %}{% endif %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">Letzte Abrechnung öffnen</a>
+          {% else %}
+            {% include "includes/kiosk_post_balance.html" with balance=summary.balance %}
+            <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-current-settlement-pdf' %}{% else %}{% url 'kiosk-current-settlement-pdf' %}{% endif %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">Aktuelle Abrechnung öffnen</a>
+          {% endif %}
         </div>
-      {% else %}
-        <div style="margin-bottom: 1.25rem;">
-          <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
-            📄 Aktuelle Abrechnung herunterladen (PDF)
-          </a>
-        </div>
-      {% endif %}
-
-      {% if archived_settlements %}
-        <details class="kiosk-archive-accordion" style="background: var(--panel-soft); padding: 0.75rem 1rem; border-radius: var(--radius);">
-          <summary style="cursor: pointer; font-weight: 600; color: var(--text);">
-            🗂️ Frühere Abrechnungen & Archiv ({{ archived_settlements|length }})
-          </summary>
-          <ul style="list-style: none; padding: 0.75rem 0 0; margin: 0;" class="stack stack--compact">
-            {% for item in archived_settlements %}
-              <li style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line);">
-                <span>{{ item.run.camp.name }} · {{ item.run.created_at|date:"d.m.Y H:i" }} ({{ item.balance|abs_value|money_eur }})</span>
-                <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a>
-              </li>
-            {% endfor %}
-          </ul>
-        </details>
-      {% endif %}
-      {% else %}
-        <p>Die Rechnungsanzeige ist derzeit deaktiviert. Wende dich bei Fragen bitte an die Lagerleitung.</p>
-      {% endif %}
-    </section>
-  {% endif %}
-
-  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
-    <section class="panel kiosk-card">
-      <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">📄 Meine Rechnungen & Dokumente</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
-        <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">
-          Aktuelle Live-Abrechnung (PDF)
-        </a>
-        {% if latest_settlement %}
-          <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
-            Letzte Abrechnung ({{ latest_settlement.run.created_at|date:"d.m.Y" }})
-          </a>
+        {% if archived_settlements %}
+          <details class="kiosk-document-strip kiosk-post-camp__archive">
+            <summary>Archiv &amp; Unterlagen ({{ archived_settlements|length }})</summary>
+            <ul class="stack stack--compact kiosk-page-layout__archive-list">
+              {% for item in archived_settlements %}
+                <li class="kiosk-page-layout__archive-item">
+                  <span>{{ item.run.camp.name }} · {{ item.run.created_at|date:"d.m.Y H:i" }} ({{ item.balance|abs_value|money_eur }})</span>
+                  <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' item.pk %}{% else %}{% url 'kiosk-settlement-pdf' item.pk %}{% endif %}" class="button button-small button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a>
+                </li>
+              {% endfor %}
+            </ul>
+          </details>
         {% endif %}
-      </div>
-      {% if archived_settlements %}
-        <details class="kiosk-archive-accordion" style="margin-top: 0.75rem; background: var(--panel-soft); padding: 0.5rem 0.75rem; border-radius: var(--radius);">
-          <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted);">
-            🗂️ Ältere Abrechnungen & Archiv ({{ archived_settlements|length }})
-          </summary>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
-            {% for item in archived_settlements %}
-              <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
-                {{ item.run.camp.name }} ({{ item.run.created_at|date:"d.m.Y" }})
-              </a>
-            {% endfor %}
+      {% else %}
+        <p class="hint">Die Rechnungsanzeige ist nicht verfügbar. Bei Fragen hilft dir die Lagerleitung.</p>
+      {% endif %}
+
+      {% if kiosk_features.donations %}
+        <aside class="kiosk-post-camp__donation" aria-label="Freiwillige Spende">
+          <div>
+            <strong>Freiwillige Spende</strong>
+            <p>{% if summary.balance < 0 %}Du kannst einen Teil deines Guthabens spenden.{% else %}Du kannst den Verein mit einem frei gewählten Betrag unterstützen.{% endif %}</p>
           </div>
-        </details>
+          <button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>
+        </aside>
       {% endif %}
     </section>
   {% endif %}
@@ -176,74 +139,80 @@
   <dialog id="kiosk-menu-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-menu-dialog-title">
     <form method="dialog" class="dialog-heading">
       <h2 id="kiosk-menu-dialog-title">Weitere Bereiche</h2>
-      <button class="button button-secondary">Schließen</button>
+      <button class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
+    {% if not is_pre_camp and not is_post_camp %}
+      <div class="kiosk-live-header__preferences">{% include "includes/theme_toggle.html" with settings_menu=True %}</div>
+    {% endif %}
     <nav class="kiosk-menu" aria-label="Kiosk-Bereiche">
-      <a class="kiosk-menu__item" href="{{ kiosk_profile_url }}">
+      <a data-nav-icon="people" class="kiosk-menu__item" href="{{ kiosk_profile_url }}" data-kiosk-overview-profile>
         <span>Mein Profil</span>
         <small>{% if kiosk_features.profile %}Kontaktdaten und Geburtsdatum bearbeiten.{% else %}Kontaktdaten ansehen.{% endif %}</small>
       </a>
       {% if not is_pre_camp and not is_post_camp %}
-        {% if kiosk_features.meals %}<button type="button" class="kiosk-menu__item hide-on-mobile" data-dialog-target="meal-calendar-dialog">
+        {% if kiosk_features.meals %}<button type="button" data-nav-icon="meal" class="kiosk-menu__item hide-on-mobile" data-dialog-target="meal-calendar-dialog">
           <span>Abendessen (Kalender)</span>
           <small>Abendessen nach Lagertag buchen und verwalten.</small>
         </button>{% endif %}
-        <button type="button" class="kiosk-menu__item" data-dialog-target="quick-bookings-dialog">
+        <button type="button" data-nav-icon="report" class="kiosk-menu__item" data-dialog-target="quick-bookings-dialog">
           <span>Letzte Schnellbuchungen</span>
           <small>Getränke, Frühstück und Snacks prüfen oder stornieren.</small>
         </button>
       {% endif %}
-      {% if not is_pre_camp %}<button type="button" class="kiosk-menu__item" data-dialog-target="shared-expenses-dialog">
+      {% if not is_pre_camp %}<button type="button" data-nav-icon="finance" class="kiosk-menu__item" data-dialog-target="shared-expenses-dialog">
         <span>Gemeinschaftsausgaben</span>
         <small>{% if is_post_camp %}Bisherige Anträge ansehen.{% else %}Vorgestreckte Ausgaben einreichen und ihren Status sehen.{% endif %}</small>
       </button>{% endif %}
       {% if kiosk_features.family and not is_post_camp %}
       {% if not kiosk_actor_is_family_member %}
-      <button type="button" class="kiosk-menu__item" data-dialog-target="family-management-dialog">
+      <button type="button" data-nav-icon="people" class="kiosk-menu__item" data-dialog-target="family-management-dialog">
         <span>Familie</span>
         <small>Begleitpersonen und Kinder verwalten.</small>
       </button>
       {% endif %}
       {% endif %}
-      <a class="kiosk-menu__item" href="{{ kiosk_urls.partner_activity }}">
+      <a data-nav-icon="people" class="kiosk-menu__item" href="{{ kiosk_urls.partner_activity }}">
         <span>Partner &amp; Aktivitäten</span>
         <small>Vollmachten, Partnerabrechnungen und Änderungen einsehen.</small>
       </a>
       {% if kiosk_features.consent %}
-        <a class="kiosk-menu__item" href="{{ kiosk_urls.consent }}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{{ kiosk_urls.consent }}">
           <span>Lagerregeln und Unterlagen</span>
           <small>Veröffentlichte Lagerregeln und Erklärungen ansehen und bestätigen.</small>
         </a>
       {% endif %}
-      <a class="kiosk-menu__item" href="{% url 'user-guide' %}">
+      <a data-nav-icon="help" class="kiosk-menu__item" href="{% url 'user-guide' %}">
         <span>Hilfe</span>
         <small>Anleitungen zu den wichtigsten Kiosk-Abläufen öffnen.</small>
       </a>
       {% if kiosk_mode == "central" %}
-        <a class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">
           <span>Impressum</span>
         </a>
-        <a class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">
           <span>Datenschutz</span>
         </a>
       {% else %}
-        <a class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='impressum' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='impressum' %}">
           <span>Impressum</span>
         </a>
-        <a class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">
+        <a data-nav-icon="rules" class="kiosk-menu__item" href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">
           <span>Datenschutz</span>
         </a>
       {% endif %}
-      <button type="button" class="kiosk-menu__item" data-dialog-target="pin-change-dialog">
+      <button type="button" data-nav-icon="key" class="kiosk-menu__item" data-dialog-target="pin-change-dialog">
         <span>Eigene PIN ändern</span>
         <small>Persönliche PIN sicher aktualisieren.</small>
       </button>
-      <button type="button" class="kiosk-menu__item" data-dialog-target="contact-dialog">
+      <button type="button" data-nav-icon="mail" class="kiosk-menu__item" data-dialog-target="contact-dialog">
         <span>Kontakt Lagerleitung</span>
         <small>Ansprechpersonen und Kontaktdaten anzeigen.</small>
       </button>
+      {% if kiosk_mode == "private" and not is_pre_camp and not is_post_camp %}
+        <button type="button" data-nav-icon="download" class="kiosk-menu__item" data-pwa-install hidden>Installieren</button>
+      {% endif %}
       {% if kiosk_mode == "private" and web_push_enabled and not is_pre_camp %}
-        <a class="kiosk-menu__item" href="{% url 'kiosk-notification-settings' %}">
+        <a data-nav-icon="bell" class="kiosk-menu__item" href="{% url 'kiosk-notification-settings' %}">
           <span>Benachrichtigungen</span>
           <small>Nachrichtenauswahl und registrierte Geräte verwalten.</small>
         </a>
@@ -251,14 +220,15 @@
     </nav>
   </dialog>
 
-  <dialog id="pin-change-dialog"{% if pin_change_form.errors %} data-auto-open-dialog{% endif %} class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="pin-change-dialog-title">
+  <dialog id="pin-change-dialog" data-kiosk-edit-dialog{% if pin_change_form.errors %} data-auto-open-dialog{% endif %} class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--compact" aria-labelledby="pin-change-dialog-title">
     <div class="dialog-heading">
       <div>
         <h2 id="pin-change-dialog-title">Eigene PIN ändern</h2>
         <p class="dialog-heading__meta">Bestätige zuerst deine aktuelle PIN. Anschließend wirst du abgemeldet.</p>
       </div>
-      <button type="button" class="button button-secondary" data-close-dialog>Schließen</button>
+      <button type="button" class="button button-secondary dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </div>
+    <div class="kiosk-edit-dialog__body">
     <form method="post" class="form-grid">
       {% csrf_token %}
       <input type="hidden" name="action" value="pin_change">
@@ -280,6 +250,7 @@
       </p>
       <button type="submit">PIN ändern</button>
     </form>
+    </div>
   </dialog>
 
   {% if kiosk_features.meals and is_pre_camp and preorder_meals %}
@@ -302,8 +273,8 @@
     </section>
   {% endif %}
 
-  {% if kiosk_features.meals and show_meal_area or kiosk_features.meals and is_pre_camp and preorder_meals or kiosk_features.drinks and show_meal_area or kiosk_features.shifts and show_meal_area or kiosk_features.attendance and checkin_available %}
-    <div class="kiosk-masonry" data-kiosk-masonry>
+  {% if not is_pre_camp and not is_post_camp or kiosk_features.meals and show_meal_area or kiosk_features.meals and is_pre_camp and preorder_meals or kiosk_features.drinks and show_meal_area or kiosk_features.shifts and show_meal_area or kiosk_features.attendance and checkin_available %}
+    <div class="kiosk-masonry{% if not is_pre_camp and not is_post_camp %} kiosk-live-home kiosk-live-home--{{ kiosk_mode }}{% endif %}" data-kiosk-masonry>
       {% if show_meal_area and kiosk_features.drinks or show_meal_area and kiosk_features.meals %}
         <form method="post" id="quick-booking-form" class="kiosk-masonry__contents">
           {% csrf_token %}
@@ -311,18 +282,12 @@
           <input type="hidden" name="quick-booking-token" value="{{ quick_booking_token }}">
           <input type="hidden" name="quick-price_rule" id="quick-price-rule" value="">
           <input type="hidden" name="quick-quantity" id="id_quick-quantity" value="1">
-          <span data-quick-submitted-targets></span>
+          <span data-quick-submitted-targets hidden></span>
 
-        {% if kiosk_features.drinks %}<section class="panel kiosk-card kiosk-card--accent" data-kiosk-card="drinks">
-          <div class="kiosk-card__header">
-            <div class="kiosk-card__header-main">
-              <span class="kiosk-card__eyebrow">Schnellaktion</span>
-              <h2 class="kiosk-title">
-                Getränk buchen
-                <button type="button" class="kiosk-help-button" data-help-text="Tippe auf ein Getränk und wähle danach die Menge, um es auf deinen Deckel zu buchen. Falls du dich vertippt hast, kannst du den Fehler ganz unten unter 'Letzte Getränke' über das Mülleimer-Symbol sofort wieder stornieren." aria-label="Kurzhilfe Getränke">?</button>
-              </h2>
-              <p>Wähle ein Getränk und buche die Menge direkt auf deinen Deckel.</p>
-            </div>
+        {% if kiosk_features.drinks %}<section class="kiosk-card" data-kiosk-card="drinks">
+          <div class="kiosk-booking-heading kiosk-drink-heading">
+            <h2 class="kiosk-title">Getränk buchen</h2>
+            <button type="button" class="button-link" data-help-title="Getränk buchen" data-help-text="Wähle ein Getränk und danach die Menge. Damit wird das Getränk gebucht. Unter „Letzte Schnellbuchungen“ im Kiosk-Menü findest du deine Buchungen. Dort kannst du sie innerhalb von 15 Minuten stornieren." aria-haspopup="dialog" aria-controls="kiosk-help-dialog">Buchungshilfe</button>
           </div>
           <div class="stack kiosk-drink-form">
           <div class="drink-card-grid" role="group" aria-label="Getränke auswählen">
@@ -344,39 +309,40 @@
           </div>
         </section>{% endif %}
 
-        {% if kiosk_features.meals %}<section class="panel kiosk-card kiosk-card--accent" data-kiosk-card="food">
-          <div class="kiosk-card__header">
-            <div class="kiosk-card__header-main">
-              <span class="kiosk-card__eyebrow">Aktion</span>
-              <h2 class="kiosk-title">Verpflegung buchen</h2>
-              <p>Buche hier Frühstück, Snacks und Abendessen.</p>
-            </div>
+        {% if kiosk_features.meals %}<section class="kiosk-card" data-kiosk-card="food">
+          <div class="kiosk-booking-heading">
+            <h2 class="kiosk-title">Verpflegung buchen</h2>
           </div>
-          <div class="stack kiosk-drink-form">
-            <div class="drink-card-grid" role="group" aria-label="Verpflegung auswählen">
-              <button
-                type="button"
-                class="drink-card drink-card--primary"
-                data-dialog-target="meal-calendar-dialog"
-              >
-                <span class="drink-card__title">Abendessen (Kalender)</span>
-                <span class="drink-card__price">Kalender öffnen</span>
+          {% if snack_rules %}
+            <div class="stack kiosk-drink-form">
+              <div class="drink-card-grid" role="group" aria-label="Verpflegung auswählen">
+                {% for rule in snack_rules %}
+                  <button
+                    type="button"
+                    class="drink-card"
+                    data-food-button
+                    data-rule-id="{{ rule.pk }}"
+                    data-rule-name="{{ rule.name }}"
+                    data-meal-type="{{ rule.meal_type }}"
+                  >
+                    <span class="drink-card__title">{{ rule.name }}</span>
+                    <span class="drink-card__price">{{ rule.unit_price|money_eur }}</span>
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          {% if today_dinner and not kiosk_actor_is_family_member %}
+            <div class="kiosk-meal-today">
+              <button type="button" class="button button-secondary" data-dialog-target="meal-calendar-dialog" aria-label="Abendessen heute, Kalender öffnen" aria-describedby="kiosk-today-dinner-status">
+                <span>Abendessen heute</span>
+                <span id="kiosk-today-dinner-status" class="status-badge{% if today_dinner.status == 'booked' %} status-badge--ok{% endif %}">{{ today_dinner.status_label }}</span>
               </button>
-              {% for rule in snack_rules %}
-                <button
-                  type="button"
-                  class="drink-card"
-                  data-food-button
-                  data-rule-id="{{ rule.pk }}"
-                  data-rule-name="{{ rule.name }}"
-                  data-meal-type="{{ rule.meal_type }}"
-                >
-                  <span class="drink-card__title">{{ rule.name }}</span>
-                  <span class="drink-card__price">{{ rule.unit_price|money_eur }}</span>
-                </button>
-              {% endfor %}
             </div>
-          </div>
+          {% endif %}
+          {% if not today_dinner or kiosk_actor_is_family_member %}
+            <button type="button" class="button button-secondary kiosk-calendar-action" data-dialog-target="meal-calendar-dialog" aria-label="Abendessen (Kalender), Kalender öffnen">Abendessen (Kalender)</button>
+          {% endif %}
         </section>{% endif %}
 
 
@@ -428,8 +394,10 @@
               data-open-meal-day-detail="meal-day-detail-{{ day.date|date:'Y-m-d' }}"
               aria-label="{{ day.date|date:'D d.m.Y' }}. Abendessen: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
-              <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
-              <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              <span class="meal-status-day__when">
+                <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
+                <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              </span>
               <span class="meal-status-day__offer">
                 <span class="meal-status-day__meal">Abendessen · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
                 <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>
@@ -472,8 +440,10 @@
               data-open-meal-day-detail="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}"
               aria-label="{{ day.date|date:'D d.m.Y' }}. Frühstück: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
-              <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
-              <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              <span class="meal-status-day__when">
+                <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
+                <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
+              </span>
               <span class="meal-status-day__offer">
                 <span class="meal-status-day__meal">Frühstück · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
                 <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>
@@ -493,15 +463,83 @@
       </dialog>
       {% endif %}
 
+      {% if not is_pre_camp and not is_post_camp %}
+        <div class="kiosk-overview-stack">
+          <aside class="panel kiosk-summary-card">
+            <div class="kiosk-balance">
+              <span class="kiosk-hero__eyebrow">Aktueller Saldo</span>
+              <strong class="kiosk-summary-card__value {% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">
+                {% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}
+              </strong>
+              <p class="kiosk-live-home__balance-state{% if summary.balance > 0 %} negative{% elif summary.balance < 0 %} positive{% endif %}">{% if summary.balance > 0 %}Offener Betrag{% elif summary.balance < 0 %}Guthaben{% else %}Ausgeglichen{% endif %}</p>
+            </div>
+            {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member or kiosk_features.donations %}
+              <div class="kiosk-live-home__actions">
+                {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}<button type="button" class="button button-secondary" data-open-summary-dialog>Details öffnen</button>{% endif %}
+                {% if kiosk_features.donations %}<button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>{% endif %}
+              </div>
+            {% endif %}
+          </aside>
+          {% if not show_meal_area and kiosk_features.shifts and participant.target_shifts %}
+            <aside class="panel kiosk-live-home__progress-card">
+              {% include "includes/kiosk_shift_progress.html" %}
+            </aside>
+          {% endif %}
+          {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}
+            <details class="kiosk-document-strip">
+              <summary>Meine Rechnungen &amp; Dokumente</summary>
+              <div class="kiosk-page-layout__document-actions">
+                <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-current-settlement-pdf' %}{% else %}{% url 'kiosk-current-settlement-pdf' %}{% endif %}" class="button button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">
+                  Aktuelle Live-Abrechnung (PDF)
+                </a>
+                {% if latest_settlement %}
+                  <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' latest_settlement.pk %}{% else %}{% url 'kiosk-settlement-pdf' latest_settlement.pk %}{% endif %}" class="button button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
+                    Letzte Abrechnung ({{ latest_settlement.run.created_at|date:"d.m.Y" }})
+                  </a>
+                {% endif %}
+              </div>
+              {% if archived_settlements %}
+                <details class="kiosk-archive-accordion kiosk-page-layout__archive kiosk-page-layout__archive--compact">
+                  <summary class="kiosk-page-layout__archive-summary kiosk-page-layout__archive-summary--compact">
+                    🗂️ Ältere Abrechnungen & Archiv ({{ archived_settlements|length }})
+                  </summary>
+                  <div class="kiosk-page-layout__archive-links">
+                    {% for item in archived_settlements %}
+                      <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' item.pk %}{% else %}{% url 'kiosk-settlement-pdf' item.pk %}{% endif %}" class="button button-small button-ghost" target="_blank" rel="noopener" data-pdf-preview="true">
+                        {{ item.run.camp.name }} ({{ item.run.created_at|date:"d.m.Y" }})
+                      </a>
+                    {% endfor %}
+                  </div>
+                </details>
+              {% endif %}
+            </details>
+          {% endif %}
+      {% endif %}
       {% if kiosk_features.shifts and show_meal_area %}
       <section class="panel kiosk-card kiosk-card--muted" data-kiosk-card="shifts">
+        {% if not is_pre_camp and not is_post_camp and participant.target_shifts %}
+          {% include "includes/kiosk_shift_progress.html" %}
+        {% endif %}
+        {% if next_open_shift %}
+          <div class="kiosk-card__header kiosk-section-heading">
+            <h2>Nächster offener Dienst</h2>
+            <a class="button-link kiosk-all-shifts" href="{{ kiosk_urls.shifts }}" aria-label="Alle Dienste im Dienstplan">Alle Dienste</a>
+          </div>
+          <div class="kiosk-shift-preview">
+            <div>
+              <strong>{{ next_open_shift.name }}</strong>
+              <p>{{ next_open_shift.date|date:"d.m." }}{% if next_open_shift.start_time %} · {{ next_open_shift.start_time|time:"H:i" }}{% if next_open_shift.end_time %} – {{ next_open_shift.end_time|time:"H:i" }}{% endif %}{% endif %}</p>
+            </div>
+            <a class="button" href="{{ kiosk_urls.shifts }}?date={{ next_open_shift.date|date:'Y-m-d' }}#shift-{{ next_open_shift.pk }}">Dienst ansehen</a>
+          </div>
+        {% else %}
         <div class="kiosk-card__header kiosk-section-heading">
           <div>
             <h2>Dienste</h2>
-            <p>Du hast <strong>{{ participant.completed_shifts }} von {{ participant.target_shifts }}</strong> Pflichtdiensten erledigt.</p>
           </div>
           <a class="button kiosk-card__action" href="{{ kiosk_urls.shifts }}">Zum Dienstplan</a>
         </div>
+        {% endif %}
       </section>
 
       {% endif %}
@@ -511,17 +549,42 @@
           <div class="kiosk-card__header kiosk-section-heading">
             <div class="kiosk-card__header-main">
               <h2 class="kiosk-title">Check-in</h2>
-              <p>Pflege An- und Abreise für dein eigenes und freigegebene Partnerkonten samt Familie.</p>
+              <p>An- und Abreise für dich und freigegebene Partnerkonten samt Familie.</p>
             </div>
             <button type="button" class="button kiosk-card__action" data-open-checkin-dialog>Eintragen</button>
           </div>
         </section>
       {% endif %}
+      {% if not is_pre_camp and not is_post_camp %}
+        </div>
+      {% endif %}
 
     </div>
   {% endif %}
 
-      {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
+      {% if is_pre_camp %}
+    <section class="panel kiosk-card kiosk-pre-camp-preparation" aria-labelledby="kiosk-preparation-title">
+      <h2 class="kiosk-title" id="kiosk-preparation-title">Optionale Vorbereitung</h2>
+      <div class="kiosk-menu">
+        {% if kiosk_features.consent %}
+          <a class="kiosk-menu__item" data-nav-icon="rules" href="{{ kiosk_urls.consent }}">
+            <span>Lagerregeln und Unterlagen prüfen</span>
+          </a>
+        {% endif %}
+        <a class="kiosk-menu__item" data-nav-icon="people" href="{{ kiosk_profile_url }}" data-kiosk-overview-profile>
+          <span>Stammdaten öffnen</span>
+        </a>
+        <a class="kiosk-menu__item" data-nav-icon="people" href="{{ kiosk_urls.partner_activity }}">
+          <span>Partner und Vollmachten ansehen</span>
+        </a>
+        <a class="kiosk-menu__item" data-nav-icon="help" href="{% url 'user-guide' %}">
+          <span>Kiosk-Hilfe lesen</span>
+        </a>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
         <div class="kiosk-table__header">
           <div>
             <h2 id="quick-bookings-dialog-title">Letzte Schnellbuchungen</h2>
@@ -558,7 +621,10 @@
               </dl>
             </article>
           {% empty %}
-            <p class="kiosk-empty">Noch keine Schnellbuchungen vorhanden.</p>
+            <div class="kiosk-empty">
+              <strong>Noch keine Schnellbuchungen vorhanden.</strong>
+              <p>Hier erscheinen Getränke, Frühstück und Snacks nach dem Buchen.</p>
+            </div>
           {% endfor %}
         </div>
       </dialog>{% endif %}
@@ -703,12 +769,12 @@
       </dialog>{% endif %}{% endif %}
 
   <dialog id="quick-cancel-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="quick-cancel-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="quick-cancel-dialog-title">Schnellbuchung stornieren</h2>
         <p class="dialog-heading__meta">Die Buchung wird aus deiner Abrechnung entfernt.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <div class="kiosk-note">
       <strong id="quick-cancel-description"></strong>
@@ -726,12 +792,12 @@
   </dialog>
 
   <dialog id="meal-retract-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="meal-retract-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="meal-retract-dialog-title">Partner-Essensanmeldung zurücknehmen?</h2>
         <p class="dialog-heading__meta">Die Anmeldung und ihre Abrechnungsposition werden zurückgenommen.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <div class="kiosk-note">
       <strong id="meal-retract-target"></strong>
@@ -750,50 +816,15 @@
     </form>
   </dialog>
 
-  <dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
+  {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}<dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
     <form method="dialog" class="dialog-heading dialog-heading--flush">
-      <h2 id="summary-dialog-title">Abrechnung</h2>
+      <h2 id="summary-dialog-title">Aktuelle Abrechnung</h2>
       <button class="button button-secondary">Schließen</button>
     </form>
 
     <div class="kiosk-dialog-meta">
       <strong>{{ participant.full_name }}</strong>
       <span>{{ participant.camp }}</span>
-    </div>
-
-    <div class="kiosk-table__wrapper" style="margin-bottom: 2rem;">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Position</th>
-            <th style="text-align: right;">Menge</th>
-            <th style="text-align: right;">Brutto</th>
-            <th style="text-align: right;">Förderung</th>
-            <th style="text-align: right;">Summe</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for line in summary.lines %}
-            <tr>
-              <td>
-                {{ line.label }}
-                {% if line.occurred_on or line.booking_references %}
-                  <small class="invoice-line-meta">
-                    {% if line.occurred_on %}<span>Datum: {{ line.occurred_on|date:"d.m.Y" }}</span>{% endif %}
-                    {% if line.booking_references %}<span>Buchungen: {{ line.booking_references|join:", " }}</span>{% endif %}
-                  </small>
-                {% endif %}
-              </td>
-              <td style="text-align: right;">{{ line.quantity|default:"" }}</td>
-              <td style="text-align: right;">{{ line.gross_total|money_eur }}</td>
-              <td style="text-align: right;">{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% endif %}</td>
-              <td style="text-align: right;"><strong>{{ line.total|money_eur }}</strong></td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 2rem 0;">Noch keine Positionen vorhanden.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
     </div>
 
     <div class="kiosk-dialog-summary">
@@ -822,14 +853,51 @@
         <strong class="{% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">{% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}</strong>
       </div>
     </div>
-  </dialog>
+    <details class="kiosk-invoice-lines">
+      <summary>Einzelpositionen anzeigen</summary>
+    <div class="kiosk-table__wrapper kiosk-page-layout__invoice-table">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Position</th>
+            <th class="kiosk-page-layout__numeric-cell">Menge</th>
+            <th class="kiosk-page-layout__numeric-cell">Brutto</th>
+            <th class="kiosk-page-layout__numeric-cell">Förderung</th>
+            <th class="kiosk-page-layout__numeric-cell">Summe</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in summary.lines %}
+            <tr>
+              <td>
+                {{ line.label }}
+                {% if line.occurred_on or line.booking_references %}
+                  <small class="invoice-line-meta">
+                    {% if line.occurred_on %}<span>Datum: {{ line.occurred_on|date:"d.m.Y" }}</span>{% endif %}
+                    {% if line.booking_references %}<span>Buchungen: {{ line.booking_references|join:", " }}</span>{% endif %}
+                  </small>
+                {% endif %}
+              </td>
+              <td class="kiosk-page-layout__numeric-cell">{{ line.quantity|default:"" }}</td>
+              <td class="kiosk-page-layout__numeric-cell">{{ line.gross_total|money_eur }}</td>
+              <td class="kiosk-page-layout__numeric-cell">{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% endif %}</td>
+              <td class="kiosk-page-layout__numeric-cell"><strong>{{ line.total|money_eur }}</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="kiosk-page-layout__empty-table-cell">Noch keine Positionen vorhanden.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    </details>
+  </dialog>{% endif %}
 
   <dialog id="quick-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <h2 id="quick-dialog-title">Artikel buchen</h2>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
-    <p class="hint" data-quick-dialog-name></p>
+    <p class="kiosk-note" data-quick-dialog-name></p>
     <p id="quick-submit-status-drink" class="kiosk-note" role="status" aria-live="polite" hidden>Buchung wird verarbeitet …</p>
     <div class="stack stack--compact">
       <p>Für wen soll gebucht werden?</p>
@@ -922,12 +990,12 @@
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "dinner" in preorder_meals %}
   {% for day in meal_calendar_days %}
     <dialog id="meal-day-detail-{{ day.date|date:'Y-m-d' }}" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">
-      <form method="dialog" class="dialog-heading">
+      <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
         <div>
           <h2 id="meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Essen am {{ day.date|date:"D d.m." }}</h2>
           <p class="dialog-heading__meta">{{ day.status_label }}</p>
         </div>
-        <button class="button button-secondary">Schließen</button>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
 
       {% if day.locked %}
@@ -954,7 +1022,7 @@
           {% endif %}
         </div>
         {% if slot.signups %}
-          <div class="target-list">
+          <div class="target-list" role="group" aria-label="Gebuchte Personen und Varianten">
             {% for signup in slot.signups %}
               <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
                 <div class="kiosk-list-row__content">
@@ -1019,12 +1087,12 @@
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
   {% for day in breakfast_calendar_days %}
     <dialog id="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">
-      <form method="dialog" class="dialog-heading">
+      <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
         <div>
           <h2 id="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Frühstück am {{ day.date|date:"D d.m." }}</h2>
           <p class="dialog-heading__meta">{{ day.status_label }}</p>
         </div>
-        <button class="button button-secondary">Schließen</button>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
       {% for slot in day.meals %}
         <div class="kiosk-note">
@@ -1033,7 +1101,7 @@
           {% if slot.price_rule %}<span>Preis: {{ slot.unit_price|money_eur }}</span>{% else %}<span>Kein Preis hinterlegt.</span>{% endif %}
         </div>
         {% if slot.signups %}
-          <div class="target-list">
+          <div class="target-list" role="group" aria-label="Gebuchte Personen und Varianten">
             {% for signup in slot.signups %}
               <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
                 <div class="kiosk-list-row__content">
@@ -1062,14 +1130,15 @@
   {% endif %}
 
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "dinner" in preorder_meals %}
-  <dialog id="meal-dialog" class="kiosk-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="meal-dialog-title">
-    <form method="dialog" class="dialog-heading">
+  <dialog id="meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="meal-dialog-title">
+    <div class="dialog-heading">
       <div>
         <h2 id="meal-dialog-title">Abendessen buchen</h2>
         <p class="dialog-heading__meta" id="meal-dialog-meta">Wähle zuerst einen Lagertag aus.</p>
       </div>
-      <button class="button button-secondary" id="meal-dialog-close">Schließen</button>
-    </form>
+      <button type="button" class="button button-secondary dialog-close" id="meal-dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </div>
+    <div class="kiosk-edit-dialog__body">
 
     {% if meal_form.errors %}
       <div class="kiosk-note meal-booking-errors" role="alert">
@@ -1120,8 +1189,8 @@
         <strong id="meal-selected-date">Ausgewählter Tag</strong>
         <span>Wähle aus, für wen die Mahlzeit gebucht werden soll.</span>
       </div>
-      <p>Wer soll eingebucht werden?</p>
-      <div class="target-list">
+      <h3 id="meal-persons-title">Personen und Varianten</h3>
+      <div class="target-list" role="group" aria-labelledby="meal-persons-title">
         {% for target in meal_targets %}
           <article class="target-row">
             <label>
@@ -1141,18 +1210,20 @@
         <button type="submit" form="meal-booking-form" class="button">Essensanmeldung speichern</button>
       </div>
     </div>
+    </div>
   </dialog>
   {% endif %}
 
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-  <dialog id="breakfast-meal-dialog" class="kiosk-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
-    <form method="dialog" class="dialog-heading">
+  <dialog id="breakfast-meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
+    <div class="dialog-heading">
       <div>
         <h2 id="breakfast-meal-dialog-title">Frühstück vorbestellen</h2>
         <p class="dialog-heading__meta" id="breakfast-meal-dialog-meta">Wähle zuerst einen Lagertag aus.</p>
       </div>
-      <button class="button button-secondary" id="breakfast-meal-dialog-close">Schließen</button>
-    </form>
+      <button type="button" class="button button-secondary dialog-close" id="breakfast-meal-dialog-close" data-dismiss-kiosk-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </div>
+    <div class="kiosk-edit-dialog__body">
     <div id="breakfast-meal-step-date" class="stack">
       <div class="kiosk-note" id="breakfast-booking-target-summary-dialog" aria-live="polite">
         <strong>Für: <span id="breakfast-booking-target-names-dialog">Keine Person ausgewählt</span></strong>
@@ -1174,6 +1245,7 @@
       </div>
       <div class="dialog-actions"><button type="submit" class="button" id="breakfast-meal-continue-to-persons" disabled>Frühstücksvorbestellung speichern</button></div>
       </form>
+    </div>
     </div>
   </dialog>
   {% endif %}
@@ -1204,12 +1276,12 @@
 
   {% if kiosk_features.attendance and checkin_available %}
   <dialog id="checkin-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="checkin-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="checkin-dialog-title">Check-in</h2>
         <p class="dialog-heading__meta">An- und Abreise für dein eigenes und freigegebene Partnerkonten.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <form method="post" class="form-grid">
       {% csrf_token %}
@@ -1217,9 +1289,9 @@
       <div class="target-list checkin-target-list">
         {% for checkin_target in checkin_participants %}
           <article class="target-row target-row--checkin">
-            <div class="kiosk-list-row__content">
+            <div class="kiosk-list-row__content kiosk-checkin-person">
               <strong>{{ checkin_target.name }}</strong>
-              <span>{{ checkin_target.role }}</span>
+              <span class="kiosk-checkin-person__role">{{ checkin_target.role }}</span>
               {% if checkin_target.camp.starts_on or checkin_target.camp.ends_on %}
                 <span>
                   Erlaubter Zeitraum:
@@ -1258,27 +1330,29 @@
             </p>
             <fieldset class="dialog-field">
               <legend>Übernachtungen</legend>
-              {% for day in checkin_target.calendar %}
-                <label for="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}">
-                  <input
-                    id="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}"
-                    type="checkbox"
-                    name="attendance-present_{{ checkin_target.token }}"
-                    value="{{ day.date|date:'Y-m-d' }}"
-                    data-attendance-date="{{ day.date|date:'Y-m-d' }}"
-                    aria-label="{{ checkin_target.name }} am {{ day.date|date:'d.m.Y' }} anwesend"
-                    {% if day.is_present %}checked{% endif %}
-                    {% if day.disabled %}disabled{% endif %}
-                  >
-                  {{ day.date|date:"d.m.Y" }}
-                </label>
-              {% endfor %}
+              <div class="kiosk-checkin-nights">
+                {% for day in checkin_target.calendar %}
+                  <label for="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}">
+                    <input
+                      id="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}"
+                      type="checkbox"
+                      name="attendance-present_{{ checkin_target.token }}"
+                      value="{{ day.date|date:'Y-m-d' }}"
+                      data-attendance-date="{{ day.date|date:'Y-m-d' }}"
+                      aria-label="{{ checkin_target.name }} am {{ day.date|date:'d.m.Y' }} anwesend"
+                      {% if day.is_present %}checked{% endif %}
+                      {% if day.disabled %}disabled{% endif %}
+                    >
+                    {{ day.date|date:"d.m.Y" }}
+                  </label>
+                {% endfor %}
+              </div>
             </fieldset>
           </article>
         {% endfor %}
       </div>
       <div class="form-actions">
-        <button type="submit">Check-in speichern</button>
+        <button type="submit" class="button button-primary">Check-in speichern</button>
       </div>
     </form>
   </dialog>
@@ -1325,12 +1399,12 @@
         <input type="hidden" name="action" value="donate">
         <div class="kiosk-dialog__body">
           <p>Vielen Dank, dass du uns unterstützen möchtest!</p>
-          <div class="form-group" style="margin-top: 1rem;">
-            <label for="donation_amount" style="display: block; font-weight: bold; margin-bottom: 0.5rem;">Betrag in €</label>
-            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" value="{% if is_post_camp and summary.balance < 0 %}{{ summary.balance|abs_value|unlocalize }}{% endif %}" required style="font-size: 1.25rem; padding: 0.75rem; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius);">
+          <div class="form-group kiosk-page-layout__donation-field">
+            <label for="donation_amount" class="kiosk-page-layout__donation-label">Betrag in €</label>
+            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" required class="kiosk-page-layout__donation-input">
           </div>
         </div>
-        <div class="kiosk-dialog__footer" style="margin-top: 1.5rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
+        <div class="kiosk-dialog__footer kiosk-page-layout__donation-footer">
           <button type="button" class="button button-secondary" data-close-donate-dialog>Abbrechen</button>
           <button type="submit" class="button button-primary">Spenden eintragen</button>
         </div>
@@ -1345,12 +1419,13 @@
         ? Array.from(masonryGrid.querySelectorAll(":scope > .kiosk-card, :scope > form > .kiosk-card"))
         : [];
       const masonryBreakpoint = window.matchMedia("(min-width: 781px)");
+      const liveLayout = masonryGrid?.classList.contains("kiosk-live-home");
       let masonryFrame;
 
       const updateMasonry = () => {
         if (!masonryGrid) return;
 
-        if (!masonryBreakpoint.matches) {
+        if (!masonryBreakpoint.matches || liveLayout) {
           masonryGrid.classList.remove("is-enhanced");
           masonryCards.forEach((card) => {
             card.style.removeProperty("grid-column");
@@ -1423,7 +1498,6 @@
       const mealInput = document.getElementById("id_meal-meal");
       const mealDialogTitle = document.getElementById("meal-dialog-title");
       const mealDialogMeta = document.getElementById("meal-dialog-meta");
-      const mealDialogClose = document.getElementById("meal-dialog-close");
       const mealSelectedDate = document.getElementById("meal-selected-date");
       const familyDialog = document.getElementById("family-dialog");
       const checkinDialog = document.getElementById("checkin-dialog");
@@ -1678,7 +1752,6 @@
       const showMealDateStep = () => {
         updateMealType();
         mealDialogMeta.textContent = "Wähle einen oder mehrere Lagertage aus.";
-        mealDialogClose.hidden = false;
         mealStepDate.style.display = "block";
         mealStepPersons.style.display = "none";
         updateMealDateSelection();
@@ -1695,7 +1768,6 @@
         const mealLabel = mealInput.value === "breakfast" ? "Frühstück" : "Abendessen";
         mealSelectedDate.textContent =
           selected.length === 1 ? `${mealLabel} am ${labels[0]}` : `${selected.length} Tage ausgewählt: ${labels.join(", ")}`;
-        mealDialogClose.hidden = true;
         mealStepDate.style.display = "none";
         mealStepPersons.style.display = "block";
       };
@@ -1706,7 +1778,7 @@
       let mealReturnToDetail = false;
       mealBackButton?.addEventListener("click", () => {
         if (mealReturnToDetail) {
-          mealDialog.close();
+          mealDialog.querySelector("[data-dismiss-kiosk-dialog]").click();
         } else {
           showMealDateStep();
         }
@@ -1715,7 +1787,6 @@
       document.querySelectorAll("[data-open-meal-dialog-new]").forEach((button) => {
         button.addEventListener("click", () => {
           mealReturnToDetail = false;
-          mealDialogClose.textContent = "Zurück";
           mealInput.value = button.dataset.meal || "dinner";
           mealDateCheckboxes.forEach((checkbox) => {
             checkbox.checked = false;
@@ -1728,7 +1799,6 @@
       document.querySelectorAll("[data-open-meal-dialog]").forEach((button) => {
         button.addEventListener("click", () => {
           mealReturnToDetail = true;
-          mealDialogClose.textContent = "Zurück";
           mealInput.value = button.dataset.meal || "";
           mealDialogTitle.textContent = `${button.dataset.mealLabel || "Mahlzeit"} buchen`;
           mealDateCheckboxes.forEach((checkbox) => {
@@ -1775,21 +1845,21 @@
       const mealCalendarDialog = document.getElementById("meal-calendar-dialog");
       kioskMenuDialog?.addEventListener("close", () => {
         if (window.location.hash === "#menu") {
-          history.replaceState(null, null, window.location.pathname);
+          history.replaceState(null, null, window.location.pathname + window.location.search);
         }
       });
 
       mealCalendarDialog?.addEventListener("close", () => {
         if (window.location.hash === "#essen") {
-          history.replaceState(null, null, window.location.pathname);
+          history.replaceState(null, null, window.location.pathname + window.location.search);
         }
       });
 
       document.querySelector(".kiosk-mobile-bottom-nav__item[href$='#menu']")?.addEventListener("click", (e) => {
-        if (kioskMenuDialog && kioskMenuDialog.open) {
-          e.preventDefault();
-          kioskMenuDialog.close();
-        }
+        if (!kioskMenuDialog) return;
+        e.preventDefault();
+        if (kioskMenuDialog.open) kioskMenuDialog.close();
+        else openDialog(kioskMenuDialog, e.currentTarget);
       });
 
       document.querySelector(".kiosk-mobile-bottom-nav__item[href$='#essen']")?.addEventListener("click", (e) => {

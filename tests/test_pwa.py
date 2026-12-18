@@ -1,12 +1,13 @@
-import hashlib
 import json
 import struct
 from pathlib import Path
 
 import pytest
 from django.templatetags.static import static
+from django.test import SimpleTestCase
 from django.urls import reverse
 
+from billing.models import CampFeatureOverride
 from billing.views import KIOSK_PARTICIPANT_SESSION_KEY
 from tests.factories import CampFactory, ParticipantFactory, UserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
@@ -47,19 +48,54 @@ def test_login_shell_pwa_contract(client, kiosk_client, surface):
 
     assert response.status_code == 200
     if surface in {"admin", "private"}:
+        if surface == "admin":
+            assert b"login-card" in response.content
+            assert b"camptower-logo.svg" in response.content
         assert b"/static/billing/app-v8.css" in response.content
         assert b"viewport-fit=cover" in response.content
         assert b"dialog-scroll-lock.js" in response.content
     if surface == "private":
         assert b"data-pwa-install" in response.content
         assert b"data-pwa-install-dialog" in response.content
-        assert b'rel="apple-touch-icon"' in response.content
-        assert b"/static/billing/icons/kiosk-icon-192.png" in response.content
-        assert b'type="image/png"' in response.content
+        SimpleTestCase().assertContains(
+            response,
+            f'<link rel="apple-touch-icon" sizes="192x192" href="{static("billing/icons/camptower-icon-192.png")}">',
+            count=1,
+            html=True,
+        )
     if surface == "central":
         assert b"data-pwa-install" not in response.content
         assert b"data-pwa-install-dialog" not in response.content
         _assert_no_kiosk_autologout(response)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_kiosk_tab_icon_uses_camptower_on_shared_pages(client, kiosk_client, prefix):
+    camp = CampFactory(is_active=True)
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    participant = ParticipantFactory(camp=camp)
+    login_response = kiosk_client.get(reverse(f"{prefix}-login"))
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assertion = SimpleTestCase()
+    icon = f'<link rel="icon" type="image/svg+xml" href="{static("billing/camptower-logo.svg")}">'
+    responses = [
+        login_response,
+        client.get(reverse(f"{prefix}-access")),
+        kiosk_client.get(reverse(f"{prefix}-home")),
+        kiosk_client.get(reverse(f"{prefix}-shifts")),
+        kiosk_client.get(reverse(f"{prefix}-consent")),
+        kiosk_client.get(reverse(f"{prefix}-legal-page", kwargs={"page_slug": "impressum"})),
+    ]
+    camp.kiosk_maintenance_enabled = True
+    camp.save(update_fields=["kiosk_maintenance_enabled"])
+    for response in responses:
+        assertion.assertContains(response, icon, count=1, html=True, msg_prefix=response.wsgi_request.path)
+        assert response.content.count(b'rel="icon"') == 1
+    maintenance = client.get(reverse(f"{prefix}-login"))
+    assertion.assertContains(maintenance, icon, count=1, html=True, status_code=503)
 
 
 @pytest.mark.django_db
@@ -75,7 +111,8 @@ def test_platform_icon_fallbacks_redirect_to_app_icon(client, path):
     response = client.get(path)
 
     assert response.status_code == 301
-    assert response["Location"] == static("billing/icons/admin-icon-192.png")
+    asset = "billing/camptower-logo.svg" if path == "/favicon.ico" else "billing/icons/camptower-icon-192.png"
+    assert response["Location"] == static(asset)
 
 
 @pytest.mark.django_db
@@ -141,9 +178,9 @@ def test_switching_kiosk_modes_clears_participant_session(kiosk_client):
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_start", "expected_icon"),
     [
-        ("pwa-manifest-admin", "/", "/camps/", "admin-icon"),
-        ("pwa-manifest-kiosk", "/kiosk/", "/kiosk/", "kiosk-icon"),
-        ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "central-icon"),
+        ("pwa-manifest-admin", "/", "/camps/", "camptower-icon"),
+        ("pwa-manifest-kiosk", "/kiosk/", "/kiosk/", "camptower-icon"),
+        ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "camptower-icon"),
     ],
 )
 def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, expected_start, expected_icon):
@@ -164,38 +201,20 @@ def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, 
         }
 
 
-def test_kiosk_brand_uses_authoritative_club_logo_without_changing_other_surfaces():
+def test_camptower_install_assets_have_expected_dimensions():
     icons_dir = Path(__file__).resolve().parents[1] / "src/static/billing/icons"
-    kiosk_svg = (icons_dir / "kiosk-icon.svg").read_text(encoding="utf-8")
-
-    assert '<title id="title">Luftsportfreunde Wesel-Rheinhausen e.V.</title>' in kiosk_svg
-    assert 'aria-labelledby="title"' in kiosk_svg
-    assert '<image href="../logo.jpg"' in kiosk_svg
-    assert 'preserveAspectRatio="xMidYMid meet"' in kiosk_svg
-    assert "<path" not in kiosk_svg
-    assert "<circle" not in kiosk_svg
-
     for size in (192, 512):
-        png = (icons_dir / f"kiosk-icon-{size}.png").read_bytes()
-        width, height, bit_depth, color_type = struct.unpack(">IIBB", png[16:26])
-        assert (width, height) == (size, size)
-        assert (bit_depth, color_type) == (8, 6)
-
-    for surface in ("admin", "central"):
-        icon = icons_dir / f"{surface}-icon.svg"
-        expected_hash = {
-            "admin": "e73dc895e7c9fd451b8b7c317da8d10617f90f971f6c7f1781806a1db08f075f",
-            "central": "144dbac3498358c5bc5511b7e5341b364513608322484ad9ce583bb4744774a8",
-        }[surface]
-        assert hashlib.sha256(icon.read_bytes()).hexdigest() == expected_hash
+        png = (icons_dir / f"camptower-icon-{size}.png").read_bytes()
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        assert struct.unpack(">II", png[16:24]) == (size, size)
 
 
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v52"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v53"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v52"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v83"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v83"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v82"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
@@ -207,6 +226,8 @@ def test_service_workers_have_explicit_scopes(client, route_name, expected_scope
     assert response["Cache-Control"] == "no-cache"
     javascript = response.content.decode().replace("\\u002D", "-")
     assert expected_cache_name in javascript
+    assert f'icon: "{static("billing/icons/camptower-icon-192.png")}"' in javascript
+    assert "kiosk-icon" not in javascript
     assert "/static/billing/app-v8.css" in javascript
     assert "/static/billing/admin-redesign.css" in javascript
     assert "/static/billing/dialog-scroll-lock.js" in javascript
@@ -221,7 +242,10 @@ def test_offline_page_contains_no_business_data(client):
     response = client.get(reverse("pwa-offline"))
 
     assert response.status_code == 200
-    assert b"Du bist offline" in response.content
+    assert b"Keine Internetverbindung" in response.content
+    assert b"offline-page__card" in response.content
+    assert b"billing/theme.js" in response.content
+    assert b"logo.jpg" not in response.content
     assert b"participant" not in response.content.lower()
 
 

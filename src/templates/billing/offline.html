@@ -3,18 +3,28 @@
 <html lang="de">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1f5d42">
-    <title>Offline | Fliegerlager</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#004480">
+    <title>Offline | CampTower</title>
+    <link rel="icon" href="{% static 'billing/camptower-logo.svg' %}" type="image/svg+xml">
+    <script src="{% static 'billing/theme.js' %}"></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
-    <main id="main-content" class="container offline-page" tabindex="-1">
-      <img src="{% static 'billing/logo.jpg' %}" alt="LSF Wesel-Rheinhausen" width="160" height="150">
-      <h1>Du bist offline</h1>
-      <p>Diese Ansicht benötigt eine Netzwerkverbindung. Versuche es erneut, sobald du wieder online bist.</p>
-      <button type="button" class="button" onclick="window.location.reload()">Erneut versuchen</button>
+    <main id="main-content" class="offline-page" tabindex="-1">
+      <section class="offline-page__card" aria-labelledby="offline-title">
+        <span class="offline-page__icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M3 9a15 15 0 0 1 4-2.5m4-1a15 15 0 0 1 10 3.5M6 13a10 10 0 0 1 5-2.5m5 1a10 10 0 0 1 2 1.5M9 17a5 5 0 0 1 5 0m-2 3h.01M3 3l18 18"/>
+          </svg>
+        </span>
+        <div>
+          <h1 id="offline-title">Keine Internetverbindung</h1>
+          <p>Die Verbindung zum Campgelände-WLAN oder Mobilfunknetz wurde unterbrochen. Versuche es erneut, sobald du wieder online bist.</p>
+        </div>
+        <a class="button" href="">Erneut versuchen</a>
+      </section>
     </main>
   </body>
 </html>

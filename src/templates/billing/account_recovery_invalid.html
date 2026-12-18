@@ -1,8 +1,11 @@
 {% extends "base.html" %}
+{% block site_header %}{% endblock %}
 {% block title %}Link ungültig{% endblock %}
 {% block content %}
-  <section class="panel narrow">
-    <h1>Link ungültig oder abgelaufen</h1>
+  <section class="login-card system-form-card">
+    {% include "includes/system_form_heading.html" with heading="Link ungültig oder abgelaufen" only %}
     <p role="alert">Fordere einen neuen Link an. Jeder Link kann nur einmal verwendet werden.</p>
+    <footer class="login-card__footer"><nav aria-label="Weitere Optionen"><a href="{% url 'login' %}">Zum Admin-Login</a></nav></footer>
+    <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
   </section>
 {% endblock %}

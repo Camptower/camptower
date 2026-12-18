@@ -19,8 +19,8 @@ def test_user_management_subpages_keep_settings_sidebar(client, role, route):
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert html.count('aria-label="Einstellungen"') == 1
-    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    assert html.count('aria-label="Verwaltung"') == 1
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{reverse("user-list")}" aria-current="location"' in sidebar
     assert sidebar.count("aria-current=") == 1
     assert 'aria-label="Lagerbereich"' not in html
@@ -34,7 +34,7 @@ def test_global_admin_pages_keep_settings_sidebar(client, route):
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert html.count('aria-label="Einstellungen"') == 1
+    assert html.count('aria-label="Verwaltung"') == 1
     assert 'aria-label="Lagerbereich"' not in html
 
 
@@ -46,26 +46,30 @@ def test_settings_sidebar_does_not_replace_camp_or_leak_into_kiosk_public_or_edi
 
     assert response.status_code == 200
     assert b'aria-label="Lagerbereich"' in response.content
-    assert b'aria-label="Einstellungen"' not in response.content
+    assert b'aria-label="Verwaltung"' not in response.content
     html = response.content.decode()
     header = html.split('<nav aria-label="Kopfzeile">', 1)[1].split("</nav>", 1)[0]
-    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     for destination in ("user-list", "email-settings"):
-        href = f'href="{reverse(destination)}"'
+        href = f'href="{reverse(destination)}?lager={camp.pk}"'
         assert href not in header
         assert href in sidebar
 
     for route in ["legal-page", "central-kiosk-legal-page"]:
         response = client.get(reverse(route, kwargs={"page_slug": "impressum"}))
         assert response.status_code == 200
-        assert b'aria-label="Einstellungen"' not in response.content
+        assert b'aria-label="Verwaltung"' not in response.content
 
     editor = UserFactory()
     editor.groups.add(Group.objects.create(name=EDITOR_GROUP))
     client.force_login(editor)
     response = client.get(reverse("camp-list"))
     assert response.status_code == 200
-    assert b'aria-label="Einstellungen"' not in response.content
+    assert b'aria-label="Verwaltung"' in response.content
+    nav = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+    assert nav.count("<a ") == 1
+    for destination in ("email-settings", "user-list", "legal-page-settings"):
+        assert reverse(destination) not in nav
     denied = client.get(reverse("user-create"))
     assert denied.status_code == 302
     assert denied["Location"].startswith(reverse("login") + "?next=")
@@ -77,7 +81,8 @@ def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
     admin = UserFactory()
     admin.groups.add(Group.objects.create(name=ADMIN_GROUP))
     client.force_login(admin)
-    path = reverse("camp-detail", kwargs={"camp_id": CampFactory().pk}) if camp_context else reverse("camp-list")
+    camp = CampFactory() if camp_context else None
+    path = reverse("camp-detail", kwargs={"camp_id": camp.pk}) if camp else reverse("camp-list")
     response = client.get(path)
 
     assert response.status_code == 200
@@ -86,9 +91,11 @@ def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
     for slug in ("impressum", "datenschutz"):
         assert f'href="{reverse("legal-page", kwargs={"page_slug": slug})}"' in footer
     assert f'href="{reverse("legal-page-settings")}"' not in footer
-    marker = '<details class="camp-task-nav"' if camp_context else 'aria-label="Einstellungen"'
-    sidebar = html.split(marker, 1)[1].split("</details>", 1)[0]
-    assert f'href="{reverse("legal-page-settings")}"' in sidebar
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+    expected_legal_href = reverse("legal-page-settings")
+    if camp_context:
+        expected_legal_href += f"?lager={camp.pk}"
+    assert f'href="{expected_legal_href}"' in sidebar
 
 
 @pytest.mark.django_db
@@ -103,19 +110,20 @@ def test_legal_settings_are_in_sidebar_not_footer(client, camp_context):
         ("user-password-reset", "user-list", "location"),
     ],
 )
-def test_global_settings_use_full_sidebar_for_active_camp(client, route, active_route, active_kind):
+def test_global_settings_preserve_explicit_camp_context_in_sidebar(client, route, active_route, active_kind):
     account = UserFactory()
     account.groups.add(Group.objects.create(name=ADMIN_GROUP))
     client.force_login(account)
     CampFactory(name="Archivlager")
     camp = CampFactory(is_active=True)
     kwargs = {"user_id": UserFactory().pk} if route in {"user-edit", "user-password-reset"} else {}
-    response = client.get(reverse(route, kwargs=kwargs))
+    response = client.get(f"{reverse(route, kwargs=kwargs)}?lager={camp.pk}")
 
     assert response.status_code == 200
     html = response.content.decode()
     assert html.count('aria-label="Lagerbereich"') == 1
-    assert 'aria-label="Einstellungen"' not in html
-    sidebar = html.split('<details class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    assert 'aria-label="Verwaltung"' not in html
+    sidebar = html.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{reverse("camp-downloads", kwargs={"camp_id": camp.pk})}"' in sidebar
-    assert f'href="{reverse(active_route)}" aria-current="{active_kind}"' in sidebar
+    active_href = f"{reverse(active_route)}?lager={camp.pk}"
+    assert f'href="{active_href}" aria-current="{active_kind}"' in sidebar

@@ -1,0 +1,5 @@
+<div class="kiosk-live-home__progress">
+  <label for="kiosk-home-shift-progress">Pflichtdienste</label>
+  <span>{{ participant.completed_shifts }} / {{ participant.target_shifts }} erledigt</span>
+  <progress id="kiosk-home-shift-progress" max="{{ participant.target_shifts }}" value="{{ participant.completed_shifts }}"></progress>
+</div>

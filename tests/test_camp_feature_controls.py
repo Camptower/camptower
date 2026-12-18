@@ -92,7 +92,7 @@ def test_legacy_camp_form_post_keeps_feature_defaults_and_existing_invoice_preor
 
 
 @pytest.mark.django_db
-def test_admin_camp_edit_persists_feature_checkbox_after_rendered_form(client):
+def test_admin_camp_edit_keeps_independently_saved_feature_states(client):
     admin = SuperUserFactory()
     camp = CampFactory(show_kiosk_invoices=False, allow_breakfast_prebooking_before_camp=False)
     client.force_login(admin)
@@ -101,7 +101,9 @@ def test_admin_camp_edit_persists_feature_checkbox_after_rendered_form(client):
     rendered = client.get(url)
     assert rendered.status_code == 200
     assert b"Optionale Benachrichtigungen" in rendered.content
-    response = client.post(url, _camp_form_data(camp, disabled={"meals"}))
+    switch_url = reverse("camp-quick-feature", args=[camp.pk, "meals"])
+    assert client.post(switch_url, {"enabled": "0", "confirmed": "1"}).status_code == 302
+    response = client.post(url, _camp_form_data(camp))
 
     assert response.status_code == 302
     assert not feature_enabled(camp, "meals")
@@ -112,7 +114,10 @@ def test_admin_camp_edit_persists_feature_checkbox_after_rendered_form(client):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("disabled_feature", ["shifts", "notifications"])
-def test_disabling_a_feature_terminally_suppresses_queued_messages_even_after_reenable(settings, disabled_feature):
+@pytest.mark.parametrize("use_switch", [False, True])
+def test_disabling_a_feature_terminally_suppresses_queued_messages_even_after_reenable(
+    settings, disabled_feature, use_switch, client
+):
     settings.WEB_PUSH_ENABLED = True
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)
@@ -139,9 +144,14 @@ def test_disabling_a_feature_terminally_suppresses_queued_messages_even_after_re
     assert message.feature_id == "shifts"
     assert message.camp_id == camp.pk
 
-    disable_form = CampForm(instance=camp, data=_camp_form_data(camp, disabled={disabled_feature}))
-    assert disable_form.is_valid(), disable_form.errors
-    disable_form.save()
+    switch_url = reverse("camp-quick-feature", args=[camp.pk, disabled_feature])
+    if use_switch:
+        client.force_login(SuperUserFactory())
+        assert client.post(switch_url, {"enabled": "0", "confirmed": "1"}).status_code == 302
+    else:
+        disable_form = CampForm(instance=camp, data=_camp_form_data(camp, disabled={disabled_feature}))
+        assert disable_form.is_valid(), disable_form.errors
+        disable_form.save()
     message.refresh_from_db()
     assert message.status == PushMessage.Status.FAILED
     assert message.last_error_code == "feature_disabled"
@@ -158,9 +168,12 @@ def test_disabling_a_feature_terminally_suppresses_queued_messages_even_after_re
     )
 
     camp.refresh_from_db()
-    enable_form = CampForm(instance=camp, data=_camp_form_data(camp))
-    assert enable_form.is_valid(), enable_form.errors
-    enable_form.save()
+    if use_switch:
+        assert client.post(switch_url, {"enabled": "1", "confirmed": "1"}).status_code == 302
+    else:
+        enable_form = CampForm(instance=camp, data=_camp_form_data(camp))
+        assert enable_form.is_valid(), enable_form.errors
+        enable_form.save()
     assert (
         queue_participant_notification(
             participant,
@@ -717,3 +730,44 @@ def test_account_recovery_push_stays_available_when_optional_notifications_are_o
     message = PushMessage.objects.get(subscription=subscription)
     assert message.account_recovery_id is not None
     assert message.category == "account_security"
+
+
+@pytest.mark.django_db
+def test_camp_quick_feature_is_scoped_and_cannot_be_overwritten_by_main_form():
+    from django.contrib.auth.models import Group
+    from django.test import Client
+
+    camp, other_camp = CampFactory(), CampFactory(name="Anderes Lager", is_active=False)
+    user = UserFactory()
+    user.groups.add(Group.objects.get_or_create(name="Admin")[0])
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    edit_url = reverse("camp-edit", args=[camp.pk])
+    switch_url = reverse("camp-quick-feature", args=[camp.pk, "drinks"])
+    assert client.get(edit_url).status_code == 200
+    csrf = {"HTTP_X_CSRFTOKEN": client.cookies["csrftoken"].value}
+    assert client.get(switch_url).status_code == 405
+    assert client.post(switch_url, {"enabled": "0"}).status_code == 403
+    assert client.post(switch_url, {"enabled": "invalid"}, HTTP_ACCEPT="application/json", **csrf).status_code == 400
+    assert (
+        client.post(reverse("camp-quick-feature", args=[camp.pk, "unknown"]), {"enabled": "1"}, **csrf).status_code
+        == 404
+    )
+    assert not CampFeatureOverride.objects.exists()
+
+    response = client.post(switch_url, {"enabled": "0"}, HTTP_ACCEPT="application/json", **csrf)
+    assert response.json() == {"enabled": False, "changed": True}
+    assert not feature_enabled(camp, "drinks")
+    assert feature_enabled(other_camp, "drinks")
+    assert feature_enabled(camp, "meals")
+
+    assert client.post(edit_url, _camp_form_data(camp), **csrf).status_code == 302
+    assert not feature_enabled(camp, "drinks")
+    assert client.post(switch_url, {"enabled": "1"}, **csrf).url == edit_url + "#camp-feature-controls-title"
+    assert feature_enabled(camp, "drinks")
+
+    client.force_login(UserFactory())
+    assert client.get(edit_url).status_code == 302
+    csrf = {"HTTP_X_CSRFTOKEN": client.cookies["csrftoken"].value}
+    assert client.post(switch_url, {"enabled": "0"}, **csrf).status_code == 302
+    assert feature_enabled(camp, "drinks")

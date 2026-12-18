@@ -4,11 +4,28 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
-<header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Einreichungen kontrollieren</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
-<p><a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a></p>
-<p><a href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis erfassen</a></p>
-<section class="panel stack" aria-labelledby="review-heading">
-<h2 id="review-heading">Einreichungen prüfen</h2>
+<header class="toolbar consent-review-page-heading">
+  <div>
+    <h1>Einreichungen kontrollieren</h1>
+    <p>{{ camp.name }}{% if camp.starts_on and camp.ends_on %} · {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="button button-secondary" href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export</a>
+    <a class="button" href="{% url 'consent-rules-manage' camp.pk %}">Regeln einstellen</a>
+  </div>
+</header>
+<dl class="metrics consent-review-metrics" aria-label="Aktueller Prüfstand">
+  <div class="metric"><dt>In Prüfung</dt><dd><strong>{{ status_totals.submitted }}</strong></dd></div>
+  <div class="metric"><dt>Freigegeben</dt><dd class="positive"><strong>{{ status_totals.approved }}</strong></dd></div>
+  <div class="metric"><dt>Korrektur</dt><dd class="negative"><strong>{{ status_totals.rejected }}</strong></dd></div>
+  <div class="metric"><dt>Elternkontakte</dt><dd><strong>{{ status_totals.contacts }}</strong></dd></div>
+</dl>
+<nav class="consent-review-links" aria-label="Weitere Unterlagen-Aktionen">
+  <a href="{% url 'consent-overview' camp.pk %}">Übersicht aller erforderlichen Unterlagen</a>
+  <a href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis erfassen</a>
+</nav>
+<section class="stack consent-review-queue" aria-labelledby="review-heading">
+<h2 id="review-heading" class="sr-only">Einreichungen prüfen</h2>
 <form method="get" class="consent-review-filter">
 <label for="review-status">Prüfstatus</label>
 <select name="status" id="review-status">
@@ -20,19 +37,22 @@
 </form>
 <p>Prüfentscheidungen gelten nur für die angezeigte Person und Fassung. Frühere Einreichungen bleiben im Verlauf erhalten.</p>
 {% for item in submissions %}
-<article class="consent-review-item" id="submission-{{ item.pk }}">
+<article class="consent-review-item" id="submission-{{ item.pk }}"{% if item.pk == resume_submission_id %} tabindex="-1" data-consent-review-resume{% endif %}>
 <header class="consent-review-heading"><div>
 <h3>{% if item.profile.participant %}{{ item.profile.participant }}{% else %}{{ item.profile.family_member }}{% endif %}</h3>
-<p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
-</div><strong>{{ item.get_status_display }}</strong></header>
-<p>Eingereicht am {{ item.submitted_at|date:"d.m.Y H:i" }}</p>
+<p>{{ item.definition.title }}</p>
+</div><span class="status-badge {% if item.status == 'approved' %}status-badge--ok{% else %}status-badge--warning{% endif %}">{{ item.get_status_display }}</span></header>
+<dl class="consent-review-facts">
+  <div><dt>Fassung</dt><dd>Version {{ item.definition.version }} · Einreichung {{ item.revision }}</dd></div>
+  <div><dt>Eingereicht</dt><dd>{{ item.submitted_at|date:"d.m.Y H:i" }}</dd></div>
+</dl>
 {% if item.intake_source == 'paper' %}<p>Papiernachweis mit Scan · Rolle: {% if item.paper_declarant_role == 'guardian' %}Erziehungsberechtigte Vertretung{% else %}Selbst{% endif %} · durch {{ item.received_by|default:"ehemalige Leitung" }} erfasst</p>{% endif %}
 {% if item.intake_source == 'kiosk_upload' %}<p>Offline unterschriebene Vertretungsunterlage · durch die eingeloggte teilnehmende Person hochgeladen · als unterschreibende Vertretung benannt: {{ item.guardian_signer_name }} · Zuordnung separat geprüft</p>{% endif %}
 {% if item.guardian_contact %}<p>Einreichende Vertretung: {{ item.guardian_contact.name }} · {{ item.guardian_contact.email }}</p>{% endif %}
 {% if not item.is_current %}<p>Diese Fassung wurde abgelöst. Eine Prüfung ist hier nicht mehr möglich.</p>{% endif %}
 {% if item.reviewed_at %}<p>Geprüft am {{ item.reviewed_at|date:"d.m.Y H:i" }} · {{ item.reviewed_by|default:"Ehemaliger Nutzer" }}</p>{% endif %}
 {% if item.rejection_reason %}<p><strong>Rückgabegrund:</strong> {{ item.rejection_reason }}</p>{% endif %}
-<details><summary>Fassung und Einreichung ansehen</summary>
+<details class="consent-review-disclosure"><summary>Fassung und Einreichung ansehen</summary>
 <div class="consent-review-body">{{ item.definition.text|linebreaksbr }}</div>
 {% if item.answer_fields %}<section aria-label="Online-Antworten"><h4>Antworten · Version {{ item.definition.version }}</h4>
 {% for answer in item.answer_fields %}<p><strong>{{ answer.label }}</strong><br>{{ answer.value|linebreaksbr }}</p>{% endfor %}
@@ -43,6 +63,9 @@
 {% if item.status == "submitted" and item.is_current %}
 <form method="post" action="{% url 'consent-review' camp.pk item.pk %}" class="stack">
 {% csrf_token %}
+<input type="hidden" name="return_page" value="{{ page_obj.number }}">
+<input type="hidden" name="return_status" value="{{ status_filter }}">
+<input type="hidden" name="return_position" value="{{ forloop.counter0 }}">
 <label for="reason-{{ item.pk }}">Begründung bei Rückgabe</label>
 <textarea name="reason" id="reason-{{ item.pk }}" maxlength="2000" rows="3" aria-describedby="reason-help-{{ item.pk }}"></textarea>
 <p id="reason-help-{{ item.pk }}">Für eine Rückgabe ist eine Begründung erforderlich. Die betroffene Person kann sie lesen und erneut einreichen.</p>
@@ -81,5 +104,5 @@
 </nav>{% endif %}
 </section>
 </div>
-<script src="{% static 'billing/consent-review.js' %}?v=2" defer></script>
+<script src="{% static 'billing/consent-review.js' %}?v=3" defer></script>
 {% endblock %}

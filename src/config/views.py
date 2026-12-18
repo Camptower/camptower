@@ -20,9 +20,10 @@ def healthcheck(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"status": "ok"})
 
 
-def platform_icon(_request: HttpRequest) -> HttpResponse:
+def platform_icon(_request: HttpRequest, *, tab_icon: bool = False) -> HttpResponse:
     """Redirect conventional platform icon paths to the installed app icon."""
-    return redirect(static("billing/icons/admin-icon-192.png"), permanent=True)
+    asset = "billing/camptower-logo.svg" if tab_icon else "billing/icons/camptower-icon-192.png"
+    return redirect(static(asset), permanent=True)
 
 
 def page_not_found(request: HttpRequest, exception: Exception | None = None) -> HttpResponse:

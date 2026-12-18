@@ -1,15 +1,16 @@
 {% extends "base.html" %}
+{% block site_header %}{% endblock %}
 {% block title %}Ersteinrichtung{% endblock %}
 {% block content %}
-  <section class="panel narrow">
-    <h1>Ersteinrichtung</h1>
-    <p class="hint">Lege den ersten Admin-Benutzer für diese Installation an.</p>
-    <form method="post" class="form-grid">
+  <section class="login-card system-form-card">
+    {% include "includes/system_form_heading.html" with heading="Ersteinrichtung" intro="Lege den ersten Admin-Benutzer für diese Installation an." only %}
+    <form method="post" class="login-card__form">
       {% csrf_token %}
       {{ form.as_p }}
       <div class="form-actions">
         <button type="submit">Admin anlegen</button>
       </div>
     </form>
+    <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
   </section>
 {% endblock %}

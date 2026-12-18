@@ -6,12 +6,19 @@
     <span>Dienste verwalten</span>
   </nav>
 
-  <div class="toolbar">
-    <h1>Dienste für {{ camp.name }}</h1>
+  <div class="page-heading">
+    <div><h1>Dienste &amp; Essen heute</h1><p>{{ today|date:"l, d.m.Y" }} · {{ camp.name }}</p></div>
     <div class="actions">
+      <a class="button button-secondary" href="{% url 'camp-meal-overview' camp.pk %}">Essensübersicht</a>
+      <a class="button button-secondary" href="{% url 'shift-templates-manage' camp.pk %}">Vorlagen</a>
       <a class="button" href="{% url 'shift-create' camp.pk %}">Neuen Dienst anlegen</a>
     </div>
   </div>
+  <dl class="metrics" aria-label="Dienste und Essen heute">
+    <div class="metric"><dt>Frühstück heute</dt><dd><strong>{% if today_meals %}{{ today_meals.breakfast.active_total }}{% else %}–{% endif %}</strong></dd></div>
+    <div class="metric"><dt>Abendessen heute</dt><dd><strong>{% if today_meals %}{{ today_meals.dinner.active_total }}{% else %}–{% endif %}</strong></dd></div>
+    <div class="metric"><dt>Offene Dienste</dt><dd><strong>{{ today_open_shifts }}</strong></dd></div>
+  </dl>
 
   <form method="post" action="{% url 'shift-bulk-delete' camp.pk %}" onsubmit="return confirm('Möchtest du die ausgewählten Dienste wirklich löschen?');">
     {% csrf_token %}
@@ -22,7 +29,7 @@
           <button type="submit" class="button button-danger" id="bulk-delete-btn" disabled>Markierte Dienste löschen</button>
         </div>
       </div>
-      <table data-sortable data-filterable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Alle Dienste"><table data-sortable data-filterable>
         <thead>
           <tr>
             <th style="width: 40px; text-align: center;">
@@ -33,6 +40,7 @@
             <th>Name</th>
             <th data-sort-type="number">Benötigt</th>
             <th>Eingetragen</th>
+            <th>Status</th>
             <th data-sort="none">Aktionen</th>
           </tr>
         </thead>
@@ -62,16 +70,20 @@
                 {% endif %}
               </td>
               <td>
+                {% if shift.open_slots %}<span class="status-badge status-badge--warning">{{ shift.open_slots }} offen</span>
+                {% else %}<span class="status-badge status-badge--ok">Besetzt</span>{% endif %}
+              </td>
+              <td>
                 <div class="row-actions">
                   <a href="{% url 'shift-edit' shift.pk %}">Bearbeiten</a>
                 </div>
               </td>
             </tr>
           {% empty %}
-            <tr><td colspan="7">Noch keine Dienste angelegt.</td></tr>
+            <tr><td colspan="8">Noch keine Dienste angelegt.</td></tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     </section>
   </form>
 

@@ -52,7 +52,14 @@ from .exporters import (
     settlement_run_workbook_response,
     settlement_snapshot_pdf_response,
 )
-from .feature_controls import feature_enabled, feature_states
+from .feature_controls import (
+    CAMP_SWITCH_LABELS,
+    FEATURE_LABELS,
+    camp_switch_settings,
+    feature_enabled,
+    feature_states,
+    suppress_disabled_camp_features,
+)
 from .forms import (
     CampFlatRateSettingsForm,
     CampForm,
@@ -1134,14 +1141,97 @@ def camp_create(request):
 
 @admin_required
 def camp_edit(request, camp_id):
-    camp = get_object_or_404(Camp, pk=camp_id)
-    form = CampForm(request.POST or None, instance=camp)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST":
         with transaction.atomic():
-            form.save()
-        messages.success(request, "Lager wurde gespeichert.")
-        return redirect("camp-detail", camp_id=camp.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Lager bearbeiten", "camp": camp})
+            camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
+            form = CampForm(request.POST, instance=camp, exclude_quick_features=True)
+            if form.is_valid():
+                form.save()
+                messages.success(request, "Lager wurde gespeichert.")
+                return redirect("camp-detail", camp_id=camp.pk)
+    else:
+        camp = get_object_or_404(Camp, pk=camp_id)
+        form = CampForm(instance=camp, exclude_quick_features=True)
+    switches = camp_switch_settings(camp)
+    return render(
+        request,
+        "billing/camp_edit.html",
+        {
+            "form": form,
+            "camp": camp,
+            "camp_switches": switches,
+            "active_switch": switches["is_active"],
+            "invoice_switch": switches["show_kiosk_invoices"],
+            "feature_switches": [switches[key] for key in FEATURE_LABELS],
+        },
+    )
+
+
+@admin_required
+@require_POST
+def camp_quick_feature(request, camp_id, feature_id):
+    if feature_id not in CAMP_SWITCH_LABELS:
+        raise Http404
+    json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
+    edit_url = reverse("camp-edit", args=[camp_id]) + "#camp-feature-controls-title"
+
+    def error(message, status=400):
+        if json_response:
+            return JsonResponse({"error": message}, status=status)
+        messages.error(request, message)
+        return redirect(edit_url)
+
+    value = request.POST.get("enabled")
+    if value not in {"0", "1"}:
+        return error("Ungültiger Schalterzustand.")
+    enabled = value == "1"
+    with transaction.atomic():
+        if feature_id == "is_active" and enabled:
+            # Activation also updates the previously active camp. Lock in a consistent order.
+            list(Camp.objects.order_by("pk").select_for_update().values_list("pk", flat=True))
+        camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
+        switch = camp_switch_settings(camp)[feature_id]
+        changed = switch["enabled"] != enabled
+        if changed:
+            confirmation = switch["confirmation_on" if enabled else "confirmation_off"]
+            if confirmation and request.POST.get("confirmed") != "1":
+                if json_response:
+                    return error("Bitte bestätige diese Änderung.", status=409)
+                return render(
+                    request,
+                    "billing/camp_switch_confirm.html",
+                    {"camp": camp, "switch": switch, "enabled_value": value, "confirmation": confirmation},
+                )
+
+            if feature_id == "is_active":
+                if not enabled:
+                    return error("Aktiviere stattdessen ein anderes Lager.")
+                camp.is_active = True
+                camp.save(update_fields=["is_active", "updated_at"])
+            elif feature_id == "show_kiosk_invoices":
+                Camp.objects.filter(pk=camp.pk).update(show_kiosk_invoices=enabled, updated_at=timezone.now())
+            else:
+                CampFeatureOverride.objects.update_or_create(
+                    camp=camp, feature_id=feature_id, defaults={"enabled": enabled}
+                )
+                if not enabled:
+                    suppress_disabled_camp_features(camp, {feature_id})
+
+    if json_response:
+        return JsonResponse({"enabled": enabled, "changed": changed})
+    if changed:
+        messages.success(request, "Gespeichert.")
+    return redirect(edit_url)
+
+
+@editor_required
+def camp_participant_settlements(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    return render(
+        request,
+        "billing/camp_participant_settlements.html",
+        {"camp": camp, "settlements": calculate_camp_settlements(camp)},
+    )
 
 
 @editor_required
@@ -1149,6 +1239,37 @@ def camp_detail(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     settlements = calculate_camp_settlements(camp)
     archived_participants = camp.participants.filter(archived_at__isnull=False).order_by("last_name", "first_name")
+    if request.GET.get("bereich") == "teilnehmende":
+        active = [result for result in settlements if result.participant.status != Participant.Status.PENDING_APPROVAL]
+        open_balances = [result for result in active if result.balance > 0]
+        current_filter = request.GET.get("status", "")
+        if current_filter not in {"offen", "archiv"}:
+            current_filter = ""
+        can_view_pin_status = is_admin(request.user)
+        active_pin_ids = (
+            set(
+                ParticipantPin.objects.filter(participant__camp=camp, must_set_pin=False)
+                .exclude(pin_hash="")
+                .values_list("participant_id", flat=True)
+            )
+            if can_view_pin_status
+            else set()
+        )
+        return render(
+            request,
+            "billing/camp_participants.html",
+            {
+                "camp": camp,
+                "rows": open_balances if current_filter == "offen" else active,
+                "active_count": len(active),
+                "open_count": len(open_balances),
+                "pending_count": len(settlements) - len(active),
+                "archived_participants": archived_participants,
+                "current_filter": current_filter,
+                "can_view_pin_status": can_view_pin_status,
+                "active_pin_ids": active_pin_ids,
+            },
+        )
     settlement_runs = camp.settlement_runs.select_related("calculated_by").all()
     totals = {
         "gross": sum(result.total_gross for result in settlements),
@@ -1158,13 +1279,6 @@ def camp_detail(request, camp_id):
         "advanced": sum(result.total_advanced for result in settlements),
         "balance": sum(result.balance for result in settlements),
     }
-    price_rules = camp.price_rules.all()
-    pending_expenses = _annotate_receipt_preview(camp.expenses.filter(status=Expense.Status.PENDING))
-    approved_expenses = _annotate_receipt_preview(
-        camp.expenses.filter(status=Expense.Status.APPROVED)
-        .select_related("participant", "approved_by")
-        .order_by(F("approved_at").desc(nulls_last=True), "-pk")
-    )
     pending_registrations = list(
         camp.participants.select_related("pin")
         .filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
@@ -1191,11 +1305,8 @@ def camp_detail(request, camp_id):
             "camp": camp,
             "settlements": settlements,
             "totals": totals,
-            "price_rules": price_rules,
             "archived_participants": archived_participants,
             "settlement_runs": settlement_runs,
-            "pending_expenses": pending_expenses,
-            "approved_expenses": approved_expenses,
             "pending_registration_rows": pending_registration_rows,
             "cost_centers": cost_centers,
             "can_view_profile_pii": is_admin(request.user),
@@ -1535,7 +1646,7 @@ def settlement_run_create(request, camp_id):
 def settlement_run_detail(request, run_id):
     run = get_object_or_404(SettlementRun.objects.select_related("camp", "calculated_by"), pk=run_id)
     snapshots = run.settlements.select_related("participant").all()
-    return render(request, "billing/settlement_run_detail.html", {"run": run, "snapshots": snapshots})
+    return render(request, "billing/settlement_run_detail.html", {"run": run, "camp": run.camp, "snapshots": snapshots})
 
 
 @editor_required
@@ -1580,6 +1691,7 @@ def charge_edit(request, charge_id):
     )
     before = charge_audit_snapshot(charge)
     form = ChargeForm(request.POST or None, instance=charge, guardian=charge.participant)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             updated_charge = form.save(commit=False)
@@ -1591,11 +1703,15 @@ def charge_edit(request, charge_id):
             messages.success(request, "Buchung wurde gespeichert.")
         else:
             messages.success(request, "Buchung wurde gespeichert und protokolliert.")
+        if contextual:
+            return JsonResponse({"saved": True})
         return redirect("participant-detail", participant_id=charge.participant.pk)
+    if request.method == "POST" and contextual:
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
         request,
         "billing/form.html",
-        {"form": form, "title": "Buchung bearbeiten", "camp": charge.participant.camp},
+        {"form": form, "contextual_form": True, "title": "Buchung bearbeiten", "camp": charge.participant.camp},
     )
 
 
@@ -1850,9 +1966,18 @@ def price_rule_create(request, camp_id):
     return render(request, "billing/form.html", {"form": form, "title": "Preisregel anlegen"})
 
 
-@admin_required
+@editor_required
 def price_rules_manage(request, camp_id):
+    can_manage = is_admin(request.user)
+    if not can_manage and request.method not in {"GET", "HEAD"}:
+        return HttpResponseForbidden("Preisregeln dürfen nur von Admins geändert werden.")
     camp = get_object_or_404(Camp, pk=camp_id)
+    if not can_manage:
+        return render(
+            request,
+            "billing/price_rules_manage.html",
+            {"camp": camp, "price_rules": camp.price_rules.all()},
+        )
     form = CampFlatRateSettingsForm(request.POST or None, camp=camp)
     meal_form = MealStandardPricesForm(request.POST or None, camp=camp, prefix="meal")
 
@@ -1932,10 +2057,27 @@ def shift_manage(request, camp_id):
     shifts = camp.shifts.prefetch_related("assignments__participant", "assignments__family_member").order_by(
         "date", "start_time", "name"
     )
+    today = timezone.localdate()
+    today_meals = next((day for day in calculate_meal_overview(camp) if day.meal_date == today), None)
+    today_open_shifts = 0
     for shift in shifts:
-        for assignment in shift.assignments.all():
+        assignments = list(shift.assignments.all())
+        shift.open_slots = max(shift.required_slots - len(assignments), 0)
+        if shift.date == today:
+            today_open_shifts += int(shift.open_slots > 0)
+        for assignment in assignments:
             assignment.display_name = assignment.operational_display_name
-    return render(request, "billing/shift_manage.html", {"camp": camp, "shifts": shifts})
+    return render(
+        request,
+        "billing/shift_manage.html",
+        {
+            "camp": camp,
+            "shifts": shifts,
+            "today": today,
+            "today_meals": today_meals,
+            "today_open_shifts": today_open_shifts,
+        },
+    )
 
 
 @editor_required
@@ -2269,10 +2411,26 @@ def shift_bulk_delete(request, camp_id):
 
 
 @editor_required
+def camp_expenses(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    expenses = camp.expenses.select_related("participant", "approved_by")
+    pending_expenses = _annotate_receipt_preview(expenses.filter(status=Expense.Status.PENDING))
+    approved_expenses = _annotate_receipt_preview(
+        expenses.filter(status=Expense.Status.APPROVED).order_by(F("approved_at").desc(nulls_last=True), "-pk")
+    )
+    return render(
+        request,
+        "billing/camp_expenses.html",
+        {"camp": camp, "pending_expenses": pending_expenses, "approved_expenses": approved_expenses},
+    )
+
+
+@editor_required
 def expense_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ExpenseForm(request.POST or None, request.FILES or None)
     form.fields["participant"].queryset = Participant.objects.filter(camp=camp, archived_at__isnull=True)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -2283,18 +2441,28 @@ def expense_create(request, camp_id):
             form.add_error("receipt", "Der Rechnungsbeleg konnte nicht gespeichert werden.")
         else:
             messages.success(request, "Auslage wurde gespeichert.")
-            return redirect("camp-detail", camp_id=camp.pk)
+            if contextual:
+                return JsonResponse({"saved": True})
+            return redirect("camp-expenses", camp_id=camp.pk)
+    if request.method == "POST" and contextual:
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
         request,
         "billing/form.html",
-        {"form": form, "title": "Auslage erfassen", "cancel_url": reverse("camp-detail", args=[camp.pk])},
+        {
+            "form": form,
+            "contextual_form": True,
+            "camp": camp,
+            "title": "Auslage erfassen",
+            "cancel_url": reverse("camp-expenses", args=[camp.pk]),
+        },
     )
 
 
 def expense_receipt_download(request: HttpRequest, expense_id: int) -> HttpResponseBase:
     """Return an uploaded expense receipt when the requester may inspect it.
 
-    Editors may inspect every receipt from the administrative camp overview.
+    Editors may inspect receipts in the administrative expenses view.
     Kiosk participants may only download receipts attached to their own expense
     requests, keeping uploaded billing files out of unauthenticated public URLs.
     """
@@ -2391,7 +2559,7 @@ def shared_expense_approve(request, expense_id):
             messages.error(request, e.message)
             return redirect("shared-expense-approve", expense_id=expense.pk)
 
-        return redirect("camp-detail", camp_id=camp.pk)
+        return redirect("camp-expenses", camp_id=camp.pk)
 
     return render(
         request,
@@ -2399,8 +2567,9 @@ def shared_expense_approve(request, expense_id):
         {
             "form": form,
             "title": f"Umlage genehmigen: {expense.description}",
+            "expense": _annotate_receipt_preview([expense])[0],
             "camp": camp,
-            "cancel_url": reverse("camp-detail", args=[camp.pk]),
+            "cancel_url": reverse("camp-expenses", args=[camp.pk]),
         },
     )
 
@@ -2414,7 +2583,7 @@ def shared_expense_reject(request, expense_id):
 
     reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
     messages.success(request, f"Antrag abgelehnt: {expense.description}")
-    return redirect("camp-detail", camp_id=expense.camp.pk)
+    return redirect("camp-expenses", camp_id=expense.camp.pk)
 
 
 @editor_required
@@ -3034,19 +3203,21 @@ def _split_kiosk_attendance_records(
     family_members: Iterable[ParticipantFamilyMember] = (),
 ) -> None:
     """Assign preloaded attendance records to their exact kiosk target objects."""
-    records = getattr(participant, "prefetched_attendance_days", None)
-    if records is None:
-        records = list(AttendanceDay.objects.filter(participant=participant).order_by("date", "pk"))
-    setattr(
-        participant,
-        _ATTENDANCE_PREFETCH_ATTRIBUTE,
-        [record for record in records if record.family_member_id is None],
-    )
-    records_by_family_member_id: dict[int, list[AttendanceDay]] = {}
-    for record in records:
-        if record.family_member_id is not None:
-            records_by_family_member_id.setdefault(record.family_member_id, []).append(record)
-    setattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id)
+    records_by_family_member_id = getattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, None)
+    if records_by_family_member_id is None:
+        records = getattr(participant, _ATTENDANCE_PREFETCH_ATTRIBUTE, None)
+        if records is None:
+            records = list(AttendanceDay.objects.filter(participant=participant).order_by("date", "pk"))
+        setattr(
+            participant,
+            _ATTENDANCE_PREFETCH_ATTRIBUTE,
+            [record for record in records if record.family_member_id is None],
+        )
+        records_by_family_member_id = {}
+        for record in records:
+            if record.family_member_id is not None:
+                records_by_family_member_id.setdefault(record.family_member_id, []).append(record)
+        setattr(participant, _KIOSK_FAMILY_ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id)
     for member in family_members:
         setattr(member, _ATTENDANCE_PREFETCH_ATTRIBUTE, records_by_family_member_id.get(member.pk, []))
 
@@ -3604,7 +3775,7 @@ def _update_kiosk_checkin_dates(request, participant, checkin_participants):
 
     if errors:
         for error_message in errors:
-            messages.error(request, error_message)
+            messages.error(request, error_message, extra_tags="kiosk-checkin-error")
         return False
     if not updates:
         return True
@@ -3649,7 +3820,9 @@ def _update_kiosk_checkin_dates(request, participant, checkin_participants):
             current_state = (target.arrival_date, target.departure_date, _kiosk_attendance_fingerprint(target))
             if current_state != update["original_state"]:
                 messages.error(
-                    request, "Die Check-in-Daten wurden zwischenzeitlich geändert. Bitte lade die Seite neu."
+                    request,
+                    "Die Check-in-Daten wurden zwischenzeitlich geändert. Bitte lade die Seite neu.",
+                    extra_tags="kiosk-checkin-error",
                 )
                 return False
             target_participant = target if isinstance(target, Participant) else target.guardian
@@ -5597,6 +5770,21 @@ def kiosk_home(request, kiosk_mode="private"):
     show_party_animation = request.session.pop("show_party_animation", False)
 
     next_order_day = next((day for day in dinner_calendar_days if day["date"] == next_order_date), None)
+    today_dinner = next((day for day in dinner_calendar_days if day["date"] == today), None)
+    next_open_shift = None
+    if kiosk_mode == "private" and show_meal_area and feature_enabled(participant.camp, "shifts"):
+        own_assignments = ShiftAssignment.objects.filter(
+            shift=OuterRef("pk"), participant=participant, family_member=active_family_member
+        )
+        next_open_shift = (
+            participant.camp.shifts.filter(date__gte=today)
+            .annotate(assignments_count=Count("assignments"))
+            .filter(assignments_count__lt=F("required_slots"))
+            .exclude(Exists(own_assignments))
+            .exclude(Exists(ShiftAssignment.objects.filter(shift=OuterRef("pk"), offered_for_exchange=True)))
+            .order_by("date", "start_time", "name", "pk")
+            .first()
+        )
     context = {
         "participant": participant,
         "kiosk_actor": default_booking_target,
@@ -5623,6 +5811,8 @@ def kiosk_home(request, kiosk_mode="private"):
         "meal_signups": meal_signups,
         "meal_calendar_days": dinner_calendar_days,
         "dinner_calendar_days": dinner_calendar_days,
+        "today_dinner": today_dinner,
+        "next_open_shift": next_open_shift,
         "breakfast_calendar_days": breakfast_calendar_days,
         "meal_calendar_groups": _group_kiosk_meal_calendar(dinner_calendar_days),
         "meal_dialog_open": is_meal_post and bool(meal_form.errors),
@@ -5702,7 +5892,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
 
     return render(
         request,
-        "billing/form.html",
+        "billing/kiosk_shared_expense_request.html",
         {
             "form": form,
             "title": "Gemeinschaftsausgabe beantragen",
@@ -5977,6 +6167,7 @@ def kiosk_shifts(request, kiosk_mode="private"):
                 active_family_member.target_shifts if active_family_member is not None else participant.target_shifts
             ),
             "open_shifts": open_shifts,
+            "has_selectable_open_shifts": any(not shift.is_full for shift in open_shifts),
             "offered_shifts": offered_shifts,
             "my_shifts": my_shifts,
             "shift_dates": shift_dates,

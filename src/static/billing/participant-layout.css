@@ -1,0 +1,72 @@
+.participant-heading__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.participant-heading .actions .button {
+  min-height: 44px;
+}
+
+.admin-shell .participant-finances__primary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.participant-finances__primary .metric {
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.participant-finances__primary .metric strong {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-size: clamp(1.05rem, 2vw, 1.5rem);
+}
+
+.participant-finances__details {
+  margin-block: 8px 16px;
+}
+
+.participant-finances__details > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 430px) {
+  .admin-shell .participant-finances__primary { gap: 8px; }
+  .participant-finances__primary .metric { padding: 8px; }
+}
+
+.participant-selection {
+  text-align: center;
+}
+
+.participant-selection--heading {
+  width: 36px;
+}
+
+.participant-inline-action {
+  display: inline;
+}
+
+.participant-booking-dialog__header {
+  margin-bottom: 16px;
+}
+
+.participant-booking-dialog__header h2 {
+  margin: 0;
+}
+
+.participant-booking-dialog__close {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.participant-booking-dialog__actions {
+  margin-top: 14px;
+}

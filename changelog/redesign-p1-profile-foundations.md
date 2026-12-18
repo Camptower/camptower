@@ -1,0 +1,1 @@
+- Die persönlichen Profileinstellungen zeigen während des Speicherns eine Statusmeldung und verhindern doppelte Übermittlungen. Bei Fehlern bleiben die Eingaben erhalten und fehlerhafte Felder erhalten den Tastaturfokus.

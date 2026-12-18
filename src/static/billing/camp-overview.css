@@ -1,0 +1,123 @@
+.admin-shell .camp-overview-finances__primary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.camp-overview-finances__primary .metric {
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.camp-overview-finances__primary .metric strong {
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
+.camp-overview-finances__details {
+  margin-block: 8px 20px;
+}
+
+.camp-overview-finances__details > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+.camp-overview-actions .button {
+  min-height: 44px;
+}
+
+.admin-shell .camp-overview .camp-finance-actions {
+  justify-content: flex-end;
+}
+
+.camp-overview-export > nav {
+  position: absolute;
+  z-index: 5;
+  min-width: max-content;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.camp-overview-export > nav > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 700px) {
+  .admin-shell .camp-overview-finances__primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .camp-overview-export > nav {
+    position: static;
+    min-width: 0;
+  }
+
+  .admin-shell .camp-overview .camp-finance-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-shell .camp-overview-actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: flex-start;
+  }
+
+  .admin-shell .camp-overview-actions .button {
+    width: auto;
+  }
+}
+
+@media (min-width: 1101px) {
+  .camp-overview-finances__details {
+    margin-block: 4px 0;
+  }
+
+  .camp-overview-finances__details > summary {
+    min-height: 32px;
+    padding-block: 4px;
+    font-size: .875rem;
+  }
+}
+
+.admin-shell .camp-overview .comparison-table-viewport > .comparison-table {
+  width: 100%;
+}
+
+.camp-overview .comparison-table tbody td {
+  padding-block: 12px;
+}
+
+.camp-overview-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+@media (min-width: 561px) and (max-width: 780px) {
+  .admin-shell .camp-detail-heading > div:first-child {
+    flex-basis: auto;
+  }
+}
+
+@media (min-width: 1101px) {
+  .admin-shell .camp-detail-heading {
+    align-items: flex-end;
+  }
+}
+
+@media (max-width: 560px) {
+  .camp-overview-finances__details {
+    margin-block-end: 0;
+  }
+}

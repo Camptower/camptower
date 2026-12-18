@@ -45,8 +45,9 @@ def test_base_layout_renders_favicon(client):
     response = client.get(reverse("camp-list"))
 
     assert response.status_code == 200
-    assert 'rel="icon"' in response.content.decode("utf-8")
-    assert "billing/icons/admin-icon-192.png" in response.content.decode("utf-8")
+    html = response.content.decode()
+    assert 'rel="icon" type="image/svg+xml" href="/static/billing/camptower-logo.svg"' in html
+    assert 'rel="apple-touch-icon" sizes="192x192" href="/static/billing/icons/camptower-icon-192.png"' in html
 
 
 @pytest.mark.django_db
@@ -89,13 +90,26 @@ def test_admin_receipt_links_expose_server_derived_preview_types_and_context(cli
     )
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("camp-detail", args=[camp.pk]))
+    overview = client.get(reverse("camp-detail", args=[camp.pk]))
+    expenses_url = reverse("camp-expenses", args=[camp.pk])
+    assert overview.status_code == 200
+    assert f'href="{expenses_url}"'.encode() in overview.content
+    for expense in (image_expense, pdf_expense, unknown_expense):
+        assert reverse("expense-receipt", args=[expense.pk]).encode() not in overview.content
+
+    response = client.get(expenses_url)
     content = response.content.decode("utf-8")
 
     assert response.status_code == 200
-    assert 'data-receipt-preview="image"' in content
+    for expense, preview in (
+        (image_expense, 'data-receipt-preview="image"'),
+        (pdf_expense, 'data-pdf-preview="true"'),
+    ):
+        link_start = content.index(reverse("expense-receipt", args=[expense.pk]))
+        link = content[link_start : content.index(">", link_start)]
+        assert preview in link
+        assert 'target="_blank"' in link
     assert 'data-receipt-alt="Belegbild Küche"' in content
-    assert 'data-pdf-preview="true"' in content
     assert 'data-receipt-preview=""' not in content
     unknown_link_start = content.index(reverse("expense-receipt", args=[unknown_expense.pk]))
     unknown_link = content[unknown_link_start : content.index(">", unknown_link_start)]

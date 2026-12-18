@@ -218,6 +218,7 @@ def kiosk_family_member_profile(
             managed_family_members=[target],
             profile_editable=profile_editable and family_editable,
             family_editable=family_editable,
-        ),
+        )
+        | {"is_family_profile": True},
         status=400 if request.method == "POST" else 200,
     )

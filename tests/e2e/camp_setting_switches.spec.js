@@ -1,0 +1,233 @@
+const { expect, test } = require("./fixtures");
+const { openCampGroup } = require("./kioskAccess");
+
+const settingsUrl = /\/camps\/\d+\/edit\/$/;
+const quickSettingsUrl = /\/camps\/\d+\/settings\/features\/[^/]+\/$/;
+const activeSetting = { key: "is_active", name: "Aktiv", on: /bisher aktive Lager/ };
+const settingsList = [
+  { key: "show_kiosk_invoices", name: "Rechnungen im Kiosk anzeigen", on: /Abrechnungen im Kiosk/ },
+  { key: "consent", name: "Lagerregeln und Unterlagen", on: /Pflicht-Erklärungen/, off: /keine Freigabe/ },
+  { key: "profile", name: "Profil bearbeiten", on: /Profil im Kiosk bearbeiten/ },
+  { key: "family", name: "Familienmitglieder verwalten", on: /Familienmitglieder im Kiosk/ },
+  { key: "partners", name: "Partnerfunktionen", on: /Partnerfunktionen im Kiosk/, off: /Benachrichtigungen/ },
+  { key: "meals", name: "Essen buchen", off: /Benachrichtigungen/ },
+  { key: "drinks", name: "Getränke buchen" },
+  { key: "attendance", name: "Anwesenheit melden" },
+  { key: "shifts", name: "Dienste verwalten", off: /Benachrichtigungen/ },
+  { key: "donations", name: "Spenden buchen" },
+  { key: "expenses", name: "Auslagen einreichen", off: /Benachrichtigungen/ },
+  { key: "self_registration", name: "Selbstregistrierung", on: /Selbstregistrierung/ },
+  { key: "notifications", name: "Optionale Benachrichtigungen", off: /Lagerbenachrichtigungen/ },
+];
+
+async function openAdmin(page) {
+  await page.goto("/setup/");
+  if (new URL(page.url()).pathname === "/setup/") {
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_email").fill("admin@example.test");
+    await page.locator("#id_password1").fill("strong-test-pass-123");
+    await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  } else {
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/camps\/$/);
+}
+
+async function openCampSettings(page, campName) {
+  await page.goto("/camps/");
+  await page.getByRole("link", { name: campName, exact: true }).click();
+  await openCampGroup(page, "settings");
+  await page.getByRole("link", { name: "Lagerdaten & Einstellungen", exact: true }).click();
+  await expect(page).toHaveURL(settingsUrl);
+  await expect(page.getByRole("heading", { name: "Lagerdaten & Einstellungen" })).toBeVisible();
+}
+
+function campSettings(page) {
+  return page.locator(".camp-settings");
+}
+
+function campSwitch(page, name) {
+  return campSettings(page).getByRole("switch", { name, exact: true });
+}
+
+function sharedStatus(page) {
+  return campSettings(page).locator("[data-camp-switch-status]");
+}
+
+function switchEndpoint(setting) {
+  return new RegExp(`/camps/\\d+/settings/features/${setting.key}/$`);
+}
+
+function nextState(checked) {
+  return checked === "true" ? "false" : "true";
+}
+
+async function pressSwitch(page, setting, key, confirmedState, accept = true) {
+  const control = campSwitch(page, setting.name);
+  const dialog = page.locator("#camp-switch-confirm-dialog");
+  await control.press(key);
+  const confirmation = confirmedState === "true" ? setting.off : setting.on;
+  if (confirmation) {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("[data-switch-confirmation-copy]")).toContainText(confirmation);
+    await dialog.getByRole("button", { name: accept ? "Bestätigen" : "Abbrechen", exact: true }).press("Enter");
+    await expect(dialog).toBeHidden();
+  } else {
+    await expect(dialog).toBeHidden();
+  }
+}
+
+async function expectSwitchState(control, checked) {
+  await expect(control).toHaveAttribute("aria-checked", checked);
+  await expect(control.locator("[data-camp-switch-state]")).toHaveText(checked === "true" ? "An" : "Aus");
+}
+
+async function checkDelayedSave(page, setting, confirmed) {
+  const control = campSwitch(page, setting.name);
+  const status = sharedStatus(page);
+  const endpoint = switchEndpoint(setting);
+  let requests = 0;
+  let allowSave;
+  const delayed = new Promise((resolve) => { allowSave = resolve; });
+  await page.route(endpoint, async (route) => {
+    requests += 1;
+    await delayed;
+    await route.continue();
+  });
+
+  try {
+    await pressSwitch(page, setting, "Enter", confirmed);
+    await expect.poll(() => requests).toBe(1);
+    await expect(control).toHaveAttribute("aria-disabled", "true");
+    await expectSwitchState(control, confirmed);
+    await expect(status).not.toContainText(/^Gespeichert\./);
+    await control.focus();
+    await page.keyboard.press("Enter");
+    expect(requests).toBe(1);
+  } finally {
+    allowSave();
+  }
+
+  await expectSwitchState(control, nextState(confirmed));
+  await expect(control).not.toHaveAttribute("aria-disabled", "true");
+  await expect(control).toBeFocused();
+  await expect(status).toContainText(`Gespeichert. ${setting.name}`);
+  expect(requests).toBe(1);
+  await page.unroute(endpoint);
+}
+
+async function checkFailedSave(page, setting, confirmed) {
+  const control = campSwitch(page, setting.name);
+  const endpoint = switchEndpoint(setting);
+  const errorText = "Synthetischer Speicherfehler";
+  let requests = 0;
+  await page.route(endpoint, async (route) => {
+    requests += 1;
+    await route.fulfill({ status: 500, json: { error: errorText } });
+  });
+  await pressSwitch(page, setting, "Space", confirmed);
+  await expect(sharedStatus(page)).toContainText(errorText);
+  expect(requests).toBe(1);
+  await expectSwitchState(control, confirmed);
+  await expect(control).not.toHaveAttribute("aria-disabled", "true");
+  await expect(control).toBeFocused();
+  await page.unroute(endpoint);
+}
+
+const viewports = [{ width: 1280, height: 900 }, { width: 390, height: 844 }];
+for (const viewport of viewports) {
+  test(`Camp switches save independently at ${viewport.width}px`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(viewport);
+    await openAdmin(page);
+    await openCampSettings(page, "E2E-Lagerzugang");
+
+    const settings = campSettings(page);
+    const status = sharedStatus(page);
+    await expect(settings.getByRole("switch")).toHaveCount(settingsList.length + 1);
+    for (const { name } of [activeSetting, ...settingsList]) {
+      const control = campSwitch(page, name);
+      await expect(control).toBeVisible();
+      await expect(control).toHaveAttribute("aria-checked", /^(true|false)$/);
+    }
+    await expect(status).toHaveCount(1);
+    await expect(status).toHaveAttribute("role", "status");
+    expect(await status.evaluate((node) => !node.closest("[data-camp-switch-row]"))).toBe(true);
+
+    const originalStates = new Map();
+    for (const setting of settingsList) {
+      await test.step(setting.name, async () => {
+        const confirmed = await campSwitch(page, setting.name).getAttribute("aria-checked");
+        originalStates.set(setting.key, confirmed);
+        await checkDelayedSave(page, setting, confirmed);
+        await checkFailedSave(page, setting, nextState(confirmed));
+      });
+    }
+
+    await page.reload();
+    for (const setting of settingsList) {
+      await expectSwitchState(campSwitch(page, setting.name), nextState(originalStates.get(setting.key)));
+    }
+    for (const setting of settingsList) {
+      const confirmed = originalStates.get(setting.key);
+      await pressSwitch(page, setting, "Enter", nextState(confirmed));
+      await expectSwitchState(campSwitch(page, setting.name), confirmed);
+    }
+  });
+}
+
+for (const viewport of viewports) {
+  test(`Switching active camps requires confirmation and keeps one active at ${viewport.width}px`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(viewport);
+    await openAdmin(page);
+    const secondCamp = `Synthetisches Schalterlager ${Date.now()}`;
+    await page.getByRole("link", { name: "Lager anlegen", exact: true }).click();
+    await page.locator("#id_name").fill(secondCamp);
+    await page.locator("#id_year").fill(String(new Date().getFullYear()));
+    await page.locator("#id_is_active").uncheck();
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+    await openCampGroup(page, "settings");
+    await page.getByRole("link", { name: "Lagerdaten & Einstellungen", exact: true }).click();
+    await expect(page).toHaveURL(settingsUrl);
+    const secondSettingsUrl = page.url();
+    const active = campSwitch(page, "Aktiv");
+    await expect(active).toHaveAttribute("aria-checked", "false");
+
+    const requests = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && quickSettingsUrl.test(new URL(request.url()).pathname)) {
+        requests.push(request);
+      }
+    });
+    await pressSwitch(page, activeSetting, "Enter", "false", false);
+    await expectSwitchState(active, "false");
+    await expect(active).toBeFocused();
+    expect(requests).toHaveLength(0);
+
+    await checkFailedSave(page, activeSetting, "false");
+    await checkDelayedSave(page, activeSetting, "false");
+    expect(requests).toHaveLength(2);
+
+    const deactivating = page.waitForResponse((response) =>
+      response.url().endsWith("/settings/features/is_active/") && response.request().method() === "POST"
+    );
+    await active.press("Enter");
+    expect((await deactivating).status()).toBe(400);
+    await expect(sharedStatus(page)).toContainText("Aktiviere stattdessen ein anderes Lager.");
+    await expect(active).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
+    await expect(active).toHaveAttribute("aria-checked", "true");
+    await openCampSettings(page, "E2E-Lagerzugang");
+    await expect(active).toHaveAttribute("aria-checked", "false");
+    await pressSwitch(page, activeSetting, "Enter", "false");
+    await expect(active).toHaveAttribute("aria-checked", "true");
+    await page.goto(secondSettingsUrl);
+    await expect(active).toHaveAttribute("aria-checked", "false");
+  });
+}

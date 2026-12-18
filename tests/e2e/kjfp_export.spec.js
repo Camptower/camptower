@@ -1,5 +1,6 @@
 const fs = require("fs");
 const { expect, test } = require("./fixtures");
+const { openAppearanceSwitch, openCampGroup } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
@@ -78,7 +79,10 @@ async function createParticipant(page, campId, data) {
 }
 
 async function createAndApproveExpense(page, campId, { category, description, amount, paidOn, costCenter, withReceipt }) {
-  await page.goto(`/camps/${campId}/expenses/new/`);
+  const expensesUrl = new RegExp(`/camps/${campId}/expenses/$`);
+  await expect(page).toHaveURL(expensesUrl);
+  const createLink = page.getByRole("link", { name: "Auslage erfassen" });
+  await page.goto(await createLink.getAttribute("href"));
   await page.locator("#id_category").selectOption(category);
   await page.locator("#id_description").fill(description);
   await page.locator("#id_amount").fill(amount);
@@ -91,7 +95,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
     });
   }
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await expect(page).toHaveURL(expensesUrl);
   await page.waitForLoadState("load");
 
   const approveRow = page.locator("tr", { hasText: description });
@@ -100,14 +104,15 @@ async function createAndApproveExpense(page, campId, { category, description, am
   await page.locator("#id_allocation_method").selectOption("cost_center");
   await page.locator("#id_cost_center").selectOption(costCenter);
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await expect(page).toHaveURL(expensesUrl);
   await page.waitForLoadState("load");
 }
 
 async function setTheme(page, targetTheme) {
   const current = await page.evaluate(() => document.documentElement.dataset.theme);
   if (current !== targetTheme) {
-    await page.locator("[data-theme-toggle]").click();
+    await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+    await page.keyboard.press("Escape");
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", targetTheme);
 }
@@ -181,6 +186,10 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await expect(page).toHaveURL(/\/admin\/billing\/participantfamilymember\/$/);
   await page.waitForLoadState("networkidle");
 
+  await page.goto(`/camps/${campId}/`);
+  await openCampGroup(page, "finance");
+  await page.locator('details[data-camp-nav-group="finance"]').getByRole("link", { name: /^Auslagen(?:\s|$)/ }).click();
+
   await createAndApproveExpense(page, campId, {
     category: "Miete/sonstiges",
     description: "Leitungsvergütung Beispielhausen",
@@ -207,7 +216,9 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   });
 
   await page.goto(`/camps/${campId}/`);
-  const kjfpLink = page.locator(".exportbar").getByRole("link", { name: "KJFP-Export öffnen" });
+  await page.getByText("Exportieren", { exact: true }).press("Enter");
+  const exports = page.getByRole("navigation", { name: "Lagerberichte und Exporte" });
+  const kjfpLink = exports.getByRole("link", { name: "KJFP-Export öffnen" });
   await expect(kjfpLink).toBeVisible();
   await kjfpLink.click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/export/kjfp/$`));
@@ -278,10 +289,11 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.setViewportSize({ width: 1280, height: 900 });
   await setTheme(page, "light");
   const toolbarActions = page.locator(".camp-overview > .toolbar .actions");
-  const backLink = toolbarActions.getByRole("link", { name: "Zur Übersicht", exact: true });
+  const backLink = page.getByRole("navigation", { name: "Lagerbereich" }).getByRole("link", { name: /Zur Lagerübersicht/ });
   const xlsxButton = toolbarActions.getByRole("link", { name: /Excel-Arbeitsmappe/ });
   const zipButton = toolbarActions.getByRole("link", { name: /KJFP-Paket herunterladen/ });
-  await backLink.focus();
+  await xlsxButton.focus();
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(xlsxButton).toBeFocused();
   expect(await xlsxButton.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
@@ -289,6 +301,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.keyboard.press("Tab");
   await expect(zipButton).toBeFocused();
   expect(await zipButton.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  await expect(backLink).toHaveAttribute("href", `/camps/${campId}/`);
 
   // Zero failed requests or console/HTTP errors across all desktop/mobile light/dark interactions
   expect(issues.consoleErrors).toEqual([]);

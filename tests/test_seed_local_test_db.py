@@ -597,6 +597,35 @@ def test_seed_refuses_consent_demo_outside_local_debug(settings):
 
 
 @pytest.mark.django_db
+def test_visual_demo_keeps_people_contacts_and_active_camp_across_runs(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    call_command("seed_local_test_db", "--visual-demo", verbosity=0)
+    report_camp = Camp.objects.get(name=seed_module.VISUAL_DEMO_CAMP)
+    assert Camp.objects.get(is_active=True).name == seed_module.ACTIVE_CAMP_NAME
+    assert Charge.objects.filter(participant__camp=report_camp).count() >= 40
+    assert set(
+        ConsentGuardianContact.objects.filter(email="viktor.vater@example.test").values_list(
+            "profile__participant__first_name", flat=True
+        )
+    ) == {"Lea", "Paul"}
+    assert bytes(CampConsentDefinitionVersion.objects.get(key="demo-pdf-lagerordnung").pdf_data).startswith(b"%PDF-")
+    assert not User.objects.get(username="local-lead").is_superuser
+
+    def assignments():
+        return list(Participant.objects.order_by("pk").values_list("pk", "camp_id", "first_name", "last_name"))
+
+    before = assignments()
+    assert len({(first, last) for _, _, first, last in before}) >= 40
+    report_camp.is_active = True
+    report_camp.save()
+    call_command("seed_local_test_db", "--visual-demo", verbosity=0)
+    assert assignments() == before
+    assert Camp.objects.get(is_active=True) == report_camp
+    assert not EmailDelivery.objects.exists()
+    assert not ConsentGuardianInvite.objects.exists()
+
+
+@pytest.mark.django_db
 def test_rolling_seed_upgrades_fixed_seed_and_keeps_stable_ids_and_foreign_rows(
     fast_seed_hashing, settings, monkeypatch
 ):
@@ -718,3 +747,34 @@ def test_realistic_demo_rejects_non_debug_database(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
         call_command("seed_local_test_db", "--realistic-demo", verbosity=0)
+
+
+@pytest.mark.django_db
+def test_local_launcher_seed_modes_work_together_across_a_year_boundary(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    modes = ("--consent-demo", "--visual-demo", "--realistic-demo", "--active-on")
+    call_command("seed_local_test_db", *modes, "2026-12-31", verbosity=0)
+
+    active = Camp.objects.get(is_active=True)
+    visual = Camp.objects.get(name=seed_module.VISUAL_DEMO_CAMP)
+    roster_ids = set(active.participants.values_list("pk", flat=True))
+    visual_ids = set(visual.participants.values_list("pk", flat=True))
+    assert len(roster_ids) == 36
+    assert len(visual_ids) > 0
+    assert Charge.objects.filter(participant__camp=visual).count() >= 40
+    assert CampConsentDefinitionVersion.objects.filter(key="demo-pdf-lagerordnung").exists()
+
+    visual.is_active = True
+    visual.notes = "Synthetische lokale Änderung"
+    visual.save()
+    call_command("seed_local_test_db", *modes, "2027-01-01", verbosity=0)
+
+    active.refresh_from_db()
+    visual.refresh_from_db()
+    assert active.is_active and not visual.is_active
+    assert active.year == 2027
+    assert active.starts_on == date(2026, 12, 29)
+    assert set(active.participants.values_list("pk", flat=True)) == roster_ids
+    assert set(visual.participants.values_list("pk", flat=True)) == visual_ids
+    assert visual.notes == "Synthetische lokale Änderung"
+    assert not EmailDelivery.objects.exists()

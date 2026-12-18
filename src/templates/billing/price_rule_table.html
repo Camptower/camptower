@@ -1,11 +1,11 @@
 {% load billing_format %}
-<table>
+<table class="finance-table">
   <thead>
     <tr>
       <th>Name</th>
       <th>Art</th>
-      <th>Preis</th>
-      <th>Fördersatz</th>
+      <th class="finance-amount">Preis</th>
+      <th class="finance-amount">Fördersatz</th>
       {% if not hide_default %}<th>Standard</th>{% endif %}
       <th></th>
     </tr>
@@ -15,8 +15,8 @@
       <tr>
         <td>{{ rule.name }}</td>
         <td>{{ rule.get_kind_display }}</td>
-        <td>{{ rule.unit_price }} EUR</td>
-        <td>{{ rule.foerdersatz|percent }}</td>
+        <td class="finance-amount">{{ rule.unit_price|money_eur }}</td>
+        <td class="finance-amount">{{ rule.foerdersatz|percent }}</td>
         {% if not hide_default %}<td>{% if rule.is_default %}Ja{% else %}Nein{% endif %}</td>{% endif %}
         <td class="table-actions">
           <a class="button-link" href="{% url 'price-rule-edit' rule.pk %}" onclick="openEditDialog('{{ rule.pk }}', '{{ rule.kind }}', '{{ rule.name|escapejs }}', '{{ rule.unit_price }}', '{{ rule.foerdersatz }}', '{{ rule.is_default }}', '{{ rule.applies_to_children }}', '{{ rule.applies_to_adults }}', '{{ rule.applies_to_companions }}', '{{ rule.meal_type|escapejs }}', '{% if rule.meal_date %}{{ rule.meal_date|date:'d.m.Y' }}{% endif %}'); return false;">Bearbeiten</a>

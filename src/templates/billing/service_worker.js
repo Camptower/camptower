@@ -1,3 +1,14 @@
+{% if local_live_ui %}
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (["document", "style", "script", "image", "font", "manifest"].includes(request.destination)) {
+    event.respondWith(fetch(request, { cache: "no-store" }));
+  }
+});
+{% else %}
 const CACHE_NAME = "{{ cache_name|escapejs }}";
 const CACHE_PREFIX = "{{ cache_prefix|escapejs }}";
 const OFFLINE_URL = "{{ offline_url|escapejs }}";
@@ -36,8 +47,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(data.title || "Fliegerlager", {
     body: data.body || "Es gibt eine neue Nachricht.",
     lang: "de-DE",
-    icon: "/static/billing/icons/icon-192.png",
-    badge: "/static/billing/icons/icon-192.png",
+    icon: "{{ notification_icon_url|escapejs }}",
+    badge: "{{ notification_icon_url|escapejs }}",
     data: {url: data.url || "/"},
     tag: data.tag || undefined,
   }));
@@ -49,3 +60,4 @@ self.addEventListener("notificationclick", (event) => {
   if (target.origin !== self.location.origin) return;
   event.waitUntil(clients.openWindow(target.pathname + target.search + target.hash));
 });
+{% endif %}

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-  <section class="panel">
-    <div class="toolbar">
+  <section class="panel admin-form-panel">
+    <header class="page-heading">
       <div>
         <h1>Vorbestellungen</h1>
         {% if camp %}
           <p>{{ camp.name }} · {{ camp.year }} · Lagerzeitraum: {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}</p>
         {% endif %}
       </div>
-    </div>
+    </header>
     {% if form %}
       <form method="post" class="form-grid">
         {% csrf_token %}

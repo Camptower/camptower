@@ -8,7 +8,7 @@ from typing import Any
 from gunicorn.glogging import Logger
 
 _SENSITIVE_PATH_SECRET_PATTERN = re.compile(
-    r"(?P<prefix>/(?:account/recovery|central/kiosk/pin/recovery)/confirm/"
+    r"(?P<prefix>/(?:account/recovery|(?:central/)?kiosk/pin/recovery)/confirm/"
     r"|/guardian/access/[0-9a-fA-F-]{36}/link/)[^/?#]+"
 )
 _SENSITIVE_ENVIRONMENT_KEYS = ("RAW_URI", "PATH_INFO", "HTTP_REFERER")

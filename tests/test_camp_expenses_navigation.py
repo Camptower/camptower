@@ -1,0 +1,76 @@
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth.models import Group
+from django.urls import reverse
+
+from billing.models import Expense
+from tests.factories import CampFactory, ParticipantFactory, UserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["Admin", "Bearbeiter", "Huebers"])
+def test_expenses_navigation_uses_selected_camp_and_pending_count(client, role):
+    user = UserFactory()
+    user.groups.add(Group.objects.get_or_create(name=role)[0])
+    camp = CampFactory(name="Abnahmelager")
+    other = CampFactory(name="Anderes Lager", is_active=False)
+    participant = ParticipantFactory(camp=camp)
+    for camp_with_expenses, description in [(camp, "Brot"), (camp, "Gemüse"), (other, "Anderer Beleg")]:
+        Expense.objects.create(
+            camp=camp_with_expenses, description=description, amount=Decimal("12.50"), status=Expense.Status.PENDING
+        )
+    client.force_login(user)
+    url = f"/camps/{camp.pk}/expenses/"
+    if role == "Huebers":
+        assert client.get(url).status_code == 302
+        return
+
+    overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    assert "Ausstehende Gemeinschaftsausgaben" not in overview
+    assert "Genehmigte Gemeinschaftsausgaben" not in overview
+    assert "Kostenstellenauswertung" in overview
+    assert 'id="camp-expenses"' not in overview
+    assert "Auslagen öffnen" not in overview
+    assert overview.count(f'href="{url}"') == 1
+    assert "2 ausstehende Gemeinschaftsausgaben" in overview
+
+    page = client.get(url)
+    assert page.status_code == 200
+    assert "Ausstehende Gemeinschaftsausgaben" in page.content.decode()
+    assert "Anderer Beleg" not in page.content.decode()
+    pending = list(Expense.objects.filter(camp=camp))
+    assert (
+        client.post(
+            reverse("shared-expense-approve", args=[pending[0].pk]),
+            {
+                "allocation_method": Expense.AllocationMethod.COST_CENTER,
+                "cost_center": Expense.CostCenter.FOOD_BREAKFAST,
+            },
+        ).url
+        == url
+    )
+    page = client.get(url)
+    assert "1 ausstehende Gemeinschaftsausgabe" in page.content.decode()
+    assert (
+        client.post(
+            reverse("shared-expense-reject", args=[pending[1].pk]), {"rejection_reason": "Synthetischer Test"}
+        ).url
+        == url
+    )
+    assert "camp-expense-count" not in client.get(url).content.decode()
+    assert "1 ausstehende Gemeinschaftsausgabe" in client.get(f"/camps/{other.pk}/expenses/").content.decode()
+
+    create = reverse("expense-create", args=[camp.pk])
+    assert client.get(create).context["cancel_url"] == url
+    response = client.post(
+        create,
+        {
+            "participant": participant.pk,
+            "category": "Verbrauchsmaterial",
+            "description": "Manueller Beleg",
+            "amount": "4.50",
+        },
+    )
+    assert response.url == url
+    assert Expense.objects.filter(camp=camp, description="Manueller Beleg").exists()

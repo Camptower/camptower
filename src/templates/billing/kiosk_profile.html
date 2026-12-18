@@ -1,34 +1,65 @@
 {% extends "billing/kiosk_base.html" %}
 {% load billing_format %}
 {% block title %}Stammdaten | Kiosk{% endblock %}
+{% block kiosk_greeting_name %}{% if is_family_profile and form.instance.role == "companion" %}{{ form.instance.first_name }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block kiosk_nav %}
-  <a class="button button-secondary" href="{{ kiosk_urls.home }}">Abbrechen</a>
+  <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>Zur Übersicht</a>
   <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
 {% endblock %}
 {% block content %}
-  <section class="card" aria-labelledby="profile-title">
-    <h1 id="profile-title">Stammdaten</h1>
-    <p>{% if profile_editable %}Bitte halte deine Kontaktdaten aktuell.{% else %}Deine Kontaktdaten im Lesemodus.{% endif %}</p>
+  <div class="kiosk-profile-layout{% if is_family_profile and form.instance.role == 'companion' %} kiosk-profile-layout--companion{% endif %}">
+  <section class="card kiosk-profile-layout__main" aria-labelledby="profile-title">
+    {% if not profile_editable %}
+      <div class="kiosk-profile-notice" aria-labelledby="profile-readonly-title">
+        <strong id="profile-readonly-title">Lesemodus aktiv</strong>
+        <p>Die Bearbeitung ist für dieses Profil derzeit deaktiviert.</p>
+      </div>
+    {% endif %}
+    {% if is_family_profile and form.instance.role == "companion" and profile_editable %}
+      <p class="kiosk-profile-notice kiosk-profile-notice--info">Du kannst nur deinen eigenen Datensatz einsehen und bearbeiten.</p>
+    {% endif %}
+    <header class="kiosk-profile-heading">
+      <div>
+        <h1 id="profile-title">{% if not is_family_profile %}Eigenes Profil{% elif form.instance.role == 'companion' %}Eigener Datensatz · Begleitperson{% else %}{{ form.instance.full_name }} · Familienprofil{% endif %}</h1>
+        {% if profile_editable %}<p>Bitte halte die Kontaktdaten aktuell.</p>{% endif %}
+      </div>
+      <span class="status-badge">{% if kiosk_mode == 'central' %}Zentral-Kiosk{% else %}Privat-Kiosk{% endif %}</span>
+    </header>
     <form method="post" class="kiosk-profile-form">
       {% csrf_token %}
-      {% if form.non_field_errors %}<div id="profile-form-error" class="helptext error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-      {% for field in form %}
-        <div class="form-group kiosk-profile-form__field{% if field.errors %} has-error{% endif %}">
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% if field.errors %}
-            <div id="{{ field.id_for_label }}_error" class="helptext error" role="alert">
-              {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
-            </div>
-          {% endif %}
+      {% if form.errors %}
+        <div class="kiosk-profile-notice kiosk-profile-notice--error" role="alert">
+          <strong>Bitte prüfe die markierten Angaben.</strong>
+          {% if form.non_field_errors %}<div id="profile-form-error">{{ form.non_field_errors }}</div>{% endif %}
         </div>
-      {% endfor %}
+      {% endif %}
+      <div class="kiosk-profile-form__groups">
+        <fieldset>
+          <legend>Persönliche Angaben</legend>
+          <div class="kiosk-profile-form__grid">
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.first_name %}
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.last_name %}
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.birth_date %}
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.gender %}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Kontakt und Anschrift</legend>
+          <div class="kiosk-profile-form__grid">
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.email %}
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.phone %}
+            {% include "billing/includes/kiosk_profile_field.html" with field=form.postal_code %}
+          </div>
+        </fieldset>
+      </div>
       <div class="button-row kiosk-profile-form__actions">
-        {% if profile_editable %}<button class="button" type="submit">Speichern</button>{% endif %}
-        <a class="button button-secondary" href="{{ kiosk_urls.home }}">Abbrechen</a>
+        <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>{% if profile_editable %}Abbrechen{% else %}Zur Übersicht{% endif %}</a>
+        {% if profile_editable %}<button class="button button-primary" type="submit">Speichern</button>{% endif %}
       </div>
     </form>
   </section>
+  {% if subsidy_profile or managed_family_members and form.instance.role != "companion" %}
+  <div class="kiosk-profile-layout__related">
   {% if subsidy_profile %}
     <section class="card kiosk-card" aria-labelledby="profile-subsidy-title" data-profile-subsidy>
       <div class="kiosk-card__header-main">
@@ -67,19 +98,22 @@
     </section>
   {% endif %}
   {% if managed_family_members %}
-    <section class="card" aria-labelledby="managed-profiles-title">
-      <h2 id="managed-profiles-title">Familienprofile</h2>
+    <section class="card kiosk-card" aria-labelledby="managed-profiles-title">
+      <h2 id="managed-profiles-title">Verwaltete Familienprofile</h2>
       <ul>
         {% for member in managed_family_members %}
-          <li>
+          <li class="kiosk-list-row">
             {% if kiosk_mode == "central" %}
-              <a href="{% url 'central-kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>
+              <a class="kiosk-profile-family-link" href="{% url 'central-kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>
             {% else %}
-              <a href="{% url 'kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>
+              <a class="kiosk-profile-family-link" href="{% url 'kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>
             {% endif %}
           </li>
         {% endfor %}
       </ul>
     </section>
   {% endif %}
+  </div>
+  {% endif %}
+  </div>
 {% endblock %}

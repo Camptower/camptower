@@ -1,9 +1,8 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}Passkeys{% endblock %}
 {% block content %}
-  <section class="panel narrow passkey-management">
-    <h1>Passkeys</h1>
+  <section class="panel narrow passkey-management" data-contextual-passkeys="{% url 'passkey-manage' %}">
+    <header class="page-heading"><div><h1>Passkeys</h1></div></header>
     <form
       class="stack"
       data-passkey-register
@@ -11,13 +10,16 @@
       data-verify-url="{% url 'passkey-registration-verify' %}"
     >
       {% csrf_token %}
-      <label for="passkey-name">Bezeichnung</label>
-      <input id="passkey-name" name="passkey_name" maxlength="120" required autocomplete="off">
+      <div class="login-card__field">
+        <label for="passkey-name">Bezeichnung</label>
+        <input id="passkey-name" name="passkey_name" maxlength="120" required autocomplete="off">
+      </div>
       <div class="form-actions">
         <button type="submit" class="button">Passkey hinzufügen</button>
       </div>
       <p class="message error" role="alert" data-passkey-status hidden></p>
     </form>
+    <p class="message error" role="alert" data-passkey-remove-status hidden></p>
     <ul class="passkey-list" aria-label="Registrierte Passkeys">
       {% for credential in passkey_credentials %}
         <li>
@@ -31,6 +33,7 @@
           <form
             method="post"
             action="{% url 'passkey-delete' credential.pk %}"
+            data-passkey-remove
             data-confirm="Diesen Passkey wirklich entfernen?"
           >
             {% csrf_token %}
@@ -42,5 +45,4 @@
       {% endfor %}
     </ul>
   </section>
-  <script src="{% static 'billing/passkeys.js' %}" defer></script>
 {% endblock %}

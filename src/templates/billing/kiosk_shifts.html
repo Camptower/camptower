@@ -1,22 +1,44 @@
 {% extends "billing/kiosk_base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-home-layout.css' %}">{% endblock %}
 {% block title %}Dienstplan{% endblock %}
-{% block kiosk_nav %}
-  <a class="button button-secondary" href="{% url 'user-guide' %}">Hilfe</a>
-  <a class="button button-secondary" href="{{ kiosk_urls.home }}">Zurück</a>
-{% endblock %}
-{% block content %}
-  <section class="shift-layout">
-    <div class="toolbar">
-      <div>
-        <h1>Dienstplan</h1>
-        <p>Hier trägst du dich für offene Dienste ein, verwaltest Tauschangebote und siehst deinen Fortschritt.</p>
+{% block site_header %}
+  <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }} kiosk-shifts-header">
+    <div class="kiosk-live-header__brand">
+      <a class="button button-secondary kiosk-shifts-header__back" href="{{ kiosk_urls.home }}" aria-label="Zurück zum Kiosk">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+      </a>
+      <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+      <div class="kiosk-live-header__identity">
+        <strong>{{ kiosk_actor.full_name|default:participant.full_name }}</strong>
+        <small>{{ participant.camp }}</small>
       </div>
     </div>
+    <nav class="kiosk-nav" aria-label="Kiosk">
+      {% include "includes/kiosk_countdown.html" %}
+      <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
+      </a>
+    </nav>
+  </header>
+{% endblock %}
+{% block kiosk_footer_options %}
+  <nav class="kiosk-shift-footer" aria-label="Weitere Kiosk-Optionen">
+    <a href="{% url 'user-guide' %}">Hilfe</a>
+    {% if kiosk_features.consent %}<a href="{{ kiosk_urls.consent }}">Lagerregeln und Unterlagen</a>{% endif %}
+    {% include "includes/theme_toggle.html" %}
+  </nav>
+{% endblock %}
+{% block content %}
+  <section class="shift-layout kiosk-stitch-shifts">
+    <div class="kiosk-shifts-heading">
+      <h1>Dienstplan</h1>
+    </div>
 
-    <section class="panel shift-progress">
-      <h2>Dein Fortschritt</h2>
-      {% if shift_progress_completed >= shift_progress_target %}
+    <section class="panel shift-progress" aria-label="Dein Fortschritt">
+      {% if not shift_progress_target %}
+        <p>Für dich sind keine Pflichtdienste vorgesehen.</p>
+      {% elif shift_progress_completed >= shift_progress_target %}
         <div class="shift-progress__celebration">
           <span class="shift-progress__check" aria-hidden="true">✓</span>
           <div>
@@ -35,38 +57,40 @@
       {% endif %}
     </section>
 
-    <form class="panel shift-filters" method="get">
-      <div class="shift-filters__heading">
-        <div>
-          <h2>Offene Dienste filtern</h2>
-          <p>Finde einen Dienst schnell nach Datum oder Name.</p>
-        </div>
+    <details class="kiosk-document-strip shift-filter-panel"{% if shift_date_filter or shift_name_filter %} open{% endif %}>
+      <summary>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>
+        Offene Dienste filtern
+      </summary>
+      <form class="shift-filters" method="get">
         {% if shift_date_filter or shift_name_filter %}
-          <a class="button button-secondary" href="{{ kiosk_urls.shifts }}">Filter zurücksetzen</a>
+          <div class="shift-filters__heading">
+            <a class="button button-secondary" href="{{ kiosk_urls.shifts }}">Filter zurücksetzen</a>
+          </div>
         {% endif %}
-      </div>
-      <div class="shift-filters__fields">
-        <label>
-          Datum
-          <select name="date">
-            <option value="">Alle zukünftigen Daten</option>
-            {% for shift_date in shift_dates %}
-              <option value="{{ shift_date|date:'Y-m-d' }}"{% if shift_date_filter == shift_date|date:'Y-m-d' %} selected{% endif %}>{{ shift_date|date:"l, d.m.Y" }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Dienst
-          <select name="name">
-            <option value="">Alle offenen Dienste</option>
-            {% for shift_name in shift_name_choices %}
-              <option value="{{ shift_name }}"{% if shift_name_filter|lower == shift_name|lower %} selected{% endif %}>{{ shift_name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <button type="submit" class="button">Filtern</button>
-      </div>
-    </form>
+        <div class="shift-filters__fields">
+          <label>
+            Datum
+            <select name="date">
+              <option value="">Alle zukünftigen Daten</option>
+              {% for shift_date in shift_dates %}
+                <option value="{{ shift_date|date:'Y-m-d' }}"{% if shift_date_filter == shift_date|date:'Y-m-d' %} selected{% endif %}>{{ shift_date|date:"l, d.m.Y" }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Dienst
+            <select name="name">
+              <option value="">Alle offenen Dienste</option>
+              {% for shift_name in shift_name_choices %}
+                <option value="{{ shift_name }}"{% if shift_name_filter|lower == shift_name|lower %} selected{% endif %}>{{ shift_name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit" class="button">Filtern</button>
+        </div>
+      </form>
+    </details>
 
     <div class="kiosk-grid shift-columns">
       <div class="shift-column">
@@ -125,6 +149,78 @@
           </section>
         {% endif %}
 
+        <section class="panel kiosk-card kiosk-card--muted">
+          <div class="kiosk-card__header kiosk-section-heading">
+            <div class="kiosk-card__header-main">
+              <h2 class="kiosk-title">
+                Offene Dienste
+                <button type="button" class="kiosk-help-button" data-help-text="Tippe auf 'Eintragen', um einen Dienst zu übernehmen. Graue Buttons bedeuten, dass der Dienst bereits voll besetzt ist." aria-label="Hilfe zu offenen Diensten">?</button>
+              </h2>
+              <p>Hier siehst du alle freien Dienste inklusive aktueller Belegung.</p>
+            </div>
+          </div>
+          {% if has_selectable_open_shifts %}
+          <form id="bulk-shift-form" method="post" class="shift-bulk-actions">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="bulk_signup">
+            <input type="hidden" name="date" value="{{ shift_date_filter }}">
+            <input type="hidden" name="name" value="{{ shift_name_filter }}">
+            <button type="submit" class="button button-secondary">Ausgewählte Dienste übernehmen</button>
+          </form>
+          {% endif %}
+          {% for shift in open_shifts %}
+            <article class="shift-card" id="shift-{{ shift.pk }}">
+              <div class="shift-card__info">
+                <h3 class="shift-card__title">{{ shift.name }} {% include "includes/shift_info_button.html" with shift=shift only %}</h3>
+                <div class="shift-card__meta">
+                  {% if not shift.is_full %}
+                    <label class="shift-selection">
+                      <input type="checkbox" name="shift_ids" value="{{ shift.pk }}" form="bulk-shift-form" aria-label="Dienst {{ shift.name }} am {{ shift.date|date:'l, d.m.Y' }} auswählen">
+                      <span>Auswählen</span>
+                    </label>
+                  {% endif %}
+                  <span>📅 {{ shift.date|date:"l, d.m.Y" }}</span>
+                  {% if shift.start_time %}<span>⏰ {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>{% endif %}
+                  <span class="shift-badge {% if shift.is_full %}shift-badge--danger{% else %}shift-badge--ok{% endif %}">
+                    Besetzt: {{ shift.assignments.count }} / {{ shift.required_slots }}
+                  </span>
+                </div>
+                {% if shift.assignments.count > 0 %}
+                  <div class="kiosk-stack">
+                    <span class="helptext">Bereits eingetragen</span>
+                    <div class="kiosk-pill-list">
+                      {% for assignment in shift.assignments.all %}
+                        <span class="coworker-badge">
+                          <span class="coworker-full">{{ assignment.display_name }}</span>
+                          <span class="coworker-short">{{ assignment.display_short }}</span>
+                        </span>
+                      {% endfor %}
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ shift_date_filter }}">
+                <input type="hidden" name="name" value="{{ shift_name_filter }}">
+                <input type="hidden" name="action" value="signup">
+                <input type="hidden" name="shift_id" value="{{ shift.pk }}">
+                {% if not shift.is_full %}
+                  <button type="submit" class="button">Eintragen</button>
+                {% else %}
+                  <button type="button" class="button button-secondary" disabled>Voll</button>
+                {% endif %}
+              </form>
+            </article>
+          {% empty %}
+            <div class="kiosk-empty">
+              <strong>Es stehen aktuell keine offenen Dienste zur Verfügung.</strong>
+              <p>{% if shift_date_filter or shift_name_filter %}<a href="{{ kiosk_urls.shifts }}">Filter zurücksetzen</a>{% else %}Schau später noch einmal vorbei.{% endif %}</p>
+            </div>
+          {% endfor %}
+        </section>
+      </div>
+      <div class="shift-column">
         <section class="panel kiosk-card kiosk-card--muted">
           <div class="kiosk-card__header kiosk-section-heading">
             <div class="kiosk-card__header-main">
@@ -191,78 +287,7 @@
           {% empty %}
             <div class="kiosk-empty">
               <strong>Du hast noch keine Dienste übernommen.</strong>
-              <p>Offene Dienste findest du direkt in der rechten Spalte.</p>
-            </div>
-          {% endfor %}
-        </section>
-      </div>
-
-      <div class="shift-column">
-        <section class="panel kiosk-card kiosk-card--muted">
-          <div class="kiosk-card__header kiosk-section-heading">
-            <div class="kiosk-card__header-main">
-              <h2 class="kiosk-title">
-                Offene Dienste
-                <button type="button" class="kiosk-help-button" data-help-text="Tippe auf 'Eintragen', um einen Dienst zu übernehmen. Graue Buttons bedeuten, dass der Dienst bereits voll besetzt ist." aria-label="Hilfe zu offenen Diensten">?</button>
-              </h2>
-              <p>Hier siehst du alle freien Dienste inklusive aktueller Belegung.</p>
-            </div>
-          </div>
-          <form id="bulk-shift-form" method="post" class="shift-bulk-actions">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="bulk_signup">
-            <input type="hidden" name="date" value="{{ shift_date_filter }}">
-            <input type="hidden" name="name" value="{{ shift_name_filter }}">
-            <button type="submit" class="button">Ausgewählte Dienste übernehmen</button>
-          </form>
-          {% for shift in open_shifts %}
-            <article class="shift-card">
-              <div class="shift-card__info">
-                <h3 class="shift-card__title">{{ shift.name }} {% include "includes/shift_info_button.html" with shift=shift only %}</h3>
-                <div class="shift-card__meta">
-                  {% if not shift.is_full %}
-                    <label class="shift-selection">
-                      <input type="checkbox" name="shift_ids" value="{{ shift.pk }}" form="bulk-shift-form" aria-label="Dienst {{ shift.name }} am {{ shift.date|date:'l, d.m.Y' }} auswählen">
-                      <span>Auswählen</span>
-                    </label>
-                  {% endif %}
-                  <span>📅 {{ shift.date|date:"l, d.m.Y" }}</span>
-                  {% if shift.start_time %}<span>⏰ {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>{% endif %}
-                  <span class="shift-badge {% if shift.is_full %}shift-badge--danger{% else %}shift-badge--ok{% endif %}">
-                    Besetzt: {{ shift.assignments.count }} / {{ shift.required_slots }}
-                  </span>
-                </div>
-                {% if shift.assignments.count > 0 %}
-                  <div class="kiosk-stack">
-                    <span class="helptext">Bereits eingetragen</span>
-                    <div class="kiosk-pill-list">
-                      {% for assignment in shift.assignments.all %}
-                        <span class="coworker-badge">
-                          <span class="coworker-full">{{ assignment.display_name }}</span>
-                          <span class="coworker-short">{{ assignment.display_short }}</span>
-                        </span>
-                      {% endfor %}
-                    </div>
-                  </div>
-                {% endif %}
-              </div>
-              <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="date" value="{{ shift_date_filter }}">
-                <input type="hidden" name="name" value="{{ shift_name_filter }}">
-                <input type="hidden" name="action" value="signup">
-                <input type="hidden" name="shift_id" value="{{ shift.pk }}">
-                {% if not shift.is_full %}
-                  <button type="submit" class="button">Eintragen</button>
-                {% else %}
-                  <button type="button" class="button button-secondary" disabled>Voll</button>
-                {% endif %}
-              </form>
-            </article>
-          {% empty %}
-            <div class="kiosk-empty">
-              <strong>Es stehen aktuell keine offenen Dienste zur Verfügung.</strong>
-              <p>Schau später noch einmal vorbei oder prüfe Tauschangebote in der linken Spalte.</p>
+              <p>Offene Dienste erscheinen im Abschnitt „Offene Dienste“.</p>
             </div>
           {% endfor %}
         </section>

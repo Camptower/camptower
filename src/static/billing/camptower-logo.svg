@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#004480"/>
+  <g transform="translate(4 4)" stroke="#FFFFFF" fill="none">
+    <path d="M9 2.2V4.5" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M4.2 5H13.8L12.5 9H5.5L4.2 5Z" fill="#FFFFFF" stroke="none"/>
+    <path d="M7.2 9L6.2 19.5M10.8 9L11.2 14" stroke-width="1.8" stroke-linecap="round"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M15.5 10L9.5 20H21.5L15.5 10ZM15.5 15.2L13.6 20H17.4L15.5 15.2Z" fill="#FFFFFF" stroke="none"/>
+    <path d="M4 20H21.5" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+</svg>

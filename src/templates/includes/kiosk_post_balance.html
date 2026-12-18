@@ -1,0 +1,6 @@
+{% load billing_format %}
+<div class="kiosk-balance">
+  <span class="kiosk-hero__eyebrow">{% if settled %}Letzte Abrechnung · {{ latest_settlement.run.created_at|date:"d.m.Y" }}{% else %}Aktuelle Abrechnung{% endif %}</span>
+  <strong class="kiosk-post-camp__balance">{% if balance < 0 %}+{% endif %}{{ balance|abs_value|money_eur }}</strong>
+  <p class="kiosk-live-home__balance-state{% if balance > 0 %} negative{% elif balance < 0 %} positive{% endif %}">{% if balance > 0 %}Offener Restbetrag{% elif balance < 0 %}Guthaben{% else %}Ausgeglichen{% endif %}</p>
+</div>

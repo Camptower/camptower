@@ -105,7 +105,6 @@ def _login_redirect(response):
         ("pin-set", lambda data: [data["participant"].pk]),
         ("charge-edit", lambda data: [data["charge"].pk]),
         ("price-rule-create", lambda data: [data["camp"].pk]),
-        ("price-rules-manage", lambda data: [data["camp"].pk]),
         ("price-rule-edit", lambda data: [data["price_rule"].pk]),
     ],
 )
@@ -141,7 +140,7 @@ def test_admin_only_get_views_reject_anonymous_and_editor(
         ("price-rule-edit", lambda data: [data["price_rule"].pk]),
     ],
 )
-def test_admin_only_get_views_allow_admin(client, admin_user, permission_dataset, route_name, arg_getter):
+def test_management_get_views_allow_admin(client, admin_user, permission_dataset, route_name, arg_getter):
     client.force_login(admin_user)
 
     response = client.get(reverse(route_name, args=arg_getter(permission_dataset)))
@@ -362,20 +361,20 @@ def test_shared_expense_approval_persists_selected_cost_center(client, editor_us
     )
 
     assert response.status_code == 302
-    assert response["Location"] == reverse("camp-detail", args=[expense.camp_id])
+    assert response["Location"] == reverse("camp-expenses", args=[expense.camp_id])
     expense.refresh_from_db()
     assert expense.status == Expense.Status.APPROVED
     assert expense.allocation_method == Expense.AllocationMethod.COST_CENTER
     assert expense.cost_center == Expense.CostCenter.FOOD_BREAKFAST
 
-    detail_response = client.get(reverse("camp-detail", args=[expense.camp_id]))
+    detail_response = client.get(reverse("camp-expenses", args=[expense.camp_id]))
 
     assert detail_response.status_code == 200
     assert "Frühstück für alle".encode() in detail_response.content
 
 
 @pytest.mark.django_db
-def test_camp_detail_lists_approved_expenses_with_receipt_and_safe_placeholders(
+def test_camp_expenses_lists_approved_expenses_with_receipt_and_safe_placeholders(
     client, editor_user, permission_dataset
 ):
     camp = permission_dataset["camp"]
@@ -443,15 +442,13 @@ def test_camp_detail_lists_approved_expenses_with_receipt_and_safe_placeholders(
     )
     client.force_login(editor_user)
 
-    response = client.get(reverse("camp-detail", args=[camp.pk]))
+    response = client.get(reverse("camp-expenses", args=[camp.pk]))
 
     assert response.status_code == 200
     content = response.content.decode()
     assert "Genehmigte Gemeinschaftsausgaben" in content
     approved_section_start = content.index("Genehmigte Gemeinschaftsausgaben")
-    approved_section = content[
-        approved_section_start : content.index("Kostenstellenauswertung", approved_section_start)
-    ]
+    approved_section = content[approved_section_start : content.index("</table>", approved_section_start)]
     assert "Neu genehmigt" in approved_section
     assert "Material" in approved_section
     assert "42,50" in approved_section
@@ -477,7 +474,7 @@ def test_camp_detail_lists_approved_expenses_with_receipt_and_safe_placeholders(
 
 
 @pytest.mark.django_db
-def test_camp_detail_hides_link_for_missing_approved_receipt_storage(client, editor_user, permission_dataset):
+def test_camp_expenses_hides_link_for_missing_approved_receipt_storage(client, editor_user, permission_dataset):
     expense = Expense.objects.create(
         camp=permission_dataset["camp"],
         category="Material",
@@ -493,21 +490,19 @@ def test_camp_detail_hides_link_for_missing_approved_receipt_storage(client, edi
     Expense.objects.filter(pk=expense.pk).update(receipt=receipt_name)
     client.force_login(editor_user)
 
-    response = client.get(reverse("camp-detail", args=[expense.camp_id]))
+    response = client.get(reverse("camp-expenses", args=[expense.camp_id]))
 
     assert response.status_code == 200
     content = response.content.decode()
     approved_section_start = content.index("Genehmigte Gemeinschaftsausgaben")
-    approved_section = content[
-        approved_section_start : content.index("Kostenstellenauswertung", approved_section_start)
-    ]
+    approved_section = content[approved_section_start : content.index("</table>", approved_section_start)]
     assert "Fehlender genehmigter Beleg" in approved_section
     assert f'href="{reverse("expense-receipt", args=[expense.pk])}"' not in approved_section
     assert "Beleg nicht verfügbar" in approved_section
 
 
 @pytest.mark.django_db
-def test_camp_detail_approved_expenses_do_not_add_per_row_queries(client, editor_user, permission_dataset):
+def test_camp_expenses_approved_expenses_do_not_add_per_row_queries(client, editor_user, permission_dataset):
     single_expense_camp = permission_dataset["camp"]
     many_expenses_camp = CampFactory(name="Mehrere Auslagen")
     many_participants = [ParticipantFactory(camp=many_expenses_camp) for _ in range(4)]
@@ -538,9 +533,9 @@ def test_camp_detail_approved_expenses_do_not_add_per_row_queries(client, editor
     client.force_login(editor_user)
 
     with CaptureQueriesContext(connection) as single_queries:
-        single_response = client.get(reverse("camp-detail", args=[single_expense_camp.pk]))
+        single_response = client.get(reverse("camp-expenses", args=[single_expense_camp.pk]))
     with CaptureQueriesContext(connection) as many_queries:
-        many_response = client.get(reverse("camp-detail", args=[many_expenses_camp.pk]))
+        many_response = client.get(reverse("camp-expenses", args=[many_expenses_camp.pk]))
 
     assert single_response.status_code == 200
     assert many_response.status_code == 200

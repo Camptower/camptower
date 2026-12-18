@@ -1,0 +1,86 @@
+.price-rules-layout > .info-callout > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.price-rules-layout .admin-table-scroll .settings-table {
+  min-width: 32rem;
+}
+
+#price-rule-dialog {
+  box-sizing: border-box;
+  width: min(calc(100vw - 32px), 24rem);
+  max-width: min(calc(100vw - 32px), 24rem);
+  padding: clamp(16px, 3vw, 24px);
+}
+
+#price-rule-dialog:modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+#price-rule-dialog:modal > #dialog-form {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.price-rule-dialog .button {
+  min-height: 44px;
+}
+
+.price-rule-dialog #participant-type-checkboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.price-rule-inline-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.price-rule-dialog__header {
+  margin-bottom: 16px;
+}
+
+.price-rule-dialog__header form { margin: 0; }
+
+.price-rule-dialog__header h2 {
+  margin: 0;
+}
+
+.price-rule-meal-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.price-rule-meal-input {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.price-rule-number-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 10px 16px;
+}
+
+.price-rule-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.price-rule-dialog__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+}

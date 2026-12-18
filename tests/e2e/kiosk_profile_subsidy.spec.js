@@ -1,3 +1,4 @@
+const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
 
@@ -70,6 +71,7 @@ test("youth profile shows its own effective subsidy, never guardian rates", asyn
   await page.getByLabel("Neue PIN").fill("246813");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
 
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.locator('input[name="meal-breakfast_adult_price"]').fill("10.00");
   await page.locator('input[name="meal-breakfast_adult_foerdersatz"]').fill("80");

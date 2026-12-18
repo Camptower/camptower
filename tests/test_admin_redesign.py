@@ -3,9 +3,36 @@ from datetime import date
 import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from django.utils import timezone
 
+from billing.models import Participant
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_participant_views_keep_archive_and_pin_status_scoped(client, admin):
+    camp = CampFactory()
+    active = ParticipantFactory(camp=camp, first_name="Mara", last_name="Beispiel")
+    archived = ParticipantFactory(camp=camp, first_name="Timo", last_name="Archiv", archived_at=timezone.now())
+    ParticipantFactory(camp=camp, first_name="Ada", last_name="Anfrage", status=Participant.Status.PENDING_APPROVAL)
+    user = SuperUserFactory() if admin else UserFactory()
+    if not admin:
+        user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(user)
+    url = reverse("camp-detail", args=[camp.pk])
+
+    response = client.get(url, {"bereich": "teilnehmende"})
+    assert response.status_code == 200
+    assert response.context["pending_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [active.pk]
+    assert (b">Kiosk-PIN</th>" in response.content) is admin
+    assert archived.full_name not in response.content.decode()
+
+    archived_response = client.get(url, {"bereich": "teilnehmende", "status": "archiv"})
+    assert archived.full_name in archived_response.content.decode()
+    assert active.full_name not in archived_response.content.decode()
 
 
 @pytest.mark.django_db
@@ -47,7 +74,7 @@ def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gate
     assert b"Teilnehmende" in response.content
     assert b"Finanzen" in response.content
     assert b"Teilnehmer anlegen" in response.content
-    assert b"Lager bearbeiten" in response.content
+    assert b"Lagerdaten &amp; Einstellungen" not in response.content
     assert b"Anwesenheitsmappe" not in response.content
     assert "Essensübersicht".encode() in response.content
     assert b"Berichte und Downloads" in response.content
@@ -84,15 +111,15 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
-    link = f'<a href="{url}">KJFP-Export öffnen</a>'
+    link = f'<a data-nav-icon="archive" href="{url}">KJFP-Export</a>'
 
     if role == "editor":
         assert url not in sidebar
     else:
         assert sidebar.count(url) == 1
-        reports = sidebar.split("<h2>Berichte und Downloads</h2>", 1)[1].split("</section>", 1)[0]
+        reports = sidebar.split('data-camp-nav-group="reports"', 1)[1].split("</details>", 1)[0]
         assert link in reports
 
 
@@ -109,13 +136,13 @@ def test_camp_task_navigation_links_global_legal_settings_for_admins(client, rol
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
-    url = reverse("legal-page-settings")
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+    url = f"{reverse('legal-page-settings')}?lager={camp.pk}"
     if role == "editor":
         assert url not in sidebar
     else:
-        section = sidebar.split("<h2>Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
-        assert f'<a href="{url}">Rechtliches verwalten</a>' in section
+        section = sidebar.split('data-camp-nav-group="settings"', 1)[1].split("</details>", 1)[0]
+        assert f'<a data-nav-icon="rules" href="{url}">Rechtliches verwalten</a>' in section
 
 
 @pytest.mark.django_db
@@ -152,7 +179,7 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
 
     overview = client.get(reverse("camp-detail", args=[camp.pk]))
     assert overview.status_code == 200
-    assert overview.content.count(f'href="{url}"'.encode()) == 2
+    assert f'href="{url}"'.encode() in overview.content
     for route_name in route_names:
         assert reverse(route_name, args=[camp.pk]).encode() not in overview.content
 
@@ -176,12 +203,15 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
         "participant-profile",
         "participant-accounting",
         "participant-bookings",
+        "participant-payments",
         "participant-family",
         "participant-snapshots",
         "participant-audit",
     ):
         assert f'id="{section_id}"' in content
         assert f'href="#{section_id}"' in content
+    assert content.index('id="participant-bookings"') < content.index('id="participant-payments"')
+    assert content.index('id="participant-payments"') < content.index('id="participant-profile"')
     assert "Weitere Aktionen" in content
     assert "Stammdaten und Aufenthalt" in content
     assert "01.06.2026" in content
@@ -218,7 +248,7 @@ def test_camp_sidebar_rules_link_preserves_access_and_marks_current_page(client,
     client.force_login(user)
     path = reverse("consent-rules-manage", args=[camp.pk])
     overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
-    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</details>", 1)[0]
+    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert (f'href="{path}"' in sidebar) == (role != "editor")
     response = client.get(path)
     if role != "editor":

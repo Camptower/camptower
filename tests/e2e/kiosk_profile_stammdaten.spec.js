@@ -1,0 +1,115 @@
+const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { openKiosk } = require("./kioskAccess");
+
+const accessPin = "786415";
+const personPin = "246810";
+
+function seedProfileScenario(testInfo, readOnly) {
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+import os
+from datetime import timedelta
+from django.utils import timezone
+from billing.models import (
+    Camp, CampFeatureOverride, CampKioskAccess, Participant, ParticipantFamilyMember,
+    ParticipantFamilyMemberPin, ParticipantPin,
+)
+today = timezone.localdate()
+camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
+                           starts_on=today, ends_on=today + timedelta(days=2), is_active=True)
+access = CampKioskAccess(camp=camp)
+access.set_pin(os.environ["E2E_ACCESS_PIN"])
+access.save()
+for feature, enabled in {"profile": os.environ["E2E_PROFILE_EDITABLE"] == "1", "family": True}.items():
+    CampFeatureOverride.objects.create(camp=camp, feature_id=feature, enabled=enabled)
+adult = Participant.objects.create(camp=camp, first_name="Ada", last_name="Muster", phone="012345")
+adult_pin, _ = ParticipantPin.objects.get_or_create(participant=adult)
+adult_pin.set_pin(os.environ["E2E_PERSON_PIN"])
+adult_pin.save()
+ParticipantFamilyMember.objects.create(guardian=adult, first_name="Kim", last_name="Muster", role="child")
+companion = ParticipantFamilyMember.objects.create(
+    guardian=adult, first_name="Noa", last_name="Muster", role="companion"
+)
+companion_pin, _ = ParticipantFamilyMemberPin.objects.get_or_create(family_member=companion)
+companion_pin.set_pin(os.environ["E2E_PERSON_PIN"])
+companion_pin.save()
+`], {
+    env: {
+      ...process.env,
+      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
+      E2E_CAMP_NAME: `Stammdaten Testlager ${testInfo.testId}`,
+      E2E_ACCESS_PIN: accessPin,
+      E2E_PERSON_PIN: personPin,
+      E2E_PROFILE_EDITABLE: readOnly ? "0" : "1",
+    },
+  });
+}
+
+async function openProfile(page) {
+  const menu = page.getByRole("button", { name: "Weitere Bereiche öffnen", exact: true }).or(
+    page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" }),
+  );
+  await menu.click();
+  await page.locator("#kiosk-menu-dialog").getByRole("link", { name: "Mein Profil" }).click();
+  await expect(page.locator(".kiosk-profile-form")).toBeVisible();
+}
+
+const layouts = [
+  { role: "own", width: 390, height: 844, name: "Ada" },
+  { role: "child", width: 1280, height: 900, name: "Kim" },
+  { role: "companion", width: 1024, height: 768, name: "Noa" },
+  { role: "readonly", width: 390, height: 844, name: "Ada" },
+];
+
+for (const [mode, base] of [["private", "/kiosk/"], ["central", "/central/kiosk/"]]) {
+  for (const layout of layouts) {
+    test(`${mode} kiosk profile renders and preserves ${layout.role} workflow`, async ({ page }, testInfo) => {
+      seedProfileScenario(testInfo, layout.role === "readonly");
+      await page.setViewportSize({ width: layout.width, height: layout.height });
+      await openKiosk(page, `${base}login/`, accessPin);
+      const actor = layout.role === "companion" ? "Noa" : "Ada";
+      await page.getByLabel("Teilnehmer").selectOption({ label: `${actor} Muster` });
+      await page.getByLabel("PIN:", { exact: true }).fill(personPin);
+      await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${base}$`));
+      await openProfile(page);
+      if (layout.role === "child") await page.getByRole("link", { name: "Kim Muster", exact: true }).click();
+      const form = page.locator(".kiosk-profile-form");
+      await expect(form.getByRole("group", { name: "Persönliche Angaben" })).toBeVisible();
+      await expect(form.getByRole("group", { name: "Kontakt und Anschrift" })).toBeVisible();
+      await expect(form.getByLabel("Vorname")).toHaveValue(layout.name);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(layout.width);
+      await page.screenshot({ path: testInfo.outputPath(`${mode}-${layout.role}-${layout.width}.png`), fullPage: true });
+
+      if (layout.role === "readonly") {
+        await expect(page.getByText("Lesemodus aktiv", { exact: true })).toBeVisible();
+        await expect(form.getByLabel("Vorname")).toBeDisabled();
+        await expect(form.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+        await form.getByRole("link", { name: "Zur Übersicht", exact: true }).click();
+      } else if (layout.role === "own") {
+        await form.getByLabel("Geburtsdatum").fill("2999-01-01");
+        await form.getByRole("button", { name: "Speichern" }).click();
+        await expect(form.getByLabel("Geburtsdatum")).toHaveAttribute("aria-invalid", "true");
+        await expect(form.getByLabel("Geburtsdatum")).toHaveValue("2999-01-01");
+        await expect(form.getByRole("alert")).toContainText("markierten Angaben");
+        await page.screenshot({ path: testInfo.outputPath(`${mode}-error-390.png`), fullPage: true });
+        await form.getByRole("link", { name: "Abbrechen", exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${base}$`));
+        await openProfile(page);
+        await expect(form.getByLabel("Geburtsdatum")).toHaveValue("");
+        await form.getByRole("link", { name: "Abbrechen", exact: true }).click();
+      } else {
+        await form.getByLabel("Telefon").fill("012346");
+        await form.getByRole("button", { name: "Speichern" }).click();
+        await expect(page).toHaveURL(new RegExp(`${base}$`));
+        await openProfile(page);
+        if (layout.role === "child") await page.getByRole("link", { name: "Kim Muster", exact: true }).click();
+        await expect(form.getByLabel("Telefon")).toHaveValue("012346");
+        await form.getByRole("link", { name: "Abbrechen", exact: true }).click();
+      }
+      await expect(page).toHaveURL(new RegExp(`${base}$`));
+    });
+  }
+}

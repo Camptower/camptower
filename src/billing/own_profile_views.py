@@ -8,21 +8,23 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .models import UserProfile
+from .models import Camp, UserProfile
 from .notification_views import account_notification_context
+from .permissions import is_editor
 from .pwa_views import pwa_template_context
 
 PROFILE_RETURN_VIEWS = {
     "admin-guide",
     "camp-attendance-overview",
     "camp-detail",
+    "camp-participant-settlements",
     "camp-downloads",
     "camp-edit",
     "camp-kiosk-access-settings",
@@ -61,6 +63,16 @@ def _profile_return_path(request: HttpRequest) -> str:
         return ""
 
 
+def _profile_camp(user: User, return_path: str) -> Camp | None:
+    """Keep camp navigation for editors returning to a camp-specific view."""
+    if not return_path or not is_editor(user):
+        return None
+    camp_id = resolve(return_path).kwargs.get("camp_id")
+    if not isinstance(camp_id, int) or not 0 < camp_id < 2**63:
+        return None
+    return Camp.objects.filter(pk=camp_id).first()
+
+
 class OwnProfileForm(forms.ModelForm):
     """Allow changes to contact fields only, never login or authorization fields."""
 
@@ -84,14 +96,24 @@ def own_profile(request: HttpRequest) -> HttpResponse:
     return_path = _profile_return_path(request)
     phone = UserProfile.objects.filter(user=user).values_list("phone", flat=True).first() or ""
     form = OwnProfileForm(request.POST if request.method == "POST" else None, instance=user, initial={"phone": phone})
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            account = form.save(commit=False)
-            account.save(update_fields=("first_name", "last_name"))
-            if form.cleaned_data["phone"] != phone:
-                UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
-        messages.success(request, "Profileinstellungen gespeichert.")
-        return redirect(reverse("own-profile", query={"next": return_path} if return_path else None))
+    if request.method == "POST":
+        json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
+        contextual_dialog = json_response and request.headers.get("X-CampTower-Dialog") == "1"
+        if form.is_valid():
+            with transaction.atomic():
+                account = form.save(commit=False)
+                account.save(update_fields=("first_name", "last_name"))
+                if form.cleaned_data["phone"] != phone:
+                    UserProfile.objects.update_or_create(user=user, defaults={"phone": form.cleaned_data["phone"]})
+            messages.success(request, "Profileinstellungen gespeichert.")
+            profile_url = reverse("own-profile", query={"next": return_path} if return_path else None)
+            if contextual_dialog:
+                return JsonResponse({"saved": True})
+            if json_response:
+                return JsonResponse({"location": profile_url})
+            return redirect(profile_url)
+        if json_response:
+            return JsonResponse({"fields": str(form.as_p())}, status=422)
 
     notification_context = (
         account_notification_context(user) if settings.WEB_PUSH_ENABLED else pwa_template_context("admin")
@@ -99,5 +121,10 @@ def own_profile(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "billing/own_profile.html",
-        {"form": form, "close_url": return_path or reverse("camp-list"), **notification_context},
+        {
+            "form": form,
+            "close_url": return_path or reverse("camp-list"),
+            "camp": _profile_camp(user, return_path),
+            **notification_context,
+        },
     )

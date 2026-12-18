@@ -6,6 +6,9 @@
 {% block content %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
   <div class="kiosk-consent-page{% if large_text %} kiosk-consent-page--large{% endif %}{% if compact %} kiosk-consent-page--compact{% endif %}">
+    <a class="kiosk-consent-back" href="{% if consent_blocks_home %}{{ kiosk_urls.logout }}{% else %}{{ kiosk_urls.home }}{% endif %}">
+      <span aria-hidden="true">←</span> {% if consent_blocks_home %}Abmelden und zur Anmeldung{% else %}Zurück zum Kiosk{% endif %}
+    </a>
     <header class="kiosk-consent-heading">
       <div>
         <p class="kiosk-consent-eyebrow">{{ subject }}</p>
@@ -112,7 +115,6 @@
         <span class="kiosk-consent-empty__icon" aria-hidden="true">✓</span>
         <h2 id="consent-empty-title">Aktuell ist nichts offen</h2>
         <p>Für dieses Lager wurden noch keine Lagerregeln oder Erklärungen veröffentlicht.</p>
-        <a class="button button-secondary" href="{{ kiosk_urls.home }}">Zurück zum Kiosk</a>
       </section>
     {% endif %}
   </div>

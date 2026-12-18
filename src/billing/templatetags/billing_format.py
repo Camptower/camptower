@@ -3,6 +3,7 @@ from typing import Any
 
 from django import template
 
+from billing.models import Expense
 from billing.permissions import is_admin, is_editor, is_huebers, is_meal_manager
 
 register = template.Library()
@@ -72,3 +73,10 @@ def consent_enabled(camp):
     from billing.feature_controls import feature_enabled
 
     return feature_enabled(camp, "consent")
+
+
+@register.simple_tag
+def pending_camp_expense_count(camp, user):
+    if not is_editor(user):
+        return 0
+    return camp.expenses.filter(status=Expense.Status.PENDING).count()

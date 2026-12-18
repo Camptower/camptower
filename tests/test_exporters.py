@@ -36,6 +36,7 @@ class RecordingPdfCanvas:
         self.line_positions = []
         self.round_rect_positions = []
         self.text_positions = []
+        self.image_paths = []
 
     def drawString(self, _x, y, text):
         self.body_y_positions.append(y)
@@ -48,8 +49,9 @@ class RecordingPdfCanvas:
     def drawCentredString(self, _x, y, text):
         self.text_positions.append((self.page_number, y, text))
 
-    def drawImage(self, _path, _x, y, **_kwargs):
+    def drawImage(self, path, _x, y, **_kwargs):
         self.body_y_positions.append(y)
+        self.image_paths.append(path)
 
     def rect(self, _x, y, _width, _height, **_kwargs):
         self.body_y_positions.append(y)
@@ -613,12 +615,14 @@ def test_invoice_pdf_uses_structured_letterhead(invoice_source, recording_pdf_ca
         participant_pdf_response(participant)
 
     first_page_text = [text for page, _y, text in recording_pdf_canvases[0].text_positions if page == 1]
-    assert "LUFTSPORTFREUNDE WESEL-RHEINHAUSEN E.V." in first_page_text
+    assert "CampTower" in first_page_text
+    assert len(recording_pdf_canvases[0].image_paths) == 1
+    assert recording_pdf_canvases[0].image_paths[0].endswith("/billing/icons/camptower-icon-192.png")
+    assert all("Luftsportfreunde" not in text and "LUFTSPORTFREUNDE" not in text for text in first_page_text)
     assert "RECHNUNG AN" in first_page_text
     assert "EINZELABRECHNUNG" in first_page_text
     assert "Ada Lovelace" in first_page_text
     assert "Sommerlager 2026" in first_page_text
-    assert "Postfach 100240 | 46462 Wesel" in first_page_text
 
 
 @pytest.mark.django_db
@@ -795,11 +799,7 @@ def test_long_invoice_moves_summary_above_footer(invoice_source, recording_pdf_c
 
     recording_canvas = recording_pdf_canvases[0]
     summary_pages = [page for page, _y, text in recording_canvas.text_positions if text == "Brutto:"]
-    footer_pages = [
-        page
-        for page, _y, text in recording_canvas.text_positions
-        if text.startswith("Erstellt mit der Fliegerlagerabrechnung")
-    ]
+    footer_pages = [page for page, _y, text in recording_canvas.text_positions if text == "Erstellt mit CampTower"]
 
     final_page = max(footer_pages)
     assert summary_pages == [final_page]
@@ -836,11 +836,7 @@ def test_long_invoice_keeps_payment_box_above_footer(
 
     recording_canvas = recording_pdf_canvases[0]
     instruction_pages = [page for page, _y, text in recording_canvas.text_positions if text == instruction_heading]
-    footer_pages = [
-        page
-        for page, _y, text in recording_canvas.text_positions
-        if text.startswith("Erstellt mit der Fliegerlagerabrechnung")
-    ]
+    footer_pages = [page for page, _y, text in recording_canvas.text_positions if text == "Erstellt mit CampTower"]
 
     final_page = max(footer_pages)
     assert instruction_pages == [final_page]

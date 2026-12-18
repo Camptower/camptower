@@ -2,7 +2,7 @@
 {% block content %}
   <section class="panel admin-form-panel">
     <header class="page-heading"><div><p class="page-kicker">{% if camp %}{{ camp.name }} · {{ camp.year }}{% else %}Lagerverwaltung{% endif %}</p><h1>{{ title }}</h1></div></header>
-    <form method="post" class="form-grid" enctype="multipart/form-data">
+    <form method="post" class="form-grid"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data">
       {% csrf_token %}
       {% if form.feature_meals %}
         {{ form.non_field_errors }}

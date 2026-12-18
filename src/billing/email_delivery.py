@@ -8,6 +8,7 @@ from datetime import timedelta
 from email.utils import formataddr
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.validators import validate_email
@@ -358,6 +359,8 @@ def queue_settlement_email_batch(
 
 
 def _smtp_connection(configuration: EmailConfiguration) -> Any:
+    if settings.LOCAL_TEST_INSTANCE:
+        return get_connection(backend="django.core.mail.backends.locmem.EmailBackend")
     return get_connection(
         backend="django.core.mail.backends.smtp.EmailBackend",
         host=configuration.host,
