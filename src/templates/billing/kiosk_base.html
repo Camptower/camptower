@@ -78,6 +78,7 @@
           <a href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">Datenschutz</a>
         {% endif %}
       </nav>
+      {% block kiosk_footer_options %}{% endblock %}
     </footer>
     {% if participant and kiosk_mode == "private" %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">

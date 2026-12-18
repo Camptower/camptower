@@ -221,3 +221,7 @@ Mit synthetischen Konten in Chromium geprüft bei 390 × 844, 844 × 390, 1024 �
 Die vorhandene PIN-Referenz `node_10537470429176962305` gibt die Abfolge vor. Das mittige Formular behält im Querformat zwei Spalten. Die Teilnehmerauswahl und Registrierung stehen links, PIN-Feld und Ziffernblock rechts direkt übereinander. Im Hochformat folgt die PIN-Gruppe auf die Auswahl. „Anmelden“ bleibt im Seitenfluss unter beiden Gruppen, sodass zusätzliche Fehlermeldungen und kurze Fenster den Button nicht überdecken. Das beschriftete PIN-Feld bleibt für Tastatur und Fokusführung erhalten.
 
 Der Link zur PIN-Wiederherstellung steht an der PIN-Gruppe. „Hilfe und weitere Optionen“ bündelt die Hilfe, den Admin-Einstieg, die Darstellung, die bedingt verfügbare Installation und den Hinweis zur erstmaligen PIN-Vergabe.
+
+### Kiosk-Selbstregistrierung
+
+Die vorhandenen hellen und dunklen Stitch-Vorlagen `node_12925142815783956664` und `node_9187697359748313423` geben den Rückpfeil, den Lagerkontext und die schlichte Formularkarte vor. Der bestehende Dialog bleibt mehrstufig, weil Aufenthalt, Tarif und PIN-Bestätigung zur Lageranmeldung gehören. Nach dem Absenden prüft die Lagerleitung die Anmeldung. Der einzige Einstieg steht bei der Teilnehmerauswahl unter „Neu hier?“. Darstellung ist in der PIN-Fußzeile erreichbar. Der Installationsbutton ist aus dieser Seite entfernt.

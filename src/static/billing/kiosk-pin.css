@@ -167,3 +167,88 @@
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
 }
+
+.kiosk-pin-footer-options .appearance-popover > summary {
+  padding-inline: .4rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.kiosk-pin-footer-options .appearance-popover[open] .appearance-popover__panel {
+  top: auto;
+  bottom: calc(100% + .35rem);
+}
+
+@media (max-width: 640px) {
+  .kiosk-pin-footer-options .appearance-popover[open] .appearance-popover__panel {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+.wizard-topline {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 20px;
+}
+
+.wizard-topline .wizard-context {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wizard-topline .wizard-back {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.wizard-dialog .wizard-title:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.wizard-dialog .wizard-progress {
+  margin-block-start: 12px;
+}
+
+.wizard-dialog .wizard-header {
+  padding-block-end: 0;
+}
+
+.wizard-panel {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.wizard-panel .wizard-step:not([hidden]) {
+  padding: clamp(12px, 4vw, 24px);
+  border: 0;
+  background: transparent;
+}
+
+.wizard-panel .wizard-footer {
+  bottom: 0;
+  margin: 0;
+  padding: 8px clamp(12px, 4vw, 24px) max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--panel);
+}
+
+.wizard-panel .wizard-footer__nav {
+  flex: 1;
+}
+
+.wizard-panel :is(.button-step-next, .button-step-submit) {
+  flex: 1;
+}
+
+@media (max-width: 600px) {
+  .wizard-dialog { padding-block-end: max(16px, env(safe-area-inset-bottom)); }
+}

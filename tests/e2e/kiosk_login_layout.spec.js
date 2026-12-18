@@ -60,12 +60,12 @@ for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central
       await expect(page.getByRole("heading", { name: "Kiosk öffnen" })).toBeVisible();
       await expect(page.locator(".kiosk-login-card__hero p")).not.toContainText("Persönliche PIN");
       const registration = page.getByRole("button", { name: "Selbst registrieren", exact: true });
-      const dialog = page.locator("#self-registration-dialog");
+      const dialog = page.getByRole("dialog", { name: "Selbstregistrierung", exact: true });
       await expect(registration).toHaveCount(1);
       await expect(registration).toBeInViewport();
       await registration.click();
       await expect(dialog.getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
-      await page.keyboard.press("Escape");
+      await dialog.getByRole("button", { name: "Abbrechen", exact: true }).press("Enter");
       await expect(dialog).toBeHidden();
       await expect(registration).toBeFocused();
 
@@ -103,6 +103,15 @@ for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central
       expect(Math.min(...keySizes)).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`kiosk-pin-${mode}-${width}x${height}.png`) });
+
+      await expect(page.locator("[data-pwa-install]")).toHaveCount(0);
+      const appearance = page.getByRole("contentinfo").getByLabel("Darstellungseinstellungen", { exact: true });
+      const darkMode = page.getByRole("switch", { name: "Dunkles Farbschema" });
+      await appearance.press("Enter");
+      await expect(darkMode).toBeVisible();
+      await expect(page.getByRole("switch", { name: "Hoher Kontrast" })).toBeVisible();
+      await appearance.press("Enter");
+      await expect(darkMode).toBeHidden();
 
       await participant.selectOption({ label: "Mira Layout" });
       await pin.fill("246810");

@@ -6,6 +6,9 @@
 {% endblock %}
 {% block title %}Kiosk-Login{% endblock %}
 {% block site_header %}{% endblock %}
+{% block kiosk_footer_options %}
+  <div class="kiosk-pin-footer-options">{% include "includes/theme_toggle.html" %}</div>
+{% endblock %}
 {% block content %}
   {% if is_pre_camp and camp %}
     <section class="panel kiosk-pre-camp-countdown" data-pre-camp-countdown>
@@ -40,8 +43,8 @@
             {{ form.participant.errors }}
             {% if kiosk_features.self_registration and not is_post_camp %}
               <div class="kiosk-pin-registration">
-                <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help">Selbst registrieren</button>
-                <p id="kiosk-registration-help">Du fehlst in der Liste? Die Lagerleitung gibt deine Anmeldung frei.</p>
+                <p id="kiosk-registration-help"><strong>Neu hier?</strong> Wenn du noch nicht in der Liste stehst, kannst du dich registrieren und eine PIN wählen. Die Lagerleitung gibt deine Anmeldung frei.</p>
+                <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help" aria-haspopup="dialog" aria-controls="self-registration-dialog">Selbst registrieren</button>
               </div>
             {% endif %}
           </div>
@@ -67,32 +70,33 @@
 
       <details class="kiosk-login-card__tips kiosk-pin-options">
         <summary>Hilfe und weitere Optionen</summary>
-        <p><strong>Neu hier?</strong> {% if kiosk_features.self_registration and not is_post_camp %}Bei der Selbstregistrierung vergibst du deine persönliche PIN. {% endif %}Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
+        <p>Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
         <div class="kiosk-pin-options__actions">
           <a class="kiosk-pin-link" href="{% url 'user-guide' %}">Hilfe</a>
           <a class="kiosk-pin-link" href="{% url 'login' %}">Admin-Interface</a>
-          {% include "includes/theme_toggle.html" %}
-          {% if kiosk_mode == "private" and not kiosk_access_prompt %}
-            <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
-          {% endif %}
         </div>
       </details>
     </div>
   </section>
 
   {% if kiosk_features.self_registration and not is_post_camp %}
-  <dialog id="self-registration-dialog"{% if enrollment_form.errors %} open{% endif %} class="dialog wizard-dialog">
+  <dialog id="self-registration-dialog"{% if enrollment_form.errors %} open{% endif %} class="dialog wizard-dialog" aria-labelledby="kiosk-registration-title">
     <div id="wizard-step-announcer" class="sr-only" aria-live="polite" role="status"></div>
     <form method="post" action="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-self-register' %}{% else %}{% url 'kiosk-self-register' %}{% endif %}" id="self-registration-form" novalidate>
       {% csrf_token %}
       <header class="wizard-header">
-        <p class="wizard-context">{{ camp.name|default:"Fliegerlager" }}</p>
-        <h2 class="wizard-title">Selbstregistrierung</h2>
+        <div class="wizard-topline">
+          <button type="button" class="button button-secondary wizard-back" data-close-dialog aria-label="Abbrechen" title="Zurück zur Anmeldung">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          </button>
+          <p class="wizard-context">{{ camp.name|default:"Fliegerlager" }}</p>
+        </div>
+        <h2 class="wizard-title" id="kiosk-registration-title">Selbstregistrierung</h2>
         <p class="wizard-subtitle">
-          Lege dein Teilnehmerkonto für den Kiosk direkt am Campgelände an. Nach dem Absenden schaltet die Lagerleitung deinen Account frei.
+          Lege dein Teilnehmerkonto für den Kiosk an. Die Lagerleitung prüft und bestätigt deine Anmeldung.
         </p>
         <ol class="wizard-progress" aria-label="Registrierungsfortschritt">
-          <li class="wizard-progress__step is-active" data-wizard-step-indicator="1">
+          <li class="wizard-progress__step is-active" data-wizard-step-indicator="1" aria-current="step">
             <span class="wizard-progress__num">1</span>
             <span class="wizard-progress__label">Person</span>
           </li>
@@ -117,118 +121,119 @@
         </div>
       {% endif %}
 
-      <!-- Schritt 1: Persönliche Daten -->
-      <section class="wizard-step is-active" data-wizard-step="1">
-        <h3 class="wizard-step__title" tabindex="-1">Persönliche Angaben</h3>
-        <p class="wizard-step__desc">Gib deinen Vor- und Nachnamen ein. Kontaktdaten sind optional.</p>
+      <div class="wizard-panel">
+        <!-- Schritt 1: Persönliche Daten -->
+        <section class="wizard-step is-active" data-wizard-step="1">
+          <h3 class="wizard-step__title" tabindex="-1">Persönliche Angaben</h3>
+          <p class="wizard-step__desc">Gib deinen Vor- und Nachnamen ein. Kontaktdaten sind optional.</p>
 
-        <div class="form-group{% if enrollment_form.first_name.errors %} has-error{% endif %}">
-          {{ enrollment_form.first_name.label_tag }}
-          {{ enrollment_form.first_name }}
-          {% if enrollment_form.first_name.errors %}<span class="form-error">{{ enrollment_form.first_name.errors.0 }}</span>{% endif %}
-        </div>
-        <div class="form-group{% if enrollment_form.last_name.errors %} has-error{% endif %}">
-          {{ enrollment_form.last_name.label_tag }}
-          {{ enrollment_form.last_name }}
-          {% if enrollment_form.last_name.errors %}<span class="form-error">{{ enrollment_form.last_name.errors.0 }}</span>{% endif %}
-        </div>
-        <div class="form-group wizard-form-group--wide{% if enrollment_form.email.errors %} has-error{% endif %}">
-          {{ enrollment_form.email.label_tag }}
-          {{ enrollment_form.email }}
-          {% if enrollment_form.email.errors %}<span class="form-error">{{ enrollment_form.email.errors.0 }}</span>{% endif %}
-        </div>
-        <div class="form-group wizard-form-group--wide{% if enrollment_form.phone.errors %} has-error{% endif %}">
-          {{ enrollment_form.phone.label_tag }}
-          {{ enrollment_form.phone }}
-          {% if enrollment_form.phone.errors %}<span class="form-error">{{ enrollment_form.phone.errors.0 }}</span>{% endif %}
-        </div>
-      </section>
-
-      <!-- Schritt 2: Aufenthalt & Anreise -->
-      <section class="wizard-step" data-wizard-step="2" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">Anreise & Abreise</h3>
-        <p class="wizard-step__desc">
-          Wähle deine geplanten An- und Abreisetage.
-          {% if camp and camp.starts_on and camp.ends_on %}
-            <br><small class="text-muted">Offizieller Lagerzeitraum: {{ camp.starts_on|date:"d.m.Y" }} bis {{ camp.ends_on|date:"d.m.Y" }}</small>
-          {% endif %}
-        </p>
-
-        <div class="form-group{% if enrollment_form.arrival_date.errors %} has-error{% endif %}">
-          {{ enrollment_form.arrival_date.label_tag }}
-          {{ enrollment_form.arrival_date }}
-          {% if enrollment_form.arrival_date.errors %}<span class="form-error">{{ enrollment_form.arrival_date.errors.0 }}</span>{% endif %}
-        </div>
-
-        <div class="form-group{% if enrollment_form.departure_date.errors %} has-error{% endif %}">
-          {{ enrollment_form.departure_date.label_tag }}
-          {{ enrollment_form.departure_date }}
-          {% if enrollment_form.departure_date.errors %}<span class="form-error">{{ enrollment_form.departure_date.errors.0 }}</span>{% endif %}
-        </div>
-
-        <!-- Hinweis für Frühanreise / Aufbau -->
-        {% if camp and camp.starts_on %}
-          <div id="arrival-notice" class="kiosk-note kiosk-page-layout__arrival-notice" style="display: none;">
-            <strong>ℹ️ Hinweis zur Frühanreise / Aufbau:</strong>
-            <p class="kiosk-page-layout__arrival-copy">
-              Du reist vor dem offiziellen Lagerbeginn ({{ camp.starts_on|date:"d.m.Y" }}) an. Bitte stimme deine Anreise und eventuelle Helfer-Einsätze rechtzeitig mit der Lagerleitung ab.
-            </p>
+          <div class="form-group{% if enrollment_form.first_name.errors %} has-error{% endif %}">
+            {{ enrollment_form.first_name.label_tag }}
+            {{ enrollment_form.first_name }}
+            {% if enrollment_form.first_name.errors %}<span class="form-error">{{ enrollment_form.first_name.errors.0 }}</span>{% endif %}
           </div>
-        {% endif %}
+          <div class="form-group{% if enrollment_form.last_name.errors %} has-error{% endif %}">
+            {{ enrollment_form.last_name.label_tag }}
+            {{ enrollment_form.last_name }}
+            {% if enrollment_form.last_name.errors %}<span class="form-error">{{ enrollment_form.last_name.errors.0 }}</span>{% endif %}
+          </div>
+          <div class="form-group wizard-form-group--wide{% if enrollment_form.email.errors %} has-error{% endif %}">
+            {{ enrollment_form.email.label_tag }}
+            {{ enrollment_form.email }}
+            {% if enrollment_form.email.errors %}<span class="form-error">{{ enrollment_form.email.errors.0 }}</span>{% endif %}
+          </div>
+          <div class="form-group wizard-form-group--wide{% if enrollment_form.phone.errors %} has-error{% endif %}">
+            {{ enrollment_form.phone.label_tag }}
+            {{ enrollment_form.phone }}
+            {% if enrollment_form.phone.errors %}<span class="form-error">{{ enrollment_form.phone.errors.0 }}</span>{% endif %}
+          </div>
+        </section>
 
-          <div class="form-group kiosk-page-layout__notes-group{% if enrollment_form.notes.errors %} has-error{% endif %}">
-          {{ enrollment_form.notes.label_tag }}
-          {{ enrollment_form.notes }}
-          {% if enrollment_form.notes.errors %}<span class="form-error">{{ enrollment_form.notes.errors.0 }}</span>{% endif %}
-        </div>
-      </section>
+        <!-- Schritt 2: Aufenthalt & Anreise -->
+        <section class="wizard-step" data-wizard-step="2" hidden>
+          <h3 class="wizard-step__title" tabindex="-1">Anreise & Abreise</h3>
+          <p class="wizard-step__desc">
+            Wähle deine geplanten An- und Abreisetage.
+            {% if camp and camp.starts_on and camp.ends_on %}
+              <br><small class="text-muted">Offizieller Lagerzeitraum: {{ camp.starts_on|date:"d.m.Y" }} bis {{ camp.ends_on|date:"d.m.Y" }}</small>
+            {% endif %}
+          </p>
 
-      <!-- Schritt 3: Status & Tarif -->
-      <section class="wizard-step" data-wizard-step="3" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">Status & Ermäßigungen</h3>
-        <p class="wizard-step__desc">Wähle deine Abrechnungskategorie. Preisrelevante Angaben werden vor der Freigabe von der Lagerleitung geprüft.</p>
+          <div class="form-group{% if enrollment_form.arrival_date.errors %} has-error{% endif %}">
+            {{ enrollment_form.arrival_date.label_tag }}
+            {{ enrollment_form.arrival_date }}
+            {% if enrollment_form.arrival_date.errors %}<span class="form-error">{{ enrollment_form.arrival_date.errors.0 }}</span>{% endif %}
+          </div>
 
-        <div class="checkbox-group kiosk-page-layout__registration-options">
-          <label class="checkbox-label kiosk-page-layout__registration-option">
-            {{ enrollment_form.is_child }}
-            <span><strong>{{ enrollment_form.is_child.label }}</strong> &ndash; Ermäßigter Kindertarif</span>
-          </label>
-          <label class="checkbox-label kiosk-page-layout__registration-option">
-            {{ enrollment_form.is_youth_group }}
-            <span><strong>{{ enrollment_form.is_youth_group.label }}</strong> &ndash; Mitglied der Jugendgruppe</span>
-          </label>
-          <label class="checkbox-label kiosk-page-layout__registration-option">
-            {{ enrollment_form.is_companion }}
-            <span><strong>{{ enrollment_form.is_companion.label }}</strong> &ndash; Mitreisende Begleitperson</span>
-          </label>
-        </div>
-      </section>
+          <div class="form-group{% if enrollment_form.departure_date.errors %} has-error{% endif %}">
+            {{ enrollment_form.departure_date.label_tag }}
+            {{ enrollment_form.departure_date }}
+            {% if enrollment_form.departure_date.errors %}<span class="form-error">{{ enrollment_form.departure_date.errors.0 }}</span>{% endif %}
+          </div>
 
-      <!-- Schritt 4: PIN-Sicherheit -->
-      <section class="wizard-step" data-wizard-step="4" hidden>
-        <h3 class="wizard-step__title" tabindex="-1">PIN festlegen</h3>
-        <p class="wizard-step__desc">Mit deiner PIN meldest du dich am Kiosk an. Vergib eine 4- bis 12-stellige PIN.</p>
+          <!-- Hinweis für Frühanreise / Aufbau -->
+          {% if camp and camp.starts_on %}
+            <div id="arrival-notice" class="kiosk-note kiosk-page-layout__arrival-notice" style="display: none;">
+              <strong>ℹ️ Hinweis zur Frühanreise / Aufbau:</strong>
+              <p class="kiosk-page-layout__arrival-copy">
+                Du reist vor dem offiziellen Lagerbeginn ({{ camp.starts_on|date:"d.m.Y" }}) an. Bitte stimme deine Anreise und eventuelle Helfer-Einsätze rechtzeitig mit der Lagerleitung ab.
+              </p>
+            </div>
+          {% endif %}
 
-        <div class="form-group{% if enrollment_form.pin.errors %} has-error{% endif %}">
-          {{ enrollment_form.pin.label_tag }}
-          {{ enrollment_form.pin }}
-          {% if enrollment_form.pin.errors %}<span class="form-error">{{ enrollment_form.pin.errors.0 }}</span>{% endif %}
-        </div>
-        <div class="form-group{% if enrollment_form.pin_repeat.errors %} has-error{% endif %}">
-          {{ enrollment_form.pin_repeat.label_tag }}
-          {{ enrollment_form.pin_repeat }}
-          {% if enrollment_form.pin_repeat.errors %}<span class="form-error">{{ enrollment_form.pin_repeat.errors.0 }}</span>{% endif %}
-        </div>
-      </section>
+            <div class="form-group kiosk-page-layout__notes-group{% if enrollment_form.notes.errors %} has-error{% endif %}">
+            {{ enrollment_form.notes.label_tag }}
+            {{ enrollment_form.notes }}
+            {% if enrollment_form.notes.errors %}<span class="form-error">{{ enrollment_form.notes.errors.0 }}</span>{% endif %}
+          </div>
+        </section>
 
-      <footer class="wizard-footer">
-        <button type="button" class="button button-secondary" onclick="document.getElementById('self-registration-dialog').close();">Abbrechen</button>
-        <div class="wizard-footer__nav">
-          <button type="button" class="button button-secondary button-step-prev" style="display: none;">← Zurück</button>
-          <button type="button" class="button button-step-next">Weiter</button>
-          <button type="submit" class="button button-step-submit" style="display: none;">📝 Registrierung absenden</button>
-        </div>
-      </footer>
+        <!-- Schritt 3: Status & Tarif -->
+        <section class="wizard-step" data-wizard-step="3" hidden>
+          <h3 class="wizard-step__title" tabindex="-1">Status & Ermäßigungen</h3>
+          <p class="wizard-step__desc">Wähle deine Abrechnungskategorie. Preisrelevante Angaben werden vor der Freigabe von der Lagerleitung geprüft.</p>
+
+          <div class="checkbox-group kiosk-page-layout__registration-options">
+            <label class="checkbox-label kiosk-page-layout__registration-option">
+              {{ enrollment_form.is_child }}
+              <span><strong>{{ enrollment_form.is_child.label }}</strong> &ndash; Ermäßigter Kindertarif</span>
+            </label>
+            <label class="checkbox-label kiosk-page-layout__registration-option">
+              {{ enrollment_form.is_youth_group }}
+              <span><strong>{{ enrollment_form.is_youth_group.label }}</strong> &ndash; Mitglied der Jugendgruppe</span>
+            </label>
+            <label class="checkbox-label kiosk-page-layout__registration-option">
+              {{ enrollment_form.is_companion }}
+              <span><strong>{{ enrollment_form.is_companion.label }}</strong> &ndash; Mitreisende Begleitperson</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Schritt 4: PIN-Sicherheit -->
+        <section class="wizard-step" data-wizard-step="4" hidden>
+          <h3 class="wizard-step__title" tabindex="-1">PIN festlegen</h3>
+          <p class="wizard-step__desc">Mit deiner PIN meldest du dich am Kiosk an. Vergib eine 4- bis 12-stellige PIN.</p>
+
+          <div class="form-group{% if enrollment_form.pin.errors %} has-error{% endif %}">
+            {{ enrollment_form.pin.label_tag }}
+            {{ enrollment_form.pin }}
+            {% if enrollment_form.pin.errors %}<span class="form-error">{{ enrollment_form.pin.errors.0 }}</span>{% endif %}
+          </div>
+          <div class="form-group{% if enrollment_form.pin_repeat.errors %} has-error{% endif %}">
+            {{ enrollment_form.pin_repeat.label_tag }}
+            {{ enrollment_form.pin_repeat }}
+            {% if enrollment_form.pin_repeat.errors %}<span class="form-error">{{ enrollment_form.pin_repeat.errors.0 }}</span>{% endif %}
+          </div>
+        </section>
+
+        <footer class="wizard-footer">
+          <div class="wizard-footer__nav">
+            <button type="button" class="button button-secondary button-step-prev" style="display: none;">Zurück</button>
+            <button type="button" class="button button-step-next">Weiter</button>
+            <button type="submit" class="button button-step-submit" style="display: none;">Registrierung absenden</button>
+          </div>
+        </footer>
+      </div>
     </form>
   </dialog>
 
@@ -277,6 +282,8 @@
           const stepIndex = Number(ind.dataset.wizardStepIndicator);
           ind.classList.toggle("is-active", stepIndex === currentStep);
           ind.classList.toggle("is-completed", stepIndex < currentStep);
+          if (stepIndex === currentStep) ind.setAttribute("aria-current", "step");
+          else ind.removeAttribute("aria-current");
         });
 
         if (btnPrev) btnPrev.style.display = currentStep > 1 ? "inline-flex" : "none";
