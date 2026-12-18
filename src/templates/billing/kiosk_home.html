@@ -39,13 +39,16 @@
 {% block content %}
   {% if is_pre_camp %}
     <section class="panel kiosk-pre-camp-overview" data-pre-camp-overview>
-      <span class="kiosk-hero__eyebrow">⏳ Lagerbeginn</span>
+      <div class="kiosk-pre-camp-overview__status">
+        <span class="kiosk-hero__eyebrow">Vorlager</span>
+        <time datetime="{{ participant.camp.starts_on|date:'Y-m-d' }}">{{ participant.camp.starts_on|date:"d.m.Y" }}</time>
+      </div>
       <div class="kiosk-pre-camp-overview__identity">
         <h1>{{ kiosk_actor.full_name }}</h1>
         {% if kiosk_actor_is_family_member %}<p>Begleitperson von {{ participant.full_name }}</p>{% endif %}
       </div>
       <div class="kiosk-pre-camp-countdown">
-        <strong class="kiosk-pre-camp-countdown__value">{{ days_until_start }}</strong>
+        <strong class="kiosk-pre-camp-countdown__value" aria-hidden="true">{{ days_until_start }}</strong>
         <div>
           <h2>{% if days_until_start == 1 %}Noch ein Tag bis Lagerbeginn{% else %}Noch {{ days_until_start }} Tage bis Lagerbeginn{% endif %}</h2>
           <p>{{ participant.camp.name }} beginnt am {{ participant.camp.starts_on|date:"d.m.Y" }}.</p>
@@ -447,7 +450,7 @@
               aria-label="{{ day.date|date:'D d.m.Y' }}. Abendessen: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
               <span class="meal-status-day__when">
-                <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
+                <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
                 <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
               </span>
               <span class="meal-status-day__offer">
@@ -493,7 +496,7 @@
               aria-label="{{ day.date|date:'D d.m.Y' }}. Frühstück: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
               <span class="meal-status-day__when">
-                <span class="meal-status-day__weekday">{{ day.date|date:"D" }}</span>
+                <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
                 <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
               </span>
               <span class="meal-status-day__offer">
@@ -567,7 +570,29 @@
     </div>
   {% endif %}
 
-      {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
+      {% if is_pre_camp %}
+    <section class="panel kiosk-card kiosk-pre-camp-preparation" aria-labelledby="kiosk-preparation-title">
+      <h2 class="kiosk-title" id="kiosk-preparation-title">Optionale Vorbereitung</h2>
+      <div class="kiosk-menu">
+        {% if kiosk_features.consent %}
+          <a class="kiosk-menu__item" data-nav-icon="rules" href="{{ kiosk_urls.consent }}">
+            <span>Lagerregeln und Unterlagen prüfen</span>
+          </a>
+        {% endif %}
+        <a class="kiosk-menu__item" data-nav-icon="people" href="{{ kiosk_profile_url }}" data-kiosk-overview-profile>
+          <span>Stammdaten öffnen</span>
+        </a>
+        <a class="kiosk-menu__item" data-nav-icon="people" href="{{ kiosk_urls.partner_activity }}">
+          <span>Partner und Vollmachten ansehen</span>
+        </a>
+        <a class="kiosk-menu__item" data-nav-icon="help" href="{% url 'user-guide' %}">
+          <span>Kiosk-Hilfe lesen</span>
+        </a>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
         <div class="kiosk-table__header">
           <div>
             <h2 id="quick-bookings-dialog-title">Letzte Schnellbuchungen</h2>
@@ -604,7 +629,10 @@
               </dl>
             </article>
           {% empty %}
-            <p class="kiosk-empty">Noch keine Schnellbuchungen vorhanden.</p>
+            <div class="kiosk-empty">
+              <strong>Noch keine Schnellbuchungen vorhanden.</strong>
+              <p>Hier erscheinen Getränke, Frühstück und Snacks nach dem Buchen.</p>
+            </div>
           {% endfor %}
         </div>
       </dialog>{% endif %}
@@ -749,12 +777,12 @@
       </dialog>{% endif %}{% endif %}
 
   <dialog id="quick-cancel-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="quick-cancel-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="quick-cancel-dialog-title">Schnellbuchung stornieren</h2>
         <p class="dialog-heading__meta">Die Buchung wird aus deiner Abrechnung entfernt.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <div class="kiosk-note">
       <strong id="quick-cancel-description"></strong>
@@ -772,12 +800,12 @@
   </dialog>
 
   <dialog id="meal-retract-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="meal-retract-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="meal-retract-dialog-title">Partner-Essensanmeldung zurücknehmen?</h2>
         <p class="dialog-heading__meta">Die Anmeldung und ihre Abrechnungsposition werden zurückgenommen.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <div class="kiosk-note">
       <strong id="meal-retract-target"></strong>
@@ -873,11 +901,11 @@
   </dialog>{% endif %}
 
   <dialog id="quick-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <h2 id="quick-dialog-title">Artikel buchen</h2>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
-    <p class="hint" data-quick-dialog-name></p>
+    <p class="kiosk-note" data-quick-dialog-name></p>
     <p id="quick-submit-status-drink" class="kiosk-note" role="status" aria-live="polite" hidden>Buchung wird verarbeitet …</p>
     <div class="stack stack--compact">
       <p>Für wen soll gebucht werden?</p>
@@ -970,12 +998,12 @@
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "dinner" in preorder_meals %}
   {% for day in meal_calendar_days %}
     <dialog id="meal-day-detail-{{ day.date|date:'Y-m-d' }}" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">
-      <form method="dialog" class="dialog-heading">
+      <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
         <div>
           <h2 id="meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Essen am {{ day.date|date:"D d.m." }}</h2>
           <p class="dialog-heading__meta">{{ day.status_label }}</p>
         </div>
-        <button class="button button-secondary">Schließen</button>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
 
       {% if day.locked %}
@@ -1067,12 +1095,12 @@
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
   {% for day in breakfast_calendar_days %}
     <dialog id="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">
-      <form method="dialog" class="dialog-heading">
+      <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
         <div>
           <h2 id="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Frühstück am {{ day.date|date:"D d.m." }}</h2>
           <p class="dialog-heading__meta">{{ day.status_label }}</p>
         </div>
-        <button class="button button-secondary">Schließen</button>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
       {% for slot in day.meals %}
         <div class="kiosk-note">
@@ -1256,12 +1284,12 @@
 
   {% if kiosk_features.attendance and checkin_available %}
   <dialog id="checkin-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="checkin-dialog-title">
-    <form method="dialog" class="dialog-heading">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="checkin-dialog-title">Check-in</h2>
         <p class="dialog-heading__meta">An- und Abreise für dein eigenes und freigegebene Partnerkonten.</p>
       </div>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
     <form method="post" class="form-grid">
       {% csrf_token %}
@@ -1310,27 +1338,29 @@
             </p>
             <fieldset class="dialog-field">
               <legend>Übernachtungen</legend>
-              {% for day in checkin_target.calendar %}
-                <label for="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}">
-                  <input
-                    id="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}"
-                    type="checkbox"
-                    name="attendance-present_{{ checkin_target.token }}"
-                    value="{{ day.date|date:'Y-m-d' }}"
-                    data-attendance-date="{{ day.date|date:'Y-m-d' }}"
-                    aria-label="{{ checkin_target.name }} am {{ day.date|date:'d.m.Y' }} anwesend"
-                    {% if day.is_present %}checked{% endif %}
-                    {% if day.disabled %}disabled{% endif %}
-                  >
-                  {{ day.date|date:"d.m.Y" }}
-                </label>
-              {% endfor %}
+              <div class="kiosk-checkin-nights">
+                {% for day in checkin_target.calendar %}
+                  <label for="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}">
+                    <input
+                      id="attendance-present-{{ checkin_target.token }}-{{ day.date|date:'Ymd' }}"
+                      type="checkbox"
+                      name="attendance-present_{{ checkin_target.token }}"
+                      value="{{ day.date|date:'Y-m-d' }}"
+                      data-attendance-date="{{ day.date|date:'Y-m-d' }}"
+                      aria-label="{{ checkin_target.name }} am {{ day.date|date:'d.m.Y' }} anwesend"
+                      {% if day.is_present %}checked{% endif %}
+                      {% if day.disabled %}disabled{% endif %}
+                    >
+                    {{ day.date|date:"d.m.Y" }}
+                  </label>
+                {% endfor %}
+              </div>
             </fieldset>
           </article>
         {% endfor %}
       </div>
       <div class="form-actions">
-        <button type="submit">Check-in speichern</button>
+        <button type="submit" class="button button-primary">Check-in speichern</button>
       </div>
     </form>
   </dialog>

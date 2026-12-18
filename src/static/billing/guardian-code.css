@@ -48,3 +48,12 @@
   font-weight: 700;
   letter-spacing: 0.08em;
 }
+
+.guardian-link-confirm {
+  margin-block: clamp(1rem, 10vh, 5rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.guardian-link-confirm .form-actions > .button {
+  min-block-size: 44px;
+}

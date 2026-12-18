@@ -14,7 +14,15 @@
     </header>
     <form method="post" class="form-grid" enctype="multipart/form-data">
       {% csrf_token %}
-      {{ form.as_p }}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-group">
+          {{ field.errors }}
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+        </div>
+      {% endfor %}
       <div class="form-actions">
         <button class="button button-primary" type="submit">Speichern</button>
         <a class="button button-secondary" href="{{ cancel_url }}">Abbrechen</a>

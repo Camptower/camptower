@@ -42,3 +42,7 @@ Diese Nachprüfung ergänzt die frühere Stichprobe. Die Bilder zeigen synthetis
 | Verpflegung → Kalender öffnen → Lagertag | `node_4150132850943969003` zeigt kompakte Zeilen pro Tag. Mobil wurden die hohen Kacheln zu Zeilen, bei Platz können zwei Zeilen nebeneinander stehen. Die Detailansicht bleibt, weil ein Tag mehrere Personen, Varianten und getrennt zu bestätigende Rücknahmen enthalten kann. | Privat mobil und zentral quer über die Karte geöffnet. Tagesdetails und Fokusrückkehr per Escape geprüft. [Vorher](kiosk-gaps-1812/essen-vorher.png), [privat](kiosk-gaps-1812/essen-privat.png), [zentral](kiosk-gaps-1812/essen-zentral.png). |
 
 Die Stichprobe deckt unter anderem ungültige Reisedaten, abgelaufene Wiederherstellung und fehlende Browserfreigabe ab. Für native Push-Zustellung und Installation, physischen Passkey, Bildschirmtastatur, native PDF-Darstellung und Screenreader gelten weiterhin die Geräteprüfgrenzen.
+
+## Verbindlicher Stitch-Codeabgleich
+
+[Export-Herkunft, Integration und direkte Vergleiche](kiosk-stitch-code-1812.md) ergänzen die ältere Browser-Abnahmematrix.

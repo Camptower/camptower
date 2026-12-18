@@ -7,6 +7,7 @@
 {% endblock %}
 {% block content %}
   <section class="card" aria-labelledby="profile-title">
+    {% if is_family_profile %}<p class="kiosk-card__eyebrow">Familienprofil</p>{% endif %}
     <h1 id="profile-title">Stammdaten</h1>
     <p>{% if profile_editable %}Bitte halte deine Kontaktdaten aktuell.{% else %}Deine Kontaktdaten im Lesemodus.{% endif %}</p>
     <form method="post" class="kiosk-profile-form">
@@ -24,7 +25,7 @@
         </div>
       {% endfor %}
       <div class="button-row kiosk-profile-form__actions">
-        {% if profile_editable %}<button class="button" type="submit">Speichern</button>{% endif %}
+        {% if profile_editable %}<button class="button button-primary" type="submit">Speichern</button>{% endif %}
         <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>Zur Übersicht</a>
       </div>
     </form>

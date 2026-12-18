@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Sicherer Zugang · Unterlagen{% endblock %}
 {% block profile_styles %}
-  {% if kind == "code" %}<link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">
 {% endblock %}
 {% block site_header %}
   {% if kind == "code" %}
@@ -11,12 +11,15 @@
 {% endblock %}
 {% block content %}
   {% if kind == "link" %}
-    <section class="panel stack" aria-labelledby="guardian-access-heading">
+    <section class="panel stack guardian-code guardian-link-confirm" aria-labelledby="guardian-access-heading">
+      <p class="page-kicker">Vertretungs-Link</p>
       <h1 id="guardian-access-heading">Sicherer Zugang zu Unterlagen</h1>
-      <p>Bestätige die Einladung, um den geschützten Bereich zu öffnen. Es werden hier noch keine Angaben zum Kind oder zu Unterlagen angezeigt.</p>
-      <form method="post" class="stack">
+      <p>Es werden hier noch keine Angaben zum Kind oder zu Unterlagen angezeigt.</p>
+      <p class="info-callout" role="note">Bestätige die Einladung, um den geschützten Bereich zu öffnen.</p>
+      <form method="post" class="form-actions">
         {% csrf_token %}
-        <button class="button" type="submit">Zugang fortsetzen</button>
+        <a class="button button-secondary" href="{% url 'consent-guardian-code' %}">Zum Einmalcode</a>
+        <button class="button button-primary" type="submit">Zugang fortsetzen</button>
       </form>
     </section>
   {% else %}
