@@ -249,3 +249,5 @@ Die [Kiosk-Gesamtabnahme vom 18.12.](kiosk-abnahme-1812.md) f체hrt Routen, Zust�
 - [Lagerdaten und Einstellungen](camp-settings-1812.md) dokumentiert die Desktop- und Mobilansicht, die Formularvalidierung und den Sofortschalter f체r Getr채nkebuchungen.
 
 - [Alle Schalter der Lagerdaten und Einstellungen](camp-setting-switches.md) erg채nzt die Abnahme um die vollst채ndige Feldliste, kritische Best채tigungen und die gemeinsamen R체ckmeldungszust채nde.
+
+Die [Auslagenabnahme](admin-expenses.md) zeigt die eigenst채ndige campbezogene Verwaltung und den vorhandenen Erfassungsdialog im Vergleich zu den Desktop- und Mobil-Exporten.
