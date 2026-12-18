@@ -1,3 +1,5 @@
+const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
@@ -535,16 +537,8 @@ test("Mobile form checkbox help text stays below its touch target", async ({ pag
   await assertNoUnexpectedOverflow(page);
 });
 
-test("Mobile checkbox errors stay below the control row", async ({ page }) => {
-  await setupFirstAdmin(page);
-  const campName = await createCamp(page, "Umlage-Touch", 0, 2);
-  await createParticipant(page, "Marie", "Curie", "", "123456");
-  await logout(page);
-  await openKiosk(page, "/kiosk/login/");
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/\/kiosk\/$/);
+test("Mobile checkbox errors stay below the control row", async ({ page }, testInfo) => {
+  const campName = await openSeededKioskScenario(page, testInfo, "Umlage-Touch", "786410");
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
   await page.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   await page.getByRole("link", { name: "Antrag einreichen" }).click();
@@ -561,6 +555,11 @@ test("Mobile checkbox errors stay below the control row", async ({ page }) => {
   await page.getByRole("link", { name: "Genehmigen & Umlegen" }).click();
   await expect(page.getByRole("heading", { name: /Umlage genehmigen:/ })).toBeVisible();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Umlagemethode").selectOption("selected");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  const validationMessage = page.getByText("Bitte wähle mindestens einen Teilnehmer aus.");
+
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     for (const viewport of [
@@ -568,9 +567,7 @@ test("Mobile checkbox errors stay below the control row", async ({ page }) => {
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.getByLabel("Umlagemethode").selectOption("selected");
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Bitte wähle mindestens einen Teilnehmer aus.")).toBeVisible();
+      await expect(validationMessage).toBeVisible();
 
       const field = page.locator('form.form-grid > .checkbox-form-field:has(input[type="checkbox"]):has(.errorlist)');
       const metrics = await field.evaluate((element) => {
@@ -1199,6 +1196,58 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
   await expect(page.locator("dialog#price-rule-dialog")).toBeHidden();
 });
 
+async function openSeededKioskScenario(page, testInfo, name, accessPin) {
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  const campName = `${name} ${Date.now()}`;
+  const participantPin = "123456";
+  // The tests enter through the real kiosk. Admin setup and price editing are covered separately.
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+import os
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from billing.forms import MealStandardPricesForm
+from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin, PriceRule
+
+users = get_user_model().objects
+if not users.filter(username="admin").exists():
+    users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
+
+today = timezone.localdate()
+camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
+                           starts_on=today, ends_on=today + timedelta(days=4), is_active=True)
+access = CampKioskAccess(camp=camp)
+access.set_pin(os.environ["E2E_CAMP_PIN"])
+access.save()
+participant = Participant.objects.create(camp=camp, first_name="Marie", last_name="Curie")
+pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
+pin.set_pin(os.environ["E2E_PARTICIPANT_PIN"])
+pin.save()
+PriceRule.objects.create(camp=camp, kind=PriceRule.Kind.DRINK, name="Apfelsaft", unit_price="1.50")
+prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_price": "7.00"}, camp=camp)
+if not prices.is_valid():
+    raise ValueError(prices.errors.as_text())
+prices.save()
+`], {
+    env: {
+      ...process.env,
+      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
+      DJANGO_DEBUG: "1",
+      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
+      E2E_CAMP_NAME: campName,
+      E2E_CAMP_PIN: accessPin,
+      E2E_PARTICIPANT_PIN: participantPin,
+    },
+  });
+
+  await openKiosk(page, "/kiosk/login/", accessPin);
+  await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
+  await page.getByLabel("PIN:", { exact: true }).fill(participantPin);
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  return campName;
+}
+
 async function setupKioskScenario(page, name = "Sommerlager Kiosk") {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, name, 0, 4);
@@ -1466,8 +1515,8 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
 }
 
-test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }) => {
-  await setupKioskScenario(page, "Kiosk Login Grundbuchung");
+test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await openSeededKioskScenario(page, testInfo, "Kiosk Login Grundbuchung", "786411");
 
   // Now in Kiosk Home
   await expect(page).toHaveURL(/.*\/kiosk\//);
@@ -1801,8 +1850,8 @@ test("Breakfast calendar returns to the food dialog", async ({ page }) => {
   await expect(breakfastQuickDialog).toBeHidden();
 });
 
-test("Closing breakfast dialogs releases scroll lock", { tag: "@cross-browser" }, async ({ page }) => {
-  await setupKioskScenario(page, "Kiosk Frühstück Dialog Schließen");
+test("Closing breakfast dialogs releases scroll lock", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await openSeededKioskScenario(page, testInfo, "Kiosk Frühstück Dialog Schließen", "786412");
   await page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
   const breakfastQuickDialog = page.locator("dialog#food-dialog");
   await breakfastQuickDialog.getByRole("button", { name: "Für später vorbestellen" }).click();
