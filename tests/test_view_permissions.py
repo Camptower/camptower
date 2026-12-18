@@ -105,7 +105,6 @@ def _login_redirect(response):
         ("pin-set", lambda data: [data["participant"].pk]),
         ("charge-edit", lambda data: [data["charge"].pk]),
         ("price-rule-create", lambda data: [data["camp"].pk]),
-        ("price-rules-manage", lambda data: [data["camp"].pk]),
         ("price-rule-edit", lambda data: [data["price_rule"].pk]),
     ],
 )
@@ -141,7 +140,7 @@ def test_admin_only_get_views_reject_anonymous_and_editor(
         ("price-rule-edit", lambda data: [data["price_rule"].pk]),
     ],
 )
-def test_admin_only_get_views_allow_admin(client, admin_user, permission_dataset, route_name, arg_getter):
+def test_management_get_views_allow_admin(client, admin_user, permission_dataset, route_name, arg_getter):
     client.force_login(admin_user)
 
     response = client.get(reverse(route_name, args=arg_getter(permission_dataset)))

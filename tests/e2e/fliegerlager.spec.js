@@ -1952,7 +1952,10 @@ test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   await expect(page).toHaveURL(/.*\/kiosk\/login\//);
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
-  await page.getByRole("link", { name: "Marie Curie", exact: true }).last().click();
+  await openCampGroup(page, "participants");
+  await page.getByRole("link", { name: "Teilnehmerliste", exact: true }).click();
+  const participantList = page.getByRole("region", { name: "Teilnehmerliste", exact: true });
+  await participantList.getByRole("link", { name: "Marie Curie", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Marie Curie" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Familienmitglieder", exact: true })).toBeVisible();
   const familyMembersSection = page
