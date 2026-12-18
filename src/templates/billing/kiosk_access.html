@@ -17,7 +17,15 @@
     {% if not access_unavailable %}
       <form method="post" class="kiosk-recovery-page__form">
         {% csrf_token %}
-        {{ form.as_p }}
+        {{ form.non_field_errors }}
+        {% if form.pin.errors %}
+          <div class="kiosk-recovery-page__notice kiosk-recovery-page__notice--error" role="alert">{{ form.pin.errors }}</div>
+        {% endif %}
+        <div class="kiosk-access-pin">
+          {{ form.pin.label_tag }}
+          {{ form.pin }}
+          <p id="{{ form.pin.auto_id }}_helptext" class="helptext">{{ form.pin.help_text }}</p>
+        </div>
         <div class="form-actions"><button class="button" type="submit">Weiter</button></div>
       </form>
     {% endif %}

@@ -104,3 +104,24 @@
   font-size: 0.8125rem;
   font-weight: 700;
 }
+
+.kiosk-access-pin {
+  display: grid;
+  gap: .5rem;
+}
+
+.kiosk-recovery-page--access .kiosk-recovery-page__notice .errorlist {
+  padding: 0;
+  list-style: none;
+}
+
+.kiosk-access-pin input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.kiosk-recovery-page--access .kiosk-recovery-page__form {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}

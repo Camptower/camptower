@@ -63,7 +63,14 @@
     </header>{% endblock %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
       {% for message in messages %}
-        <section class="message {{ message.tags }}" role="status">{{ message }}</section>
+        {% if message.extra_tags == "kiosk-checkin-error" %}
+          <section class="message {{ message.tags }}" role="alert">
+            <strong>Check-in konnte nicht gespeichert werden</strong>
+            <p>{{ message }}</p>
+          </section>
+        {% else %}
+          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
+        {% endif %}
       {% endfor %}
       {% block content %}{% endblock %}
     </main>

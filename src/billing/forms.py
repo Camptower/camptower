@@ -1217,6 +1217,7 @@ class KioskCampAccessForm(forms.Form):
 
     pin = forms.CharField(
         label="Lager-PIN",
+        help_text="Den gemeinsamen Zugangscode mit 6 bis 12 Ziffern erhältst du von der Lagerleitung.",
         strip=True,
         validators=[validate_kiosk_camp_pin],
         widget=forms.PasswordInput(

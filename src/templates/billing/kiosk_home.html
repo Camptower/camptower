@@ -1030,7 +1030,7 @@
           {% endif %}
         </div>
         {% if slot.signups %}
-          <div class="target-list">
+          <div class="target-list" role="group" aria-label="Gebuchte Personen und Varianten">
             {% for signup in slot.signups %}
               <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
                 <div class="kiosk-list-row__content">
@@ -1109,7 +1109,7 @@
           {% if slot.price_rule %}<span>Preis: {{ slot.unit_price|money_eur }}</span>{% else %}<span>Kein Preis hinterlegt.</span>{% endif %}
         </div>
         {% if slot.signups %}
-          <div class="target-list">
+          <div class="target-list" role="group" aria-label="Gebuchte Personen und Varianten">
             {% for signup in slot.signups %}
               <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
                 <div class="kiosk-list-row__content">
@@ -1197,8 +1197,8 @@
         <strong id="meal-selected-date">Ausgewählter Tag</strong>
         <span>Wähle aus, für wen die Mahlzeit gebucht werden soll.</span>
       </div>
-      <p>Wer soll eingebucht werden?</p>
-      <div class="target-list">
+      <h3 id="meal-persons-title">Personen und Varianten</h3>
+      <div class="target-list" role="group" aria-labelledby="meal-persons-title">
         {% for target in meal_targets %}
           <article class="target-row">
             <label>
@@ -1297,9 +1297,9 @@
       <div class="target-list checkin-target-list">
         {% for checkin_target in checkin_participants %}
           <article class="target-row target-row--checkin">
-            <div class="kiosk-list-row__content">
+            <div class="kiosk-list-row__content kiosk-checkin-person">
               <strong>{{ checkin_target.name }}</strong>
-              <span>{{ checkin_target.role }}</span>
+              <span class="kiosk-checkin-person__role">{{ checkin_target.role }}</span>
               {% if checkin_target.camp.starts_on or checkin_target.camp.ends_on %}
                 <span>
                   Erlaubter Zeitraum:

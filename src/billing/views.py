@@ -3670,7 +3670,7 @@ def _update_kiosk_checkin_dates(request, participant, checkin_participants):
 
     if errors:
         for error_message in errors:
-            messages.error(request, error_message)
+            messages.error(request, error_message, extra_tags="kiosk-checkin-error")
         return False
     if not updates:
         return True
@@ -3715,7 +3715,9 @@ def _update_kiosk_checkin_dates(request, participant, checkin_participants):
             current_state = (target.arrival_date, target.departure_date, _kiosk_attendance_fingerprint(target))
             if current_state != update["original_state"]:
                 messages.error(
-                    request, "Die Check-in-Daten wurden zwischenzeitlich geändert. Bitte lade die Seite neu."
+                    request,
+                    "Die Check-in-Daten wurden zwischenzeitlich geändert. Bitte lade die Seite neu.",
+                    extra_tags="kiosk-checkin-error",
                 )
                 return False
             target_participant = target if isinstance(target, Participant) else target.guardian

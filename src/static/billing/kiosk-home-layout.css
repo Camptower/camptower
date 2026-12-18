@@ -591,3 +591,27 @@
 .kiosk-checkin-nights > label:has(:checked) {
   border-color: var(--primary);
 }
+
+.kiosk-checkin-person {
+  padding: .625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.kiosk-checkin-person__role {
+  width: fit-content;
+  padding: .125rem .5rem;
+  border-radius: 1rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kiosk-page > .message.kiosk-checkin-error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.kiosk-checkin-error > p {
+  margin: .25rem 0 0;
+}

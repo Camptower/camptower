@@ -928,6 +928,8 @@ def test_stale_checkin_state_token_rejects_update_after_attendance_mutation(kios
     )
 
     assert response.status_code == 200
+    assert b'class="message kiosk-checkin-error error" role="alert"' in response.content
+    assert "Check-in konnte nicht gespeichert werden" in response.content.decode()
     attendance.refresh_from_db()
     assert (attendance.is_present, attendance.comment) == (True, "original")
 

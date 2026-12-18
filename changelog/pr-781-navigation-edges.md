@@ -32,3 +32,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Der Check-in behält den geladenen Familien-Anwesenheitsstand auch dann bei, wenn er mehrfach für dieselbe Anzeige zugeordnet wird. So lässt sich ein unveränderter Stand erneut speichern.
 - Neue Links zur PIN-Wiederherstellung bleiben auch nach Ablauf oder Verwendung im richtigen Kiosk und bieten dort einen neuen Link an.
 - Die Kiosk-Ansichten übernehmen die vervollständigten Stitch-Varianten für Lagerzugang, PIN-Wiederherstellung, Vorlager, Wartung und zentrale Dialoge. Vertretungsbestätigung, Familienprofil und Gemeinschaftsauslage verwenden die zugehörigen Formular- und Statusmuster.
+- Der gemeinsame Lager-PIN erklärt die gültige Länge und zeigt einen zugänglichen Fehler. Der Check-in ordnet schreibgeschützte Namen und Rollen gruppiert zu und verwendet für serverseitige Fehler einen sichtbaren Alert. Bei der Essensbuchung sind Personen und Varianten als eigene Gruppe erkennbar.
