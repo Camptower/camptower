@@ -9,3 +9,5 @@
 | Zahlungen aus dem Audit wiederherstellst | [`PaymentAuditLogAdmin`](../../src/billing/admin.py#L531-L548), [`restore_payment_from_audit_log`](../../src/billing/services.py#L1687-L1724) | Audit-Einträge selbst sind über den Django-Admin nicht bearbeitbar. Fachliche Wiederherstellung ist ein eigener Vorgang für eine noch gelöschte Zahlung, keine Korrektur des Audit-Eintrags. [Wiederherstellung und Verweigerung für Bearbeiter](../../tests/test_payment_audit.py#L500-L540). |
 
 Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen historischen Snapshot prüfen. Bei Schreibaktionen auch Rolle und Wiederholung prüfen; keine echten Zahlungs- oder Personendaten in Beispiele übernehmen.
+
+Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. Summen und gespeicherte Läufe bleiben in der Lagerübersicht. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft beide Einstiege.

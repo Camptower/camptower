@@ -44,33 +44,6 @@
     </details>
   </section>
 
-  <section id="participant-settlements" class="panel stack participant-settlements finance-table-section">
-    <div class="finance-table-heading"><h2>Teilnehmerabrechnungen</h2></div>
-    <p id="participant-settlements-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
-    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table finance-table" data-sortable data-filterable data-filter-label="Teilnehmerabrechnungen durchsuchen" data-filter-placeholder="Name suchen …">
-        <thead>
-          <tr>
-            <th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Nächte</th><th class="finance-amount" data-sort-type="number">Soll</th><th class="finance-amount" data-sort-type="number">Gezahlt</th><th class="finance-amount" data-sort-type="number">Vorgestreckt</th><th class="finance-amount" data-sort-type="number">Offen</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for result in settlements %}
-            <tr>
-              <td><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
-              <td><span class="status-badge{% if result.participant.status == 'active' %} status-badge--ok{% endif %}">{{ result.participant.get_status_display }}</span></td>
-              <td>{{ result.participant.actual_nights }}</td>
-              <td class="finance-amount" data-sort-value="{{ result.total_due }}">{{ result.total_due|money_eur }}</td>
-              <td class="finance-amount" data-sort-value="{{ result.total_paid }}">{{ result.total_paid|money_eur }}</td>
-              <td class="finance-amount" data-sort-value="{{ result.total_advanced }}">{{ result.total_advanced|money_eur }}</td>
-              <td class="finance-amount {% if result.balance > 0 %}negative{% else %}positive{% endif %}" data-sort-value="{{ result.balance }}">{{ result.balance|money_eur }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="7">Noch keine Teilnehmer vorhanden.</td></tr>
-          {% endfor %}
-        </tbody>
-    </table></div>
-  </section>
-
   <section class="panel stack finance-table-section" id="settlement-runs">
     <div class="finance-table-heading">
       <div>

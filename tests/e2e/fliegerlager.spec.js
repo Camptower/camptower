@@ -418,8 +418,10 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await page.getByText("Exportieren", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Downloads öffnen", exact: true })).toBeVisible();
   await page.getByText("Exportieren", { exact: true }).click();
-  await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
+  await expect(page.locator(".participant-settlements")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Teilnehmerabrechnungen", exact: true }).click();
+  await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("html")).toHaveAttribute("data-admin-mobile-menu", "combined");

@@ -92,6 +92,7 @@ test("sorting a column toggles order and aria-sort", async ({ page }) => {
   await createParticipant(page, campUrl, "Berta", "Beta");
   await page.goto(campUrl);
 
+  await page.goto(new URL("participant-settlements/", campUrl).href);
   const table = settlementTable(page);
   const header = table.locator("th", { hasText: "Teilnehmer" });
   const sortButton = header.getByRole("button", { name: "Teilnehmer" });
@@ -124,6 +125,7 @@ test("filtering hides non-matching rows and shows a count", async ({ page }) => 
   await createParticipant(page, campUrl, "Berta", "Beta");
   await page.goto(campUrl);
 
+  await page.goto(new URL("participant-settlements/", campUrl).href);
   const section = page.locator(".participant-settlements");
   const filterInput = section.locator(".table-tools input[type=search]");
   await expect(filterInput).toBeVisible();
@@ -151,6 +153,7 @@ test("empty table keeps its placeholder row under sort and filter", async ({ pag
   await runsTable.locator("th", { hasText: "Version" }).getByRole("button").click();
   await expect(runsTable.getByText("Noch keine Abrechnungsläufe gespeichert.")).toBeVisible();
 
+  await page.goto(new URL("participant-settlements/", campUrl).href);
   const settlementsSection = page.locator(".participant-settlements");
   await settlementsSection.locator(".table-tools input[type=search]").fill("niemand");
   await expect(settlementsSection.getByText("Noch keine Teilnehmer vorhanden.")).toBeVisible();

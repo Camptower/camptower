@@ -29,6 +29,7 @@
     </details>
     <details data-camp-nav-group="participants"><summary data-nav-icon="people">Teilnehmende</summary>
       <a data-nav-icon="people" href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% endif %}>Teilnehmerliste</a>
+      <a data-nav-icon="finance" href="{% url 'camp-participant-settlements' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-participant-settlements' %} aria-current="page"{% endif %}>Teilnehmerabrechnungen</a>
       <a data-nav-icon="upload" href="{% url 'participant-import' active_camp.pk %}"{% if request.resolver_match.url_name == 'participant-import' %} aria-current="page"{% endif %}>Teilnehmer importieren</a>
       {% if user|can_manage_users %}<a data-nav-icon="check" href="{% url 'camp-attendance-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-attendance-overview' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
       <a data-nav-icon="meal" href="{% url 'camp-meal-overview' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-meal-overview' %} aria-current="page"{% endif %}>Essensübersicht</a>

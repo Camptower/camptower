@@ -24,6 +24,7 @@ PROFILE_RETURN_VIEWS = {
     "admin-guide",
     "camp-attendance-overview",
     "camp-detail",
+    "camp-participant-settlements",
     "camp-downloads",
     "camp-edit",
     "camp-kiosk-access-settings",

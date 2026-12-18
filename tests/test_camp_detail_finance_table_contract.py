@@ -20,11 +20,17 @@ def test_camp_finance_tables_expose_labeled_heading_and_amount_hooks(client):
     assert expenses_response.status_code == 200
     expenses = expenses_response.content.decode()
     assert 'aria-label="Abschnitte der Lagerübersicht"' not in content
-    assert 'id="participant-settlements"' in content
+    assert 'id="participant-settlements"' not in content
+    settlement_url = reverse("camp-participant-settlements", args=[camp.pk])
+    assert f'href="{settlement_url}"' in content
+    settlement_response = client.get(settlement_url)
+    assert settlement_response.status_code == 200
+    settlement_html = settlement_response.content.decode()
+    assert 'id="participant-settlements"' in settlement_html
     assert 'id="settlement-runs"' in content
     assert 'finance-table-section"' in content
     assert 'finance-table-heading"' in content
-    assert 'data-filter-label="Teilnehmerabrechnungen durchsuchen"' in content
+    assert 'data-filter-label="Teilnehmerabrechnungen durchsuchen"' in settlement_html
     for attribute in (
         'data-filter-label="Ausstehende Ausgaben suchen"',
         'data-filter-label="Genehmigte Ausgaben suchen"',

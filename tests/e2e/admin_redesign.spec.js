@@ -379,18 +379,6 @@ async function expectOverviewFinanceWidths(page, widths) {
       return table.scrollWidth > element.clientWidth + 1;
     });
     await expect(firstTableViewport).toHaveAttribute("tabindex", firstTableHasOverflow ? "0" : "-1");
-    const comparisonViewport = page.locator(".participant-settlements .comparison-table-viewport");
-    const comparisonHasOverflow = await comparisonViewport.evaluate((element) => element.scrollWidth > element.clientWidth + 1);
-    await expect(comparisonViewport).toHaveAttribute("tabindex", comparisonHasOverflow ? "0" : "-1");
-    const comparisonHint = page.locator("#participant-settlements-scroll-hint");
-    if (comparisonHasOverflow) {
-      await expect(comparisonHint).toBeVisible();
-      await expect(comparisonViewport).toHaveAttribute("aria-describedby", "participant-settlements-scroll-hint");
-    } else {
-      await expect(comparisonHint).toBeHidden();
-      await expect(comparisonViewport).not.toHaveAttribute("aria-describedby");
-    }
-
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
@@ -404,24 +392,15 @@ async function expectOverviewFinanceWidths(page, widths) {
     if (width <= 390) {
       expect(dimensions.tableScroll, `${width}px wide table scrolls inside its region`).toBeGreaterThan(dimensions.table);
     }
-    const participantSection = page.locator("#participant-settlements");
-    await expect(participantSection.locator('a[href="#participant-settlements"], a[href="#settlement-runs"]')).toHaveCount(0);
-    const search = participantSection.locator(".finance-table-heading").getByRole("searchbox");
-    await expect(search).toBeVisible();
     await expect(page.locator("#settlement-runs").getByRole("button", { name: "Abrechnungslauf erstellen" })).toBeVisible();
     for (const name of ["Ausstehende Ausgaben suchen", "Genehmigte Ausgaben suchen"]) {
       await expect(page.getByRole("searchbox", { name, exact: true })).toHaveCount(0);
     }
     if (width === 1440) {
       await expect(page.locator(".admin-topbar").getByRole("navigation", { name: "Lagerbereich" })).toBeVisible();
-      const headingBox = await participantSection.getByRole("heading", { name: "Teilnehmerabrechnungen" }).boundingBox();
-      expect(headingBox.height).toBeGreaterThan(12);
-      const searchBox = await search.boundingBox();
-      expect(Math.abs(headingBox.y + headingBox.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(12);
       expect(dimensions.overview + dimensions.rail, "wide layout fills the space beside the rail").toBeGreaterThan(1370);
     }
     if (width === 320) {
-      await expect(page.locator(".participant-settlements tbody tr").first()).toContainText("Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
       const amount = page.locator(".metric strong").first();
       const originalAmount = await amount.evaluate((element) => {
         const text = element.firstChild.textContent;
@@ -442,6 +421,38 @@ async function expectOverviewFinanceWidths(page, widths) {
       await amount.evaluate((element, text) => { element.firstChild.textContent = text; }, originalAmount);
       await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
     }
+    await expect(page.locator("#participant-settlements")).toHaveCount(0);
+    const overviewUrl = page.url();
+    await openCampGroup(page, "participants");
+    await page.getByRole("link", { name: "Teilnehmerabrechnungen", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Teilnehmerabrechnungen", exact: true })).toBeVisible();
+    const comparisonViewport = page.locator(".participant-settlements .comparison-table-viewport");
+    const comparisonHasOverflow = await comparisonViewport.evaluate((element) => element.scrollWidth > element.clientWidth + 1);
+    await expect(comparisonViewport).toHaveAttribute("tabindex", comparisonHasOverflow ? "0" : "-1");
+    const comparisonHint = page.locator("#participant-settlements-scroll-hint");
+    if (comparisonHasOverflow) {
+      await expect(comparisonHint).toBeVisible();
+      await expect(comparisonViewport).toHaveAttribute("aria-describedby", "participant-settlements-scroll-hint");
+    } else {
+      await expect(comparisonHint).toBeHidden();
+      await expect(comparisonViewport).not.toHaveAttribute("aria-describedby");
+    }
+
+    const participantSection = page.locator("#participant-settlements");
+    await expect(participantSection.locator('a[href="#participant-settlements"], a[href="#settlement-runs"]')).toHaveCount(0);
+    const search = participantSection.locator(".finance-table-heading").getByRole("searchbox");
+    await expect(search).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    if (width === 1440) {
+      const headingBox = await participantSection.getByRole("heading", { name: "Teilnehmerabrechnungen" }).boundingBox();
+      expect(headingBox.height).toBeGreaterThan(12);
+      const searchBox = await search.boundingBox();
+      expect(Math.abs(headingBox.y + headingBox.height / 2 - searchBox.y - searchBox.height / 2)).toBeLessThan(12);
+    }
+    if (width === 320) {
+      await expect(page.locator(".participant-settlements tbody tr").first()).toContainText("Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
+    }
+    await page.goto(overviewUrl);
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
