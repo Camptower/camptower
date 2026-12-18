@@ -2,11 +2,15 @@
 
 ## Ziel und Abnahme
 
-Die bestehenden Oberflächen erhalten ein gemeinsames, responsives visuelles Fundament aus dem vorhandenen Stitch-Projekt **Minimalist Fliegerlager Design System** (Projekt `10047472687122415544`). Diese PR schafft die wiederverwendbaren Design-Tokens und Bausteine für die anschließenden Admin-, Kiosk- und Legal-PRs.
+Die bestehenden Oberflächen erhalten ein gemeinsames, responsives visuelles Fundament aus dem vorhandenen Stitch-Projekt **CampTower Stitch-Projekt** (Projekt `10047472687122415544`). Diese PR schafft die wiederverwendbaren Design-Tokens und Bausteine für die anschließenden Admin-, Kiosk- und Legal-PRs.
 
 ## Umsetzung
 
 - Die verwendeten Admin-, Kiosk- und Legal-Screens in Hell und Dunkel im vorhandenen Stitch-Projekt sichten und im PR mit ihren tatsächlichen Namen und Referenzen dokumentieren.
+
+**Branding:** Das Standardprodukt verwendet überall CampTower, einschließlich Logo und Favicon. Es gibt keinen Rückfall auf Vereinsbranding. Eigenes Branding ist nur über eine ausdrücklich konfigurierte White-Label-Option vorgesehen.
+
+**Stitch:** Das bestehende CampTower-Projekt `10047472687122415544` ist die Designreferenz. Fehlende Ansichten, Bausteine und Zustände dort generieren. Bei einer Teilansicht den vorhandenen Screen sowie die fehlenden Elemente und ihre Position an Stitch übergeben. Exportiertes HTML/CSS integrieren und die gerenderte App gegen Stitch prüfen. Nur synthetische Daten verwenden.
 - Bestehende Templates, CSS und Vanilla-JS-Muster fortführen. Farb-, Typografie-, Abstands-, Fokus-, Radius- und Oberflächen-Tokens auf vorhandene Quellen abbilden; vorhandene Komponenten systematisch angleichen, keine neue Frontend-Abhängigkeit oder Framework.
 - Grundbausteine für Navigation, Seitenkopf, Karten, Formulare, Tabellenaktionen, Hinweise und Dialoge responsiv vereinheitlichen. Vorhandene Authentifizierung, Feature Controls, Abrechnung und PWA-Verhalten erhalten.
 - Ein repräsentatives Desktop- und Mobile-Screenshot aus der implementierten App mit synthetischen Daten in die PR aufnehmen.
