@@ -1,0 +1,1 @@
+Stammdaten im privaten und zentralen Kiosk werden in den Gruppen „Persönliche Angaben“ und „Kontakt und Anschrift“ dargestellt. Eigenes Profil, Familienprofile, Lesemodus und Validierung verwenden dieselben zugänglichen Komponenten.

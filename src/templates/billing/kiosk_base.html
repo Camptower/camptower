@@ -29,7 +29,7 @@
             <span class="kiosk-brand__label">Kiosk</span>
             {% if participant %}
               <span class="kiosk-brand__context">
-                <span id="kiosk-greeting">Hallo</span> <strong>{{ participant.first_name }}</strong>
+                <span id="kiosk-greeting">Hallo</span> <strong>{% block kiosk_greeting_name %}{{ participant.first_name }}{% endblock %}</strong>
                 <script nonce="{{ request.csp_nonce }}">
                   (function() {
                     const greetings = ["Hallo", "Moin", "Servus", "Willkommen", "Hey", "Gude", "Grüß dich"];
