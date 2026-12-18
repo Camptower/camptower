@@ -717,3 +717,44 @@ def test_account_recovery_push_stays_available_when_optional_notifications_are_o
     message = PushMessage.objects.get(subscription=subscription)
     assert message.account_recovery_id is not None
     assert message.category == "account_security"
+
+
+@pytest.mark.django_db
+def test_camp_quick_feature_is_scoped_and_cannot_be_overwritten_by_main_form():
+    from django.contrib.auth.models import Group
+    from django.test import Client
+
+    camp, other_camp = CampFactory(), CampFactory(name="Anderes Lager", is_active=False)
+    user = UserFactory()
+    user.groups.add(Group.objects.get_or_create(name="Admin")[0])
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    edit_url = reverse("camp-edit", args=[camp.pk])
+    switch_url = reverse("camp-quick-feature", args=[camp.pk, "drinks"])
+    assert client.get(edit_url).status_code == 200
+    csrf = {"HTTP_X_CSRFTOKEN": client.cookies["csrftoken"].value}
+    assert client.get(switch_url).status_code == 405
+    assert client.post(switch_url, {"enabled": "0"}).status_code == 403
+    assert client.post(switch_url, {"enabled": "invalid"}, **csrf).status_code == 400
+    assert (
+        client.post(reverse("camp-quick-feature", args=[camp.pk, "consent"]), {"enabled": "1"}, **csrf).status_code
+        == 404
+    )
+    assert not CampFeatureOverride.objects.exists()
+
+    response = client.post(switch_url, {"enabled": "0"}, HTTP_ACCEPT="application/json", **csrf)
+    assert response.json() == {"enabled": False}
+    assert not feature_enabled(camp, "drinks")
+    assert feature_enabled(other_camp, "drinks")
+    assert feature_enabled(camp, "meals")
+
+    assert client.post(edit_url, _camp_form_data(camp), **csrf).status_code == 302
+    assert not feature_enabled(camp, "drinks")
+    assert client.post(switch_url, {"enabled": "1"}, **csrf).url == edit_url + "#camp-feature-controls-title"
+    assert feature_enabled(camp, "drinks")
+
+    client.force_login(UserFactory())
+    assert client.get(edit_url).status_code == 302
+    csrf = {"HTTP_X_CSRFTOKEN": client.cookies["csrftoken"].value}
+    assert client.post(switch_url, {"enabled": "0"}, **csrf).status_code == 302
+    assert feature_enabled(camp, "drinks")

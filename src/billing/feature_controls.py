@@ -25,6 +25,10 @@ FEATURE_LABELS: Mapping[str, str] = {
 }
 
 
+# Keep access, consent, scheduling, and notification controls on the reviewed form.
+QUICK_CAMP_FEATURES = frozenset({"drinks"})
+
+
 def feature_enabled(camp: Camp, feature_id: str) -> bool:
     """Return the stored state for a known feature, defaulting new features on."""
     if feature_id not in FEATURE_LABELS:

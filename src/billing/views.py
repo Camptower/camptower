@@ -52,7 +52,7 @@ from .exporters import (
     settlement_run_workbook_response,
     settlement_snapshot_pdf_response,
 )
-from .feature_controls import feature_enabled, feature_states
+from .feature_controls import QUICK_CAMP_FEATURES, feature_enabled, feature_states
 from .forms import (
     CampFlatRateSettingsForm,
     CampForm,
@@ -1135,13 +1135,37 @@ def camp_create(request):
 @admin_required
 def camp_edit(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    form = CampForm(request.POST or None, instance=camp)
+    form = CampForm(request.POST or None, instance=camp, exclude_quick_features=True)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             form.save()
         messages.success(request, "Lager wurde gespeichert.")
         return redirect("camp-detail", camp_id=camp.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Lager bearbeiten", "camp": camp})
+    return render(
+        request,
+        "billing/camp_edit.html",
+        {"form": form, "camp": camp, "quick_drinks_enabled": feature_enabled(camp, "drinks")},
+    )
+
+
+@admin_required
+@require_POST
+def camp_quick_feature(request, camp_id, feature_id):
+    if feature_id not in QUICK_CAMP_FEATURES:
+        raise Http404
+    value = request.POST.get("enabled")
+    if value not in {"0", "1"}:
+        return JsonResponse({"error": "Ungültiger Schalterzustand."}, status=400)
+
+    with transaction.atomic():
+        camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
+        override, _ = CampFeatureOverride.objects.update_or_create(
+            camp=camp, feature_id=feature_id, defaults={"enabled": value == "1"}
+        )
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"enabled": override.enabled})
+    messages.success(request, "Gespeichert.")
+    return redirect(reverse("camp-edit", args=[camp.pk]) + "#camp-feature-controls-title")
 
 
 @editor_required

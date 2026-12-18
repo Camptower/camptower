@@ -232,6 +232,11 @@ urlpatterns = [
     ),
     path("camps/<int:camp_id>/edit/", views.camp_edit, name="camp-edit"),
     path(
+        "camps/<int:camp_id>/settings/features/<slug:feature_id>/",
+        views.camp_quick_feature,
+        name="camp-quick-feature",
+    ),
+    path(
         "camps/<int:camp_id>/kiosk-access/",
         kiosk_access_views.camp_kiosk_access_settings,
         name="camp-kiosk-access-settings",

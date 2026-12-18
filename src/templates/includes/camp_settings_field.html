@@ -1,0 +1,10 @@
+<div class="camp-settings__field{% if field.field.widget.input_type == 'checkbox' %} camp-settings__field--checkbox{% endif %}"{% if field.errors %} data-invalid="true"{% endif %}>
+  {% if field.field.widget.input_type == "checkbox" %}
+    <label for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+  {% else %}
+    {{ field.label_tag }}
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+  {{ field.errors }}
+</div>

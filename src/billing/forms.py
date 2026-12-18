@@ -12,7 +12,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.formats import number_format
 
-from .feature_controls import FEATURE_LABELS, feature_states, suppress_queued_feature_messages
+from .feature_controls import FEATURE_LABELS, QUICK_CAMP_FEATURES, feature_states, suppress_queued_feature_messages
 from .models import (
     Camp,
     CampFeatureOverride,
@@ -426,16 +426,21 @@ class UserPasswordResetForm(SetPasswordForm):
 
 
 class CampForm(forms.ModelForm):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, exclude_quick_features: bool = False, **kwargs: Any) -> None:
         """Initialize the optional meal reminder time with the project default."""
         super().__init__(*args, **kwargs)
         self.fields["meal_booking_cutoff_time"].required = False
         self.fields["meal_booking_cutoff_time"].initial = time(12, 0)
+        self.feature_ids = tuple(
+            feature_id
+            for feature_id in FEATURE_LABELS
+            if not exclude_quick_features or feature_id not in QUICK_CAMP_FEATURES
+        )
         states = feature_states(self.instance if self.instance.pk else None)
-        for feature_id, label in FEATURE_LABELS.items():
+        for feature_id in self.feature_ids:
             field_name = f"feature_{feature_id}"
             self.fields[field_name] = forms.BooleanField(
-                label=label,
+                label=FEATURE_LABELS[feature_id],
                 required=False,
                 initial=states[feature_id],
             )
@@ -499,14 +504,14 @@ class CampForm(forms.ModelForm):
         """Preserve defaults for older clients that do not submit feature fields."""
         cleaned_data = super().clean()
         current_states = feature_states(self.instance if self.instance.pk else None)
-        for feature_id in FEATURE_LABELS:
+        for feature_id in self.feature_ids:
             if cleaned_data.get(f"feature_present_{feature_id}") != "1":
                 cleaned_data[f"feature_{feature_id}"] = current_states[feature_id]
         return cleaned_data
 
     def save(self, commit: bool = True):
         """Save camp settings and the complete known feature state together."""
-        self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in FEATURE_LABELS}
+        self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in self.feature_ids}
         self._previous_feature_values = feature_states(self.instance if self.instance.pk else None)
         if commit:
             with transaction.atomic():

@@ -245,3 +245,5 @@ Die vorhandene Verwaltungsnavigation aus `node_2258941356605568230` und `node_76
 Die Vorlage `node_1254069492453958641` bleibt für Kopf und Regelkarten maßgeblich. Ein Rückweg direkt vor der Überschrift ergänzt die Vorlage auch bei sichtbaren Regeln. Bei freiwilligem Einstieg oder leerer Liste führt der Link zur Kiosk-Übersicht desselben Modus. Solange Pflichtunterlagen offen sind, führt er über die bestehende Abmeldung zur passenden PIN-Anmeldung. Die Regeln bleiben offen. Ein während der Regelansicht aktivierter Wartungsmodus blockiert die Buchungsansicht weiterhin.
 
 Die [Kiosk-Gesamtabnahme vom 18.12.](kiosk-abnahme-1812.md) führt Routen, Zustände, Stitch-Referenzen und den jeweiligen Prüfstand zusammen.
+
+- [Lagerdaten und Einstellungen](camp-settings-1812.md) dokumentiert die Desktop- und Mobilansicht, die Formularvalidierung und den Sofortschalter für Getränkebuchungen.
