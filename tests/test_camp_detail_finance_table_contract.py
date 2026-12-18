@@ -14,17 +14,28 @@ def test_camp_finance_tables_expose_labeled_heading_and_amount_hooks(client):
 
     assert response.status_code == 200
     content = response.content.decode()
+    expenses_url = reverse("camp-expenses", args=[camp.pk])
+    assert f'href="{expenses_url}"' in content
+    expenses_response = client.get(expenses_url)
+    assert expenses_response.status_code == 200
+    expenses = expenses_response.content.decode()
     assert 'aria-label="Abschnitte der Lagerübersicht"' not in content
     assert 'id="participant-settlements"' in content
     assert 'id="settlement-runs"' in content
     assert 'finance-table-section"' in content
     assert 'finance-table-heading"' in content
     assert 'data-filter-label="Teilnehmerabrechnungen durchsuchen"' in content
-    assert 'data-filter-label="Ausstehende Ausgaben suchen"' in content
-    assert 'data-filter-label="Genehmigte Ausgaben suchen"' in content
-    assert 'data-filter-placeholder="Ausstehend suchen …"' in content
-    assert 'data-filter-placeholder="Genehmigt suchen …"' in content
-    assert content.count('finance-table"') >= 3
+    for attribute in (
+        'data-filter-label="Ausstehende Ausgaben suchen"',
+        'data-filter-label="Genehmigte Ausgaben suchen"',
+        'data-filter-placeholder="Ausstehend suchen …"',
+        'data-filter-placeholder="Genehmigt suchen …"',
+    ):
+        assert attribute in expenses
+        assert attribute not in content
+    assert expenses.count('finance-table"') == 2
+    assert "data-sortable data-filterable" in expenses
+    assert content.count('finance-table"') + expenses.count('finance-table"') >= 3
     assert "finance-amount" in content
     assert "0,00 €" in content
     assert "Läufe (" not in content

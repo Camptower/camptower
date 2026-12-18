@@ -317,7 +317,17 @@ test("date helpers keep the Europe/Berlin calendar date across DST boundaries", 
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
+    // Other specs can create their own superuser without creating the shared test admin.
+    const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+    execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+from django.contrib.auth import get_user_model
+
+users = get_user_model().objects
+if not users.filter(email__iexact="admin@example.test").exists():
+    users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
+`], { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(test.info().workerIndex) } });
     await loginAsAdmin(page);
+    await expect(page).toHaveURL(/\/camps\/?$/);
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);

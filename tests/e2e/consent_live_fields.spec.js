@@ -19,8 +19,15 @@ print(Camp.objects.get(name="E2E-Lagerzugang").pk)
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/camps\/$/);
   await page.goto(`/camps/${campId}/edit/`);
-  await page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" }).check();
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  const consentSwitch = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
+  await consentSwitch.press("Enter");
+  const confirmation = page.locator("#camp-switch-confirm-dialog");
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.locator("[data-switch-confirmation-copy]")).toContainText("Pflicht-Erklärungen");
+  await confirmation.getByRole("button", { name: "Bestätigen", exact: true }).press("Enter");
+  await expect(confirmation).toBeHidden();
+  await expect(consentSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-camp-switch-status]")).toContainText("Gespeichert.");
   await page.goto(`/camps/${campId}/consent/rules/`);
   const count = page.getByLabel("Anzahl Online-Felder");
   await count.fill("2");

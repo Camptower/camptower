@@ -266,8 +266,16 @@ test("administrators can reach camp rules from the desktop and mobile settings m
     await page.screenshot({ path: testInfo.outputPath(viewport.width === 390 ? "camp-rules-mobile.png" : "camp-rules-desktop.png") });
   }
   await page.goto(`${campUrl}edit/`);
-  await page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" }).check();
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  const consentSwitch = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
+  await consentSwitch.press("Enter");
+  const consentDialog = page.locator("#camp-switch-confirm-dialog");
+  await expect(consentDialog).toBeVisible();
+  await expect(consentDialog.locator("[data-switch-confirmation-copy]")).toContainText("Pflicht-Erklärungen");
+  await consentDialog.getByRole("button", { name: "Bestätigen", exact: true }).press("Enter");
+  await expect(consentDialog).toBeHidden();
+  await expect(consentSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-camp-switch-status]")).toContainText("Gespeichert.");
+  await page.goto(campUrl);
   await expect(page).toHaveURL(campUrl);
   await page.locator(".admin-global-menu > summary").press("Enter");
   await openCampGroup(page, "consent");
@@ -344,14 +352,15 @@ test("camp task menu follows desktop scrolling and is replaced by the header con
 
 });
 
-test("camp overview groups finance figures and keeps wide tables inside the page", async ({ page }) => {
+async function expectOverviewFinanceWidths(page, widths) {
   const { campUrl } = await setupAdminWithCamp(page);
   await createParticipant(page, campUrl, "Alexandria-Maria-Longname", "Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
-  const widths = [320, 390, 768, 1024, 1280, 1440, 1920];
 
+  await page.setViewportSize({ width: widths[0], height: 900 });
+  await page.goto(campUrl);
+  await page.evaluate(() => document.fonts.ready);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(campUrl);
 
     await expect(page.locator(".camp-overview-finances__primary .metric")).toHaveCount(4);
     await expect(page.locator(".metric")).toHaveCount(6);
@@ -401,9 +410,7 @@ test("camp overview groups finance figures and keeps wide tables inside the page
     await expect(search).toBeVisible();
     await expect(page.locator("#settlement-runs").getByRole("button", { name: "Abrechnungslauf erstellen" })).toBeVisible();
     for (const name of ["Ausstehende Ausgaben suchen", "Genehmigte Ausgaben suchen"]) {
-      const expenseSearch = page.locator(".finance-table-heading").getByRole("searchbox", { name, exact: true });
-      await expect(expenseSearch).toBeVisible();
-      expect((await expenseSearch.boundingBox()).height).toBeGreaterThanOrEqual(43.99);
+      await expect(page.getByRole("searchbox", { name, exact: true })).toHaveCount(0);
     }
     if (width === 1440) {
       await expect(page.locator(".admin-topbar").getByRole("navigation", { name: "Lagerbereich" })).toBeVisible();
@@ -415,8 +422,11 @@ test("camp overview groups finance figures and keeps wide tables inside the page
     }
     if (width === 320) {
       await expect(page.locator(".participant-settlements tbody tr").first()).toContainText("Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
-      await page.locator(".metric strong").first().evaluate((element) => {
+      const amount = page.locator(".metric strong").first();
+      const originalAmount = await amount.evaluate((element) => {
+        const text = element.firstChild.textContent;
         element.firstChild.textContent = "1234567890123456789,99";
+        return text;
       });
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
@@ -429,14 +439,41 @@ test("camp overview groups finance figures and keeps wide tables inside the page
       }));
       expect(expandedLayout.documentWidth, "320px viewport has no page overflow with expanded text and a long amount").toBeLessThanOrEqual(321);
       expect(expandedLayout.overflowingElements, "expanded labels and values remain visible in registration cards").toEqual([]);
+      await amount.evaluate((element, text) => { element.firstChild.textContent = text; }, originalAmount);
+      await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
     }
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(campUrl);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const transitionDuration = await page.locator(".panel").first().evaluate((element) => getComputedStyle(element).transitionDuration);
   expect(transitionDuration).toBe("0s");
+}
+
+for (const [layout, widths] of Object.entries({ compact: [320, 390, 768, 1024], wide: [1280, 1440, 1920] })) {
+  test(`camp overview groups finance figures and keeps wide tables inside the page on ${layout} screens`, async ({ page }) => {
+    await expectOverviewFinanceWidths(page, widths);
+  });
+}
+
+test("expense filters keep their labeled touch targets at every admin width", async ({ page }) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  const widths = [320, 390, 768, 1024, 1280, 1440, 1920];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(campUrl);
+  await openCampGroup(page, "finance");
+  await page.locator('#admin-sidebar-items details[data-camp-nav-group="finance"]')
+    .getByRole("link", { name: "Auslagen", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${new URL(campUrl).pathname}expenses/$`));
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const name of ["Ausstehende Ausgaben suchen", "Genehmigte Ausgaben suchen"]) {
+      const expenseSearch = page.locator(".finance-table-heading").getByRole("searchbox", { name, exact: true });
+      await expect(expenseSearch).toBeVisible();
+      expect((await expenseSearch.boundingBox()).height).toBeGreaterThanOrEqual(43.99);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `Expenses stay inside the ${width}px viewport`).toBeLessThanOrEqual(1);
+  }
 });
 
 test("camp overview keeps actions close to the heading at phone, tablet, and desktop widths", async ({ page }, testInfo) => {

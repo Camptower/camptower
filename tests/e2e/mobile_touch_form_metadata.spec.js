@@ -16,7 +16,7 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
 
-    const popover = page.locator(".appearance-popover").filter({ has: themeToggle });
+    const popover = themeToggle.locator("xpath=ancestor::details[1]");
     const summary = popover.locator(":scope > summary");
     await summary.press("Enter");
     await expect(popover).not.toHaveAttribute("open", "");

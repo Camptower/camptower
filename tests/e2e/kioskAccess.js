@@ -27,19 +27,16 @@ async function openCampGroup(page, name) {
 }
 
 async function openAppearanceSwitch(page, name) {
-  const control = page.getByRole("switch", { name, includeHidden: true });
+  const control = page.getByRole("switch", { name, exact: true, includeHidden: true });
+  await expect(control).toBeAttached();
   if (!(await control.isVisible())) {
-    const popover = page.locator(".appearance-popover").filter({ has: control }).first();
-    if (await popover.count()) {
-      if (!(await popover.evaluate(element => element.open))) {
-        await popover.locator(":scope > summary").click();
-      }
-    } else {
-      const settings = page.locator(".admin-global-menu");
-      if (await settings.count() && !(await settings.evaluate(menu => menu.open))) {
-        await settings.locator(":scope > summary").click();
-      }
+    const disclosure = control.locator("xpath=ancestor::details[1]");
+    const trigger = disclosure.locator(":scope > summary");
+    await expect(trigger).toBeVisible();
+    if (!(await disclosure.evaluate(element => element.open))) {
+      await trigger.click();
     }
+    await expect(disclosure).toHaveAttribute("open", "");
   }
   await expect(control).toBeVisible();
   return control;
