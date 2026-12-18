@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
 from django.core.management.base import BaseCommand, CommandError
-from django.db import OperationalError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.db.models import Model
 from django.utils import timezone
 
@@ -47,7 +47,9 @@ User = get_user_model()
 ACTIVE_CAMP_NAME = "Local Testlager Active"
 PRE_CAMP_NAME = "Local Testlager Pre-Camp"
 ARCHIVED_CAMP_NAME = "Local Testlager Archived"
-ACTIVE_CAMP_YEAR = 2026
+FIXED_ACTIVE_CAMP_DAY = date(2026, 8, 21)
+FIXED_PRE_CAMP_START = date(2027, 7, 1)
+FIXED_ARCHIVED_CAMP_START = date(2025, 7, 1)
 
 ADMIN_PASSWORD = "LocalAdmin-417-Only!"
 EDITOR_PASSWORD = "LocalEditor-417-Only!"
@@ -120,15 +122,31 @@ class Command(BaseCommand):
     """Create the deterministic, synthetic local development data set."""
 
     consent_demo = False
+    active_day = FIXED_ACTIVE_CAMP_DAY
     help = "Seedet eine idempotente, synthetische lokale Testdatenbank."
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--consent-demo", action="store_true", help="Zusätzliche lokale Demo für Lagerunterlagen.")
+        calendar = parser.add_mutually_exclusive_group()
+        calendar.add_argument(
+            "--active-today", action="store_true", help="Demolager auf den heutigen lokalen Tag legen."
+        )
+        calendar.add_argument(
+            "--active-on", type=date.fromisoformat, help="Demolager auf ein ISO-Datum legen (JJJJ-MM-TT)."
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         self.consent_demo = bool(options.get("consent_demo"))
         if self.consent_demo and (not settings.DEBUG or connection.vendor != "sqlite"):
             raise CommandError("Die Unterlagen-Demo ist nur für lokale SQLite-Testinstanzen mit DEBUG vorgesehen.")
+        self.active_day = FIXED_ACTIVE_CAMP_DAY
+        self.rolling_calendar = bool(options.get("active_today") or options.get("active_on"))
+        if self.rolling_calendar:
+            if not settings.DEBUG or connection.vendor != "sqlite":
+                raise CommandError(
+                    "Das relative Demolager ist nur für lokale SQLite-Testinstanzen mit DEBUG vorgesehen."
+                )
+            self.active_day = options.get("active_on") or timezone.localdate()
         for _attempt, delay in enumerate((*SEED_LOCK_RETRY_DELAYS, None)):
             try:
                 self._seed_once()
@@ -363,6 +381,12 @@ class Command(BaseCommand):
         user.save()
         return user
 
+    def _day(self, offset: int) -> date:
+        return self.active_day + timedelta(days=offset)
+
+    def _billing_day(self) -> date:
+        return self._day(0 if self.rolling_calendar else 1)
+
     def _seed_camps(self) -> dict[str, Camp]:
         owned_ids = list(
             LocalSeedOwnership.objects.filter(seed_key=SEED_KEY, model_label=Camp._meta.label_lower).values_list(
@@ -379,9 +403,9 @@ class Command(BaseCommand):
         camps: dict[str, Camp] = {}
         camps[ACTIVE_CAMP_NAME] = self._camp(
             ACTIVE_CAMP_NAME,
-            ACTIVE_CAMP_YEAR,
-            starts_on=date(2026, 8, 18),
-            ends_on=date(2026, 8, 28),
+            self.active_day.year,
+            starts_on=self._day(-3),
+            ends_on=self._day(7),
             is_active=True,
             meal_booking_cutoff_time=time(12, 0),
             allow_breakfast_prebooking_before_camp=True,
@@ -389,29 +413,67 @@ class Command(BaseCommand):
             shift_ratio_per_night=Decimal("0.2000"),
             show_kiosk_invoices=True,
         )
+        pre_start = self._day(21) if self.rolling_calendar else FIXED_PRE_CAMP_START
+        archived_start = self._day(-30) if self.rolling_calendar else FIXED_ARCHIVED_CAMP_START
         camps[PRE_CAMP_NAME] = self._camp(
             PRE_CAMP_NAME,
-            2027,
-            starts_on=date(2027, 7, 1),
-            ends_on=date(2027, 7, 10),
+            pre_start.year,
+            starts_on=pre_start,
+            ends_on=pre_start + timedelta(days=9),
             is_active=False,
             allow_breakfast_prebooking_before_camp=True,
             allow_dinner_prebooking_before_camp=False,
         )
         camps[ARCHIVED_CAMP_NAME] = self._camp(
             ARCHIVED_CAMP_NAME,
-            2025,
-            starts_on=date(2025, 7, 1),
-            ends_on=date(2025, 7, 10),
+            archived_start.year,
+            starts_on=archived_start,
+            ends_on=archived_start + timedelta(days=9),
             is_active=False,
             show_kiosk_invoices=False,
         )
         return camps
 
     @staticmethod
-    def _camp(name: str, year: int, **defaults: Any) -> Camp:
-        camp, _created = _owned_row(Camp, name=name, year=year, defaults=defaults)
-        return camp
+    def _camp(name: str, year: int, *, starts_on: date, **defaults: Any) -> Camp:
+        owned_ids = LocalSeedOwnership.objects.filter(
+            seed_key=SEED_KEY, model_label=Camp._meta.label_lower
+        ).values_list("object_id", flat=True)
+        existing = list(Camp.objects.select_for_update().filter(name=name, pk__in=map(int, owned_ids))[:2])
+        if len(existing) > 1:
+            raise CommandError(f"Mehrdeutiger Seed-Schlüssel bei Lager '{name}'.")
+        if existing:
+            camp = existing[0]
+            if Camp.objects.filter(name=name, year=year).exclude(pk=camp.pk).exists():
+                raise CommandError(f"Seed-Konflikt bei Lager '{name}' im Jahr {year}.")
+            if name == ACTIVE_CAMP_NAME and camp.starts_on is not None and camp.starts_on != starts_on:
+                Command._move_owned_fixture_dates(camp, starts_on - camp.starts_on)
+            if camp.year != year:
+                Camp.objects.filter(pk=camp.pk).update(year=year)
+        return _owned_row(Camp, name=name, year=year, defaults={"starts_on": starts_on, **defaults})[0]
+
+    @staticmethod
+    def _move_owned_fixture_dates(camp: Camp, delta: timedelta) -> None:
+        """Move date-keyed seed fixtures in place, never touching unowned rows."""
+        specs: tuple[tuple[type[Model], str, str], ...] = (
+            (AttendanceDay, "date", "participant__camp"),
+            (MealSignup, "meal_date", "participant__camp"),
+            (MealPlanEntry, "meal_date", "camp"),
+            (MealBookingOverride, "meal_date", "camp"),
+            (MealOrder, "meal_date", "camp"),
+        )
+        for model, field, scope in specs:
+            owned_ids = LocalSeedOwnership.objects.filter(
+                seed_key=SEED_KEY, model_label=model._meta.label_lower
+            ).values_list("object_id", flat=True)
+            queryset = model._default_manager.filter(pk__in=map(int, owned_ids), **{scope: camp})
+            # Moving later dates first for a forward shift frees the overlapping unique keys.
+            order = f"-{field}" if delta.days > 0 else field
+            for pk, value in list(queryset.order_by(order).values_list("pk", field)):
+                try:
+                    queryset.filter(pk=pk).update(**{field: value + delta})
+                except IntegrityError as error:
+                    raise CommandError(f"Seed-Konflikt beim Verschieben von {model._meta.label_lower}.") from error
 
     @staticmethod
     def _seed_kiosk_access(camp: Camp, admin: Any) -> None:
@@ -429,8 +491,8 @@ class Command(BaseCommand):
                 email="adultcomplete@example.test",
                 phone="+49 000 1001",
                 birth_date=date(1990, 1, 2),
-                arrival_date=date(2026, 8, 18),
-                departure_date=date(2026, 8, 28),
+                arrival_date=self._day(-3),
+                departure_date=self._day(7),
                 status=Participant.Status.ACTIVE,
                 attendance_tracking_enabled=True,
             ),
@@ -440,8 +502,8 @@ class Command(BaseCommand):
                 "Synthetic",
                 email="childpartial@example.test",
                 birth_date=date(2015, 5, 6),
-                arrival_date=date(2026, 8, 20),
-                departure_date=date(2026, 8, 25),
+                arrival_date=self._day(-1),
+                departure_date=self._day(4),
                 is_child=True,
                 status=Participant.Status.REGISTERED,
                 attendance_tracking_enabled=True,
@@ -510,8 +572,7 @@ class Command(BaseCommand):
         )
         return participant
 
-    @staticmethod
-    def _seed_family(participants: dict[str, Participant]) -> None:
+    def _seed_family(self, participants: dict[str, Participant]) -> None:
         adult = participants["adult"]
         family, _created = _owned_row(
             ParticipantFamilyMember,
@@ -522,8 +583,8 @@ class Command(BaseCommand):
                 "role": ParticipantFamilyMember.Role.CHILD,
                 "email": "familychild@example.test",
                 "birth_date": date(2016, 2, 3),
-                "arrival_date": date(2026, 8, 20),
-                "departure_date": date(2026, 8, 25),
+                "arrival_date": self._day(-1),
+                "departure_date": self._day(4),
                 "is_active": True,
                 "attendance_tracking_enabled": True,
             },
@@ -560,17 +621,16 @@ class Command(BaseCommand):
             defaults={"status": ParticipantBookingLink.Status.ACCEPTED},
         )
 
-    @staticmethod
-    def _seed_attendance(camp: Camp, participants: dict[str, Participant]) -> None:
+    def _seed_attendance(self, camp: Camp, participants: dict[str, Participant]) -> None:
         adult = participants["adult"]
         child = participants["child"]
         infant = participants["infant"]
         family = ParticipantFamilyMember.objects.get(guardian=adult, first_name="FamilyChild")
         for attendance_date, is_present, comment in (
-            (date(2026, 8, 18), True, ""),
-            (date(2026, 8, 19), False, "Seed attendance note"),
-            (date(2026, 8, 20), True, ""),
-            (date(2026, 8, 27), True, ""),
+            (self._day(-3), True, ""),
+            (self._day(-2), False, "Seed attendance note"),
+            (self._day(-1), True, ""),
+            (self._day(6), True, ""),
         ):
             _owned_row(
                 AttendanceDay,
@@ -599,19 +659,19 @@ class Command(BaseCommand):
             AttendanceDay,
             participant=child,
             family_member=None,
-            date=date(2026, 8, 21),
+            date=self._day(0),
             defaults={"is_present": True},
         )
         _owned_row(
             AttendanceDay,
             participant=adult,
             family_member=family,
-            date=date(2026, 8, 21),
+            date=self._day(0),
             defaults={"is_present": True},
         )
 
     def _seed_meals(self, camp: Camp, participants: dict[str, Participant], admin: Any) -> None:
-        dates = (date(2026, 8, 21), date(2026, 8, 22))
+        dates = (self._day(0), self._day(1))
         for meal_date in dates:
             for meal in (MealSignup.Meal.BREAKFAST, MealSignup.Meal.DINNER):
                 _owned_row(
@@ -741,7 +801,7 @@ class Command(BaseCommand):
                 participant=adult,
                 amount=amount,
                 note=note,
-                defaults={"paid_on": date(2026, 8, 22), "method": "Bar"},
+                defaults={"paid_on": self._billing_day(), "method": "Bar"},
             )
         for index, cost_center in enumerate(Expense.CostCenter.values, start=1):
             status = (
@@ -755,7 +815,7 @@ class Command(BaseCommand):
                     "participant": adult,
                     "category": "Unterkunft/Verpflegung",
                     "amount": Decimal(index * 10),
-                    "paid_on": date(2026, 8, 22),
+                    "paid_on": self._billing_day(),
                     "reimbursable": True,
                     "status": status,
                     "allocation_method": Expense.AllocationMethod.COST_CENTER,
@@ -830,8 +890,8 @@ class Command(BaseCommand):
             defaults={"kind": PriceRule.Kind.OTHER, "unit_price": Decimal("9.00"), "is_archived": True},
         )
 
-    @staticmethod
     def _charge(
+        self,
         participant: Participant,
         kind: str,
         description: str,
@@ -845,6 +905,6 @@ class Command(BaseCommand):
             family_member=family_member,
             kind=kind,
             description=description,
-            defaults={"quantity": Decimal("1.00"), "unit_price": unit_price, "occurred_on": date(2026, 8, 22)},
+            defaults={"quantity": Decimal("1.00"), "unit_price": unit_price, "occurred_on": self._billing_day()},
         )
         return charge
