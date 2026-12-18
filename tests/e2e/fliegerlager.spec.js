@@ -2217,39 +2217,25 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   failedRequests.length = 0;
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  const masonry = page.locator("[data-kiosk-masonry]");
-  await expect(masonry).toHaveClass(/is-enhanced/);
+  const dashboard = page.locator("[data-kiosk-masonry]");
   await expect(page.locator(".meal-signup-compact")).toHaveCount(0);
-  const desktopLayout = await page.locator("[data-kiosk-card]").evaluateAll((cards) => ({
-    columns: new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size,
-    spans: cards.map((card) => card.style.gridRowEnd),
-    topByCard: Object.fromEntries(cards.map((card) => [card.dataset.kioskCard, Math.round(card.getBoundingClientRect().top)])),
-    margins: cards.map((card) => window.getComputedStyle(card).marginTop),
-  }));
-  expect(desktopLayout.columns).toBe(2);
-  expect(desktopLayout.spans.every((span) => span.startsWith("span "))).toBe(true);
-  expect(desktopLayout.topByCard.food).toBe(desktopLayout.topByCard.drinks);
-  expect(desktopLayout.margins).toEqual(Array(desktopLayout.margins.length).fill("0px"));
-
-  const kioskSectionSpacing = await page.evaluate(() => {
-    const masonryElement = document.querySelector("[data-kiosk-masonry]");
-    const invoiceHeading = Array.from(document.querySelectorAll("main.kiosk-page > section h2")).find((heading) =>
-      heading.textContent.includes("Meine Rechnungen & Dokumente")
-    );
-    const invoiceSection = invoiceHeading?.closest("section");
-    const masonryRect = masonryElement.getBoundingClientRect();
-    const invoiceRect = invoiceSection.getBoundingClientRect();
-    const cardBottoms = Array.from(document.querySelectorAll("[data-kiosk-card]"), (card) =>
-      card.getBoundingClientRect().bottom
-    );
+  const layout = await dashboard.evaluate(element => {
+    const box = selector => element.querySelector(selector).getBoundingClientRect().toJSON();
     return {
-      gapAfterMasonry: Math.round(invoiceRect.top - masonryRect.bottom),
-      masonryBottom: Math.round(masonryRect.bottom),
-      lastCardBottom: Math.round(Math.max(...cardBottoms)),
+      drinks: box('[data-kiosk-card="drinks"]'),
+      food: box('[data-kiosk-card="food"]'),
+      balance: box(".kiosk-summary-card"),
+      tasks: box(".kiosk-task-stack"),
+      documents: box(".kiosk-document-strip"),
     };
   });
-  expect(kioskSectionSpacing.gapAfterMasonry).toBe(24);
-  expect(kioskSectionSpacing.lastCardBottom).toBeLessThanOrEqual(kioskSectionSpacing.masonryBottom + 1);
+  expect(layout.drinks.left).toBe(layout.food.left);
+  expect(layout.drinks.bottom).toBeLessThan(layout.food.top);
+  expect(layout.drinks.right).toBeLessThan(layout.balance.left);
+  expect(layout.balance.right).toBeLessThan(layout.tasks.left);
+  expect(layout.balance.bottom).toBeLessThan(layout.documents.top);
+  expect(layout.balance.left).toBe(layout.documents.left);
+  await expect(dashboard.locator("progress")).toHaveCount(0);
   await assertKioskCardsDoNotOverlap(page);
   await assertNoUnexpectedOverflow(page);
 
@@ -2261,7 +2247,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
     "check-in",
   ]);
 
-  const firstCardControl = masonry.locator("button:visible, a[href]:visible").first();
+  const firstCardControl = dashboard.locator('[data-kiosk-card="drinks"]').getByRole("button").first();
   await firstCardControl.focus();
   const focusedCardIndexes = [];
   for (let index = 0; index < 10; index += 1) {
@@ -2311,13 +2297,13 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 780, height: 900 });
-  await expect(masonry).not.toHaveClass(/is-enhanced/);
-  const mobileLayout = await page.locator("[data-kiosk-card]").evaluateAll((cards) => ({
-    columns: new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size,
-    spans: cards.map((card) => card.style.gridRowEnd),
-  }));
-  expect(mobileLayout.columns).toBe(1);
-  expect(mobileLayout.spans).toEqual(Array(mobileLayout.spans.length).fill(""));
+  const mobileLayout = await dashboard.locator("[data-kiosk-card]").evaluateAll(cards =>
+    cards.map(card => card.getBoundingClientRect().toJSON())
+  );
+  expect(new Set(mobileLayout.map(card => Math.round(card.left))).size).toBe(1);
+  for (let index = 1; index < mobileLayout.length; index += 1) {
+    expect(mobileLayout[index - 1].bottom).toBeLessThan(mobileLayout[index].top);
+  }
   await assertKioskCardsDoNotOverlap(page);
   await assertNoUnexpectedOverflow(page);
 

@@ -225,3 +225,13 @@ Der Link zur PIN-Wiederherstellung steht an der PIN-Gruppe. „Hilfe und weitere
 ### Kiosk-Selbstregistrierung
 
 Die vorhandenen hellen und dunklen Stitch-Vorlagen `node_12925142815783956664` und `node_9187697359748313423` geben den Rückpfeil, den Lagerkontext und die schlichte Formularkarte vor. Der bestehende Dialog bleibt mehrstufig, weil Aufenthalt, Tarif und PIN-Bestätigung zur Lageranmeldung gehören. Nach dem Absenden prüft die Lagerleitung die Anmeldung. Der einzige Einstieg steht bei der Teilnehmerauswahl unter „Neu hier?“. Darstellung ist in der PIN-Fußzeile erreichbar. Der Installationsbutton ist aus dieser Seite entfernt.
+
+### Kiosk-Startseite nach Anmeldung (18.12.)
+
+| Ansicht | Stitch-Referenz | Abgleich |
+| --- | --- | --- |
+| Privater Desktop, dunkel | `node_17306389401957674012` | Die fehlende Variante wurde im vorhandenen Projekt aus der privaten Mobil- und der zentralen Querformat-Vorlage ergänzt. Getränke und Essen stehen links, Saldo und Dokumente mittig, Dienstfortschritt, Dienstplan und Check-in rechts. |
+| Privater Kiosk mobil | `node_13242958034343578708`, Dunkelmodus `node_926959457766211818` | Saldo und Fortschritt ergeben den kompakten Einstieg. Danach folgen Getränke, Verpflegung und Dienste in einer Spalte. |
+| Zentral-Kiosk | `node_8474225942062131429`, `node_4886366754149304610` | Die breite Ansicht bündelt Saldo und Fortschritt links, Buchungen mittig und Aufgaben rechts. Die schmalere Tablet-Ansicht nutzt zwei Spalten. |
+
+Die vorhandene Buchungshilfe bleibt erreichbar. Die Getränkemenge wird weiterhin vor dem Buchen ausgewählt. Abendessen zeigt den tatsächlichen Buchungsstatus, und Check-in behält seinen Dialog. Die App zeigt nur verfügbare Dienste und Buchungen aus dem jeweiligen Lager. Rechnungen und Archiv sind direkt über eine dezente Zeile erreichbar. Der Zentral-Kiosk verlinkt in dieser Zeile seine vorhandenen PDF-Routen und verwendet die bestehenden Zugriffsprüfungen.

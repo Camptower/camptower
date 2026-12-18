@@ -1519,6 +1519,7 @@ def test_kiosk_home_marks_image_receipts_for_internal_preview(kiosk_client):
 
 @pytest.mark.django_db
 def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_client, monkeypatch):
+    monkeypatch.setattr(Participant, "target_shifts", property(lambda participant: 2))
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14), show_kiosk_invoices=True)
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
@@ -1541,7 +1542,8 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     ]
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
-    assert content.index(b'<section class="kiosk-hero') < content.index(b'<div class="kiosk-masonry"')
+    assert content.index(b'class="kiosk-summary-card__value') < positions[0]
+    assert content.count(b'id="kiosk-home-shift-progress"') == 1
     summary_action = content.index(b"data-open-summary-dialog")
     summary_dialog = content.index(b'id="summary-dialog"')
     assert summary_action < summary_dialog
@@ -1551,7 +1553,7 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     food_card = content[positions[1] : food_card_end]
     assert b'data-dialog-target="meal-calendar-dialog"' in food_card
     assert b'data-dialog-target="breakfast-meal-calendar"' not in food_card
-    assert "Buche hier Frühstück, Snacks und Abendessen.".encode() in food_card
+    assert b">Verpflegung buchen</h2>" in food_card
     for dialog_id in (
         b"kiosk-menu-dialog",
         b"meal-calendar-dialog",
