@@ -4,9 +4,13 @@
 {% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">{% endblock %}
 {% block content %}
   <section class="kiosk-recovery-page panel" aria-labelledby="kiosk-recovery-title">
-    <p class="kiosk-recovery-page__eyebrow">CampTower · Kiosk</p>
-    <h1 id="kiosk-recovery-title">Link ungültig oder abgelaufen</h1>
-    <p role="alert">Fordere einen neuen Link an. Jeder Link kann nur einmal verwendet werden.</p>
-    <div class="form-actions"><a class="button" href="{{ recovery_url }}">Neuen PIN-Link anfordern</a><a class="button button-secondary" href="{{ kiosk_login_url }}">Zurück zur Kiosk-Anmeldung</a></div>
+    <header class="kiosk-recovery-page__heading">
+      <span class="kiosk-recovery-page__icon kiosk-recovery-page__icon--error" aria-hidden="true">!</span>
+      <p class="kiosk-recovery-page__brand">CampTower · Kiosk</p>
+      <h1 id="kiosk-recovery-title">Link ungültig oder abgelaufen</h1>
+    </header>
+    <p class="kiosk-recovery-page__notice kiosk-recovery-page__notice--error" role="alert">Fordere einen neuen Link an. Jeder Link kann nur einmal verwendet werden.</p>
+    <div class="form-actions"><a class="button" href="{{ recovery_url }}">Neuen PIN-Link anfordern</a></div>
+    <p class="kiosk-recovery-page__back"><a href="{{ kiosk_login_url }}"><span aria-hidden="true">←</span> Zurück zur Kiosk-Anmeldung</a></p>
   </section>
 {% endblock %}

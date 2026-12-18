@@ -1,21 +1,106 @@
 .kiosk-recovery-page {
   box-sizing: border-box;
-  width: min(100%, 38rem);
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 28rem);
   margin: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
 }
 
-.kiosk-recovery-page__eyebrow {
-  margin-block: 0 0.5rem;
-  color: var(--color-text-muted, #59645d);
-  font-size: 0.875rem;
+.kiosk-recovery-page__heading {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+
+.kiosk-recovery-page__heading :is(p, h1),
+.kiosk-recovery-page__notice,
+.kiosk-recovery-page__form p,
+.kiosk-recovery-page__back {
+  margin: 0;
+}
+
+.kiosk-recovery-page__heading h1 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+}
+
+.kiosk-recovery-page__heading p {
+  color: var(--muted);
+}
+
+.kiosk-recovery-page__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+}
+
+.kiosk-recovery-page__icon--success,
+.kiosk-recovery-page__notice--success {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.kiosk-recovery-page__icon--error,
+.kiosk-recovery-page__notice--error,
+.kiosk-recovery-page__form .errorlist {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.kiosk-recovery-page__notice,
+.kiosk-recovery-page__form .errorlist {
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.kiosk-recovery-page__form,
+.kiosk-recovery-page__form p {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .kiosk-recovery-page__form {
-  margin-block-start: 1.25rem;
+  gap: 1rem;
+}
+
+.kiosk-recovery-page__form .errorlist {
+  margin: 0;
+  padding-inline-start: 2rem;
+}
+
+.kiosk-recovery-page__form input:not([type="hidden"]),
+.kiosk-recovery-page .form-actions > .button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
 }
 
 .kiosk-recovery-page__back {
-  margin-block: 1rem 0;
+  text-align: center;
+}
+
+.kiosk-recovery-page__back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.kiosk-recovery-page--access input[name="pin"] {
+  text-align: center;
+  font-size: 1.25rem;
+  letter-spacing: 0.25em;
+}
+
+.kiosk-recovery-page__brand {
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
