@@ -79,18 +79,20 @@ for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central
         [participant, registration, pin, keypad, submit].map(control => control.boundingBox())
       );
       expect(bottom(participantBox)).toBeLessThanOrEqual(registerBox.y);
-      expect(bottom(registerBox)).toBeLessThanOrEqual(pinBox.y);
       expect(registerBox.x).toBeGreaterThanOrEqual(participantBox.x - 2);
       expect(right(registerBox)).toBeLessThanOrEqual(right(participantBox) + 2);
 
+      expect(keypadBox.y - bottom(pinBox)).toBeCloseTo(8, 0);
+      expect(keypadBox.x).toBeCloseTo(pinBox.x, 0);
+      expect(right(keypadBox)).toBeCloseTo(right(pinBox), 0);
+      expect(bottom(keypadBox)).toBeLessThanOrEqual(submitBox.y);
       if (width > height) {
-        expect(right(participantBox)).toBeLessThanOrEqual(keypadBox.x + 2);
-        expect(right(pinBox)).toBeLessThanOrEqual(keypadBox.x + 2);
+        expect(right(participantBox)).toBeLessThanOrEqual(pinBox.x);
+        expect(Math.abs((submitBox.x + right(submitBox)) / 2 - width / 2)).toBeLessThanOrEqual(2);
         expect(submitBox.x).toBeLessThanOrEqual(participantBox.x + 2);
         expect(right(submitBox)).toBeGreaterThanOrEqual(right(keypadBox) - 2);
       } else {
-        expect(keypadBox.y - bottom(pinBox)).toBeCloseTo(8, 0);
-        expect(keypadBox.x).toBeCloseTo(pinBox.x, 0);
+        expect(bottom(registerBox)).toBeLessThanOrEqual(pinBox.y);
       }
 
       const keySizes = await keypad.getByRole("button").evaluateAll(keys => keys.map(key => {

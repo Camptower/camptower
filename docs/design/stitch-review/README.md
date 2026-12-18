@@ -215,3 +215,9 @@ Mit synthetischen Konten in Chromium geprüft bei 390 × 844, 844 × 390, 1024 �
 | PIN-Anmeldung | `node_10537470429176962305` | Im gestapelten Layout trennt eine 8-px-Fuge das Eingabefeld vom Ziffernblock. Die Authentifizierung nutzt weiter das echte beschriftete PIN-Feld. Im breiten Querformat stehen Formular und Ziffernblock nebeneinander. |
 | Getränke im privaten und zentralen Kiosk | `node_13242958034343578708`, `node_8474225942062131429` | Am Getränkebereich steht „Buchungshilfe“. Der vorhandene Dialog erklärt Menge, Buchung und den Weg zu den stornierbaren Schnellbuchungen. |
 | Zentral-Kiosk im Lager | `node_8474225942062131429`, `node_4886366754149304610` | Getränke und Verpflegung stehen gemeinsam in der Buchungsspalte. Dienste und Check-in stehen in einer unabhängig hohen Spalte. Die einzelnen Aktionen und Statusinformationen bleiben erreichbar. |
+
+### Kiosk-Anmeldung als zusammenhängender Block
+
+Die vorhandene PIN-Referenz `node_10537470429176962305` gibt die Abfolge vor. Das mittige Formular behält im Querformat zwei Spalten. Die Teilnehmerauswahl und Registrierung stehen links, PIN-Feld und Ziffernblock rechts direkt übereinander. Im Hochformat folgt die PIN-Gruppe auf die Auswahl. „Anmelden“ bleibt im Seitenfluss unter beiden Gruppen, sodass zusätzliche Fehlermeldungen und kurze Fenster den Button nicht überdecken. Das beschriftete PIN-Feld bleibt für Tastatur und Fokusführung erhalten.
+
+Der Link zur PIN-Wiederherstellung steht an der PIN-Gruppe. „Hilfe und weitere Optionen“ bündelt die Hilfe, den Admin-Einstieg, die Darstellung, die bedingt verfügbare Installation und den Hinweis zur erstmaligen PIN-Vergabe.

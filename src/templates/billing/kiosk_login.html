@@ -34,53 +34,49 @@
           {% if form.non_field_errors %}
             <div id="kiosk-pin-login-errors" class="kiosk-pin-form__errors" role="alert"{% for error in form.non_field_errors.as_data %}{% if error.code == "invalid_pin" %} data-invalid-kiosk-pin{% endif %}{% endfor %}>{{ form.non_field_errors }}</div>
           {% endif %}
-          <div class="kiosk-pin-form__fields">
-            <div class="kiosk-pin-field kiosk-pin-field--participant">
-              {{ form.participant.label_tag }}
-              {{ form.participant }}
-              {{ form.participant.errors }}
-              {% if kiosk_features.self_registration and not is_post_camp %}
-                <div class="kiosk-pin-registration">
-                  <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help">Selbst registrieren</button>
-                  <p id="kiosk-registration-help">Du fehlst in der Liste? Die Lagerleitung gibt deine Anmeldung frei.</p>
-                </div>
-              {% endif %}
-            </div>
-            <div class="kiosk-pin-field kiosk-pin-field--pin">
-              {{ form.pin.label_tag }}
-              {{ form.pin }}
-              {{ form.pin.errors }}
-            </div>
+          <div class="kiosk-pin-field kiosk-pin-field--participant">
+            {{ form.participant.label_tag }}
+            {{ form.participant }}
+            {{ form.participant.errors }}
+            {% if kiosk_features.self_registration and not is_post_camp %}
+              <div class="kiosk-pin-registration">
+                <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help">Selbst registrieren</button>
+                <p id="kiosk-registration-help">Du fehlst in der Liste? Die Lagerleitung gibt deine Anmeldung frei.</p>
+              </div>
+            {% endif %}
           </div>
-          <div class="kiosk-pin-pad" role="group" aria-label="PIN-Ziffernfeld" data-kiosk-pin-pad hidden>
-            {% for digit in '123456789' %}<button type="button" class="button button-secondary" data-pin-key="{{ digit }}">{{ digit }}</button>{% endfor %}
-            <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="clear">Leeren</button>
-            <button type="button" class="button button-secondary" data-pin-key="0">0</button>
-            <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="delete" aria-label="Letzte Ziffer löschen">⌫</button>
+          <div class="kiosk-pin-field kiosk-pin-field--pin">
+            <div class="kiosk-pin-field__heading">
+              {{ form.pin.label_tag }}
+              <a class="kiosk-pin-link" href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-pin-recovery-request' %}{% else %}{% url 'kiosk-pin-recovery-request' %}{% endif %}">PIN vergessen?</a>
+            </div>
+            {{ form.pin }}
+            {{ form.pin.errors }}
+            <div class="kiosk-pin-pad" role="group" aria-label="PIN-Ziffernfeld" data-kiosk-pin-pad hidden>
+              {% for digit in '123456789' %}<button type="button" class="button button-secondary" data-pin-key="{{ digit }}">{{ digit }}</button>{% endfor %}
+              <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="clear">Leeren</button>
+              <button type="button" class="button button-secondary" data-pin-key="0">0</button>
+              <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="delete" aria-label="Letzte Ziffer löschen">⌫</button>
+            </div>
           </div>
           <div class="form-actions">
             <button type="submit" class="button">Anmelden</button>
           </div>
-          <nav class="actions kiosk-pin-help" aria-label="Weitere Anmeldeoptionen">
-            <a href="{% url 'user-guide' %}">Hilfe</a>
-            <a href="{% url 'login' %}">Admin-Interface</a>
-            <a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-pin-recovery-request' %}{% else %}{% url 'kiosk-pin-recovery-request' %}{% endif %}">PIN vergessen?</a>
-          </nav>
         </form>
       </section>
 
-      <div class="kiosk-login-card__tips">
-        <div class="kiosk-pin-preferences">
+      <details class="kiosk-login-card__tips kiosk-pin-options">
+        <summary>Hilfe und weitere Optionen</summary>
+        <p><strong>Neu hier?</strong> {% if kiosk_features.self_registration and not is_post_camp %}Bei der Selbstregistrierung vergibst du deine persönliche PIN. {% endif %}Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
+        <div class="kiosk-pin-options__actions">
+          <a class="kiosk-pin-link" href="{% url 'user-guide' %}">Hilfe</a>
+          <a class="kiosk-pin-link" href="{% url 'login' %}">Admin-Interface</a>
           {% include "includes/theme_toggle.html" %}
           {% if kiosk_mode == "private" and not kiosk_access_prompt %}
             <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
           {% endif %}
         </div>
-        <details class="kiosk-note">
-          <summary>Neu hier?</summary>
-          <p>Bei der Selbstregistrierung vergibst du deine persönliche PIN. Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>
-        </details>
-      </div>
+      </details>
     </div>
   </section>
 
