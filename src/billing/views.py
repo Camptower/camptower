@@ -6062,6 +6062,7 @@ def kiosk_shifts(request, kiosk_mode="private"):
                 active_family_member.target_shifts if active_family_member is not None else participant.target_shifts
             ),
             "open_shifts": open_shifts,
+            "has_selectable_open_shifts": any(not shift.is_full for shift in open_shifts),
             "offered_shifts": offered_shifts,
             "my_shifts": my_shifts,
             "shift_dates": shift_dates,

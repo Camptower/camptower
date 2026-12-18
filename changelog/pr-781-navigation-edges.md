@@ -38,3 +38,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Das Profilmenü im Verwaltungskopf zeigt kompakte Zeilen mit jeweils einem Symbol. Profil und Einstellungen bleiben getrennte Überlagerungen mit Fokus-Rückgabe.
 - Die Profil-Ausweichseite behält bei Rückkehr zu einer Lagerseite die Navigation des gewählten Lagers für berechtigte Bearbeitende bei.
 - Lange Namen bleiben in der Kopfzeile des laufenden Kiosks auch auf schmalen Bildschirmen vollständig lesbar.
+- Die Kiosk-Übersicht und der Dienstplan tragen das CampTower-Logo. Buchungszeilen und Inhaltsränder sind ausgerichtet. Im Dienstplan sind Kopf, Fortschritt und Filter kompakter, und die Sammelaktion erscheint bei auswählbaren Diensten.

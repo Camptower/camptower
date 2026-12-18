@@ -568,6 +568,23 @@ def test_kiosk_bulk_selection_excludes_full_shifts_without_exchange_offer(logged
     assert f'name="shift_ids" value="{available.pk}"' in content
     assert f'name="shift_ids" value="{full.pk}"' not in content
     assert full.name in content
+    assert 'id="bulk-shift-form"' in content
+
+    full_only = logged_in_kiosk_client.get(reverse("kiosk-shifts"), {"name": full.name})
+    assert full_only.status_code == 200
+    assert full.name.encode() in full_only.content
+    assert b'id="bulk-shift-form"' not in full_only.content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["kiosk-shifts", "central-kiosk-shifts"])
+def test_empty_shift_plan_omits_bulk_signup_and_installation(logged_in_kiosk_client, route):
+    response = logged_in_kiosk_client.get(reverse(route))
+
+    assert response.status_code == 200
+    assert b"Es stehen aktuell keine offenen Dienste zur Verf" in response.content
+    assert b'id="bulk-shift-form"' not in response.content
+    assert b"data-pwa-install " not in response.content
 
 
 @pytest.mark.django_db

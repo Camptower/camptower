@@ -7,10 +7,12 @@
 {% block site_header %}
   {% if not is_pre_camp %}
     <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% else %} kiosk-live-header--active{% endif %}">
-      {% if is_post_camp %}<img class="kiosk-post-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">{% endif %}
-      <div class="kiosk-live-header__identity">
-        {% if is_post_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
-        <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+      <div class="kiosk-live-header__brand">
+        <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+        <div class="kiosk-live-header__identity">
+          {% if is_post_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
+          <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+        </div>
       </div>
       <nav class="kiosk-nav" aria-label="Kiosk">
         {% if is_post_camp %}{% include "includes/kiosk_countdown.html" %}{% else %}{% include "includes/kiosk_countdown.html" with compact=True %}{% endif %}
@@ -283,7 +285,7 @@
           <span data-quick-submitted-targets hidden></span>
 
         {% if kiosk_features.drinks %}<section class="kiosk-card" data-kiosk-card="drinks">
-          <div class="kiosk-drink-heading">
+          <div class="kiosk-booking-heading kiosk-drink-heading">
             <h2 class="kiosk-title">Getränk buchen</h2>
             <button type="button" class="button-link" data-help-title="Getränk buchen" data-help-text="Wähle ein Getränk und danach die Menge. Damit wird das Getränk gebucht. Unter „Letzte Schnellbuchungen“ im Kiosk-Menü findest du deine Buchungen. Dort kannst du sie innerhalb von 15 Minuten stornieren." aria-haspopup="dialog" aria-controls="kiosk-help-dialog">Buchungshilfe</button>
           </div>
