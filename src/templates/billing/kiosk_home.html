@@ -6,16 +6,18 @@
 
 {% block site_header %}
   {% if not is_pre_camp %}
-    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% endif %}">
+    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% else %} kiosk-live-header--active{% endif %}">
       {% if is_post_camp %}<img class="kiosk-post-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">{% endif %}
       <div class="kiosk-live-header__identity">
         {% if is_post_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
-        <small>{% if kiosk_mode == "central" %}Zentral-Kiosk · {% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
+        <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
       </div>
       <nav class="kiosk-nav" aria-label="Kiosk">
-        {% include "includes/kiosk_countdown.html" %}
+        {% if is_post_camp %}{% include "includes/kiosk_countdown.html" %}{% else %}{% include "includes/kiosk_countdown.html" with compact=True %}{% endif %}
         <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog" aria-label="Weitere Bereiche öffnen">
-          {% if kiosk_mode == "central" or is_post_camp %}<span aria-hidden="true">☰</span><span class="kiosk-live-header__menu-label">Bereiche</span>{% else %}Weitere Bereiche öffnen{% endif %}
+          {% if is_post_camp %}<span aria-hidden="true">☰</span>{% else %}
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          {% endif %}<span class="kiosk-live-header__menu-label">Bereiche</span>
         </button>
         <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>

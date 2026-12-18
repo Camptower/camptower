@@ -611,3 +611,40 @@
 .kiosk-checkin-error > p {
   margin: .25rem 0 0;
 }
+
+.kiosk-live-header--active .kiosk-live-header__identity {
+  flex: 1 1 auto;
+}
+
+.kiosk-live-header--active .kiosk-live-header__identity > :is(h1, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kiosk-live-header--active .kiosk-nav {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.kiosk-live-header--active .kiosk-nav [data-open-kiosk-menu] {
+  gap: .375rem;
+}
+
+.kiosk-live-header--active .kiosk-nav svg {
+  flex: none;
+}
+
+.kiosk-live-header--active .kiosk-nav .button {
+  border-color: var(--line);
+}
+
+.kiosk-live-header--active .kiosk-timer {
+  padding: .25rem .5rem;
+}
+
+@media (max-width: 550px) {
+  .kiosk-live-header--active .kiosk-live-header__mode {
+    display: none;
+  }
+}
