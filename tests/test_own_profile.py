@@ -1,7 +1,9 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 
 from billing.models import PushSubscription, UserProfile
+from tests.factories import CampFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -129,3 +131,21 @@ def test_profile_close_target_survives_invalid_and_successful_saves(client):
     assert b'href="/users/">Schlie\xc3\x9fen</a>' in saved.content
     user.refresh_from_db()
     assert user.first_name == "Changed"
+
+
+def test_direct_profile_keeps_only_an_explicit_camp_context_for_authorized_users(client):
+    CampFactory(is_active=True)
+    selected_camp = CampFactory(name="Zweites Testlager", is_active=True)
+    target = reverse("camp-detail", kwargs={"camp_id": selected_camp.pk})
+    selected_navigation = reverse("camp-downloads", kwargs={"camp_id": selected_camp.pk})
+    admin = UserFactory(is_superuser=True)
+    client.force_login(admin)
+
+    page = client.get(PROFILE, {"next": target})
+    assert f'href="{selected_navigation}"'.encode() in page.content
+    assert b'aria-label="Lagerbereich"' not in client.get(PROFILE).content
+
+    client.force_login(UserFactory())
+    page = client.get(PROFILE, {"next": target})
+    assert b'aria-label="Lagerbereich"' not in page.content
+    assert f'href="{selected_navigation}"'.encode() not in page.content

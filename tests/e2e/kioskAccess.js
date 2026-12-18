@@ -65,11 +65,11 @@ async function configureCampKioskAccess(page) {
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
 }
 
-async function openKiosk(page, path = "/kiosk/login/") {
+async function openKiosk(page, path = "/kiosk/login/", accessPin = KIOSK_ACCESS_PIN) {
   await page.goto(path);
   if (page.url().includes("/access/")) {
     await expect(page.getByRole("heading", { name: "Lager-PIN eingeben" })).toBeVisible();
-    await page.getByLabel("Lager-PIN").fill(KIOSK_ACCESS_PIN);
+    await page.getByLabel("Lager-PIN").fill(accessPin);
     await page.getByRole("button", { name: "Weiter" }).click();
   }
   await expect(page).not.toHaveURL(/\/access\//);

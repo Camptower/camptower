@@ -15,8 +15,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .models import UserProfile
+from .models import Camp, UserProfile
 from .notification_views import account_notification_context
+from .permissions import is_editor
 from .pwa_views import pwa_template_context
 
 PROFILE_RETURN_VIEWS = {
@@ -59,6 +60,16 @@ def _profile_return_path(request: HttpRequest) -> str:
         return target if resolve(target).url_name in PROFILE_RETURN_VIEWS else ""
     except Resolver404:
         return ""
+
+
+def _profile_camp(user: User, return_path: str) -> Camp | None:
+    """Keep camp navigation for editors returning to a camp-specific view."""
+    if not return_path or not is_editor(user):
+        return None
+    camp_id = resolve(return_path).kwargs.get("camp_id")
+    if not isinstance(camp_id, int) or not 0 < camp_id < 2**63:
+        return None
+    return Camp.objects.filter(pk=camp_id).first()
 
 
 class OwnProfileForm(forms.ModelForm):
@@ -109,5 +120,10 @@ def own_profile(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "billing/own_profile.html",
-        {"form": form, "close_url": return_path or reverse("camp-list"), **notification_context},
+        {
+            "form": form,
+            "close_url": return_path or reverse("camp-list"),
+            "camp": _profile_camp(user, return_path),
+            **notification_context,
+        },
     )

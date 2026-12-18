@@ -991,9 +991,7 @@ def test_checkin_accepts_unchanged_prefetched_family_attendance(kiosk_client, mo
     member = ParticipantFamilyMemberFactory(
         guardian=participant, arrival_date=date(2026, 7, 3), departure_date=date(2026, 7, 6)
     )
-    AttendanceDay.objects.create(
-        participant=participant, family_member=member, date=date(2026, 7, 3), is_present=True
-    )
+    AttendanceDay.objects.create(participant=participant, family_member=member, date=date(2026, 7, 3), is_present=True)
     _set_kiosk_identity(kiosk_client, participant=participant)
 
     targets, _response = _checkin_targets(kiosk_client, route_name)

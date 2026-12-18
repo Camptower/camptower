@@ -244,12 +244,14 @@ def test_legal_page_slug_is_restricted_and_content_cannot_be_changed_by_get(clie
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", ["email-settings", "user-list", "legal-page-settings"])
 def test_global_admin_settings_show_current_page_in_shared_sidebar(client, route):
+    CampFactory(name="Aktives Testlager", is_active=True)
+    CampFactory(name="Archiv Testlager", is_active=False)
     client.force_login(SuperUserFactory())
     response = client.get(reverse(route))
     assert response.status_code == 200
     html = response.content.decode()
-    assert 'aria-label="Einstellungen"' in html
-    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    assert 'aria-label="Verwaltung"' in html
+    sidebar = html.split('aria-label="Verwaltung"', 1)[1].split("</details>", 1)[0]
     for destination in ("email-settings", "user-list", "legal-page-settings"):
         href = f'href="{reverse(destination)}"'
         assert href in sidebar

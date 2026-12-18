@@ -36,3 +36,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Im laufenden Lager stehen Getränke und Verpflegung auf breiten Ansichten nebeneinander und mobil vor Saldo und Dokumenten. Pflichtdienstfortschritt und Dienstplan teilen sich einen Bereich.
 - Die aktive Kiosk-Kopfzeile nutzt einen kompakten Bereiche-Auslöser, einen platzsparenden Zentral-Timer und einzeilige Namens- und Lagerangaben bei langen Bezeichnungen.
 - Das Profilmenü im Verwaltungskopf zeigt kompakte Zeilen mit jeweils einem Symbol. Profil und Einstellungen bleiben getrennte Überlagerungen mit Fokus-Rückgabe.
+- Die Profil-Ausweichseite behält bei Rückkehr zu einer Lagerseite die Navigation des gewählten Lagers für berechtigte Bearbeitende bei.

@@ -61,6 +61,8 @@ async function expectProfileFieldSpacing(page) {
 test("direct profile fallback saves personal settings on desktop and mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openProfileTestAccount(page);
+  await page.getByRole("link", { name: "E2E-Lagerzugang", exact: true }).click();
+  const campUrl = page.url();
   const header = page.getByRole("navigation", { name: "Kopfzeile" });
   await expect(header.locator("[data-pwa-install]")).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Passkeys", exact: true })).toHaveCount(0);
@@ -84,7 +86,7 @@ test("direct profile fallback saves personal settings on desktop and mobile", as
   await page.screenshot({ path: testInfo.outputPath("profile-desktop.png"), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/camps/");
+  await page.goto(campUrl);
   const identity = header.getByRole("link", { name: "Mara Muster: Profileinstellungen" });
   await expect(identity).toBeHidden();
   await header.locator(".admin-profile-menu > summary").press("Enter");

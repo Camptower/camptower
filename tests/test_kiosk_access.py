@@ -257,7 +257,7 @@ def test_shared_pin_prompt_rate_limits_repeated_failures(client):
     assert [response.status_code for response in responses] == [200, 200, 200, 200, 429]
     assert b'role="alert"' in responses[0].content
     assert b'aria-invalid="true"' in responses[0].content
-    assert b'id_pin_helptext id_pin_error' in responses[0].content
+    assert b"id_pin_helptext id_pin_error" in responses[0].content
     assert b'value="000000"' not in responses[0].content
     assert blocked_response.status_code == 429
     assert blocked_response["Retry-After"] == "300"
