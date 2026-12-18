@@ -31,5 +31,9 @@ local_env=(
 )
 
 "${local_env[@]}" "$venv_python" src/manage.py migrate --noinput
-"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db --consent-demo
+seed_calendar=(--active-today)
+if [[ -n "${TEST_CAMP_DATE:-}" ]]; then
+    seed_calendar=(--active-on "$TEST_CAMP_DATE")
+fi
+"${local_env[@]}" "$venv_python" src/manage.py seed_local_test_db --consent-demo --realistic-demo "${seed_calendar[@]}"
 exec "${local_env[@]}" "$venv_python" src/manage.py runserver "127.0.0.1:$port" --noreload
