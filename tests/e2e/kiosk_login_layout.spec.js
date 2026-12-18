@@ -64,7 +64,10 @@ for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central
       await expect(registration).toHaveCount(1);
       await expect(registration).toBeInViewport();
       await registration.click();
-      await expect(dialog.getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
+      const heading = dialog.getByRole("heading", { name: "Selbstregistrierung" });
+      await expect(heading).toBeVisible();
+      // The dialog sets its initial focus in the next animation frame.
+      await expect(heading).toBeFocused();
       await dialog.getByRole("button", { name: "Abbrechen", exact: true }).press("Enter");
       await expect(dialog).toBeHidden();
       await expect(registration).toBeFocused();
