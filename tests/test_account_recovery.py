@@ -885,17 +885,21 @@ def test_central_kiosk_recovery_keeps_central_routes_and_session_semantics(kiosk
 
 
 @pytest.mark.django_db
-def test_private_legacy_pin_recovery_url_uses_kiosk_branding(kiosk_client):
+def test_private_pin_recovery_url_and_legacy_url_use_kiosk_branding(kiosk_client):
     participant = ParticipantFactory(email="private-recovery@example.test")
     participant.pin.set_pin("2468")
     participant.pin.save()
     kiosk_client.post(reverse("kiosk-pin-recovery-request"), {"email": participant.email})
     assert send_due_account_recovery_requests() == 1
     _send_recovery_emails()
-    legacy_path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
+    path = urlsplit(mail.outbox[0].body.splitlines()[-1]).path
+    token = path.rstrip("/").split("/")[-1]
+    assert path == reverse("kiosk-pin-recovery-confirm", kwargs={"token": token})
+    legacy_path = reverse("account-recovery-confirm", kwargs={"token": token})
 
     browser = Client()
-    page = browser.get(legacy_path)
+    assert browser.get(legacy_path).status_code == 200
+    page = browser.get(path)
     content = page.content.decode()
 
     assert page.status_code == 200
@@ -912,6 +916,11 @@ def test_private_legacy_pin_recovery_url_uses_kiosk_branding(kiosk_client):
     )
     assert response.status_code == 302
     assert response.url == reverse("kiosk-login")
+
+    invalid = browser.get(path)
+    assert invalid.status_code == 400
+    assert reverse("kiosk-pin-recovery-request") in invalid.content.decode()
+    assert "Zum Admin-Login" not in invalid.content.decode()
 
 
 @pytest.mark.django_db

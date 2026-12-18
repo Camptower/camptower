@@ -39,6 +39,7 @@ CONSENT_ACCESS_ROUTES = frozenset(
         "central-kiosk-access",
         "kiosk-pin-recovery-request",
         "kiosk-pin-recovery-sent",
+        "kiosk-pin-recovery-confirm",
         "central-kiosk-pin-recovery-request",
         "central-kiosk-pin-recovery-sent",
         "central-kiosk-pin-recovery-confirm",

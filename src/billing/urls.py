@@ -383,6 +383,12 @@ urlpatterns = [
         name="kiosk-pin-recovery-sent",
     ),
     path(
+        "kiosk/pin/recovery/confirm/<str:token>/",
+        account_recovery.account_recovery_confirm,
+        {"kiosk_mode": "private"},
+        name="kiosk-pin-recovery-confirm",
+    ),
+    path(
         "kiosk/notifications/subscriptions/",
         notification_views.kiosk_notification_subscribe,
         name="kiosk-notification-subscribe",

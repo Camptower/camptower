@@ -416,7 +416,7 @@ def _deliver_kiosk_recovery(identifier: str, *, picker: bool, kiosk_mode: str) -
     confirm_route = (
         "central-kiosk-pin-recovery-confirm"
         if kiosk_mode == AccountRecoveryDeliveryRequest.KioskMode.CENTRAL
-        else "account-recovery-confirm"
+        else "kiosk-pin-recovery-confirm"
     )
     target_path = reverse(confirm_route, kwargs={"token": RECOVERY_TOKEN_PLACEHOLDER})
     recovery_url = f"{settings.ACCOUNT_RECOVERY_PUBLIC_ORIGIN}{target_path}"
@@ -517,6 +517,8 @@ def account_recovery_confirm(request: HttpRequest, token: str, kiosk_mode: str |
     # mode private so a central token cannot be replayed against that legacy route.
     effective_kiosk_mode = kiosk_mode or AccountRecoveryDeliveryRequest.KioskMode.PRIVATE
     is_pin_recovery = recovery.kind != AccountRecoveryToken.Kind.USER_PASSWORD
+    if kiosk_mode is not None and not is_pin_recovery:
+        return _invalid_token_response(request, kiosk_mode)
     response_kiosk_mode = effective_kiosk_mode if is_pin_recovery else None
     if is_pin_recovery:
         if recovery.kiosk_mode != effective_kiosk_mode:
