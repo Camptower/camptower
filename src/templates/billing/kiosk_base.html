@@ -6,11 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>
-    {% if pwa_surface == "kiosk" %}
-      <link rel="icon" type="image/png" href="{{ pwa_icon_url }}">
-    {% else %}
-      <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
-    {% endif %}
+    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
     <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
     <meta name="theme-color" content="#1f5d42">

@@ -5,8 +5,10 @@ from pathlib import Path
 
 import pytest
 from django.templatetags.static import static
+from django.test import SimpleTestCase
 from django.urls import reverse
 
+from billing.models import CampFeatureOverride
 from billing.views import KIOSK_PARTICIPANT_SESSION_KEY
 from tests.factories import CampFactory, ParticipantFactory, UserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
@@ -56,13 +58,45 @@ def test_login_shell_pwa_contract(client, kiosk_client, surface):
     if surface == "private":
         assert b"data-pwa-install" in response.content
         assert b"data-pwa-install-dialog" in response.content
-        assert b'rel="apple-touch-icon"' in response.content
-        assert b"/static/billing/icons/kiosk-icon-192.png" in response.content
-        assert b'type="image/png"' in response.content
+        SimpleTestCase().assertContains(
+            response,
+            f'<link rel="apple-touch-icon" sizes="192x192" href="{static("billing/icons/kiosk-icon-192.png")}">',
+            count=1,
+            html=True,
+        )
     if surface == "central":
         assert b"data-pwa-install" not in response.content
         assert b"data-pwa-install-dialog" not in response.content
         _assert_no_kiosk_autologout(response)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_kiosk_tab_icon_uses_camptower_on_shared_pages(client, kiosk_client, prefix):
+    camp = CampFactory(is_active=True)
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    participant = ParticipantFactory(camp=camp)
+    login_response = kiosk_client.get(reverse(f"{prefix}-login"))
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assertion = SimpleTestCase()
+    icon = f'<link rel="icon" type="image/svg+xml" href="{static("billing/camptower-logo.svg")}">'
+    responses = [
+        login_response,
+        client.get(reverse(f"{prefix}-access")),
+        kiosk_client.get(reverse(f"{prefix}-home")),
+        kiosk_client.get(reverse(f"{prefix}-shifts")),
+        kiosk_client.get(reverse(f"{prefix}-consent")),
+        kiosk_client.get(reverse(f"{prefix}-legal-page", kwargs={"page_slug": "impressum"})),
+    ]
+    camp.kiosk_maintenance_enabled = True
+    camp.save(update_fields=["kiosk_maintenance_enabled"])
+    for response in responses:
+        assertion.assertContains(response, icon, count=1, html=True, msg_prefix=response.wsgi_request.path)
+        assert response.content.count(b'rel="icon"') == 1
+    maintenance = client.get(reverse(f"{prefix}-login"))
+    assertion.assertContains(maintenance, icon, count=1, html=True, status_code=503)
 
 
 @pytest.mark.django_db
