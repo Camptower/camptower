@@ -2683,9 +2683,9 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("link", { name: "Dienstplan" }).click();
   await expect(page.getByRole("heading", { name: "Dienstplan" })).toBeVisible();
 
-  // Check progress bar
-  await expect(page.getByText("Dein Fortschritt")).toBeVisible();
-  await expect(page.getByText("Super! Du hast alle Pflichtdienste übernommen.")).toBeVisible();
+  // This camp has no mandatory shifts. Voluntary shifts are still available.
+  const progress = page.getByRole("region", { name: "Dein Fortschritt" });
+  await expect(progress.getByText("Für dich sind keine Pflichtdienste vorgesehen.")).toBeVisible();
 
   // Every shift exposes its own description through the native kiosk help dialog.
   const shiftInfoButton = page.getByRole("button", { name: "Informationen zu Spüldienst" }).first();
@@ -3137,11 +3137,28 @@ test("Mobile Kiosk: check-in date selection does not overflow container on mobil
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
-test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted on mobile", async ({ page }) => {
+test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted on mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
-  await createCamp(page, "Shifts Mobile Camp", 0, 4);
+  const campName = await createCamp(page, "Shifts Mobile Camp", 0, 4);
   await createParticipant(page, "Shift", "Master", "", "123456");
+  // A positive target must be met before the completion icon can appear.
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+import os
+from decimal import Decimal
+from billing.models import Camp, Shift
+
+camp = Camp.objects.get(name=os.environ["E2E_CAMP_NAME"])
+camp.shift_ratio_per_night = Decimal("0.5000")
+camp.save(update_fields=["shift_ratio_per_night"])
+participant = camp.participants.get(first_name="Shift", last_name="Master")
+participant.booked_nights = 2
+participant.save(update_fields=["booked_nights"])
+Shift.objects.create(camp=camp, name="Testdienst", date=camp.starts_on)
+`], {
+    env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), E2E_CAMP_NAME: campName },
+  });
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -3151,7 +3168,11 @@ test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
   await page.goto("/kiosk/shifts/");
-  const checkIcon = page.locator(".shift-progress__check");
+  const progress = page.getByRole("region", { name: "Dein Fortschritt" });
+  await expect(progress).toContainText("0 von 1 Pflichtdiensten");
+  await page.getByRole("button", { name: "Eintragen", exact: true }).click();
+  await expect(progress).toContainText("Super! Du hast alle Pflichtdienste übernommen.");
+  const checkIcon = progress.locator(".shift-progress__check");
   await expect(checkIcon).toBeVisible();
 
   // Assert checkmark circle is perfectly 1:1 ratio and not squished horizontally
