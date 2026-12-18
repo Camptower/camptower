@@ -4,13 +4,11 @@
   align-items: start;
 }
 
-.kiosk-live-home > :is(.kiosk-overview-stack, .kiosk-masonry__contents, .kiosk-task-stack) {
+.kiosk-live-home > :is(.kiosk-overview-stack, .kiosk-masonry__contents) {
   display: grid;
   min-width: 0;
   gap: 16px;
 }
-
-.kiosk-live-home > .kiosk-task-stack:not(:has(> .panel)) { display: none; }
 
 .kiosk-shell:has(.kiosk-live-home) { background: var(--bg); }
 
@@ -25,7 +23,7 @@
 
 .kiosk-live-home .kiosk-summary-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
 }
@@ -42,14 +40,15 @@
 
 .kiosk-live-home .kiosk-summary-card__value {
   margin: 0;
-  font: 700 clamp(1.25rem, 4vw, 1.875rem)/1.2 "Spline Sans Mono", ui-monospace, monospace;
+  font: 700 1.375rem/1.2 "Spline Sans Mono", ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
 
 .kiosk-live-home__balance-state { margin: 0; font-size: .875rem; }
 
 .kiosk-live-home__actions {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -100,8 +99,8 @@
 }
 
 .kiosk-live-home .drink-card {
-  min-height: 80px;
-  padding: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
@@ -146,7 +145,7 @@
   background: var(--panel);
 }
 
-.kiosk-live-home .kiosk-task-stack :is(.button, .kiosk-all-shifts) { min-height: 44px; }
+.kiosk-live-home :is([data-kiosk-card="shifts"], [data-kiosk-card="check-in"]) :is(.button, .kiosk-all-shifts) { min-height: 44px; }
 
 .kiosk-all-shifts {
   display: inline-flex;
@@ -172,59 +171,50 @@
 
 .kiosk-document-strip[open] { padding-block-end: 12px; }
 
-@media (max-width: 979px) {
-  .kiosk-live-home--private .kiosk-overview-stack,
-  .kiosk-live-home--private .kiosk-task-stack { display: contents; }
-
-  .kiosk-live-home--private .kiosk-summary-card { order: -2; }
-  .kiosk-live-home--private .kiosk-live-home__progress-card { order: -1; }
-  .kiosk-live-home--private .kiosk-document-strip { order: 1; }
-
-  .kiosk-live-home--private:has(.kiosk-live-home__progress-card) .kiosk-summary-card {
-    border-bottom: 0;
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
-    padding-block-end: 12px;
-  }
-
-  .kiosk-live-home--private .kiosk-live-home__progress-card {
-    margin-block-start: -20px;
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
-    padding-block-start: 12px;
-  }
+.kiosk-live-home [data-kiosk-card="food"] .drink-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
-@media (min-width: 720px) and (max-width: 979px) {
-  .kiosk-live-home--central:has(> form):has(> .kiosk-task-stack > .panel) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.kiosk-live-home [data-kiosk-card="check-in"] .kiosk-card__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
 
-  .kiosk-live-home--central:has(> form):has(> .kiosk-task-stack > .panel) .kiosk-overview-stack { display: contents; }
-  .kiosk-live-home--central .kiosk-document-strip { order: 1; }
+.kiosk-live-home [data-kiosk-card="check-in"] .kiosk-card__header-main {
+  display: contents;
+}
+
+.kiosk-live-home [data-kiosk-card="check-in"] p {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
+
+.kiosk-live-home .kiosk-calendar-action {
+  min-height: 44px;
+  justify-self: stretch;
+}
+
+@media (min-width: 720px) {
+  .kiosk-live-home > .kiosk-masonry__contents:has([data-kiosk-card="drinks"]):has([data-kiosk-card="food"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 @media (min-width: 980px) {
-  .kiosk-live-home:has(> form), .kiosk-live-home:has(> .kiosk-task-stack > .panel) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .kiosk-live-home.kiosk-masonry:has(> .kiosk-masonry__contents) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   }
 
-  .kiosk-live-home:has(> form):has(> .kiosk-task-stack > .panel) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .kiosk-live-home--private > .kiosk-masonry__contents:has([data-kiosk-card="drinks"]):has([data-kiosk-card="food"]) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
   }
 
-  .kiosk-live-home--private > .kiosk-masonry__contents { order: -1; }
-
-  .kiosk-live-home .kiosk-summary-card { grid-template-columns: minmax(0, 1fr); }
-
-  .kiosk-live-home__actions {
-    display: flex;
-    flex-wrap: wrap;
-    padding-block-start: 12px;
-    border-block-start: 1px solid var(--line);
+  .kiosk-live-home--central.kiosk-masonry:has(> .kiosk-masonry__contents) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
-
-  .kiosk-live-home__actions > .button { flex: 1 1 auto; }
 }
 
 #summary-dialog .kiosk-dialog-summary {
@@ -487,6 +477,12 @@
 .kiosk-page:has(.kiosk-live-home) {
   width: min(calc(100% - 32px), 1104px);
   align-content: start;
+}
+
+@media (min-width: 980px) {
+  .kiosk-page:has(.kiosk-live-home--private) {
+    width: min(calc(100% - 32px), 1352px);
+  }
 }
 
 .kiosk-hero__copy h1 { overflow-wrap: anywhere; min-width: 0; }
