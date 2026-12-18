@@ -37,3 +37,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Die aktive Kiosk-Kopfzeile nutzt einen kompakten Bereiche-Auslöser, einen platzsparenden Zentral-Timer und einzeilige Namens- und Lagerangaben bei langen Bezeichnungen.
 - Das Profilmenü im Verwaltungskopf zeigt kompakte Zeilen mit jeweils einem Symbol. Profil und Einstellungen bleiben getrennte Überlagerungen mit Fokus-Rückgabe.
 - Die Profil-Ausweichseite behält bei Rückkehr zu einer Lagerseite die Navigation des gewählten Lagers für berechtigte Bearbeitende bei.
+- Lange Namen bleiben in der Kopfzeile des laufenden Kiosks auch auf schmalen Bildschirmen vollständig lesbar.

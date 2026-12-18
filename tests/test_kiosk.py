@@ -1542,7 +1542,7 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     ]
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
-    assert content.index(b'class="kiosk-summary-card__value') < positions[0]
+    assert positions[1] < content.index(b'class="kiosk-summary-card__value') < positions[2]
     assert content.count(b'id="kiosk-home-shift-progress"') == 1
     summary_action = content.index(b"data-open-summary-dialog")
     summary_dialog = content.index(b'id="summary-dialog"')

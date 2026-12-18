@@ -27,11 +27,13 @@ async function openCampGroup(page, name) {
 }
 
 async function openAppearanceSwitch(page, name) {
-  const control = page.getByRole("switch", { name });
+  const control = page.getByRole("switch", { name, includeHidden: true });
   if (!(await control.isVisible())) {
-    const popover = page.locator(".appearance-popover");
+    const popover = page.locator(".appearance-popover").filter({ has: control }).first();
     if (await popover.count()) {
-      await popover.locator(":scope > summary").click();
+      if (!(await popover.evaluate(element => element.open))) {
+        await popover.locator(":scope > summary").click();
+      }
     } else {
       const settings = page.locator(".admin-global-menu");
       if (await settings.count() && !(await settings.evaluate(menu => menu.open))) {

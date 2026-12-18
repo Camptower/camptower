@@ -2225,14 +2225,18 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
       drinks: box('[data-kiosk-card="drinks"]'),
       food: box('[data-kiosk-card="food"]'),
       balance: box(".kiosk-summary-card"),
-      tasks: box(".kiosk-task-stack"),
+      shifts: box('[data-kiosk-card="shifts"]'),
+      checkIn: box('[data-kiosk-card="check-in"]'),
       documents: box(".kiosk-document-strip"),
     };
   });
-  expect(layout.drinks.left).toBe(layout.food.left);
-  expect(layout.drinks.bottom).toBeLessThan(layout.food.top);
-  expect(layout.drinks.right).toBeLessThan(layout.balance.left);
-  expect(layout.balance.right).toBeLessThan(layout.tasks.left);
+  expect(layout.drinks.top).toBe(layout.food.top);
+  expect(layout.drinks.right).toBeLessThan(layout.food.left);
+  expect(layout.food.right).toBeLessThan(layout.balance.left);
+  expect(layout.shifts.left).toBe(layout.balance.left);
+  expect(layout.checkIn.left).toBe(layout.balance.left);
+  expect(layout.documents.bottom).toBeLessThan(layout.shifts.top);
+  expect(layout.shifts.bottom).toBeLessThan(layout.checkIn.top);
   expect(layout.balance.bottom).toBeLessThan(layout.documents.top);
   expect(layout.balance.left).toBe(layout.documents.left);
   await expect(dashboard.locator("progress")).toHaveCount(0);
@@ -2296,10 +2300,13 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await expect(menuDialog).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.setViewportSize({ width: 780, height: 900 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileBalance = await dashboard.locator(".kiosk-summary-card").boundingBox();
   const mobileLayout = await dashboard.locator("[data-kiosk-card]").evaluateAll(cards =>
     cards.map(card => card.getBoundingClientRect().toJSON())
   );
+  expect(mobileLayout[1].bottom).toBeLessThan(mobileBalance.y);
+  expect(mobileBalance.y + mobileBalance.height).toBeLessThan(mobileLayout[2].top);
   expect(new Set(mobileLayout.map(card => Math.round(card.left))).size).toBe(1);
   for (let index = 1; index < mobileLayout.length; index += 1) {
     expect(mobileLayout[index - 1].bottom).toBeLessThan(mobileLayout[index].top);
@@ -2737,6 +2744,24 @@ for (const viewport of [
 
     await expect(page.getByRole("heading", { name: "Getränk buchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verpflegung buchen" })).toBeVisible();
+    const participantHeading = page.getByRole("heading", { name: participantName, exact: true });
+    await expect(participantHeading).toBeVisible();
+    if (viewport.name === "mobile portrait") {
+      for (const width of [320, viewport.width]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        expect(await participantHeading.evaluate(heading =>
+          heading.scrollWidth <= heading.clientWidth && heading.scrollHeight <= heading.clientHeight
+        )).toBe(true);
+        await assertNoUnexpectedOverflow(page);
+        const documents = page.locator(".kiosk-document-strip");
+        const documentsToggle = documents.locator(":scope > summary");
+        await documentsToggle.press("Enter");
+        await expect(documents.getByRole("link", { name: "Aktuelle Live-Abrechnung (PDF)" })).toBeVisible();
+        await assertNoUnexpectedOverflow(page);
+        await documentsToggle.press("Enter");
+        await expect(documents).not.toHaveAttribute("open", "");
+      }
+    }
 
     if (viewport.name === "mobile portrait") {
       // In mobile portrait, use the bottom navigation to open the Essen menu

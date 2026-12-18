@@ -15,6 +15,19 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     expect(box).not.toBeNull();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
+
+    const popover = page.locator(".appearance-popover").filter({ has: themeToggle });
+    const summary = popover.locator(":scope > summary");
+    await summary.press("Enter");
+    await expect(popover).not.toHaveAttribute("open", "");
+    await summary.press("Enter");
+    await expect(themeToggle).toBeVisible();
+    const initialTheme = await themeToggle.getAttribute("aria-checked");
+    await themeToggle.press("Enter");
+    await expect(themeToggle).toHaveAttribute("aria-checked", initialTheme === "true" ? "false" : "true");
+    await page.keyboard.press("Escape");
+    await expect(popover).not.toHaveAttribute("open", "");
+    await expect(summary).toBeFocused();
   });
 
   test("Buttons and inputs have at least 44px height on mobile", { tag: "@cross-browser" }, async ({ page }) => {

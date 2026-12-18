@@ -171,6 +171,15 @@
 
 .kiosk-document-strip[open] { padding-block-end: 12px; }
 
+.kiosk-document-strip:not([open]) > :not(summary) { display: none; }
+
+.kiosk-document-strip .button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .kiosk-live-home [data-kiosk-card="food"] .drink-card:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -617,9 +626,7 @@
 }
 
 .kiosk-live-header--active .kiosk-live-header__identity > :is(h1, small) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .kiosk-live-header--active .kiosk-nav {
