@@ -52,7 +52,14 @@ from .exporters import (
     settlement_run_workbook_response,
     settlement_snapshot_pdf_response,
 )
-from .feature_controls import QUICK_CAMP_FEATURES, feature_enabled, feature_states
+from .feature_controls import (
+    CAMP_SWITCH_LABELS,
+    FEATURE_LABELS,
+    camp_switch_settings,
+    feature_enabled,
+    feature_states,
+    suppress_disabled_camp_features,
+)
 from .forms import (
     CampFlatRateSettingsForm,
     CampForm,
@@ -1134,38 +1141,87 @@ def camp_create(request):
 
 @admin_required
 def camp_edit(request, camp_id):
-    camp = get_object_or_404(Camp, pk=camp_id)
-    form = CampForm(request.POST or None, instance=camp, exclude_quick_features=True)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST":
         with transaction.atomic():
-            form.save()
-        messages.success(request, "Lager wurde gespeichert.")
-        return redirect("camp-detail", camp_id=camp.pk)
+            camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
+            form = CampForm(request.POST, instance=camp, exclude_quick_features=True)
+            if form.is_valid():
+                form.save()
+                messages.success(request, "Lager wurde gespeichert.")
+                return redirect("camp-detail", camp_id=camp.pk)
+    else:
+        camp = get_object_or_404(Camp, pk=camp_id)
+        form = CampForm(instance=camp, exclude_quick_features=True)
+    switches = camp_switch_settings(camp)
     return render(
         request,
         "billing/camp_edit.html",
-        {"form": form, "camp": camp, "quick_drinks_enabled": feature_enabled(camp, "drinks")},
+        {
+            "form": form,
+            "camp": camp,
+            "camp_switches": switches,
+            "active_switch": switches["is_active"],
+            "invoice_switch": switches["show_kiosk_invoices"],
+            "feature_switches": [switches[key] for key in FEATURE_LABELS],
+        },
     )
 
 
 @admin_required
 @require_POST
 def camp_quick_feature(request, camp_id, feature_id):
-    if feature_id not in QUICK_CAMP_FEATURES:
+    if feature_id not in CAMP_SWITCH_LABELS:
         raise Http404
+    json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
+    edit_url = reverse("camp-edit", args=[camp_id]) + "#camp-feature-controls-title"
+
+    def error(message, status=400):
+        if json_response:
+            return JsonResponse({"error": message}, status=status)
+        messages.error(request, message)
+        return redirect(edit_url)
+
     value = request.POST.get("enabled")
     if value not in {"0", "1"}:
-        return JsonResponse({"error": "Ungültiger Schalterzustand."}, status=400)
-
+        return error("Ungültiger Schalterzustand.")
+    enabled = value == "1"
     with transaction.atomic():
+        if feature_id == "is_active" and enabled:
+            # Activation also updates the previously active camp. Lock in a consistent order.
+            list(Camp.objects.order_by("pk").select_for_update().values_list("pk", flat=True))
         camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
-        override, _ = CampFeatureOverride.objects.update_or_create(
-            camp=camp, feature_id=feature_id, defaults={"enabled": value == "1"}
-        )
-    if request.headers.get("Accept") == "application/json":
-        return JsonResponse({"enabled": override.enabled})
-    messages.success(request, "Gespeichert.")
-    return redirect(reverse("camp-edit", args=[camp.pk]) + "#camp-feature-controls-title")
+        switch = camp_switch_settings(camp)[feature_id]
+        changed = switch["enabled"] != enabled
+        if changed:
+            confirmation = switch["confirmation_on" if enabled else "confirmation_off"]
+            if confirmation and request.POST.get("confirmed") != "1":
+                if json_response:
+                    return error("Bitte bestätige diese Änderung.", status=409)
+                return render(
+                    request,
+                    "billing/camp_switch_confirm.html",
+                    {"camp": camp, "switch": switch, "enabled_value": value, "confirmation": confirmation},
+                )
+
+            if feature_id == "is_active":
+                if not enabled:
+                    return error("Aktiviere stattdessen ein anderes Lager.")
+                camp.is_active = True
+                camp.save(update_fields=["is_active", "updated_at"])
+            elif feature_id == "show_kiosk_invoices":
+                Camp.objects.filter(pk=camp.pk).update(show_kiosk_invoices=enabled, updated_at=timezone.now())
+            else:
+                CampFeatureOverride.objects.update_or_create(
+                    camp=camp, feature_id=feature_id, defaults={"enabled": enabled}
+                )
+                if not enabled:
+                    suppress_disabled_camp_features(camp, {feature_id})
+
+    if json_response:
+        return JsonResponse({"enabled": enabled, "changed": changed})
+    if changed:
+        messages.success(request, "Gespeichert.")
+    return redirect(edit_url)
 
 
 @editor_required

@@ -12,7 +12,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.formats import number_format
 
-from .feature_controls import FEATURE_LABELS, QUICK_CAMP_FEATURES, feature_states, suppress_queued_feature_messages
+from .feature_controls import CAMP_CONSENT_HELP, FEATURE_LABELS, feature_states, suppress_disabled_camp_features
 from .models import (
     Camp,
     CampFeatureOverride,
@@ -431,11 +431,9 @@ class CampForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["meal_booking_cutoff_time"].required = False
         self.fields["meal_booking_cutoff_time"].initial = time(12, 0)
-        self.feature_ids = tuple(
-            feature_id
-            for feature_id in FEATURE_LABELS
-            if not exclude_quick_features or feature_id not in QUICK_CAMP_FEATURES
-        )
+        self.feature_ids = () if exclude_quick_features else tuple(FEATURE_LABELS)
+        if exclude_quick_features:
+            del self.fields["is_active"], self.fields["show_kiosk_invoices"]
         states = feature_states(self.instance if self.instance.pk else None)
         for feature_id in self.feature_ids:
             field_name = f"feature_{feature_id}"
@@ -445,11 +443,7 @@ class CampForm(forms.ModelForm):
                 initial=states[feature_id],
             )
             if feature_id == "consent":
-                self.fields[field_name].help_text = (
-                    "Bei Aktivierung ist der Kiosk für Personen mit fehlenden, ungeklärten, eingereichten oder "
-                    "zur Korrektur zurückgegebenen Pflicht-Erklärungen gesperrt, bis alle aktuellen Fassungen "
-                    "freigegeben sind. Der Teilnehmerstatus und bestehende Buchungen bleiben unverändert."
-                )
+                self.fields[field_name].help_text = CAMP_CONSENT_HELP
             self.fields[f"feature_present_{feature_id}"] = forms.CharField(
                 required=False,
                 initial="1",
@@ -537,12 +531,7 @@ class CampForm(forms.ModelForm):
                 for feature_id, enabled in feature_values.items()
                 if self._previous_feature_values[feature_id] and not enabled
             }
-            if "notifications" in turned_off:
-                suppress_queued_feature_messages(
-                    self.instance, {"shifts", "partners", "meals", "expenses", "notifications"}
-                )
-            else:
-                suppress_queued_feature_messages(self.instance, turned_off)
+            suppress_disabled_camp_features(self.instance, turned_off)
 
 
 class MealPreorderSettingsForm(forms.ModelForm):

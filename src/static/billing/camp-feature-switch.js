@@ -1,33 +1,68 @@
 (() => {
-  const form = document.querySelector("[data-quick-feature-switch]");
-  const toggle = document.querySelector("[data-quick-feature-toggle]");
-  const state = document.querySelector("[data-quick-feature-state]");
-  const status = document.querySelector("[data-quick-feature-status]");
-  if (!form || !toggle || !state || !status) return;
+  const page = document.querySelector(".camp-settings");
+  if (!page) return;
 
-  const setEnabled = (enabled) => {
+  const switches = [...page.querySelectorAll("[data-camp-switch-toggle]")];
+  const status = page.querySelector("[data-camp-switch-status]");
+  const dialog = page.querySelector("#camp-switch-confirm-dialog");
+  const confirmationCopy = dialog?.querySelector("[data-switch-confirmation-copy]");
+  const acceptButton = dialog?.querySelector("[data-switch-confirm-accept]");
+  const cancelButtons = dialog?.querySelectorAll("[data-switch-confirm-cancel]") ?? [];
+  const activeStatus = page.querySelector("[data-camp-active-status]");
+  if (!switches.length || !status) return;
+
+  let requestPending = false;
+  let pendingConfirmation = null;
+  let returnFocusTo = null;
+
+  const setSwitch = (control, enabled) => {
     const value = Boolean(enabled);
-    form.dataset.enabled = String(value);
-    toggle.dataset.enabled = String(value);
-    toggle.setAttribute("aria-checked", String(value));
-    toggle.value = value ? "0" : "1";
-    state.textContent = value ? "An" : "Aus";
+    control.dataset.enabled = String(value);
+    control.setAttribute("aria-checked", String(value));
+    control.value = value ? "0" : "1";
+    const state = control.querySelector("[data-camp-switch-state]");
+    if (state) state.textContent = value ? "An" : "Aus";
+    if (control.dataset.campSwitchKey === "is_active" && activeStatus) {
+      activeStatus.textContent = value ? "Aktiv" : "Inaktiv";
+    }
   };
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (form.dataset.pending === "true") return;
+  const setStatus = (message, state) => {
+    status.dataset.state = state;
+    status.textContent = message;
+  };
 
-    const previous = form.dataset.enabled === "true";
-    const desired = !previous;
-    form.dataset.pending = "true";
-    form.setAttribute("aria-busy", "true");
-    toggle.setAttribute("aria-busy", "true");
-    toggle.setAttribute("aria-disabled", "true");
-    status.textContent = "Wird gespeichert …";
+  const setPending = (control, pending) => {
+    for (const item of switches) {
+      if (pending) item.setAttribute("aria-disabled", "true");
+      else item.removeAttribute("aria-disabled");
+    }
+    const form = control.form;
+    if (pending) {
+      form?.setAttribute("aria-busy", "true");
+      control.setAttribute("aria-busy", "true");
+    } else {
+      form?.removeAttribute("aria-busy");
+      control.removeAttribute("aria-busy");
+    }
+  };
+
+  const saveSwitch = async (control, desired, confirmed) => {
+    if (requestPending) return;
+    const form = control.form;
+    if (!form) return;
+
+    const previous = control.dataset.enabled === "true";
+    requestPending = true;
+    setPending(control, true);
+    setStatus("Wird gespeichert …", "pending");
+
     const payload = new FormData(form);
     payload.set("enabled", desired ? "1" : "0");
+    if (confirmed) payload.set("confirmed", "1");
+    else payload.delete("confirmed");
 
+    let failureMessage = "Änderung nicht gespeichert.";
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -35,22 +70,80 @@
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       });
-      const result = await response.json();
-      if (!response.ok || typeof result.enabled !== "boolean" || result.enabled !== desired) {
-        throw new Error("Quick feature update rejected");
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        result = {};
       }
-      setEnabled(result.enabled);
-      delete status.dataset.error;
-      status.textContent = `Gespeichert. Getränke buchen ${result.enabled ? "aktiviert" : "deaktiviert"}.`;
-    } catch {
-      setEnabled(previous);
-      status.dataset.error = "true";
-      status.textContent = "Änderung nicht gespeichert.";
+      if (!response.ok) {
+        if (typeof result.error === "string") failureMessage = result.error;
+        throw new Error("save-rejected");
+      }
+      if (typeof result.enabled !== "boolean" || result.enabled !== desired) {
+        if (typeof result.error === "string") failureMessage = result.error;
+        throw new Error("invalid-response");
+      }
+
+      setSwitch(control, result.enabled);
+      if (result.changed === false) setStatus("Einstellung bereits " + (result.enabled ? "aktiv." : "deaktiviert."), "neutral");
+      else setStatus(`Gespeichert. ${control.dataset.switchLabel} ${result.enabled ? "aktiviert" : "deaktiviert"}.`, "success");
+    } catch (error) {
+      setSwitch(control, previous);
+      setStatus(failureMessage, "error");
     } finally {
-      delete form.dataset.pending;
-      form.removeAttribute("aria-busy");
-      toggle.removeAttribute("aria-busy");
-      toggle.removeAttribute("aria-disabled");
+      setPending(control, false);
+      requestPending = false;
     }
+  };
+
+  switches.forEach((control) => {
+    control.dataset.switchLabel = control.getAttribute("aria-label") || "Einstellung";
+    control.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (requestPending || control.getAttribute("aria-disabled") === "true") return;
+
+      const current = control.dataset.enabled === "true";
+      const desired = !current;
+      const confirmation = desired ? control.dataset.confirmOn : control.dataset.confirmOff;
+      delete status.dataset.state;
+      status.textContent = "";
+      if (confirmation) {
+        if (!dialog || !confirmationCopy || dialog.open) return;
+        pendingConfirmation = { control, desired };
+        returnFocusTo = control;
+        confirmationCopy.textContent = confirmation;
+        dialog.returnValue = "";
+        dialog.showModal();
+        return;
+      }
+      void saveSwitch(control, desired, false);
+    });
+  });
+
+  cancelButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      pendingConfirmation = null;
+      if (dialog?.open) dialog.close("cancel");
+    });
+  });
+  dialog?.addEventListener("cancel", () => {
+    pendingConfirmation = null;
+  });
+  dialog?.addEventListener("close", () => {
+    const target = returnFocusTo;
+    returnFocusTo = null;
+    if (dialog.returnValue !== "confirm" && !requestPending && target?.isConnected) {
+      target.focus({ preventScroll: true });
+    }
+  });
+  acceptButton?.addEventListener("click", () => {
+    const pending = pendingConfirmation;
+    pendingConfirmation = null;
+    if (!pending) return;
+    returnFocusTo = null;
+    dialog.close("confirm");
+    pending.control.focus({ preventScroll: true });
+    void saveSwitch(pending.control, pending.desired, true);
   });
 })();

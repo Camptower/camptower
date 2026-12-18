@@ -4,9 +4,13 @@
 {% block title %}Lagerdaten &amp; Einstellungen{% endblock %}
 {% block content %}
   <div class="camp-settings">
-    <form id="quick-drinks-form" method="post" action="{% url 'camp-quick-feature' camp.pk 'drinks' %}" data-quick-feature-switch data-enabled="{{ quick_drinks_enabled|yesno:'true,false' }}" hidden>
-      {% csrf_token %}
-    </form>
+    <div class="camp-settings__switch-forms" hidden aria-hidden="true">
+      {% for key, switch in camp_switches.items %}
+        <form id="camp-switch-form-{{ key }}" method="post" action="{% url 'camp-quick-feature' camp.pk key %}" data-camp-switch-form data-switch-key="{{ key }}" data-enabled="{{ switch.enabled|yesno:'true,false' }}">
+          {% csrf_token %}
+        </form>
+      {% endfor %}
+    </div>
     <header class="toolbar camp-settings__heading">
       <div>
         <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
@@ -15,6 +19,7 @@
       </div>
       <button type="submit" form="camp-settings-form" class="camp-settings__desktop-save">Änderungen speichern</button>
     </header>
+    <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
 
     <form id="camp-settings-form" method="post" class="camp-settings__form" enctype="multipart/form-data">
       {% csrf_token %}
@@ -40,7 +45,7 @@
               {% include "includes/camp_settings_field.html" with field=form.ends_on %}
             </div>
             <div class="camp-settings__check-row">
-              {% include "includes/camp_settings_field.html" with field=form.is_active %}
+              {% include "includes/camp_switch_toggle.html" with switch=active_switch camp=camp %}
             </div>
           </section>
 
@@ -53,7 +58,7 @@
               {% include "includes/camp_settings_field.html" with field=form.shift_ratio_per_night %}
             </div>
             <div class="camp-settings__check-row">
-              {% include "includes/camp_settings_field.html" with field=form.show_kiosk_invoices %}
+              {% include "includes/camp_switch_toggle.html" with switch=invoice_switch camp=camp %}
             </div>
           </section>
           <section class="panel camp-settings__card" aria-labelledby="camp-settings-payments-title">
@@ -72,22 +77,8 @@
               <div><h2 id="camp-feature-controls-title">Nutzerfunktionen</h2><p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p></div>
             </header>
             <div class="camp-settings__features">
-              {% for field in form.visible_fields %}
-                {% if field.name|slice:"0:8" == "feature_" %}
-                  <div class="camp-settings__feature">
-                    {{ field.errors }}
-                    {% if field.name == "feature_meals" %}
-                      <button type="submit" form="quick-drinks-form" name="enabled" value="{% if quick_drinks_enabled %}0{% else %}1{% endif %}" class="appearance-switch camp-settings__quick-switch" role="switch" aria-checked="{{ quick_drinks_enabled|yesno:'true,false' }}" aria-label="Getränke buchen" data-quick-feature-toggle data-enabled="{{ quick_drinks_enabled|yesno:'true,false' }}">
-                        <span class="appearance-switch__label">Getränke buchen</span>
-                        <span class="appearance-switch__track" aria-hidden="true"><span></span></span>
-                        <span class="appearance-switch__state" data-quick-feature-state>{% if quick_drinks_enabled %}An{% else %}Aus{% endif %}</span>
-                      </button>
-                      <p class="camp-settings__quick-status" role="status" aria-live="polite" data-quick-feature-status></p>
-                    {% endif %}
-                    <label for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
-                    {% if field.help_text %}<p class="camp-settings__feature-help">{{ field.help_text }}{% if field.name == "feature_consent" %} {% if camp %}<a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}{% endif %}</p>{% endif %}
-                  </div>
-                {% endif %}
+              {% for switch in feature_switches %}
+                {% include "includes/camp_switch_toggle.html" with switch=switch camp=camp %}
               {% endfor %}
             </div>
           </section>
@@ -96,12 +87,23 @@
         <aside class="camp-settings__side" aria-label="Betriebsstatus">
           <section class="camp-settings__status panel" aria-labelledby="camp-settings-status-title">
             <h2 id="camp-settings-status-title">Betriebsstatus</h2>
-            <p>Änderungen werden mit „Speichern“ übernommen.</p>
-            <div class="camp-settings__status-line"><span>Lager</span><strong>{% if camp.is_active %}Aktiv{% else %}Inaktiv{% endif %}</strong></div>
+            <p>Schalter speichern sofort. Stammdaten werden erst mit „Änderungen speichern“ übernommen.</p>
+            <div class="camp-settings__status-line"><span>Lager</span><strong data-camp-active-status>{% if camp.is_active %}Aktiv{% else %}Inaktiv{% endif %}</strong></div>
           </section>
         </aside>
       </div>
       <div class="camp-settings__actions"><button type="submit">Änderungen speichern</button></div>
     </form>
+    <dialog id="camp-switch-confirm-dialog" class="contextual-dialog camp-settings__confirm-dialog" aria-labelledby="camp-switch-confirm-title" aria-describedby="camp-switch-confirmation-copy">
+      <div class="dialog-heading">
+        <h2 id="camp-switch-confirm-title">Änderung bestätigen</h2>
+        <button type="button" class="button button-secondary dialog-close" data-switch-confirm-cancel aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+      </div>
+      <div class="contextual-dialog__content"><p id="camp-switch-confirmation-copy" data-switch-confirmation-copy></p></div>
+      <div class="dialog-actions">
+        <button type="button" class="button button-secondary" data-switch-confirm-cancel>Abbrechen</button>
+        <button type="button" data-switch-confirm-accept>Bestätigen</button>
+      </div>
+    </dialog>
   </div>
 {% endblock %}

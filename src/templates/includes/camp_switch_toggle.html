@@ -1,0 +1,23 @@
+<div class="camp-settings__switch-row" data-camp-switch-row data-switch-key="{{ switch.key }}">
+  <button
+    type="submit"
+    form="camp-switch-form-{{ switch.key }}"
+    name="enabled"
+    value="{{ switch.enabled|yesno:'0,1' }}"
+    class="appearance-switch camp-settings__switch"
+    role="switch"
+    aria-checked="{{ switch.enabled|yesno:'true,false' }}"
+    aria-label="{{ switch.label }}"
+    data-camp-switch-toggle
+    data-camp-switch-key="{{ switch.key }}"
+    data-enabled="{{ switch.enabled|yesno:'true,false' }}"
+    data-confirm-on="{{ switch.confirmation_on|default_if_none:'' }}"
+    data-confirm-off="{{ switch.confirmation_off|default_if_none:'' }}"
+    {% if switch.help %}aria-describedby="camp-switch-help-{{ switch.key }}"{% endif %}
+  >
+    <span class="appearance-switch__label">{{ switch.label }}</span>
+    <span class="appearance-switch__state" data-camp-switch-state>{% if switch.enabled %}An{% else %}Aus{% endif %}</span>
+    <span class="appearance-switch__track" aria-hidden="true"><span></span></span>
+  </button>
+  {% if switch.help %}<p class="camp-settings__switch-help" id="camp-switch-help-{{ switch.key }}">{{ switch.help }}{% if switch.key == "consent" %} <a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}</p>{% endif %}
+</div>

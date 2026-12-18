@@ -23,13 +23,16 @@ def test_admin_camp_settings_uses_settings_layout_and_preserves_validation_error
     assert b"Lager-Stammdaten" in rendered.content
     assert b"Nutzerfunktionen" in rendered.content
     assert b"camp-feature-controls-title" in rendered.content
-    assert b'name="feature_present_meals"' in rendered.content
+    assert b'name="feature_present_meals"' not in rendered.content
+    assert rendered.content.count(b"data-camp-switch-toggle") == len(FEATURE_LABELS) + 2
+    for key in [*FEATURE_LABELS, "is_active", "show_kiosk_invoices"]:
+        assert reverse("camp-quick-feature", args=[camp.pk, key]).encode() in rendered.content
 
     response = client.post(
         url,
         {
             "name": camp.name,
-            "year": str(camp.year),
+            "year": "kein Jahr",
             "starts_on": camp.starts_on.isoformat(),
             "ends_on": camp.ends_on.isoformat(),
             "is_active": "",
@@ -44,7 +47,7 @@ def test_admin_camp_settings_uses_settings_layout_and_preserves_validation_error
     )
 
     assert response.status_code == 200
-    assert b"Aktiviere stattdessen ein anderes Lager." in response.content
+    assert b"Bitte eine ganze Zahl eingeben" in response.content
     assert b"camp-settings" in response.content
     camp.refresh_from_db()
     assert camp.is_active is True

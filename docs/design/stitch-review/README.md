@@ -247,3 +247,5 @@ Die Vorlage `node_1254069492453958641` bleibt für Kopf und Regelkarten maßgebl
 Die [Kiosk-Gesamtabnahme vom 18.12.](kiosk-abnahme-1812.md) führt Routen, Zustände, Stitch-Referenzen und den jeweiligen Prüfstand zusammen.
 
 - [Lagerdaten und Einstellungen](camp-settings-1812.md) dokumentiert die Desktop- und Mobilansicht, die Formularvalidierung und den Sofortschalter für Getränkebuchungen.
+
+- [Alle Schalter der Lagerdaten und Einstellungen](camp-setting-switches.md) ergänzt die Abnahme um die vollständige Feldliste, kritische Bestätigungen und die gemeinsamen Rückmeldungszustände.
