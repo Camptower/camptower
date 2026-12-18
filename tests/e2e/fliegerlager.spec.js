@@ -1225,7 +1225,9 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
   await expect(page.locator("dialog#price-rule-dialog")).toBeHidden();
 });
 
-async function openSeededKioskScenario(page, testInfo, name, accessPin) {
+async function openSeededKioskScenario(
+  page, testInfo, name, accessPin, { firstName = "Marie", lastName = "Curie" } = {},
+) {
   const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
   const campName = `${name} ${Date.now()}`;
   const participantPin = "123456";
@@ -1248,7 +1250,9 @@ camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
 access = CampKioskAccess(camp=camp)
 access.set_pin(os.environ["E2E_CAMP_PIN"])
 access.save()
-participant = Participant.objects.create(camp=camp, first_name="Marie", last_name="Curie")
+participant = Participant.objects.create(
+    camp=camp, first_name=os.environ["E2E_FIRST_NAME"], last_name=os.environ["E2E_LAST_NAME"]
+)
 pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
 pin.set_pin(os.environ["E2E_PARTICIPANT_PIN"])
 pin.save()
@@ -1266,11 +1270,13 @@ prices.save()
       E2E_CAMP_NAME: campName,
       E2E_CAMP_PIN: accessPin,
       E2E_PARTICIPANT_PIN: participantPin,
+      E2E_FIRST_NAME: firstName,
+      E2E_LAST_NAME: lastName,
     },
   });
 
   await openKiosk(page, "/kiosk/login/", accessPin);
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
+  await page.getByLabel("Teilnehmer").selectOption({ label: `${firstName} ${lastName}` });
   await page.getByLabel("PIN:", { exact: true }).fill(participantPin);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/$/);
@@ -2805,28 +2811,15 @@ for (const viewport of [
   { name: "mobile portrait", width: 430, height: 932 },
   { name: "mobile landscape", width: 932, height: 430 },
 ]) {
-  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
+  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await setupFirstAdmin(page);
-    const campName = await createCamp(page, "Sommerlager Kiosk Mobile", 0, 4);
-    const participantFirstName = viewport.name === "mobile portrait" ? "MobilePortrait" : "MobileLandscape";
-    const participantName = `${participantFirstName} ExtremLangerUngetrennterTeilnehmername`;
-    await createParticipant(page, participantFirstName, "ExtremLangerUngetrennterTeilnehmername", "", "123456");
-
-    await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
-    await page.getByRole("link", { name: campName, exact: true }).click();
-    await openCampNavigation(page);
-  await openCampGroup(page, "finance");
-  await page.getByRole("link", { name: "Preise verwalten" }).first().click();
-    await page.locator('input[name="meal-breakfast_adult_price"]').fill("5.00");
-    await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
-    await page.getByRole("button", { name: "Standardpreise speichern" }).click();
-    await logout(page);
-
-    await openKiosk(page, "/kiosk/login/");
-    await page.getByLabel("Teilnehmer").selectOption({ label: participantName });
-    await page.getByLabel("PIN:", { exact: true }).fill("123456");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+    const portrait = viewport.name === "mobile portrait";
+    const firstName = portrait ? "MobilePortrait" : "MobileLandscape";
+    const lastName = "ExtremLangerUngetrennterTeilnehmername";
+    const participantName = `${firstName} ${lastName}`;
+    await openSeededKioskScenario(page, testInfo, "Sommerlager Kiosk Mobile", portrait ? "786413" : "786414", {
+      firstName, lastName,
+    });
 
     await expect(page.getByRole("heading", { name: "Getränk buchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verpflegung buchen" })).toBeVisible();
