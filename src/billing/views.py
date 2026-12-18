@@ -1270,12 +1270,6 @@ def camp_detail(request, camp_id):
         "balance": sum(result.balance for result in settlements),
     }
     price_rules = camp.price_rules.all()
-    pending_expenses = _annotate_receipt_preview(camp.expenses.filter(status=Expense.Status.PENDING))
-    approved_expenses = _annotate_receipt_preview(
-        camp.expenses.filter(status=Expense.Status.APPROVED)
-        .select_related("participant", "approved_by")
-        .order_by(F("approved_at").desc(nulls_last=True), "-pk")
-    )
     pending_registrations = list(
         camp.participants.select_related("pin")
         .filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
@@ -1305,8 +1299,6 @@ def camp_detail(request, camp_id):
             "price_rules": price_rules,
             "archived_participants": archived_participants,
             "settlement_runs": settlement_runs,
-            "pending_expenses": pending_expenses,
-            "approved_expenses": approved_expenses,
             "pending_registration_rows": pending_registration_rows,
             "cost_centers": cost_centers,
             "can_view_profile_pii": is_admin(request.user),
@@ -2402,6 +2394,21 @@ def shift_bulk_delete(request, camp_id):
 
 
 @editor_required
+def camp_expenses(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    expenses = camp.expenses.select_related("participant", "approved_by")
+    pending_expenses = _annotate_receipt_preview(expenses.filter(status=Expense.Status.PENDING))
+    approved_expenses = _annotate_receipt_preview(
+        expenses.filter(status=Expense.Status.APPROVED).order_by(F("approved_at").desc(nulls_last=True), "-pk")
+    )
+    return render(
+        request,
+        "billing/camp_expenses.html",
+        {"camp": camp, "pending_expenses": pending_expenses, "approved_expenses": approved_expenses},
+    )
+
+
+@editor_required
 def expense_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ExpenseForm(request.POST or None, request.FILES or None)
@@ -2419,7 +2426,7 @@ def expense_create(request, camp_id):
             messages.success(request, "Auslage wurde gespeichert.")
             if contextual:
                 return JsonResponse({"saved": True})
-            return redirect("camp-detail", camp_id=camp.pk)
+            return redirect("camp-expenses", camp_id=camp.pk)
     if request.method == "POST" and contextual:
         return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
@@ -2428,8 +2435,9 @@ def expense_create(request, camp_id):
         {
             "form": form,
             "contextual_form": True,
+            "camp": camp,
             "title": "Auslage erfassen",
-            "cancel_url": reverse("camp-detail", args=[camp.pk]),
+            "cancel_url": reverse("camp-expenses", args=[camp.pk]),
         },
     )
 
@@ -2437,7 +2445,7 @@ def expense_create(request, camp_id):
 def expense_receipt_download(request: HttpRequest, expense_id: int) -> HttpResponseBase:
     """Return an uploaded expense receipt when the requester may inspect it.
 
-    Editors may inspect every receipt from the administrative camp overview.
+    Editors may inspect receipts in the administrative expenses view.
     Kiosk participants may only download receipts attached to their own expense
     requests, keeping uploaded billing files out of unauthenticated public URLs.
     """
@@ -2534,7 +2542,7 @@ def shared_expense_approve(request, expense_id):
             messages.error(request, e.message)
             return redirect("shared-expense-approve", expense_id=expense.pk)
 
-        return redirect("camp-detail", camp_id=camp.pk)
+        return redirect("camp-expenses", camp_id=camp.pk)
 
     return render(
         request,
@@ -2544,7 +2552,7 @@ def shared_expense_approve(request, expense_id):
             "title": f"Umlage genehmigen: {expense.description}",
             "expense": _annotate_receipt_preview([expense])[0],
             "camp": camp,
-            "cancel_url": reverse("camp-detail", args=[camp.pk]),
+            "cancel_url": reverse("camp-expenses", args=[camp.pk]),
         },
     )
 
@@ -2558,7 +2566,7 @@ def shared_expense_reject(request, expense_id):
 
     reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
     messages.success(request, f"Antrag abgelehnt: {expense.description}")
-    return redirect("camp-detail", camp_id=expense.camp.pk)
+    return redirect("camp-expenses", camp_id=expense.camp.pk)
 
 
 @editor_required

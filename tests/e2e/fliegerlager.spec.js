@@ -386,6 +386,12 @@ async function createParticipant(page, firstName, lastName, email = "", pin = nu
   }
 }
 
+async function openCampExpenses(page) {
+  await openCampGroup(page, "finance");
+  await page.locator('details[data-camp-nav-group="finance"]').getByRole("link", { name: /^Auslagen(?:\s|$)/ }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
+}
+
 test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page);
@@ -393,7 +399,10 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await expect(page.getByRole("link", { name: "Teilnehmer anlegen" })).toBeVisible();
   await openCampGroup(page, "finance");
   await expect(page.getByRole("link", { name: "Preise verwalten" }).first()).toBeVisible();
+  const campUrl = page.url();
+  await openCampExpenses(page);
   await expect(page.getByRole("link", { name: "Auslage erfassen" })).toBeVisible();
+  await page.goto(campUrl);
   await openCampGroup(page, "participants");
   await expect(page.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
   await page.getByText("Exportieren", { exact: true }).click();
@@ -551,6 +560,7 @@ test("Mobile checkbox errors stay below the control row", async ({ page }, testI
   await page.getByRole("link", { name: "Abmelden" }).first().click();
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await openCampExpenses(page);
   await expect(page.getByRole("link", { name: "Genehmigen & Umlegen" })).toBeVisible();
   await page.getByRole("link", { name: "Genehmigen & Umlegen" }).click();
   await expect(page.getByRole("heading", { name: /Umlage genehmigen:/ })).toBeVisible();
@@ -1019,8 +1029,16 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   await createParticipant(page, "Ada", "Lovelace");
 
   await page.goto(campUrl);
-  await page.getByRole("link", { name: "Auslage erfassen" }).click();
+  await openCampExpenses(page);
+  const createExpense = page.getByRole("link", { name: "Auslage erfassen" });
+  await createExpense.click();
   const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
+  await expect(expenseDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expenseDialog).toBeHidden();
+  await expect(createExpense).toBeFocused();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
+  await createExpense.click();
   await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
   await expenseDialog.getByLabel("Kategorie").selectOption({ label: "Verbrauchsmaterial" });
   await expenseDialog.getByLabel("Beschreibung").fill("Küche PNG");
@@ -1095,6 +1113,7 @@ test("expense PDF receipts allow only same-origin internal preview framing", { t
 
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.goto(campUrl);
+  await openCampExpenses(page);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
   const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
   await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
@@ -2249,12 +2268,18 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
 
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCampExpenses(page);
+  await expect(page.locator(".camp-expense-count").first()).toHaveText("1");
   await page.getByRole("button", { name: "Ablehnen" }).click();
   await page.getByLabel("Begründung (Pflichtfeld)").fill(
     "Der eingereichte Nachweis ist nicht lesbar. Bitte reiche einen neuen Beleg mit vollständigem Betrag ein."
   );
   await page.getByRole("button", { name: "Antrag endgültig ablehnen" }).click();
   await expect(page.getByText(/Antrag abgelehnt/)).toBeVisible();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
+  await expect(page.locator(".camp-expense-count")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -2331,6 +2356,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await menuButton.click();
   await menuDialog.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   const expenseSection = page.locator("dialog#shared-expenses-dialog");
+  await waitForKioskDialogReady(page, expenseSection, "shared-expenses-dialog");
   const rejectionReason = expenseSection.getByText("Ablehnungsgrund anzeigen", { exact: true });
   await expect(rejectionReason).toBeVisible();
   await rejectionReason.press("Enter");
@@ -2520,6 +2546,7 @@ test("Finance flow: payments and expenses", async ({ page }) => {
   // Create an expense
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByText("Sommerlager Finance").click(); // Click on the camp link in the list
+  await openCampExpenses(page);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
   const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
   await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });

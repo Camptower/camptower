@@ -1,6 +1,6 @@
 const fs = require("fs");
 const { expect, test } = require("./fixtures");
-const { openAppearanceSwitch } = require("./kioskAccess");
+const { openAppearanceSwitch, openCampGroup } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
@@ -79,7 +79,10 @@ async function createParticipant(page, campId, data) {
 }
 
 async function createAndApproveExpense(page, campId, { category, description, amount, paidOn, costCenter, withReceipt }) {
-  await page.goto(`/camps/${campId}/expenses/new/`);
+  const expensesUrl = new RegExp(`/camps/${campId}/expenses/$`);
+  await expect(page).toHaveURL(expensesUrl);
+  const createLink = page.getByRole("link", { name: "Auslage erfassen" });
+  await page.goto(await createLink.getAttribute("href"));
   await page.locator("#id_category").selectOption(category);
   await page.locator("#id_description").fill(description);
   await page.locator("#id_amount").fill(amount);
@@ -92,7 +95,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
     });
   }
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await expect(page).toHaveURL(expensesUrl);
   await page.waitForLoadState("load");
 
   const approveRow = page.locator("tr", { hasText: description });
@@ -101,7 +104,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
   await page.locator("#id_allocation_method").selectOption("cost_center");
   await page.locator("#id_cost_center").selectOption(costCenter);
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(new RegExp(`/camps/${campId}/$`));
+  await expect(page).toHaveURL(expensesUrl);
   await page.waitForLoadState("load");
 }
 
@@ -182,6 +185,10 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.locator('input[name="_save"]').click();
   await expect(page).toHaveURL(/\/admin\/billing\/participantfamilymember\/$/);
   await page.waitForLoadState("networkidle");
+
+  await page.goto(`/camps/${campId}/`);
+  await openCampGroup(page, "finance");
+  await page.locator('details[data-camp-nav-group="finance"]').getByRole("link", { name: /^Auslagen(?:\s|$)/ }).click();
 
   await createAndApproveExpense(page, campId, {
     category: "Miete/sonstiges",

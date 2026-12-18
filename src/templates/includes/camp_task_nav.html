@@ -47,7 +47,10 @@
     {% endif %}
     <details data-camp-nav-group="finance"><summary data-nav-icon="finance">Finanzen</summary>
       <a data-nav-icon="finance" href="{% url 'price-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'price-rules-manage' %} aria-current="page"{% endif %}>Preise verwalten</a>
-      <a data-nav-icon="finance" href="{% url 'camp-detail' active_camp.pk %}#camp-expenses">Auslagen</a>
+      {% if user|can_access_camp_downloads %}
+        {% pending_camp_expense_count active_camp user as pending_count %}
+        <a data-nav-icon="finance" href="{% url 'camp-expenses' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-expenses' %} aria-current="page"{% elif request.resolver_match.url_name == 'expense-create' or request.resolver_match.url_name == 'shared-expense-approve' %} aria-current="location"{% endif %}>Auslagen{% if pending_count %} <span class="status-badge status-badge--warning camp-expense-count" aria-hidden="true">{{ pending_count }}</span><span class="sr-only"> · {{ pending_count }} {% if pending_count == 1 %}ausstehende Gemeinschaftsausgabe{% else %}ausstehende Gemeinschaftsausgaben{% endif %}</span>{% endif %}</a>
+      {% endif %}
     </details>
     {% if user|can_access_camp_downloads %}
     {% if user|can_manage_users %}<details data-camp-nav-group="reports"><summary data-nav-icon="report">Berichte und Downloads</summary>{% else %}<section><h2 data-nav-icon="report">Berichte und Downloads</h2>{% endif %}

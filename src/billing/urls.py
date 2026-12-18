@@ -338,6 +338,7 @@ urlpatterns = [
         name="shift-assignment-remove",
     ),
     path("shifts/<int:shift_id>/delete/", views.shift_delete, name="shift-delete"),
+    path("camps/<int:camp_id>/expenses/", views.camp_expenses, name="camp-expenses"),
     path("camps/<int:camp_id>/expenses/new/", views.expense_create, name="expense-create"),
     path("expenses/<int:expense_id>/receipt/", views.expense_receipt_download, name="expense-receipt"),
     path("expenses/<int:expense_id>/approve/", views.shared_expense_approve, name="shared-expense-approve"),

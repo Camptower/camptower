@@ -1090,7 +1090,7 @@ class ExpenseForm(forms.ModelForm):
 
     class Meta:
         model = Expense
-        fields = ["participant", "category", "description", "amount", "receipt", "paid_on", "reimbursable"]
+        fields = ["participant", "category", "description", "amount", "paid_on", "receipt", "reimbursable"]
         labels = {
             "participant": "Teilnehmer",
             "category": "Kategorie",
