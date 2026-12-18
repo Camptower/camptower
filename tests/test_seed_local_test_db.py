@@ -48,6 +48,7 @@ from billing.models import (
     PushSubscription,
     Settlement,
     SettlementRun,
+    Shift,
 )
 
 User = get_user_model()
@@ -671,3 +672,49 @@ def test_rolling_seed_accepts_explicit_anchor_for_fresh_local_database(fast_seed
         date(2027, 2, 1),
         date(2027, 2, 2),
     }
+
+
+@pytest.mark.django_db
+def test_realistic_demo_upgrades_existing_seed_and_preserves_known_kiosk_login(
+    fast_seed_hashing, settings, monkeypatch
+):
+    settings.DEBUG = True
+    seed()
+    adult_id = Participant.objects.get(first_name="AdultComplete").pk
+    original_family_ids = set(ParticipantFamilyMember.objects.values_list("pk", flat=True))
+    for day in (date(2026, 12, 18), date(2026, 12, 19)):
+        monkeypatch.setattr(seed_module.timezone, "localdate", lambda day=day: day)
+        call_command("seed_local_test_db", "--active-today", "--consent-demo", "--realistic-demo", verbosity=0)
+        camp = Camp.objects.get(is_active=True)
+        people = camp.participants.all()
+        assert people.count() == 36
+        assert set(people.values_list("status", flat=True)) >= {
+            Participant.Status.ACTIVE,
+            Participant.Status.REGISTERED,
+            Participant.Status.PENDING_APPROVAL,
+            Participant.Status.CANCELLED,
+        }
+        adult = people.get(pk=adult_id)
+        assert adult.full_name == "Nora Nordwind"
+        assert ParticipantPin.objects.get(participant=adult).check_pin("2468")
+        assert not people.filter(last_name="Synthetic").exists()
+        assert set(ParticipantFamilyMember.objects.values_list("pk", flat=True)) == original_family_ids
+        assert User.objects.get(username="local-admin").get_full_name() == "Adam Admin"
+        assert ConsentGuardianContact.objects.filter(name="Viktor Vater").exists()
+        assert all(
+            email.endswith("@example.test") for email in people.exclude(email="").values_list("email", flat=True)
+        )
+        assert Shift.objects.filter(camp=camp).count() == 4
+        assert Shift.objects.get(camp=camp, name="Küchendienst").is_full
+        assert Shift.objects.get(camp=camp, name="Abenddienst").assignments.filter(offered_for_exchange=True).exists()
+        assert Shift.objects.get(camp=camp, name="Materialausgabe").date == day + date.resolution
+        assert MealPlanEntry.objects.filter(camp=camp, description="Brötchen, Obst und Haferflocken").exists()
+        assert Expense.objects.filter(camp=camp, description="Obst und Haferflocken fürs Frühstück").exists()
+        assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
+def test_realistic_demo_rejects_non_debug_database(settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
+        call_command("seed_local_test_db", "--realistic-demo", verbosity=0)
