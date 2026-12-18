@@ -48,6 +48,7 @@ from billing.models import (
     PushSubscription,
     Settlement,
     SettlementRun,
+    Shift,
 )
 
 User = get_user_model()
@@ -622,3 +623,158 @@ def test_visual_demo_keeps_people_contacts_and_active_camp_across_runs(fast_seed
     assert Camp.objects.get(is_active=True) == report_camp
     assert not EmailDelivery.objects.exists()
     assert not ConsentGuardianInvite.objects.exists()
+
+
+@pytest.mark.django_db
+def test_rolling_seed_upgrades_fixed_seed_and_keeps_stable_ids_and_foreign_rows(
+    fast_seed_hashing, settings, monkeypatch
+):
+    settings.DEBUG = True
+    seed()
+    adult = Participant.objects.get(first_name="AdultComplete")
+    original_camp_id = adult.camp_id
+    original_markers = LocalSeedOwnership.objects.count()
+    meal_ids = set(MealPlanEntry.objects.values_list("pk", flat=True))
+    attendance_ids = set(AttendanceDay.objects.values_list("pk", flat=True))
+    foreign_day = AttendanceDay.objects.create(participant=adult, date=date(2026, 8, 24), comment="Foreign note")
+
+    for today in (date(2026, 12, 18), date(2027, 1, 1), date(2027, 1, 2)):
+        monkeypatch.setattr(seed_module.timezone, "localdate", lambda today=today: today)
+        call_command("seed_local_test_db", "--active-today", verbosity=0)
+
+        active = Camp.objects.get(is_active=True)
+        assert active.pk == original_camp_id
+        assert active.year == today.year
+        assert active.starts_on == today - date.resolution * 3
+        assert active.ends_on == today + date.resolution * 7
+        assert not active.is_pre_camp()
+        assert not active.is_post_camp()
+        assert Camp.objects.get(name=seed_module.PRE_CAMP_NAME).is_pre_camp()
+        assert Camp.objects.get(name=seed_module.ARCHIVED_CAMP_NAME).is_post_camp()
+        adult.refresh_from_db()
+        assert adult.arrival_date == active.starts_on
+        assert adult.departure_date == active.ends_on
+        assert set(MealPlanEntry.objects.values_list("meal_date", flat=True)) == {today, today + date.resolution}
+        assert set(MealPlanEntry.objects.values_list("pk", flat=True)) == meal_ids
+        assert set(AttendanceDay.objects.exclude(pk=foreign_day.pk).values_list("pk", flat=True)) == attendance_ids
+        assert set(Payment.objects.filter(participant=adult).values_list("paid_on", flat=True)) == {today}
+        assert LocalSeedOwnership.objects.count() == original_markers
+
+    foreign_day.refresh_from_db()
+    assert foreign_day.date == date(2026, 8, 24)
+    assert foreign_day.comment == "Foreign note"
+
+
+@pytest.mark.django_db
+def test_rolling_seed_does_not_overwrite_foreign_date_collision(fast_seed_hashing, settings, monkeypatch):
+    settings.DEBUG = True
+    seed()
+    adult = Participant.objects.get(first_name="AdultComplete")
+    today = date(2026, 8, 22)
+    AttendanceDay.objects.create(participant=adult, date=today - date.resolution, comment="Foreign")
+    before = _database_snapshot()
+    monkeypatch.setattr(seed_module.timezone, "localdate", lambda: today)
+
+    with pytest.raises(CommandError, match="Seed-Konflikt"):
+        call_command("seed_local_test_db", "--active-today", verbosity=0)
+
+    assert _database_snapshot() == before
+
+
+@pytest.mark.django_db
+def test_rolling_seed_is_restricted_to_debug_sqlite(settings):
+    settings.DEBUG = False
+
+    with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
+        call_command("seed_local_test_db", "--active-today", verbosity=0)
+
+
+@pytest.mark.django_db
+def test_rolling_seed_accepts_explicit_anchor_for_fresh_local_database(fast_seed_hashing, settings, monkeypatch):
+    settings.DEBUG = True
+    monkeypatch.setattr(seed_module.timezone, "localdate", lambda: date(2026, 12, 18))
+    call_command("seed_local_test_db", "--active-on", "2027-02-01", verbosity=0)
+
+    camp = Camp.objects.get(is_active=True)
+    assert (camp.starts_on, camp.ends_on) == (date(2027, 1, 29), date(2027, 2, 8))
+    assert set(MealPlanEntry.objects.filter(camp=camp).values_list("meal_date", flat=True)) == {
+        date(2027, 2, 1),
+        date(2027, 2, 2),
+    }
+
+
+@pytest.mark.django_db
+def test_realistic_demo_upgrades_existing_seed_and_preserves_known_kiosk_login(
+    fast_seed_hashing, settings, monkeypatch
+):
+    settings.DEBUG = True
+    seed()
+    adult_id = Participant.objects.get(first_name="AdultComplete").pk
+    original_family_ids = set(ParticipantFamilyMember.objects.values_list("pk", flat=True))
+    for day in (date(2026, 12, 18), date(2026, 12, 19)):
+        monkeypatch.setattr(seed_module.timezone, "localdate", lambda day=day: day)
+        call_command("seed_local_test_db", "--active-today", "--consent-demo", "--realistic-demo", verbosity=0)
+        camp = Camp.objects.get(is_active=True)
+        people = camp.participants.all()
+        assert people.count() == 36
+        assert set(people.values_list("status", flat=True)) >= {
+            Participant.Status.ACTIVE,
+            Participant.Status.REGISTERED,
+            Participant.Status.PENDING_APPROVAL,
+            Participant.Status.CANCELLED,
+        }
+        adult = people.get(pk=adult_id)
+        assert adult.full_name == "Nora Nordwind"
+        assert ParticipantPin.objects.get(participant=adult).check_pin("2468")
+        assert not people.filter(last_name="Synthetic").exists()
+        assert set(ParticipantFamilyMember.objects.values_list("pk", flat=True)) == original_family_ids
+        assert User.objects.get(username="local-admin").get_full_name() == "Adam Admin"
+        assert ConsentGuardianContact.objects.filter(name="Viktor Vater").exists()
+        assert all(
+            email.endswith("@example.test") for email in people.exclude(email="").values_list("email", flat=True)
+        )
+        assert Shift.objects.filter(camp=camp).count() == 4
+        assert Shift.objects.get(camp=camp, name="Küchendienst").is_full
+        assert Shift.objects.get(camp=camp, name="Abenddienst").assignments.filter(offered_for_exchange=True).exists()
+        assert Shift.objects.get(camp=camp, name="Materialausgabe").date == day + date.resolution
+        assert MealPlanEntry.objects.filter(camp=camp, description="Brötchen, Obst und Haferflocken").exists()
+        assert Expense.objects.filter(camp=camp, description="Obst und Haferflocken fürs Frühstück").exists()
+        assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
+def test_realistic_demo_rejects_non_debug_database(settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
+        call_command("seed_local_test_db", "--realistic-demo", verbosity=0)
+
+
+@pytest.mark.django_db
+def test_local_launcher_seed_modes_work_together_across_a_year_boundary(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    modes = ("--consent-demo", "--visual-demo", "--realistic-demo", "--active-on")
+    call_command("seed_local_test_db", *modes, "2026-12-31", verbosity=0)
+
+    active = Camp.objects.get(is_active=True)
+    visual = Camp.objects.get(name=seed_module.VISUAL_DEMO_CAMP)
+    roster_ids = set(active.participants.values_list("pk", flat=True))
+    visual_ids = set(visual.participants.values_list("pk", flat=True))
+    assert len(roster_ids) == 36
+    assert len(visual_ids) > 0
+    assert Charge.objects.filter(participant__camp=visual).count() >= 40
+    assert CampConsentDefinitionVersion.objects.filter(key="demo-pdf-lagerordnung").exists()
+
+    visual.is_active = True
+    visual.notes = "Synthetische lokale Änderung"
+    visual.save()
+    call_command("seed_local_test_db", *modes, "2027-01-01", verbosity=0)
+
+    active.refresh_from_db()
+    visual.refresh_from_db()
+    assert active.is_active and not visual.is_active
+    assert active.year == 2027
+    assert active.starts_on == date(2026, 12, 29)
+    assert set(active.participants.values_list("pk", flat=True)) == roster_ids
+    assert set(visual.participants.values_list("pk", flat=True)) == visual_ids
+    assert visual.notes == "Synthetische lokale Änderung"
+    assert not EmailDelivery.objects.exists()
