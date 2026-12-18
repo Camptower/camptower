@@ -30,7 +30,9 @@ def test_expenses_navigation_uses_selected_camp_and_pending_count(client, role):
     assert "Ausstehende Gemeinschaftsausgaben" not in overview
     assert "Genehmigte Gemeinschaftsausgaben" not in overview
     assert "Kostenstellenauswertung" in overview
-    assert f'href="{url}"' in overview
+    assert 'id="camp-expenses"' not in overview
+    assert "Auslagen öffnen" not in overview
+    assert overview.count(f'href="{url}"') == 1
     assert "2 ausstehende Gemeinschaftsausgaben" in overview
 
     page = client.get(url)

@@ -199,15 +199,6 @@
     </section>
   {% endif %}
 
-  <section class="panel stack finance-table-section camp-expenses-entry" id="camp-expenses" aria-labelledby="camp-expenses-entry-title">
-    <div class="finance-table-heading">
-      <div>
-        <h2 id="camp-expenses-entry-title">Gemeinschaftsausgaben</h2>
-        <p>Auslagen und Belege zentral prüfen und verwalten.</p>
-      </div>
-      <a class="button" href="{% url 'camp-expenses' camp.pk %}">Auslagen öffnen</a>
-    </div>
-  </section>
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
