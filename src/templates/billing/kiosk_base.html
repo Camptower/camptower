@@ -167,8 +167,11 @@
     {% endif %}
     <dialog id="kiosk-help-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
       <form method="dialog" class="dialog-heading">
-        <h2 id="kiosk-help-title">Kurzhilfe</h2>
-        <button class="button button-secondary">Schließen</button>
+        <div>
+          <h2 id="kiosk-help-title">Kurzhilfe</h2>
+          <p class="dialog-heading__meta" id="kiosk-help-meta" hidden></p>
+        </div>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
       <div id="kiosk-help-content" class="kiosk-dialog-help">
       </div>
@@ -340,6 +343,9 @@
           const content = document.getElementById("kiosk-help-content");
           const title = document.getElementById("kiosk-help-title");
           title.textContent = btn.dataset.helpTitle || "Kurzhilfe";
+          const meta = document.getElementById("kiosk-help-meta");
+          meta.textContent = btn.dataset.helpMeta || "";
+          meta.hidden = !btn.dataset.helpMeta;
           content.textContent = btn.dataset.helpText;
           window.kioskDialogs.open(dialog, btn);
         }

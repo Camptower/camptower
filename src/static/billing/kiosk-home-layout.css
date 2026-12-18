@@ -315,27 +315,54 @@
   margin-right: 6px;
 }
 
-.kiosk-page-layout__post-camp-title {
-  margin: 0.25rem 0 0.5rem;
-  font-size: 1.5rem;
+.kiosk-shell:has(.kiosk-post-camp) {
+  background: var(--bg);
 }
 
-.kiosk-page-layout__post-camp-copy,
-.kiosk-page-layout__callout-copy {
-  margin-bottom: 1rem;
+.kiosk-page:has(.kiosk-post-camp) {
+  width: min(calc(100% - 32px), 720px);
+  align-content: start;
 }
 
-.kiosk-page-layout__donation-callout {
-  margin: 1.5rem 0;
-  padding: 1.5rem;
-  border: 2px dashed var(--accent);
-  border-radius: var(--radius);
+.kiosk-post-header__logo { flex: none; border-radius: 8px; }
+.kiosk-post-header .kiosk-live-header__identity { margin-inline-end: auto; }
+
+.kiosk-post-camp {
+  display: grid;
+  gap: 16px;
+}
+
+.kiosk-post-camp__heading :is(h1, p) { margin: 0; }
+.kiosk-post-camp__heading h1 { margin-bottom: 6px; }
+.kiosk-post-camp__heading p { color: var(--muted); }
+
+.kiosk-post-camp :is(.kiosk-post-camp__invoice, .kiosk-post-camp__donation) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0;
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--panel);
-  text-align: center;
+  box-shadow: none;
 }
 
-.kiosk-page-layout__callout-title { margin-top: 0; }
-.kiosk-page-layout__settlement-action { margin-bottom: 1.25rem; }
+.kiosk-post-camp .kiosk-post-camp__donation {
+  padding-block: 10px;
+  background: var(--panel-soft);
+}
+
+.kiosk-post-camp__donation p { margin: 2px 0 0; color: var(--muted); }
+.kiosk-post-camp__balance { font: 700 1.75rem/1.25 "Spline Sans Mono", ui-monospace, monospace; }
+.kiosk-post-camp .kiosk-hero__eyebrow { padding: 0; background: none; color: var(--muted); }
+.kiosk-post-camp :is(.button, .kiosk-post-camp__archive > summary) { min-height: 44px; }
+
+@media (max-width: 560px) {
+  .kiosk-post-camp__invoice > a { width: 100%; }
+}
 
 .kiosk-page-layout__archive {
   padding: 0.75rem 1rem;
@@ -514,4 +541,12 @@
   .kiosk-live-header--central [data-open-kiosk-menu] { padding-inline: 10px; }
   .kiosk-live-header--central .kiosk-nav { gap: 4px; }
   .kiosk-live-header--central .kiosk-live-header__menu-label { display: none; }
+}
+
+.kiosk-stitch-shifts .shift-column:not(:has(> section)) {
+  display: none;
+}
+
+.kiosk-stitch-shifts .shift-column:not(:has(> section)) + .shift-column {
+  grid-column: 1 / -1;
 }
