@@ -117,7 +117,7 @@ Do not wait for CI by default. Only when the user explicitly asks to wait for CI
 4. Delegate passive remote monitoring back to Luna Low after a push.
 5. Report budget usage as agent runs, escalations, full forks, review passes, and full-suite runs. If platform token usage is unavailable, state that explicitly.
 6. Report the achieved outcome, remaining blockers, and any justified model escalation. Do not claim completion without verification.
-7. Consume the monitor's completion report and perform the resulting next action; delegation does not transfer responsibility for finishing the task. Once implementation and relevant checks are complete with no known PR blocker, automatically mark the PR ready for review. Keep unfinished or failing work in draft. Do not infer permission to merge or deploy from review readiness.
+7. Consume the monitor's completion report and perform the resulting next action; delegation does not transfer responsibility for finishing the task. Once implementation and required checks are complete with no known PR blocker, mark the PR ready for review only when that publication step is authorized. Keep unfinished or failing work in draft. Do not infer permission to merge or deploy from review readiness.
 
 ## Examples
 
