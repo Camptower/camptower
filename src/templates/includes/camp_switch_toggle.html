@@ -19,5 +19,11 @@
     <span class="appearance-switch__state" data-camp-switch-state>{% if switch.enabled %}An{% else %}Aus{% endif %}</span>
     <span class="appearance-switch__track" aria-hidden="true"><span></span></span>
   </button>
-  {% if switch.help %}<p class="camp-settings__switch-help" id="camp-switch-help-{{ switch.key }}">{{ switch.help }}{% if switch.key == "consent" %} <a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}</p>{% endif %}
+  {% if switch.help %}
+    <div class="camp-settings__switch-help" id="camp-switch-help-{{ switch.key }}">
+      {% if switch.key == "consent" %}<h3>Auswirkungen der Aktivierung</h3>{% endif %}
+      <p>{{ switch.help }}</p>
+      {% if switch.key == "consent" %}<a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}
+    </div>
+  {% endif %}
 </div>
