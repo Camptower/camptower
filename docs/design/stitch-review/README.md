@@ -251,3 +251,15 @@ Die [Kiosk-Gesamtabnahme vom 18.12.](kiosk-abnahme-1812.md) führt Routen, Zust�
 - [Alle Schalter der Lagerdaten und Einstellungen](camp-setting-switches.md) ergänzt die Abnahme um die vollständige Feldliste, kritische Bestätigungen und die gemeinsamen Rückmeldungszustände.
 
 Die [Auslagenabnahme](admin-expenses.md) zeigt die eigenständige campbezogene Verwaltung und den vorhandenen Erfassungsdialog im Vergleich zu den Desktop- und Mobil-Exporten.
+
+### Offene LoP · Admin-Lagerübersicht
+
+- [x] Allgemeine Zusammenfassung, Lagerstatus, offene Beträge und gespeicherte Abrechnungsläufe in der Lagerübersicht belassen. Nur die bestehende Teilnehmerabrechnung unter „Teilnehmende“ auslagern. Der Filter bleibt in der Teilnehmendenliste. Der neue Sidebar-Einstieg, Sortierung, Suche und Tabellenlayout wurden in Chromium geprüft. Die Django-Tests prüfen zudem den Wechsel und den Ausschluss archivierter Personen.
+- [ ] Preisregeln aus der Lagerübersicht auslagern und für die Verwaltung den bestehenden Admin-Einstieg „Finanzen → Preise verwalten“ nutzen. Bearbeiter behalten den vorhandenen Lesezugriff. Schreibzugriff bleibt auf die bestehenden berechtigten Admin-Rollen begrenzt.
+- [ ] Den doppelten Gemeinschaftsausgaben-Banner aus der Lagerübersicht entfernen. Die eigene Auslagen-Seite, den Zähler im Menü und die Kostenstellenauswertung erhalten.
+
+### Offene LoP · Kiosk-Stammdatenbearbeitung
+
+- [ ] Die Stammdatenbearbeitung aus Teilnehmersicht im privaten und zentralen Kiosk mit der [Stitch-Familienreferenz `node_9361864154535287890`](kiosk-stitch-code-1812.md#exporte) abgleichen. Das gemeinsame Template `kiosk_profile.html` und die bestehenden Unterschiede bei Rollen, Berechtigungen und Funktionen erhalten.
+- [ ] Je Kioskmodus das eigene Profil, Erziehungsberechtigte mit Kind, Begleitpersonen mit eigenem Datensatz sowie den deaktivierten Schalter mit Lesemodus prüfen. Für Desktop, Mobil im Hochformat und Querformat jeweils Einstieg, Feldgruppen, Validierungsfehler, Speichern und Abbrechen sowie den Rückweg im passenden Kioskmodus dokumentieren.
+- [ ] Fehlende Zustände für eine spätere Ergänzung im bestehenden Stitch-Projekt `10047472687122415544` erfassen.

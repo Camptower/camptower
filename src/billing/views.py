@@ -1225,6 +1225,16 @@ def camp_quick_feature(request, camp_id, feature_id):
 
 
 @editor_required
+def camp_participant_settlements(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    return render(
+        request,
+        "billing/camp_participant_settlements.html",
+        {"camp": camp, "settlements": calculate_camp_settlements(camp)},
+    )
+
+
+@editor_required
 def camp_detail(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     settlements = calculate_camp_settlements(camp)

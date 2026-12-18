@@ -218,6 +218,11 @@ urlpatterns = [
     path("service-worker.js", pwa_views.service_worker, {"surface": "admin"}, name="pwa-worker-admin"),
     path("camps/", views.camp_list, name="camp-list"),
     path("camps/new/", views.camp_create, name="camp-create"),
+    path(
+        "camps/<int:camp_id>/participant-settlements/",
+        views.camp_participant_settlements,
+        name="camp-participant-settlements",
+    ),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
     path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
