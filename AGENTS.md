@@ -13,8 +13,9 @@
 
 ## Workflow
 
-- For every design change intended for a pull request, include representative desktop and mobile screenshots in the PR, using only synthetic placeholder data.
-- For every design change, consult and use the existing Stitch project **Minimalist Fliegerlager Design System** (project ID `10047472687122415544`) before implementation. Record the Stitch screen/reference used and include representative screenshots from the implemented app in the PR; use synthetic placeholder data only. Do not send secrets or personal data to Stitch. If the project or required screen cannot be accessed, stop the design work and report the blocker; do not invent a substitute design or claim Stitch alignment.
+- Use the CampTower Stitch project (ID `10047472687122415544`) as the source of truth for UI design. Find the matching screen before implementation. If a screen, component, or state is missing, use Stitch to generate it in the same project. For a partial screen, give Stitch the existing screen and specify what to add and where.
+- Integrate the exported HTML and CSS into the app. Preserve application behavior, access controls, and accessibility. Compare the rendered result with Stitch on desktop and mobile. In the PR, record the Stitch screen ID, route, state, viewport, and app revision for representative screenshots. Use only synthetic data. Never send secrets or personal data to Stitch. If Stitch or its export is unavailable, report the exact blocker. Do not invent a substitute or claim a match.
+- Use CampTower branding throughout the standard product, including the logo and favicon. Never fall back to club branding. Support custom branding only through explicit white-label configuration.
 
 1. **Explore:** inspect the relevant tree, contracts, tests, and history. For codebase questions, query Graphify first as described below.
 2. **Plan:** before editing, present a concrete plan and wait for explicit implementation approval unless the user already granted it.
@@ -91,8 +92,8 @@ Run commands from the repository root. Use the existing `.venv` and `package-loc
 ## Git And Pull Requests
 
 - For an existing pull request, preserve verified, reviewable progress as separate commits on its existing task branch when the task authorizes commits. Keep the pull request in draft until the agreed scope and required checks are complete; mark it ready only after that point. Explicit task instructions that forbid commits, pushes, merges, or readiness changes take precedence.
-- After one completed user task with repository changes, automatically create a Conventional Commit, push the task branch, and create or update one pull request without asking again.
-- When implementation and the relevant verification are complete and no known blocker remains in the PR, automatically mark it ready for review (`gh pr ready`) so review can start. Draft is for unfinished work, not the default final state. Do not wait for a separate user request; readiness does not authorize merging or deployment.
+- After verification, automatically create a scoped Conventional Commit when the task allows commits. Automatically push the task branch and create or update one draft PR when the applicable authorization covers that publication. Do not request approval again for the same approved scope.
+- Keep the PR in draft until implementation and required checks are complete. Mark it ready for review only when this publication step is authorized. Readiness does not authorize merging or deployment.
 - Stage only files changed for the current task. Never include pre-existing staged or unstaged changes. Do not push directly to `main`.
 - Before committing changes under `src/` or `tests/`, run `.venv/bin/python -m pytest` and `npm run test:e2e` plus all other relevant checks. Never commit known failing checks.
 - Any change under `src/` requires a `changelog/` entry. Use `<branch-name>.md` until a PR number exists, then rename it to `pr-<number>-<short-title>.md`.
