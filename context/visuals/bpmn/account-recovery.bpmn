@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn" id="account_recovery_definitions">
+  <bpmn:collaboration id="account_recovery_collaboration">
+    <bpmn:participant id="account_recovery_participant" name="CampTower" processRef="account_recovery_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="account_recovery_process" name="Wiederherstellung von Passwort oder Kiosk-PIN" isExecutable="false">
+    <bpmn:laneSet id="account_recovery_lanes">
+      <bpmn:lane id="account_recovery_lane0" name="Person"><bpmn:flowNodeRef>account_recovery_a</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_l</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="account_recovery_lane1" name="Webdienst"><bpmn:flowNodeRef>account_recovery_b</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_c</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_d</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_e</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_m</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_n</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_o</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_p</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="account_recovery_lane2" name="Worker / Zustellung"><bpmn:flowNodeRef>account_recovery_f</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_g</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_h</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_i</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_j</bpmn:flowNodeRef><bpmn:flowNodeRef>account_recovery_k</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="account_recovery_a" name="Wiederherstellung anfragen"><bpmn:outgoing>account_recovery_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="account_recovery_b" name="Anfrage prüfen"><bpmn:incoming>account_recovery_flow0</bpmn:incoming><bpmn:outgoing>account_recovery_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="account_recovery_c" name="Anfrage annehmbar?" gatewayDirection="Diverging"><bpmn:incoming>account_recovery_flow1</bpmn:incoming><bpmn:outgoing>account_recovery_flow2</bpmn:outgoing><bpmn:outgoing>account_recovery_flow3</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="account_recovery_d" name="Nicht angenommen"><bpmn:incoming>account_recovery_flow2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="account_recovery_e" name="Anfrage speichern und&#10;neutral antworten"><bpmn:incoming>account_recovery_flow3</bpmn:incoming><bpmn:outgoing>account_recovery_flow4</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="account_recovery_f" name="Offene Anfrage übernehmen"><bpmn:incoming>account_recovery_flow4</bpmn:incoming><bpmn:outgoing>account_recovery_flow5</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="account_recovery_g" name="Aktives Ziel und&#10;nutzbarer Kanal?" gatewayDirection="Diverging"><bpmn:incoming>account_recovery_flow5</bpmn:incoming><bpmn:outgoing>account_recovery_flow6</bpmn:outgoing><bpmn:outgoing>account_recovery_flow7</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="account_recovery_h" name="Keine Zustellung"><bpmn:incoming>account_recovery_flow6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="account_recovery_i" name="E-Mail und/oder Push&#10;zur Zustellung vormerken"><bpmn:incoming>account_recovery_flow7</bpmn:incoming><bpmn:outgoing>account_recovery_flow8</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="account_recovery_j" name="Nachricht verfügbar?" gatewayDirection="Diverging"><bpmn:incoming>account_recovery_flow8</bpmn:incoming><bpmn:outgoing>account_recovery_flow9</bpmn:outgoing><bpmn:outgoing>account_recovery_flow10</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="account_recovery_k" name="Keine Änderung"><bpmn:incoming>account_recovery_flow9</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="account_recovery_l" name="Nachricht öffnen und&#10;neue Daten eingeben"><bpmn:incoming>account_recovery_flow10</bpmn:incoming><bpmn:outgoing>account_recovery_flow11</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="account_recovery_m" name="Einmalfreigabe gültig?" gatewayDirection="Diverging"><bpmn:incoming>account_recovery_flow11</bpmn:incoming><bpmn:outgoing>account_recovery_flow12</bpmn:outgoing><bpmn:outgoing>account_recovery_flow13</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="account_recovery_n" name="Keine Änderung"><bpmn:incoming>account_recovery_flow12</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="account_recovery_o" name="Neue Daten speichern;&#10;Freigabe verbrauchen"><bpmn:incoming>account_recovery_flow13</bpmn:incoming><bpmn:outgoing>account_recovery_flow14</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="account_recovery_p" name="Passwort oder PIN geändert"><bpmn:incoming>account_recovery_flow14</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="account_recovery_flow0" sourceRef="account_recovery_a" targetRef="account_recovery_b"/>
+    <bpmn:sequenceFlow id="account_recovery_flow1" sourceRef="account_recovery_b" targetRef="account_recovery_c"/>
+    <bpmn:sequenceFlow id="account_recovery_flow2" sourceRef="account_recovery_c" targetRef="account_recovery_d" name="Nein"/>
+    <bpmn:sequenceFlow id="account_recovery_flow3" sourceRef="account_recovery_c" targetRef="account_recovery_e" name="Ja"/>
+    <bpmn:sequenceFlow id="account_recovery_flow4" sourceRef="account_recovery_e" targetRef="account_recovery_f"/>
+    <bpmn:sequenceFlow id="account_recovery_flow5" sourceRef="account_recovery_f" targetRef="account_recovery_g"/>
+    <bpmn:sequenceFlow id="account_recovery_flow6" sourceRef="account_recovery_g" targetRef="account_recovery_h" name="Nein"/>
+    <bpmn:sequenceFlow id="account_recovery_flow7" sourceRef="account_recovery_g" targetRef="account_recovery_i" name="Ja"/>
+    <bpmn:sequenceFlow id="account_recovery_flow8" sourceRef="account_recovery_i" targetRef="account_recovery_j"/>
+    <bpmn:sequenceFlow id="account_recovery_flow9" sourceRef="account_recovery_j" targetRef="account_recovery_k" name="Nein"/>
+    <bpmn:sequenceFlow id="account_recovery_flow10" sourceRef="account_recovery_j" targetRef="account_recovery_l" name="Ja"/>
+    <bpmn:sequenceFlow id="account_recovery_flow11" sourceRef="account_recovery_l" targetRef="account_recovery_m"/>
+    <bpmn:sequenceFlow id="account_recovery_flow12" sourceRef="account_recovery_m" targetRef="account_recovery_n" name="Nein"/>
+    <bpmn:sequenceFlow id="account_recovery_flow13" sourceRef="account_recovery_m" targetRef="account_recovery_o" name="Ja"/>
+    <bpmn:sequenceFlow id="account_recovery_flow14" sourceRef="account_recovery_o" targetRef="account_recovery_p"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="account_recovery_diagram" name="Wiederherstellung von Passwort oder Kiosk-PIN">
+    <bpmndi:BPMNPlane id="account_recovery_plane" bpmnElement="account_recovery_collaboration">
+      <bpmndi:BPMNShape id="DI_account_recovery_participant" bpmnElement="account_recovery_participant" isHorizontal="false"><dc:Bounds x="10" y="12" width="920" height="883"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_lane0" bpmnElement="account_recovery_lane0" isHorizontal="false"><dc:Bounds x="10" y="42" width="306.7" height="853"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_lane1" bpmnElement="account_recovery_lane1" isHorizontal="false"><dc:Bounds x="316.7" y="42" width="306.7" height="853"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_lane2" bpmnElement="account_recovery_lane2" isHorizontal="false"><dc:Bounds x="623.3" y="42" width="306.7" height="853"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_a" bpmnElement="account_recovery_a"><dc:Bounds x="136" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="60.1" y="110" width="179.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_b" bpmnElement="account_recovery_b"><dc:Bounds x="402.9" y="143" width="114.2" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_c" bpmnElement="account_recovery_c" isMarkerVisible="true"><dc:Bounds x="444" y="217" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="397.3" y="200" width="125.39999999999999" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_d" bpmnElement="account_recovery_d"><dc:Bounds x="561" y="219" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="519.1" y="250" width="111.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_e" bpmnElement="account_recovery_e"><dc:Bounds x="379.1" y="283" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_f" bpmnElement="account_recovery_f"><dc:Bounds x="677" y="353" width="186" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_g" bpmnElement="account_recovery_g" isMarkerVisible="true"><dc:Bounds x="754" y="427" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="714.1" y="397" width="111.8" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_h" bpmnElement="account_recovery_h"><dc:Bounds x="867" y="429" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="814.2" y="460" width="111.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_i" bpmnElement="account_recovery_i"><dc:Bounds x="678.9" y="493" width="182.2" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_j" bpmnElement="account_recovery_j" isMarkerVisible="true"><dc:Bounds x="754" y="567" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="700.5" y="550" width="139" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_k" bpmnElement="account_recovery_k"><dc:Bounds x="869" y="569" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="827.8" y="600" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_l" bpmnElement="account_recovery_l"><dc:Bounds x="72.5" y="633" width="155" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_m" bpmnElement="account_recovery_m" isMarkerVisible="true"><dc:Bounds x="444" y="707" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="383.7" y="690" width="152.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_n" bpmnElement="account_recovery_n"><dc:Bounds x="560" y="709" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="524.9" y="740" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_o" bpmnElement="account_recovery_o"><dc:Bounds x="379.1" y="773" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_account_recovery_p" bpmnElement="account_recovery_p"><dc:Bounds x="446" y="849" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="370.1" y="880" width="179.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow0" bpmnElement="account_recovery_flow0"><di:waypoint x="150" y="107"/><di:waypoint x="150" y="128"/><di:waypoint x="460" y="128"/><di:waypoint x="460" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow1" bpmnElement="account_recovery_flow1"><di:waypoint x="460" y="183"/><di:waypoint x="460" y="217"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow2" bpmnElement="account_recovery_flow2"><di:waypoint x="476" y="233"/><di:waypoint x="561" y="233"/><bpmndi:BPMNLabel><dc:Bounds x="503.4" y="214" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow3" bpmnElement="account_recovery_flow3"><di:waypoint x="460" y="249"/><di:waypoint x="460" y="283"/><bpmndi:BPMNLabel><dc:Bounds x="473.7" y="273" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow4" bpmnElement="account_recovery_flow4"><di:waypoint x="460" y="323"/><di:waypoint x="460" y="338"/><di:waypoint x="770" y="338"/><di:waypoint x="770" y="353"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow5" bpmnElement="account_recovery_flow5"><di:waypoint x="770" y="393"/><di:waypoint x="770" y="427"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow6" bpmnElement="account_recovery_flow6"><di:waypoint x="786" y="443"/><di:waypoint x="867" y="443"/><bpmndi:BPMNLabel><dc:Bounds x="811.4" y="424" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow7" bpmnElement="account_recovery_flow7"><di:waypoint x="770" y="459"/><di:waypoint x="770" y="493"/><bpmndi:BPMNLabel><dc:Bounds x="783.7" y="483" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow8" bpmnElement="account_recovery_flow8"><di:waypoint x="770" y="533"/><di:waypoint x="770" y="567"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow9" bpmnElement="account_recovery_flow9"><di:waypoint x="786" y="583"/><di:waypoint x="869" y="583"/><bpmndi:BPMNLabel><dc:Bounds x="812.4" y="564" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow10" bpmnElement="account_recovery_flow10"><di:waypoint x="770" y="599"/><di:waypoint x="770" y="618"/><di:waypoint x="150" y="618"/><di:waypoint x="150" y="633"/><bpmndi:BPMNLabel><dc:Bounds x="451.7" y="601" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow11" bpmnElement="account_recovery_flow11"><di:waypoint x="150" y="673"/><di:waypoint x="150" y="688"/><di:waypoint x="460" y="688"/><di:waypoint x="460" y="707"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow12" bpmnElement="account_recovery_flow12"><di:waypoint x="476" y="723"/><di:waypoint x="560" y="723"/><bpmndi:BPMNLabel><dc:Bounds x="502.9" y="704" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow13" bpmnElement="account_recovery_flow13"><di:waypoint x="460" y="739"/><di:waypoint x="460" y="773"/><bpmndi:BPMNLabel><dc:Bounds x="473.7" y="763" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_account_recovery_flow14" bpmnElement="account_recovery_flow14"><di:waypoint x="460" y="813"/><di:waypoint x="460" y="849"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

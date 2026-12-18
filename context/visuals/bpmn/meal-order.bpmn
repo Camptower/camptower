@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn" id="meal_order_definitions">
+  <bpmn:collaboration id="meal_order_collaboration">
+    <bpmn:participant id="meal_order_participant" name="CampTower" processRef="meal_order_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="meal_order_process" name="Verpflegung: Fristen, Bestellung und Freigabe" isExecutable="false">
+    <bpmn:laneSet id="meal_order_lanes">
+      <bpmn:lane id="meal_order_lane0" name="Verpflegung"><bpmn:flowNodeRef>meal_order_a</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_c</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_cend</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_a2</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_d</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_dend</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_a3</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_e</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_eend</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="meal_order_lane1" name="Anwendung"><bpmn:flowNodeRef>meal_order_f</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_g</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_h</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_i</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_j</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_k</bpmn:flowNodeRef><bpmn:flowNodeRef>meal_order_l</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="meal_order_a" name="Bestellung abgeschickt"><bpmn:outgoing>meal_order_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="meal_order_c" name="Morgen als&#10;abgeschickt markieren"><bpmn:incoming>meal_order_flow0</bpmn:incoming><bpmn:outgoing>meal_order_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="meal_order_cend" name="Versandmarke gesetzt"><bpmn:incoming>meal_order_flow1</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="meal_order_a2" name="Versandmarke korrigieren"><bpmn:outgoing>meal_order_flow2</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="meal_order_d" name="Versandmarke&#10;zurücknehmen"><bpmn:incoming>meal_order_flow2</bpmn:incoming><bpmn:outgoing>meal_order_flow3</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="meal_order_dend" name="Versandmarke entfernt"><bpmn:incoming>meal_order_flow3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="meal_order_a3" name="Manuell eingreifen"><bpmn:outgoing>meal_order_flow4</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="meal_order_e" name="Abendessen manuell&#10;öffnen oder schließen"><bpmn:incoming>meal_order_flow4</bpmn:incoming><bpmn:outgoing>meal_order_flow5</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="meal_order_eend" name="Eigener Status gespeichert"><bpmn:incoming>meal_order_flow5</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="meal_order_f" name="Buchbarkeit prüfen"><bpmn:outgoing>meal_order_flow6</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:exclusiveGateway id="meal_order_g" name="Versandmarke wirksam?" gatewayDirection="Diverging"><bpmn:incoming>meal_order_flow6</bpmn:incoming><bpmn:outgoing>meal_order_flow7</bpmn:outgoing><bpmn:outgoing>meal_order_flow8</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="meal_order_h" name="Gesperrt"><bpmn:incoming>meal_order_flow7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="meal_order_i" name="Manuellen Status oder&#10;Regelfrist anwenden"><bpmn:incoming>meal_order_flow8</bpmn:incoming><bpmn:outgoing>meal_order_flow9</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="meal_order_j" name="Buchung offen?" gatewayDirection="Diverging"><bpmn:incoming>meal_order_flow9</bpmn:incoming><bpmn:outgoing>meal_order_flow10</bpmn:outgoing><bpmn:outgoing>meal_order_flow11</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="meal_order_k" name="Gesperrt"><bpmn:incoming>meal_order_flow10</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="meal_order_l" name="Buchbar"><bpmn:incoming>meal_order_flow11</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="meal_order_flow0" sourceRef="meal_order_a" targetRef="meal_order_c"/>
+    <bpmn:sequenceFlow id="meal_order_flow1" sourceRef="meal_order_c" targetRef="meal_order_cend"/>
+    <bpmn:sequenceFlow id="meal_order_flow2" sourceRef="meal_order_a2" targetRef="meal_order_d"/>
+    <bpmn:sequenceFlow id="meal_order_flow3" sourceRef="meal_order_d" targetRef="meal_order_dend"/>
+    <bpmn:sequenceFlow id="meal_order_flow4" sourceRef="meal_order_a3" targetRef="meal_order_e"/>
+    <bpmn:sequenceFlow id="meal_order_flow5" sourceRef="meal_order_e" targetRef="meal_order_eend"/>
+    <bpmn:sequenceFlow id="meal_order_flow6" sourceRef="meal_order_f" targetRef="meal_order_g"/>
+    <bpmn:sequenceFlow id="meal_order_flow7" sourceRef="meal_order_g" targetRef="meal_order_h" name="Ja"/>
+    <bpmn:sequenceFlow id="meal_order_flow8" sourceRef="meal_order_g" targetRef="meal_order_i" name="Nein"/>
+    <bpmn:sequenceFlow id="meal_order_flow9" sourceRef="meal_order_i" targetRef="meal_order_j"/>
+    <bpmn:sequenceFlow id="meal_order_flow10" sourceRef="meal_order_j" targetRef="meal_order_k" name="Nein"/>
+    <bpmn:sequenceFlow id="meal_order_flow11" sourceRef="meal_order_j" targetRef="meal_order_l" name="Ja"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="meal_order_diagram" name="Verpflegung: Fristen, Bestellung und Freigabe">
+    <bpmndi:BPMNPlane id="meal_order_plane" bpmnElement="meal_order_collaboration">
+      <bpmndi:BPMNShape id="DI_meal_order_participant" bpmnElement="meal_order_participant" isHorizontal="false"><dc:Bounds x="10" y="12" width="738" height="673"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_lane0" bpmnElement="meal_order_lane0" isHorizontal="false"><dc:Bounds x="10" y="42" width="369" height="643"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_lane1" bpmnElement="meal_order_lane1" isHorizontal="false"><dc:Bounds x="379" y="42" width="369" height="643"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_a" bpmnElement="meal_order_a"><dc:Bounds x="166" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="103.7" y="110" width="152.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_c" bpmnElement="meal_order_c"><dc:Bounds x="99.10000000000001" y="143" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_cend" bpmnElement="meal_order_cend"><dc:Bounds x="166" y="219" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="110.5" y="250" width="139" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_a2" bpmnElement="meal_order_a2"><dc:Bounds x="166" y="289" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="96.9" y="320" width="166.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_d" bpmnElement="meal_order_d"><dc:Bounds x="123" y="353" width="114" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_dend" bpmnElement="meal_order_dend"><dc:Bounds x="166" y="429" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="107.1" y="460" width="145.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_a3" bpmnElement="meal_order_a3"><dc:Bounds x="166" y="499" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="117.3" y="530" width="125.39999999999999" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_e" bpmnElement="meal_order_e"><dc:Bounds x="99.10000000000001" y="563" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_eend" bpmnElement="meal_order_eend"><dc:Bounds x="166" y="639" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="90.1" y="670" width="179.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_f" bpmnElement="meal_order_f"><dc:Bounds x="546" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="497.3" y="110" width="125.39999999999999" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_g" bpmnElement="meal_order_g" isMarkerVisible="true"><dc:Bounds x="544" y="147" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="487.1" y="130" width="145.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_h" bpmnElement="meal_order_h"><dc:Bounds x="664" y="149" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="649.3" y="180" width="57.4" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_i" bpmnElement="meal_order_i"><dc:Bounds x="479.1" y="213" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_j" bpmnElement="meal_order_j" isMarkerVisible="true"><dc:Bounds x="544" y="287" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="510.9" y="270" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_k" bpmnElement="meal_order_k"><dc:Bounds x="664" y="289" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="649.3" y="320" width="57.4" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_meal_order_l" bpmnElement="meal_order_l"><dc:Bounds x="546" y="359" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="534.7" y="390" width="50.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow0" bpmnElement="meal_order_flow0"><di:waypoint x="180" y="107"/><di:waypoint x="180" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow1" bpmnElement="meal_order_flow1"><di:waypoint x="180" y="183"/><di:waypoint x="180" y="219"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow2" bpmnElement="meal_order_flow2"><di:waypoint x="180" y="317"/><di:waypoint x="180" y="353"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow3" bpmnElement="meal_order_flow3"><di:waypoint x="180" y="393"/><di:waypoint x="180" y="429"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow4" bpmnElement="meal_order_flow4"><di:waypoint x="180" y="527"/><di:waypoint x="180" y="563"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow5" bpmnElement="meal_order_flow5"><di:waypoint x="180" y="603"/><di:waypoint x="180" y="639"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow6" bpmnElement="meal_order_flow6"><di:waypoint x="560" y="107"/><di:waypoint x="560" y="147"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow7" bpmnElement="meal_order_flow7"><di:waypoint x="576" y="163"/><di:waypoint x="664" y="163"/><bpmndi:BPMNLabel><dc:Bounds x="611.7" y="144" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow8" bpmnElement="meal_order_flow8"><di:waypoint x="560" y="179"/><di:waypoint x="560" y="213"/><bpmndi:BPMNLabel><dc:Bounds x="566.9" y="203" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow9" bpmnElement="meal_order_flow9"><di:waypoint x="560" y="253"/><di:waypoint x="560" y="287"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow10" bpmnElement="meal_order_flow10"><di:waypoint x="576" y="303"/><di:waypoint x="664" y="303"/><bpmndi:BPMNLabel><dc:Bounds x="604.9" y="284" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_meal_order_flow11" bpmnElement="meal_order_flow11"><di:waypoint x="560" y="319"/><di:waypoint x="560" y="359"/><bpmndi:BPMNLabel><dc:Bounds x="573.7" y="343" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

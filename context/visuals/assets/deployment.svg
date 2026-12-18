@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 415" width="1080" height="415" role="img"><title>UML-Verteilungsdiagramm CampTower</title><style>svg{background:white;color:#182a44}text{font:12px sans-serif;fill:#182a44}.box{fill:#fff;stroke:#182a44}path{stroke:#314864}.dep{fill:none;stroke-dasharray:5 3;marker-end:url(#arrow)}.link{fill:none}</style><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0l8 4-8 4" fill="none"/></marker></defs>
+<path class="box" d="M15 102l10 -8h142v88l-10 8zm0 0h142l10 -8m-10 8v88"/>
+<text x="25" y="120">«device» Endgerät</text>
+<rect x="30" y="132" width="110" height="40" class="box"/>
+<text x="40" y="154">Browser</text>
+<path class="box" d="M188 102l10 -8h193v124l-10 8zm0 0h193l10 -8m-10 8v124"/>
+<text x="198" y="120">«executionEnvironment»</text>
+<text x="198" y="140">Proxy-Umgebung (optional)</text>
+<rect x="201" y="150" width="164" height="28" class="box"/>
+<text x="211" y="172">Reverse Proxy</text>
+<rect x="201" y="185" width="164" height="28" class="box"/>
+<text x="211" y="207">Authelia (optional)</text>
+<path class="box" d="M414 39l10 -8h425v343l-10 8zm0 0h425l10 -8m-10 8v343"/>
+<text x="424" y="57">«device» Docker-Host</text>
+<path class="box" d="M433 82l10 -8h163v91l-10 8zm0 0h163l10 -8m-10 8v91"/>
+<text x="443" y="100">«executionEnvironment»</text>
+<text x="443" y="121">App-Container</text>
+<rect x="445" y="131" width="138" height="29" class="box"/>
+<text x="455" y="153">Gunicorn / WSGI</text>
+<path class="box" d="M640 82l10 -8h174v113l-10 8zm0 0h174l10 -8m-10 8v113"/>
+<text x="650" y="100">«executionEnvironment»</text>
+<text x="650" y="121">Worker-Container</text>
+<rect x="651" y="132" width="150" height="54" class="box"/>
+<text x="661" y="154">Versand und Betrieb</text>
+<text x="661" y="171">Pflichtversionen (Profil)</text>
+<path class="box" d="M445 227l10 -8h163v94l-10 8zm0 0h163l10 -8m-10 8v94"/>
+<text x="455" y="245">«executionEnvironment»</text>
+<text x="455" y="264">DB-Container</text>
+<rect x="455" y="275" width="138" height="29" class="box"/>
+<text x="465" y="297">PostgreSQL 16</text>
+<rect x="626" y="326" width="189" height="40" class="box"/>
+<text x="636" y="348">Persistenter Speicher</text>
+<path class="box" d="M879 81l10 -8h174v104l-10 8zm0 0h174l10 -8m-10 8v104"/>
+<text x="889" y="99">«executionEnvironment»</text>
+<text x="889" y="120">SMTP</text>
+<text x="889" y="137">Web Push (wenn aktiv)</text>
+<text x="890" y="169">Externe Dienste</text>
+<path class="link" d="M157 109H188"/>
+<text x="109" y="79">HTTPS mit Proxy</text>
+<path class="link" d="M381 155H433"/>
+<path class="link" d="M515 173V227"/>
+<path class="link" d="M686 195V246H608"/>
+<path class="dep" d="M476 173V200H620V345H626"/>
+<path class="dep" d="M526 321V351H626"/>
+<path class="dep" d="M757 195V326"/>
+<path class="link" d="M515 74V62H861V110H879"/>
+<path class="link" d="M814 116H879"/>
+</svg>

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus email-outbox.bpmn. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="625" viewBox="0 0 940 625" role="img" aria-labelledby="title">
+<title id="title">E-Mail-Outbox: Zustellung und Wiederholung · BPMN 2.0.2</title>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" fill="#36516b"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#18283e">
+<rect x="10" y="12" width="920" height="603" rx="0" fill="#eff5fb" stroke="#36516b" stroke-width="1.25"/>
+<text x="470" y="31" text-anchor="middle" font-size="13" font-weight="600"><tspan x="470" dy="0">CampTower</tspan></text>
+<rect x="10" y="42" width="306.7" height="573" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="10" y="42" width="306.7" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="163.33333333333334" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="163.33333333333334" dy="0">Verwaltung</tspan></text>
+<rect x="316.7" y="42" width="306.7" height="573" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="316.7" y="42" width="306.7" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="470.0333333333333" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="470.0333333333333" dy="0">CampTower / Outbox</tspan></text>
+<rect x="623.3" y="42" width="306.7" height="573" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="623.3" y="42" width="306.7" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="776.6333333333333" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="776.6333333333333" dy="0">E-Mail-Worker</tspan></text>
+<polyline points="150,107 150,128 460,128 460,143" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="460,183 460,198 770,198 770,213" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="770,253 770,287" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="786,303 875,303" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="822.2" y="285" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="830.5" y="295" text-anchor="middle" font-size="10"><tspan x="830.5" dy="0">Ja</tspan></text>
+<polyline points="770,319 770,353" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="776.9" y="344" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="792" y="354" text-anchor="middle" font-size="10"><tspan x="792" dy="0">Nein</tspan></text>
+<polyline points="770,393 770,427" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="786,443 875,443" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="822.2" y="425" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="830.5" y="435" text-anchor="middle" font-size="10"><tspan x="830.5" dy="0">Ja</tspan></text>
+<polyline points="770,459 770,497" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="776.9" y="484" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="792" y="494" text-anchor="middle" font-size="10"><tspan x="792" dy="0">Nein</tspan></text>
+<polyline points="786,513 874,513" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="814.9" y="495" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="830" y="505" text-anchor="middle" font-size="10"><tspan x="830" dy="0">Nein</tspan></text>
+<polyline points="770,529 770,569" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="783.7" y="554" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="792" y="564" text-anchor="middle" font-size="10"><tspan x="792" dy="0">Ja</tspan></text>
+<polyline points="150,387 150,408 460,408 460,427" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="444,443 361,443" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="394.2" y="425" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="402.5" y="435" text-anchor="middle" font-size="10"><tspan x="402.5" dy="0">Ja</tspan></text>
+<polyline points="460,459 460,493" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="466.9" y="484" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="482" y="494" text-anchor="middle" font-size="10"><tspan x="482" dy="0">Nein</tspan></text>
+<polyline points="460,533 460,569" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<circle cx="150" cy="93" r="13" stroke="#36516b" stroke-width="1.55" fill="#edf8ef"/>
+<rect x="90.7" y="111" width="118.6" height="14" fill="#fff"/>
+<text x="150" y="121" text-anchor="middle" font-size="12"><tspan x="150" dy="0">Versand bestätigt</tspan></text>
+<rect x="392.7" y="143" width="134.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="460" y="167" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="460" dy="0">Auftrag vormerken</tspan></text>
+<rect x="706.1" y="213" width="127.8" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="770" y="231" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="770" dy="0">Fälligen Auftrag</tspan><tspan x="770" dy="14">übernehmen</tspan></text>
+<path d="M770 287L786 303L770 319L754 303Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M765 298L775 308M775 298L765 308" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="707.3" y="258" width="125.39999999999999" height="28" fill="#fff"/>
+<text x="770" y="268" text-anchor="middle" font-size="12" font-weight="600"><tspan x="770" dy="0">Rechnung ohne</tspan><tspan x="770" dy="14">gespeichertes PDF?</tspan></text>
+<circle cx="889" cy="303" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="876.9" y="331" text-anchor="middle" font-size="12"><tspan x="876.9" dy="0">Nicht versandt</tspan></text>
+<rect x="682.3" y="353" width="175.4" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="770" y="377" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="770" dy="0">SMTP-Übergabe versuchen</tspan></text>
+<path d="M770 427L786 443L770 459L754 443Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M765 438L775 448M775 438L765 448" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="697.1" y="411" width="145.79999999999998" height="14" fill="#fff"/>
+<text x="770" y="421" text-anchor="middle" font-size="12" font-weight="600"><tspan x="770" dy="0">Übergabe erfolgreich?</tspan></text>
+<circle cx="889" cy="443" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="866.7" y="471" text-anchor="middle" font-size="12"><tspan x="866.7" dy="0">Versandt markiert</tspan></text>
+<path d="M770 497L786 513L770 529L754 513Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M765 508L775 518M775 508L765 518" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="700.5" y="468" width="139" height="28" fill="#fff"/>
+<text x="770" y="478" text-anchor="middle" font-size="12" font-weight="600"><tspan x="770" dy="0">Fehler vorübergehend</tspan><tspan x="770" dy="14">und Versuche frei?</tspan></text>
+<circle cx="888" cy="513" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="876.9" y="541" text-anchor="middle" font-size="12"><tspan x="876.9" dy="0">Fehlgeschlagen</tspan></text>
+<circle cx="770" cy="583" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="770" y="611" text-anchor="middle" font-size="12"><tspan x="770" dy="0">Erneut vorgemerkt</tspan></text>
+<circle cx="150" cy="373" r="13" stroke="#36516b" stroke-width="1.55" fill="#edf8ef"/>
+<rect x="66.9" y="391" width="166.2" height="14" fill="#fff"/>
+<text x="150" y="401" text-anchor="middle" font-size="12"><tspan x="150" dy="0">Manuell erneut versuchen</tspan></text>
+<path d="M460 427L476 443L460 459L444 443Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M455 438L465 448M465 438L455 448" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="397.3" y="398" width="125.39999999999999" height="28" fill="#fff"/>
+<text x="460" y="408" text-anchor="middle" font-size="12" font-weight="600"><tspan x="460" dy="0">Rechnung ohne</tspan><tspan x="460" dy="14">gespeichertes PDF?</tspan></text>
+<circle cx="347" cy="443" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="347" y="471" text-anchor="middle" font-size="12"><tspan x="347" dy="0">Neue Vorschau nötig</tspan></text>
+<rect x="379.1" y="493" width="161.79999999999998" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="460" y="511" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="460" dy="0">Erlaubte Wiederholung</tspan><tspan x="460" dy="14">vormerken</tspan></text>
+<circle cx="460" cy="583" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="460" y="611" text-anchor="middle" font-size="12"><tspan x="460" dy="0">Erneut vorgemerkt</tspan></text>
+</g>
+</svg>

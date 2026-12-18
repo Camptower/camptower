@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus attendance.bpmn. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="758" height="625" viewBox="0 0 758 625" role="img" aria-labelledby="title">
+<title id="title">Anwesenheit: Check-in und Zählung · BPMN 2.0.2</title>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" fill="#36516b"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#18283e">
+<rect x="10" y="12" width="738" height="603" rx="0" fill="#eff5fb" stroke="#36516b" stroke-width="1.25"/>
+<text x="379" y="31" text-anchor="middle" font-size="13" font-weight="600"><tspan x="379" dy="0">CampTower</tspan></text>
+<rect x="10" y="42" width="369" height="573" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="10" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="194.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="194.5" dy="0">Teilnehmende</tspan></text>
+<rect x="379" y="42" width="369" height="573" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="379" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="563.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="563.5" dy="0">Anwendung</tspan></text>
+<polyline points="180,107 180,143" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="180,183 180,198 560,198 560,213" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="560,253 560,287" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,303 664,303" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="604.9" y="285" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="620" y="295" text-anchor="middle" font-size="10"><tspan x="620" dy="0">Nein</tspan></text>
+<polyline points="560,319 560,353" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="573.7" y="344" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="582" y="354" text-anchor="middle" font-size="10"><tspan x="582" dy="0">Ja</tspan></text>
+<polyline points="560,393 560,427" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="560,459 560,478 466,478 466,493" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="504.7" y="462" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="513" y="472" text-anchor="middle" font-size="10"><tspan x="513" dy="0">Ja</tspan></text>
+<polyline points="560,459 560,478 654,478 654,493" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="591.9" y="462" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="607" y="472" text-anchor="middle" font-size="10"><tspan x="607" dy="0">Nein</tspan></text>
+<polyline points="466,533 466,548 560,548 560,569" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="654,533 654,548 560,548 560,569" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<circle cx="180" cy="93" r="13" stroke="#36516b" stroke-width="1.55" fill="#edf8ef"/>
+<rect x="127.5" y="111" width="105" height="14" fill="#fff"/>
+<text x="180" y="121" text-anchor="middle" font-size="12"><tspan x="180" dy="0">Check-in öffnen</tspan></text>
+<rect x="99.10000000000001" y="143" width="161.79999999999998" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="180" y="161" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="180" dy="0">Aufenthaltsdaten oder</tspan><tspan x="180" dy="14">Anwesenheit ändern</tspan></text>
+<rect x="472.3" y="213" width="175.4" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="231" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Person, erlaubte Felder</tspan><tspan x="560" dy="14">und Datumswerte prüfen</tspan></text>
+<path d="M560 287L576 303L560 319L544 303Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 298L565 308M565 298L555 308" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="504.1" y="271" width="111.8" height="14" fill="#fff"/>
+<text x="560" y="281" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Änderung gültig?</tspan></text>
+<circle cx="678" cy="303" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="678" y="331" text-anchor="middle" font-size="12"><tspan x="678" dy="0">Nicht gespeichert</tspan></text>
+<rect x="482.5" y="353" width="155" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="371" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Aufenthalt oder</tspan><tspan x="560" dy="14">Tagesliste speichern</tspan></text>
+<path d="M560 427L576 443L560 459L544 443Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 438L565 448M565 438L555 448" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="493.9" y="411" width="132.2" height="14" fill="#fff"/>
+<text x="560" y="421" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Tagesliste erfasst?</tspan></text>
+<rect x="398.7" y="493" width="134.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="466" y="511" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="466" dy="0">Nächte aus der</tspan><tspan x="466" dy="14">Tagesliste zählen</tspan></text>
+<rect x="579.9" y="493" width="148.2" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="654" y="511" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="654" dy="0">Bisherige Nachtzahl</tspan><tspan x="654" dy="14">verwenden</tspan></text>
+<circle cx="560" cy="583" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="560" y="611" text-anchor="middle" font-size="12"><tspan x="560" dy="0">Nachtzahl an Abrechnung</tspan></text>
+</g>
+</svg>

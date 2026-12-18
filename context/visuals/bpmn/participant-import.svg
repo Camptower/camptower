@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Statische Vorschau aus participant-import.bpmn. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="758" height="835" viewBox="0 0 758 835" role="img" aria-labelledby="title">
+<title id="title">Teilnehmerimport: Vorschau und Bestätigung · BPMN 2.0.2</title>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" fill="#36516b"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#18283e">
+<rect x="10" y="12" width="738" height="813" rx="0" fill="#eff5fb" stroke="#36516b" stroke-width="1.25"/>
+<text x="379" y="31" text-anchor="middle" font-size="13" font-weight="600"><tspan x="379" dy="0">CampTower</tspan></text>
+<rect x="10" y="42" width="369" height="783" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="10" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="194.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="194.5" dy="0">Bearbeitung / Admin</tspan></text>
+<rect x="379" y="42" width="369" height="783" rx="0" fill="#fff" stroke="#36516b" stroke-width="1.25"/>
+<rect x="379" y="42" width="369" height="26" rx="0" fill="#e8f0f9" stroke="#36516b" stroke-width="1.25"/>
+<text x="563.5" y="59" text-anchor="middle" font-size="12" font-weight="600"><tspan x="563.5" dy="0">Anwendung</tspan></text>
+<polyline points="180,107 180,143" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="180,183 180,198 560,198 560,213" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="560,253 560,287" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,303 667,303" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="606.4" y="285" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="621.5" y="295" text-anchor="middle" font-size="10"><tspan x="621.5" dy="0">Nein</tspan></text>
+<polyline points="560,319 560,353" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="573.7" y="344" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="582" y="354" text-anchor="middle" font-size="10"><tspan x="582" dy="0">Ja</tspan></text>
+<polyline points="560,393 560,408 180,408 180,427" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="164,443 85,443" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="109.4" y="425" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="124.5" y="435" text-anchor="middle" font-size="10"><tspan x="124.5" dy="0">Nein</tspan></text>
+<polyline points="180,459 180,478 560,478 560,493" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="361.7" y="462" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="370" y="472" text-anchor="middle" font-size="10"><tspan x="370" dy="0">Ja</tspan></text>
+<polyline points="560,533 560,567" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,583 667,583" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="606.4" y="565" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="621.5" y="575" text-anchor="middle" font-size="10"><tspan x="621.5" dy="0">Nein</tspan></text>
+<polyline points="560,599 560,633" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="573.7" y="624" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="582" y="634" text-anchor="middle" font-size="10"><tspan x="582" dy="0">Ja</tspan></text>
+<polyline points="560,673 560,707" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<polyline points="576,723 667,723" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="606.4" y="705" width="30.2" height="13" fill="#fff" opacity=".94"/><text x="621.5" y="715" text-anchor="middle" font-size="10"><tspan x="621.5" dy="0">Nein</tspan></text>
+<polyline points="560,739 560,779" fill="none" stroke="#36516b" stroke-width="1.35" marker-end="url(#arrow)"/>
+<rect x="573.7" y="764" width="16.6" height="13" fill="#fff" opacity=".94"/><text x="582" y="774" text-anchor="middle" font-size="10"><tspan x="582" dy="0">Ja</tspan></text>
+<circle cx="180" cy="93" r="13" stroke="#36516b" stroke-width="1.55" fill="#edf8ef"/>
+<rect x="124.1" y="111" width="111.8" height="14" fill="#fff"/>
+<text x="180" y="121" text-anchor="middle" font-size="12"><tspan x="180" dy="0">Teilnehmerimport</tspan></text>
+<rect x="95.7" y="143" width="168.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="180" y="161" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="180" dy="0">CSV/XLSX wählen</tspan><tspan x="180" dy="14">und Vorschau anfordern</tspan></text>
+<rect x="492.7" y="213" width="134.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="231" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Datei prüfen und</tspan><tspan x="560" dy="14">Zeilen validieren</tspan></text>
+<path d="M560 287L576 303L560 319L544 303Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 298L565 308M565 298L555 308" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="500.7" y="271" width="118.6" height="14" fill="#fff"/>
+<text x="560" y="281" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Vorschau möglich?</tspan></text>
+<circle cx="681" cy="303" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="681" y="331" text-anchor="middle" font-size="12"><tspan x="681" dy="0">Keine Bestätigung</tspan></text>
+<rect x="482.5" y="353" width="155" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="371" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Vorschau mit</tspan><tspan x="560" dy="14">Zeilenfehlern zeigen</tspan></text>
+<path d="M180 427L196 443L180 459L164 443Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M175 438L185 448M185 438L175 448" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="117.3" y="411" width="125.39999999999999" height="14" fill="#fff"/>
+<text x="180" y="421" text-anchor="middle" font-size="12" font-weight="600"><tspan x="180" dy="0">Import bestätigen?</tspan></text>
+<circle cx="71" cy="443" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="71" y="471" text-anchor="middle" font-size="12"><tspan x="71" dy="0">Abgebrochen</tspan></text>
+<rect x="475.7" y="493" width="168.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="511" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Bindung und Gültigkeit</tspan><tspan x="560" dy="14">der Vorschau prüfen</tspan></text>
+<path d="M560 567L576 583L560 599L544 583Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 578L565 588M565 578L555 588" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="504.1" y="551" width="111.8" height="14" fill="#fff"/>
+<text x="560" y="561" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Vorschau gültig?</tspan></text>
+<circle cx="681" cy="583" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="681" y="611" text-anchor="middle" font-size="12"><tspan x="681" dy="0">Erneut hochladen</tspan></text>
+<rect x="492.7" y="633" width="134.6" height="40" rx="7" fill="#e7f2ff" stroke="#36516b" stroke-width="1.25"/>
+<text x="560" y="651" text-anchor="middle" font-size="11.6" font-weight="600"><tspan x="560" dy="0">Gültige Zeilen</tspan><tspan x="560" dy="14">atomar übernehmen</tspan></text>
+<path d="M560 707L576 723L560 739L544 723Z" fill="#fff5da" stroke="#685026" stroke-width="1.25"/><path d="M555 718L565 728M565 718L555 728" fill="none" stroke="#543d15" stroke-width="2"/>
+<rect x="483.7" y="691" width="152.6" height="14" fill="#fff"/>
+<text x="560" y="701" text-anchor="middle" font-size="12" font-weight="600"><tspan x="560" dy="0">Speichern erfolgreich?</tspan></text>
+<circle cx="681" cy="723" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="681" y="751" text-anchor="middle" font-size="12"><tspan x="681" dy="0">Zurückgerollt</tspan></text>
+<circle cx="560" cy="793" r="13" stroke="#36516b" stroke-width="3" fill="#edf8ef"/>
+<text x="560" y="821" text-anchor="middle" font-size="12"><tspan x="560" dy="0">Import abgeschlossen</tspan></text>
+</g>
+</svg>

@@ -1,0 +1,8 @@
+# Lager und Teilnehmende
+
+**Geprüft:** 17.12.2026 gegen [CampTower main](https://github.com/Camptower/camptower/tree/be19b5eca96a4fdbf5d5f9279dd7fbf5a5f5316a). Code und vorhandene Testassertionen gelesen; keine Tests ausgeführt.
+
+- [Lager anlegen und bearbeiten](../../src/billing/views.py#L1119-L1144) ist eine Admin-Aufgabe. Funktionsschalter betreffen das einzelne Lager. [Regression für Lagergrenzen](../../tests/test_camp_feature_controls.py#L610).
+- [Selbstregistrierung](../../src/billing/views.py#L2712-L2779) verlangt gültigen Lagerzugang und eine aktivierte Registrierung in einem aktiven, nicht beendeten Lager. Antrag und [Freigabe](../../src/billing/views.py#L1206-L1252) sind getrennt. Zur Freigabe müssen PIN und preisrelevante Angaben vorliegen. [Registrierung](../../tests/test_kiosk.py#L4421), [Preisangaben](../../tests/test_kiosk.py#L4624).
+- [Teilnehmende verwalten](../../src/billing/views.py#L1274-L1300) ist mit Bearbeiter-Rechten möglich; Admin-Felder bleiben getrennt. [Familienmitglied bearbeiten](../../src/billing/views.py#L1492-L1517) verlangt Admin, prüft die Kontozuordnung und fordert bei abrechnungswirksamen Änderungen eine Bestätigung. [Familienrollen](../../tests/test_family_billing.py#L430).
+- [Archiv und Wiederherstellung](../../src/billing/views.py#L1303-L1328) erhalten die Finanzhistorie. Der [CSV/XLSX-Import](../../src/billing/views.py#L2427-L2471) trennt Vorschau und Bestätigung; die Übernahme bleibt an Lager und Nutzer gebunden. [Archivtest](../../tests/test_participant_archiving.py#L36), [Importtest für archivierte Namen](../../tests/test_importers.py#L103).

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn" id="email_outbox_definitions">
+  <bpmn:collaboration id="email_outbox_collaboration">
+    <bpmn:participant id="email_outbox_participant" name="CampTower" processRef="email_outbox_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="email_outbox_process" name="E-Mail-Outbox: Zustellung und Wiederholung" isExecutable="false">
+    <bpmn:laneSet id="email_outbox_lanes">
+      <bpmn:lane id="email_outbox_lane0" name="Verwaltung"><bpmn:flowNodeRef>email_outbox_a</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_r</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="email_outbox_lane1" name="CampTower / Outbox"><bpmn:flowNodeRef>email_outbox_b</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_s</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_t</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_u</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_v</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="email_outbox_lane2" name="E-Mail-Worker"><bpmn:flowNodeRef>email_outbox_c</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_d</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_e</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_f</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_g</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_h</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_i</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_j</bpmn:flowNodeRef><bpmn:flowNodeRef>email_outbox_k</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="email_outbox_a" name="Versand bestätigt"><bpmn:outgoing>email_outbox_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="email_outbox_b" name="Auftrag vormerken"><bpmn:incoming>email_outbox_flow0</bpmn:incoming><bpmn:outgoing>email_outbox_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="email_outbox_c" name="Fälligen Auftrag&#10;übernehmen"><bpmn:incoming>email_outbox_flow1</bpmn:incoming><bpmn:outgoing>email_outbox_flow2</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="email_outbox_d" name="Rechnung ohne&#10;gespeichertes PDF?" gatewayDirection="Diverging"><bpmn:incoming>email_outbox_flow2</bpmn:incoming><bpmn:outgoing>email_outbox_flow3</bpmn:outgoing><bpmn:outgoing>email_outbox_flow4</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="email_outbox_e" name="Nicht versandt"><bpmn:incoming>email_outbox_flow3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="email_outbox_f" name="SMTP-Übergabe versuchen"><bpmn:incoming>email_outbox_flow4</bpmn:incoming><bpmn:outgoing>email_outbox_flow5</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="email_outbox_g" name="Übergabe erfolgreich?" gatewayDirection="Diverging"><bpmn:incoming>email_outbox_flow5</bpmn:incoming><bpmn:outgoing>email_outbox_flow6</bpmn:outgoing><bpmn:outgoing>email_outbox_flow7</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="email_outbox_h" name="Versandt markiert"><bpmn:incoming>email_outbox_flow6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:exclusiveGateway id="email_outbox_i" name="Fehler vorübergehend&#10;und Versuche frei?" gatewayDirection="Diverging"><bpmn:incoming>email_outbox_flow7</bpmn:incoming><bpmn:outgoing>email_outbox_flow8</bpmn:outgoing><bpmn:outgoing>email_outbox_flow9</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="email_outbox_j" name="Fehlgeschlagen"><bpmn:incoming>email_outbox_flow8</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="email_outbox_k" name="Erneut vorgemerkt"><bpmn:incoming>email_outbox_flow9</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="email_outbox_r" name="Manuell erneut versuchen"><bpmn:outgoing>email_outbox_flow10</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:exclusiveGateway id="email_outbox_s" name="Rechnung ohne&#10;gespeichertes PDF?" gatewayDirection="Diverging"><bpmn:incoming>email_outbox_flow10</bpmn:incoming><bpmn:outgoing>email_outbox_flow11</bpmn:outgoing><bpmn:outgoing>email_outbox_flow12</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="email_outbox_t" name="Neue Vorschau nötig"><bpmn:incoming>email_outbox_flow11</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="email_outbox_u" name="Erlaubte Wiederholung&#10;vormerken"><bpmn:incoming>email_outbox_flow12</bpmn:incoming><bpmn:outgoing>email_outbox_flow13</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="email_outbox_v" name="Erneut vorgemerkt"><bpmn:incoming>email_outbox_flow13</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="email_outbox_flow0" sourceRef="email_outbox_a" targetRef="email_outbox_b"/>
+    <bpmn:sequenceFlow id="email_outbox_flow1" sourceRef="email_outbox_b" targetRef="email_outbox_c"/>
+    <bpmn:sequenceFlow id="email_outbox_flow2" sourceRef="email_outbox_c" targetRef="email_outbox_d"/>
+    <bpmn:sequenceFlow id="email_outbox_flow3" sourceRef="email_outbox_d" targetRef="email_outbox_e" name="Ja"/>
+    <bpmn:sequenceFlow id="email_outbox_flow4" sourceRef="email_outbox_d" targetRef="email_outbox_f" name="Nein"/>
+    <bpmn:sequenceFlow id="email_outbox_flow5" sourceRef="email_outbox_f" targetRef="email_outbox_g"/>
+    <bpmn:sequenceFlow id="email_outbox_flow6" sourceRef="email_outbox_g" targetRef="email_outbox_h" name="Ja"/>
+    <bpmn:sequenceFlow id="email_outbox_flow7" sourceRef="email_outbox_g" targetRef="email_outbox_i" name="Nein"/>
+    <bpmn:sequenceFlow id="email_outbox_flow8" sourceRef="email_outbox_i" targetRef="email_outbox_j" name="Nein"/>
+    <bpmn:sequenceFlow id="email_outbox_flow9" sourceRef="email_outbox_i" targetRef="email_outbox_k" name="Ja"/>
+    <bpmn:sequenceFlow id="email_outbox_flow10" sourceRef="email_outbox_r" targetRef="email_outbox_s"/>
+    <bpmn:sequenceFlow id="email_outbox_flow11" sourceRef="email_outbox_s" targetRef="email_outbox_t" name="Ja"/>
+    <bpmn:sequenceFlow id="email_outbox_flow12" sourceRef="email_outbox_s" targetRef="email_outbox_u" name="Nein"/>
+    <bpmn:sequenceFlow id="email_outbox_flow13" sourceRef="email_outbox_u" targetRef="email_outbox_v"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="email_outbox_diagram" name="E-Mail-Outbox: Zustellung und Wiederholung">
+    <bpmndi:BPMNPlane id="email_outbox_plane" bpmnElement="email_outbox_collaboration">
+      <bpmndi:BPMNShape id="DI_email_outbox_participant" bpmnElement="email_outbox_participant" isHorizontal="false"><dc:Bounds x="10" y="12" width="920" height="603"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_lane0" bpmnElement="email_outbox_lane0" isHorizontal="false"><dc:Bounds x="10" y="42" width="306.7" height="573"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_lane1" bpmnElement="email_outbox_lane1" isHorizontal="false"><dc:Bounds x="316.7" y="42" width="306.7" height="573"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_lane2" bpmnElement="email_outbox_lane2" isHorizontal="false"><dc:Bounds x="623.3" y="42" width="306.7" height="573"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_a" bpmnElement="email_outbox_a"><dc:Bounds x="136" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="90.7" y="110" width="118.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_b" bpmnElement="email_outbox_b"><dc:Bounds x="392.7" y="143" width="134.6" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_c" bpmnElement="email_outbox_c"><dc:Bounds x="706.1" y="213" width="127.8" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_d" bpmnElement="email_outbox_d" isMarkerVisible="true"><dc:Bounds x="754" y="287" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="707.3" y="257" width="125.39999999999999" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_e" bpmnElement="email_outbox_e"><dc:Bounds x="875" y="289" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="827.8" y="320" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_f" bpmnElement="email_outbox_f"><dc:Bounds x="682.3" y="353" width="175.4" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_g" bpmnElement="email_outbox_g" isMarkerVisible="true"><dc:Bounds x="754" y="427" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="697.1" y="410" width="145.79999999999998" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_h" bpmnElement="email_outbox_h"><dc:Bounds x="875" y="429" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="807.4" y="460" width="118.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_i" bpmnElement="email_outbox_i" isMarkerVisible="true"><dc:Bounds x="754" y="497" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="700.5" y="467" width="139" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_j" bpmnElement="email_outbox_j"><dc:Bounds x="874" y="499" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="827.8" y="530" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_k" bpmnElement="email_outbox_k"><dc:Bounds x="756" y="569" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="710.7" y="600" width="118.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_r" bpmnElement="email_outbox_r"><dc:Bounds x="136" y="359" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="66.9" y="390" width="166.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_s" bpmnElement="email_outbox_s" isMarkerVisible="true"><dc:Bounds x="444" y="427" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="397.3" y="397" width="125.39999999999999" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_t" bpmnElement="email_outbox_t"><dc:Bounds x="333" y="429" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="280.9" y="460" width="132.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_u" bpmnElement="email_outbox_u"><dc:Bounds x="379.1" y="493" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_email_outbox_v" bpmnElement="email_outbox_v"><dc:Bounds x="446" y="569" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="400.7" y="600" width="118.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow0" bpmnElement="email_outbox_flow0"><di:waypoint x="150" y="107"/><di:waypoint x="150" y="128"/><di:waypoint x="460" y="128"/><di:waypoint x="460" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow1" bpmnElement="email_outbox_flow1"><di:waypoint x="460" y="183"/><di:waypoint x="460" y="198"/><di:waypoint x="770" y="198"/><di:waypoint x="770" y="213"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow2" bpmnElement="email_outbox_flow2"><di:waypoint x="770" y="253"/><di:waypoint x="770" y="287"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow3" bpmnElement="email_outbox_flow3"><di:waypoint x="786" y="303"/><di:waypoint x="875" y="303"/><bpmndi:BPMNLabel><dc:Bounds x="822.2" y="284" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow4" bpmnElement="email_outbox_flow4"><di:waypoint x="770" y="319"/><di:waypoint x="770" y="353"/><bpmndi:BPMNLabel><dc:Bounds x="776.9" y="343" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow5" bpmnElement="email_outbox_flow5"><di:waypoint x="770" y="393"/><di:waypoint x="770" y="427"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow6" bpmnElement="email_outbox_flow6"><di:waypoint x="786" y="443"/><di:waypoint x="875" y="443"/><bpmndi:BPMNLabel><dc:Bounds x="822.2" y="424" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow7" bpmnElement="email_outbox_flow7"><di:waypoint x="770" y="459"/><di:waypoint x="770" y="497"/><bpmndi:BPMNLabel><dc:Bounds x="776.9" y="483" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow8" bpmnElement="email_outbox_flow8"><di:waypoint x="786" y="513"/><di:waypoint x="874" y="513"/><bpmndi:BPMNLabel><dc:Bounds x="814.9" y="494" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow9" bpmnElement="email_outbox_flow9"><di:waypoint x="770" y="529"/><di:waypoint x="770" y="569"/><bpmndi:BPMNLabel><dc:Bounds x="783.7" y="553" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow10" bpmnElement="email_outbox_flow10"><di:waypoint x="150" y="387"/><di:waypoint x="150" y="408"/><di:waypoint x="460" y="408"/><di:waypoint x="460" y="427"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow11" bpmnElement="email_outbox_flow11"><di:waypoint x="444" y="443"/><di:waypoint x="361" y="443"/><bpmndi:BPMNLabel><dc:Bounds x="394.2" y="424" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow12" bpmnElement="email_outbox_flow12"><di:waypoint x="460" y="459"/><di:waypoint x="460" y="493"/><bpmndi:BPMNLabel><dc:Bounds x="466.9" y="483" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_email_outbox_flow13" bpmnElement="email_outbox_flow13"><di:waypoint x="460" y="533"/><di:waypoint x="460" y="569"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nicht ausführbares Dokumentationsmodell, BPMN 2.0.2. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="https://github.com/Camptower/camptower/context/visuals/bpmn" id="kiosk_booking_payment_definitions">
+  <bpmn:collaboration id="kiosk_booking_payment_collaboration">
+    <bpmn:participant id="kiosk_booking_payment_participant" name="CampTower" processRef="kiosk_booking_payment_process"/>
+  </bpmn:collaboration>
+  <bpmn:process id="kiosk_booking_payment_process" name="Kioskbuchung und separat erfasste Zahlung" isExecutable="false">
+    <bpmn:laneSet id="kiosk_booking_payment_lanes">
+      <bpmn:lane id="kiosk_booking_payment_lane0" name="Teilnehmende"><bpmn:flowNodeRef>kiosk_booking_payment_a</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_b</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="kiosk_booking_payment_lane1" name="Anwendung"><bpmn:flowNodeRef>kiosk_booking_payment_c</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_d</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_e</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_f</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_g</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="kiosk_booking_payment_lane2" name="Bearbeitung / Admin"><bpmn:flowNodeRef>kiosk_booking_payment_p</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_q</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_r</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_s</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_t</bpmn:flowNodeRef><bpmn:flowNodeRef>kiosk_booking_payment_u</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="kiosk_booking_payment_a" name="Kioskbuchung starten"><bpmn:outgoing>kiosk_booking_payment_flow0</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="kiosk_booking_payment_b" name="Artikel oder Essen&#10;und Zielperson wählen"><bpmn:incoming>kiosk_booking_payment_flow0</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow1</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="kiosk_booking_payment_c" name="Ziel, Konto, Preis&#10;und Sperren prüfen"><bpmn:incoming>kiosk_booking_payment_flow1</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow2</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kiosk_booking_payment_d" name="Buchung zulässig?" gatewayDirection="Diverging"><bpmn:incoming>kiosk_booking_payment_flow2</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow3</bpmn:outgoing><bpmn:outgoing>kiosk_booking_payment_flow4</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kiosk_booking_payment_e" name="Nichts gebucht"><bpmn:incoming>kiosk_booking_payment_flow3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kiosk_booking_payment_f" name="Bestätigung falls nötig;&#10;Buchung speichern"><bpmn:incoming>kiosk_booking_payment_flow4</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow5</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kiosk_booking_payment_g" name="Kostenposition erfasst"><bpmn:incoming>kiosk_booking_payment_flow5</bpmn:incoming></bpmn:endEvent>
+    <bpmn:startEvent id="kiosk_booking_payment_p" name="Zahlung erfassen"><bpmn:outgoing>kiosk_booking_payment_flow6</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="kiosk_booking_payment_q" name="Zahlungsdaten für&#10;Teilnehmerkonto eingeben"><bpmn:incoming>kiosk_booking_payment_flow6</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow7</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="kiosk_booking_payment_r" name="Formular gültig?" gatewayDirection="Diverging"><bpmn:incoming>kiosk_booking_payment_flow7</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow8</bpmn:outgoing><bpmn:outgoing>kiosk_booking_payment_flow9</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="kiosk_booking_payment_s" name="Kein Eintrag"><bpmn:incoming>kiosk_booking_payment_flow8</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="kiosk_booking_payment_t" name="Zahlung im Konto&#10;speichern"><bpmn:incoming>kiosk_booking_payment_flow9</bpmn:incoming><bpmn:outgoing>kiosk_booking_payment_flow10</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="kiosk_booking_payment_u" name="Zahlung erfasst"><bpmn:incoming>kiosk_booking_payment_flow10</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow0" sourceRef="kiosk_booking_payment_a" targetRef="kiosk_booking_payment_b"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow1" sourceRef="kiosk_booking_payment_b" targetRef="kiosk_booking_payment_c"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow2" sourceRef="kiosk_booking_payment_c" targetRef="kiosk_booking_payment_d"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow3" sourceRef="kiosk_booking_payment_d" targetRef="kiosk_booking_payment_e" name="Nein"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow4" sourceRef="kiosk_booking_payment_d" targetRef="kiosk_booking_payment_f" name="Ja"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow5" sourceRef="kiosk_booking_payment_f" targetRef="kiosk_booking_payment_g"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow6" sourceRef="kiosk_booking_payment_p" targetRef="kiosk_booking_payment_q"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow7" sourceRef="kiosk_booking_payment_q" targetRef="kiosk_booking_payment_r"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow8" sourceRef="kiosk_booking_payment_r" targetRef="kiosk_booking_payment_s" name="Nein"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow9" sourceRef="kiosk_booking_payment_r" targetRef="kiosk_booking_payment_t" name="Ja"/>
+    <bpmn:sequenceFlow id="kiosk_booking_payment_flow10" sourceRef="kiosk_booking_payment_t" targetRef="kiosk_booking_payment_u"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="kiosk_booking_payment_diagram" name="Kioskbuchung und separat erfasste Zahlung">
+    <bpmndi:BPMNPlane id="kiosk_booking_payment_plane" bpmnElement="kiosk_booking_payment_collaboration">
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_participant" bpmnElement="kiosk_booking_payment_participant" isHorizontal="false"><dc:Bounds x="10" y="12" width="920" height="463"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_lane0" bpmnElement="kiosk_booking_payment_lane0" isHorizontal="false"><dc:Bounds x="10" y="42" width="306.7" height="433"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_lane1" bpmnElement="kiosk_booking_payment_lane1" isHorizontal="false"><dc:Bounds x="316.7" y="42" width="306.7" height="433"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_lane2" bpmnElement="kiosk_booking_payment_lane2" isHorizontal="false"><dc:Bounds x="623.3" y="42" width="306.7" height="433"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_a" bpmnElement="kiosk_booking_payment_a"><dc:Bounds x="136" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="80.5" y="110" width="139" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_b" bpmnElement="kiosk_booking_payment_b"><dc:Bounds x="69.10000000000001" y="143" width="161.79999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_c" bpmnElement="kiosk_booking_payment_c"><dc:Bounds x="389.3" y="213" width="141.39999999999998" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_d" bpmnElement="kiosk_booking_payment_d" isMarkerVisible="true"><dc:Bounds x="444" y="287" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="400.7" y="270" width="118.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_e" bpmnElement="kiosk_booking_payment_e"><dc:Bounds x="546" y="289" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="510.9" y="320" width="98.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_f" bpmnElement="kiosk_booking_payment_f"><dc:Bounds x="368.9" y="353" width="182.2" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_g" bpmnElement="kiosk_booking_payment_g"><dc:Bounds x="446" y="429" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="383.7" y="460" width="152.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_p" bpmnElement="kiosk_booking_payment_p"><dc:Bounds x="756" y="79" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="714.1" y="110" width="111.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_q" bpmnElement="kiosk_booking_payment_q"><dc:Bounds x="678.9" y="143" width="182.2" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_r" bpmnElement="kiosk_booking_payment_r" isMarkerVisible="true"><dc:Bounds x="754" y="217" width="32" height="32"/><bpmndi:BPMNLabel><dc:Bounds x="714.1" y="200" width="111.8" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_s" bpmnElement="kiosk_booking_payment_s"><dc:Bounds x="868" y="219" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="839.7" y="250" width="84.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_t" bpmnElement="kiosk_booking_payment_t"><dc:Bounds x="706.1" y="283" width="127.8" height="40"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_kiosk_booking_payment_u" bpmnElement="kiosk_booking_payment_u"><dc:Bounds x="756" y="359" width="28" height="28"/><bpmndi:BPMNLabel><dc:Bounds x="717.5" y="390" width="105" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow0" bpmnElement="kiosk_booking_payment_flow0"><di:waypoint x="150" y="107"/><di:waypoint x="150" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow1" bpmnElement="kiosk_booking_payment_flow1"><di:waypoint x="150" y="183"/><di:waypoint x="150" y="198"/><di:waypoint x="460" y="198"/><di:waypoint x="460" y="213"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow2" bpmnElement="kiosk_booking_payment_flow2"><di:waypoint x="460" y="253"/><di:waypoint x="460" y="287"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow3" bpmnElement="kiosk_booking_payment_flow3"><di:waypoint x="476" y="303"/><di:waypoint x="546" y="303"/><bpmndi:BPMNLabel><dc:Bounds x="495.9" y="284" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow4" bpmnElement="kiosk_booking_payment_flow4"><di:waypoint x="460" y="319"/><di:waypoint x="460" y="353"/><bpmndi:BPMNLabel><dc:Bounds x="473.7" y="343" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow5" bpmnElement="kiosk_booking_payment_flow5"><di:waypoint x="460" y="393"/><di:waypoint x="460" y="429"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow6" bpmnElement="kiosk_booking_payment_flow6"><di:waypoint x="770" y="107"/><di:waypoint x="770" y="143"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow7" bpmnElement="kiosk_booking_payment_flow7"><di:waypoint x="770" y="183"/><di:waypoint x="770" y="217"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow8" bpmnElement="kiosk_booking_payment_flow8"><di:waypoint x="786" y="233"/><di:waypoint x="868" y="233"/><bpmndi:BPMNLabel><dc:Bounds x="811.9" y="214" width="30.2" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow9" bpmnElement="kiosk_booking_payment_flow9"><di:waypoint x="770" y="249"/><di:waypoint x="770" y="283"/><bpmndi:BPMNLabel><dc:Bounds x="783.7" y="273" width="16.6" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_kiosk_booking_payment_flow10" bpmnElement="kiosk_booking_payment_flow10"><di:waypoint x="770" y="323"/><di:waypoint x="770" y="359"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
