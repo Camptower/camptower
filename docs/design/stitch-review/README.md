@@ -255,7 +255,7 @@ Die [Auslagenabnahme](admin-expenses.md) zeigt die eigenständige campbezogene V
 ### Offene LoP · Admin-Lagerübersicht
 
 - [x] Allgemeine Zusammenfassung, Lagerstatus, offene Beträge und gespeicherte Abrechnungsläufe in der Lagerübersicht belassen. Nur die bestehende Teilnehmerabrechnung unter „Teilnehmende“ auslagern. Der Filter bleibt in der Teilnehmendenliste. Der neue Sidebar-Einstieg, Sortierung, Suche und Tabellenlayout wurden in Chromium geprüft. Die Django-Tests prüfen zudem den Wechsel und den Ausschluss archivierter Personen.
-- [ ] Preisregeln aus der Lagerübersicht auslagern und für die Verwaltung den bestehenden Admin-Einstieg „Finanzen → Preise verwalten“ nutzen. Bearbeiter behalten den vorhandenen Lesezugriff. Schreibzugriff bleibt auf die bestehenden berechtigten Admin-Rollen begrenzt.
+- [x] Preisregeln aus der Lagerübersicht auslagern und für die Verwaltung den bestehenden Admin-Einstieg „Finanzen → Preise verwalten“ nutzen. Bearbeiter behalten den vorhandenen Lesezugriff. Schreibzugriff bleibt auf die bestehenden berechtigten Admin-Rollen begrenzt.
 - [ ] Den doppelten Gemeinschaftsausgaben-Banner aus der Lagerübersicht entfernen. Die eigene Auslagen-Seite, den Zähler im Menü und die Kostenstellenauswertung erhalten.
 
 ### Offene LoP · Kiosk-Stammdatenbearbeitung

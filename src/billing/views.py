@@ -1279,7 +1279,6 @@ def camp_detail(request, camp_id):
         "advanced": sum(result.total_advanced for result in settlements),
         "balance": sum(result.balance for result in settlements),
     }
-    price_rules = camp.price_rules.all()
     pending_registrations = list(
         camp.participants.select_related("pin")
         .filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
@@ -1306,7 +1305,6 @@ def camp_detail(request, camp_id):
             "camp": camp,
             "settlements": settlements,
             "totals": totals,
-            "price_rules": price_rules,
             "archived_participants": archived_participants,
             "settlement_runs": settlement_runs,
             "pending_registration_rows": pending_registration_rows,
@@ -1968,9 +1966,18 @@ def price_rule_create(request, camp_id):
     return render(request, "billing/form.html", {"form": form, "title": "Preisregel anlegen"})
 
 
-@admin_required
+@editor_required
 def price_rules_manage(request, camp_id):
+    can_manage = is_admin(request.user)
+    if not can_manage and request.method not in {"GET", "HEAD"}:
+        return HttpResponseForbidden("Preisregeln dürfen nur von Admins geändert werden.")
     camp = get_object_or_404(Camp, pk=camp_id)
+    if not can_manage:
+        return render(
+            request,
+            "billing/price_rules_manage.html",
+            {"camp": camp, "price_rules": camp.price_rules.all()},
+        )
     form = CampFlatRateSettingsForm(request.POST or None, camp=camp)
     meal_form = MealStandardPricesForm(request.POST or None, camp=camp, prefix="meal")
 

@@ -334,44 +334,6 @@
     </div>
   </section>
 
-  <section class="panel stack finance-table-section">
-    <div class="finance-table-heading">
-      <div>
-        <h2>Preisregeln</h2>
-        <p>Lagerpauschalen werden automatisch nach 1/2 Wochen und Teilnehmer/Begleitperson ausgewählt.</p>
-      </div>
-      <div class="finance-heading-actions"><a class="button" href="{% url 'price-rules-manage' camp.pk %}">Preise verwalten</a></div>
-    </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Preisregeln"><table class="finance-table" data-sortable>
-      <thead>
-        <tr>
-          <th>Art</th><th>Name</th><th class="finance-amount" data-sort-type="number">Preis</th><th>Lagerpauschale</th><th data-sort-type="number">Fördersatz</th><th>Standard</th><th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for rule in price_rules %}
-          <tr>
-            <td>{{ rule.get_kind_display }}</td>
-            <td>{{ rule.name }}</td>
-            <td class="finance-amount" data-sort-value="{{ rule.unit_price }}">{{ rule.unit_price|money_eur }}</td>
-            <td>
-              {% if rule.kind == "camp_flat" %}
-                {{ rule.get_camp_flat_duration_display }} · {{ rule.get_camp_flat_role_display }}
-              {% else %}
-                -
-              {% endif %}
-            </td>
-            <td>{{ rule.foerdersatz|percent }}</td>
-            <td>{% if rule.is_default %}Ja{% else %}Nein{% endif %}</td>
-            <td><a href="{% url 'price-rule-edit' rule.pk %}">Bearbeiten</a></td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="7">Noch keine Preisregeln vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-
   {% if archived_participants %}
     <section class="panel stack">
       <h2>Archivierte Teilnehmer</h2>
