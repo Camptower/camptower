@@ -249,6 +249,47 @@
   background: var(--bg);
 }
 
+.kiosk-stitch-shifts { gap: 16px; }
+
+.kiosk-stitch-shifts .shift-progress {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: none;
+}
+
+.kiosk-stitch-shifts .shift-progress h2 { margin: 0; font-size: 1rem; }
+.kiosk-stitch-shifts .shift-progress__header {
+  flex-flow: row wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.kiosk-stitch-shifts .progress-track { height: 8px; box-shadow: none; }
+.kiosk-stitch-shifts .shift-filters { margin: 0; }
+.kiosk-stitch-shifts .shift-filter-panel > summary { min-height: 44px; }
+
+.kiosk-shift-footer {
+  align-items: center;
+}
+
+.kiosk-shift-footer .appearance-popover[open] .appearance-popover__panel {
+  top: auto;
+  bottom: calc(100% + .35rem);
+}
+
+@media (max-width: 640px) {
+  .kiosk-shift-footer .appearance-popover[open] .appearance-popover__panel {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 2rem);
+  }
+}
+
 .kiosk-stitch-shifts .shift-column > .panel {
   padding: 0;
   border: 0;

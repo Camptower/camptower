@@ -5,16 +5,17 @@
 {% block kiosk_install %}{% if is_pre_camp or is_post_camp %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block site_header %}
-  {% if not is_pre_camp and not is_post_camp %}
-    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}">
+  {% if not is_pre_camp %}
+    <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% endif %}">
+      {% if is_post_camp %}<img class="kiosk-post-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">{% endif %}
       <div class="kiosk-live-header__identity">
-        <h1>{{ kiosk_actor.full_name }}</h1>
+        {% if is_post_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
         <small>{% if kiosk_mode == "central" %}Zentral-Kiosk · {% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
       </div>
       <nav class="kiosk-nav" aria-label="Kiosk">
         {% include "includes/kiosk_countdown.html" %}
         <button type="button" class="button button-secondary" data-open-kiosk-menu aria-controls="kiosk-menu-dialog" aria-haspopup="dialog" aria-label="Weitere Bereiche öffnen">
-          {% if kiosk_mode == "central" %}<span aria-hidden="true">☰</span><span class="kiosk-live-header__menu-label">Bereiche</span>{% else %}Weitere Bereiche öffnen{% endif %}
+          {% if kiosk_mode == "central" or is_post_camp %}<span aria-hidden="true">☰</span><span class="kiosk-live-header__menu-label">Bereiche</span>{% else %}Weitere Bereiche öffnen{% endif %}
         </button>
         <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
@@ -64,78 +65,53 @@
       </section>
     {% endif %}
 
-    {% if is_post_camp %}
-      <section class="kiosk-hero">
-        <article class="panel kiosk-hero__intro">
-          <div class="kiosk-hero__copy">
-            <h1>{{ kiosk_actor.full_name }}</h1>
-            <p>Das Lager ist beendet. Deine bisherigen Gemeinschaftsausgaben und Unterlagen bleiben hier einsehbar.</p>
-          </div>
-          <div class="kiosk-meta">
-            <span class="kiosk-meta__item">{{ participant.camp }}</span>
-            {% if kiosk_actor_is_family_member %}
-              <span class="kiosk-meta__item">Begleitperson von {{ participant.full_name }}</span>
-            {% else %}
-              <span class="kiosk-meta__item">{{ participant.get_status_display }}</span>
-            {% endif %}
-          </div>
-        </article>
-      </section>
-    {% endif %}
   {% endif %}
 
   {% if is_post_camp %}
-    <section class="panel kiosk-card kiosk-card--muted">
-      <span class="kiosk-hero__eyebrow">🏁 Lager beendet</span>
-      <h2 class="kiosk-page-layout__post-camp-title">Das Fliegerlager {{ participant.camp.name }} ist beendet</h2>
-      <p class="kiosk-page-layout__post-camp-copy">Vielen Dank für deine Teilnahme! Nach Lagerende sind keine Änderungen mehr möglich.</p>
-
-      {% if summary.balance < 0 %}
-        <div class="kiosk-page-layout__donation-callout">
-          <h3 class="kiosk-page-layout__callout-title">Du hast noch Guthaben! ({{ summary.balance|abs_value|money_eur }})</h3>
-          <p class="kiosk-page-layout__callout-copy">Möchtest du dein verbleibendes Guthaben dem Verein spenden?</p>
-          {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
-        </div>
-      {% else %}
-        <div class="kiosk-page-layout__donation-callout">
-          <h3 class="kiosk-page-layout__callout-title">Spenden</h3>
-          <p class="kiosk-page-layout__callout-copy">Möchtest du den Verein mit einer Spende unterstützen? Der Betrag wird einfach auf deine Endabrechnung aufgeschlagen.</p>
-          {% if kiosk_features.donations %}<button type="button" class="button button-primary" data-open-donate-dialog>Jetzt spenden</button>{% endif %}
-        </div>
-      {% endif %}
+    <section class="kiosk-post-camp" aria-labelledby="kiosk-post-title">
+      <header class="kiosk-post-camp__heading">
+        <h1 id="kiosk-post-title">Lager beendet</h1>
+        <p>
+          {% if participant.camp.starts_on and participant.camp.ends_on %}{{ participant.camp.starts_on|date:"d.m." }} – {{ participant.camp.ends_on|date:"d.m.Y" }} · {% endif %}
+          {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}Deine Abrechnungen und hinterlegten Unterlagen bleiben abrufbar.{% else %}Deine freigegebenen Unterlagen bleiben abrufbar.{% endif %}
+        </p>
+      </header>
 
       {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member %}
-      {% if latest_settlement %}
-        <div class="kiosk-page-layout__settlement-action">
-          <a href="{% url 'kiosk-settlement-pdf' latest_settlement.pk %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
-            📄 Letzte Abrechnung herunterladen ({{ latest_settlement.run.created_at|date:"d.m.Y" }} · {{ latest_settlement.balance|abs_value|money_eur }})
-          </a>
+        <div class="panel kiosk-post-camp__invoice">
+          {% if latest_settlement %}
+            {% include "includes/kiosk_post_balance.html" with balance=latest_settlement.balance settled=True %}
+            <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' latest_settlement.pk %}{% else %}{% url 'kiosk-settlement-pdf' latest_settlement.pk %}{% endif %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">Letzte Abrechnung öffnen</a>
+          {% else %}
+            {% include "includes/kiosk_post_balance.html" with balance=summary.balance %}
+            <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-current-settlement-pdf' %}{% else %}{% url 'kiosk-current-settlement-pdf' %}{% endif %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">Aktuelle Abrechnung öffnen</a>
+          {% endif %}
         </div>
+        {% if archived_settlements %}
+          <details class="kiosk-document-strip kiosk-post-camp__archive">
+            <summary>Archiv &amp; Unterlagen ({{ archived_settlements|length }})</summary>
+            <ul class="stack stack--compact kiosk-page-layout__archive-list">
+              {% for item in archived_settlements %}
+                <li class="kiosk-page-layout__archive-item">
+                  <span>{{ item.run.camp.name }} · {{ item.run.created_at|date:"d.m.Y H:i" }} ({{ item.balance|abs_value|money_eur }})</span>
+                  <a href="{% if kiosk_mode == "central" %}{% url 'central-kiosk-settlement-pdf' item.pk %}{% else %}{% url 'kiosk-settlement-pdf' item.pk %}{% endif %}" class="button button-small button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a>
+                </li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
       {% else %}
-        <div class="kiosk-page-layout__settlement-action">
-          <a href="{% url 'kiosk-current-settlement-pdf' %}" class="button button-primary" target="_blank" rel="noopener" data-pdf-preview="true">
-            📄 Aktuelle Abrechnung herunterladen (PDF)
-          </a>
-        </div>
+        <p class="hint">Die Rechnungsanzeige ist nicht verfügbar. Bei Fragen hilft dir die Lagerleitung.</p>
       {% endif %}
 
-      {% if archived_settlements %}
-        <details class="kiosk-archive-accordion kiosk-page-layout__archive">
-          <summary class="kiosk-page-layout__archive-summary">
-            🗂️ Frühere Abrechnungen & Archiv ({{ archived_settlements|length }})
-          </summary>
-          <ul class="stack stack--compact kiosk-page-layout__archive-list">
-            {% for item in archived_settlements %}
-              <li class="kiosk-page-layout__archive-item">
-                <span>{{ item.run.camp.name }} · {{ item.run.created_at|date:"d.m.Y H:i" }} ({{ item.balance|abs_value|money_eur }})</span>
-                <a href="{% url 'kiosk-settlement-pdf' item.pk %}" class="button button-small button-secondary" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a>
-              </li>
-            {% endfor %}
-          </ul>
-        </details>
-      {% endif %}
-      {% else %}
-        <p>Die Rechnungsanzeige ist derzeit deaktiviert. Wende dich bei Fragen bitte an die Lagerleitung.</p>
+      {% if kiosk_features.donations %}
+        <aside class="kiosk-post-camp__donation" aria-label="Freiwillige Spende">
+          <div>
+            <strong>Freiwillige Spende</strong>
+            <p>{% if summary.balance < 0 %}Du kannst einen Teil deines Guthabens spenden.{% else %}Du kannst den Verein mit einem frei gewählten Betrag unterstützen.{% endif %}</p>
+          </div>
+          <button type="button" class="button button-secondary" data-open-donate-dialog>Spenden</button>
+        </aside>
       {% endif %}
     </section>
   {% endif %}
@@ -1399,7 +1375,7 @@
           <p>Vielen Dank, dass du uns unterstützen möchtest!</p>
           <div class="form-group kiosk-page-layout__donation-field">
             <label for="donation_amount" class="kiosk-page-layout__donation-label">Betrag in €</label>
-            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" value="{% if is_post_camp and summary.balance < 0 %}{{ summary.balance|abs_value|unlocalize }}{% endif %}" required class="kiosk-page-layout__donation-input">
+            <input type="number" id="donation_amount" name="donation_amount" step="0.01" min="0.01" required class="kiosk-page-layout__donation-input">
           </div>
         </div>
         <div class="kiosk-dialog__footer kiosk-page-layout__donation-footer">
