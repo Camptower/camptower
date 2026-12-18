@@ -239,3 +239,7 @@ Die vorhandene Buchungshilfe bleibt erreichbar. Die Getränkemenge wird weiterhi
 ### Verwaltungsseitenleiste (18.12.)
 
 Die vorhandene Verwaltungsnavigation aus `node_2258941356605568230` und `node_7644217041665680256` bleibt auf Desktop und im mobilen Menü der gemeinsame Einstieg. Die Verzeichnisse markieren „Alle Lager“ bzw. „Nutzer“. Ohne ausdrücklich ausgewähltes Lager zeigt die Leiste die globalen Ziele. Ein Wechsel aus dem Lager trägt dessen Kennung in die Verzeichnisse weiter. Das Datenbankmodell lässt genau ein gleichzeitig aktives Lager zu. Geprüft wurden ein leeres Verzeichnis, zwei vorhandene Lager und der Wechsel aus dem zweiten Lager mit erhaltenem Klappzustand. Für Bearbeiter bleiben die Verwaltungslinks ausgeblendet.
+
+### Rückweg aus den Kiosk-Lagerregeln (18.12.)
+
+Die Vorlage `node_1254069492453958641` bleibt für Kopf und Regelkarten maßgeblich. Ein Rückweg direkt vor der Überschrift ergänzt die Vorlage auch bei sichtbaren Regeln. Bei freiwilligem Einstieg oder leerer Liste führt der Link zur Kiosk-Übersicht desselben Modus. Solange Pflichtunterlagen offen sind, führt er über die bestehende Abmeldung zur passenden PIN-Anmeldung. Die Regeln bleiben offen. Ein während der Regelansicht aktivierter Wartungsmodus blockiert die Buchungsansicht weiterhin.

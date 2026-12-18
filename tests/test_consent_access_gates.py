@@ -44,6 +44,44 @@ def test_participant_with_missing_current_consent_cannot_open_booking_home(kiosk
     assert response["Location"] == reverse(f"{prefix}-consent")
 
 
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+@pytest.mark.parametrize("required", [None, False, True], ids=["empty", "optional", "required"])
+def test_consent_return_link_uses_safe_same_mode_destination(kiosk_client, prefix, required):
+    participant = MakeParticipant()
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    if required is not None:
+        CampConsentDefinitionVersion.objects.create(
+            camp=participant.camp,
+            kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+            key="rules",
+            version=1,
+            title="Regeln",
+            text="Beispiel",
+            required=required,
+        ).publish()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = "central" if prefix == "central-kiosk" else "private"
+    session.save()
+
+    consent = reverse(f"{prefix}-consent")
+    destination = reverse(f"{prefix}-{'logout' if required else 'home'}")
+    response = kiosk_client.get(consent)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert f'class="kiosk-consent-back" href="{destination}"' in content
+    assert content.count("Abmelden und zur Anmeldung" if required else "Zurück zum Kiosk") == 1
+    follows_link = kiosk_client.get(destination, follow=True)
+    assert follows_link.status_code == 200
+    assert all(url != consent for url, _ in follows_link.redirect_chain)
+    if required:
+        assert follows_link.redirect_chain == [(reverse(f"{prefix}-login"), 302)]
+        assert kiosk_client.get(consent)["Location"] == reverse(f"{prefix}-login")
+    else:
+        assert follows_link.redirect_chain == []
+    assert ConsentSubmission.objects.count() == 0
+
+
 @pytest.mark.parametrize("status", ["submitted", "rejected"])
 def test_unapproved_or_returned_submission_still_blocks_booking_write(kiosk_client, status):
     participant = MakeParticipant()
