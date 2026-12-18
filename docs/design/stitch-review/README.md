@@ -235,3 +235,7 @@ Die vorhandenen hellen und dunklen Stitch-Vorlagen `node_12925142815783956664` u
 | Zentral-Kiosk | `node_8474225942062131429`, `node_4886366754149304610` | Die breite Ansicht bündelt Saldo und Fortschritt links, Buchungen mittig und Aufgaben rechts. Die schmalere Tablet-Ansicht nutzt zwei Spalten. |
 
 Die vorhandene Buchungshilfe bleibt erreichbar. Die Getränkemenge wird weiterhin vor dem Buchen ausgewählt. Abendessen zeigt den tatsächlichen Buchungsstatus, und Check-in behält seinen Dialog. Die App zeigt nur verfügbare Dienste und Buchungen aus dem jeweiligen Lager. Rechnungen und Archiv sind direkt über eine dezente Zeile erreichbar. Der Zentral-Kiosk verlinkt in dieser Zeile seine vorhandenen PDF-Routen und verwendet die bestehenden Zugriffsprüfungen.
+
+### Verwaltungsseitenleiste (18.12.)
+
+Die vorhandene Verwaltungsnavigation aus `node_2258941356605568230` und `node_7644217041665680256` bleibt auf Desktop und im mobilen Menü der gemeinsame Einstieg. Die Verzeichnisse markieren „Alle Lager“ bzw. „Nutzer“. Ohne ausdrücklich ausgewähltes Lager zeigt die Leiste die globalen Ziele. Ein Wechsel aus dem Lager trägt dessen Kennung in die Verzeichnisse weiter. Das Datenbankmodell lässt genau ein gleichzeitig aktives Lager zu. Geprüft wurden ein leeres Verzeichnis, zwei vorhandene Lager und der Wechsel aus dem zweiten Lager mit erhaltenem Klappzustand. Für Bearbeiter bleiben die Verwaltungslinks ausgeblendet.

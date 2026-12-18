@@ -8,7 +8,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const campContext = document.querySelector(".admin-shell > .camp-context-nav");
   const campContextContainer = campContext?.parentElement;
   const headerContext = document.querySelector("[data-admin-header-context]");
-  const directorySettings = Boolean(document.querySelector("[data-admin-directory-heading]"));
   const profileMenu = document.querySelector(".admin-profile-menu");
   if (!globalNavigation || !headerItems || !menuToggle || !profileMenu) return;
 
@@ -56,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const syncNavigation = () => {
-    if (campNavigation) campNavigation.open = !mobileMenu() && !directorySettings;
+    if (campNavigation) campNavigation.open = !mobileMenu();
     if (campContext && headerContext && campContextContainer) {
       if (desktopSidebar.matches) headerContext.append(campContext);
       else if (campContext.parentElement !== campContextContainer) campContextContainer.prepend(campContext);
@@ -64,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
     globalNavigation.open = false;
     profileMenu.open = false;
     if (sidebarItems) {
-      if (mobileMenu() || directorySettings) headerItems.prepend(sidebarItems);
+      if (mobileMenu()) headerItems.prepend(sidebarItems);
       else if (sidebarItems.parentElement !== campNavigation) {
         campNavigation.querySelector(":scope > summary")?.after(sidebarItems);
       }
