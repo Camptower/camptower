@@ -4885,6 +4885,13 @@ th[aria-sort="descending"] .table-sort-button::after {
 .contextual-dialog[data-passkey-mode] > .dialog-actions { display: none; }
 .contextual-dialog .passkey-management { padding: 0; border: 0; box-shadow: none; }
 .dialog-close { display: inline-grid; place-items: center; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: .5rem; }
+#kiosk-help-dialog > .dialog-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
 #kiosk-menu-dialog:modal {
   top: calc(var(--modal-center-y, 50%) + (var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)) / 2);
   left: calc(var(--modal-center-x, 50%) + (var(--mobile-safe-area-left) - var(--mobile-safe-area-right)) / 2);
