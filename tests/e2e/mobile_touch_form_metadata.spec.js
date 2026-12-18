@@ -30,6 +30,41 @@ test.describe("Mobile Touch Targets & Form Metadata", () => {
     await expect(summary).toBeFocused();
   });
 
+  for (const [mode, loginPath] of [["private", "/kiosk/login/"], ["central", "/central/kiosk/login/"]]) {
+    test(`Appearance switch keeps its indicator legible on hover in the ${mode} kiosk`, { tag: "@cross-browser" }, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await openKiosk(page, loginPath);
+      const theme = await openAppearanceSwitch(page, "Dunkles Farbschema");
+      for (const dark of [false, true]) {
+        await theme.hover();
+        await expect(theme).toHaveAttribute("aria-checked", String(dark));
+        await expect(theme.locator("[data-switch-state]")).toHaveText(dark ? "An" : "Aus");
+        const ratios = await theme.evaluate(button => {
+          const track = button.querySelector(".appearance-switch__track");
+          const buttonStyle = getComputedStyle(button);
+          const trackStyle = getComputedStyle(track);
+          const knobStyle = getComputedStyle(track.firstElementChild);
+          const luminance = color => color.match(/[\d.]+/g).slice(0, 3)
+            .map(channel => Number(channel) / 255)
+            .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+            .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+          const contrast = (first, second) => {
+            const colors = [luminance(first), luminance(second)];
+            return (Math.max(...colors) + 0.05) / (Math.min(...colors) + 0.05);
+          };
+          return {
+            text: contrast(buttonStyle.color, buttonStyle.backgroundColor),
+            indicator: contrast(knobStyle.backgroundColor, trackStyle.backgroundColor),
+          };
+        });
+        expect(ratios.text).toBeGreaterThanOrEqual(4.5);
+        expect(ratios.indicator).toBeGreaterThanOrEqual(3);
+        await page.mouse.move(0, 0);
+        if (!dark) await theme.press("Enter");
+      }
+    });
+  }
+
   test("Buttons and inputs have at least 44px height on mobile", { tag: "@cross-browser" }, async ({ page }) => {
     await openKiosk(page, "/kiosk/login/");
     const loginButton = page.getByRole("button", { name: "Anmelden" });

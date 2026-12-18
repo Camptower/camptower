@@ -472,6 +472,12 @@ button:hover,
   font: inherit;
   text-align: left;
 }
+.appearance-switch:hover {
+  border-color: var(--accent);
+  background: var(--panel-soft);
+  color: var(--text);
+  text-decoration: none;
+}
 .appearance-switch:focus-visible,
 .appearance-popover > summary:focus-visible { outline: 3px solid var(--focus, #2463eb); outline-offset: 3px; }
 .appearance-switch__track {
@@ -492,7 +498,7 @@ button:hover,
   background: currentColor;
   transition: transform 140ms ease;
 }
-.appearance-switch[aria-checked="true"] .appearance-switch__track { background: var(--accent, #174ea6); color: #fff; }
+.appearance-switch[aria-checked="true"] .appearance-switch__track { background: var(--accent, #174ea6); color: var(--button-text, #fff); }
 .appearance-switch[aria-checked="true"] .appearance-switch__track > span { transform: translateX(1rem); }
 .appearance-switch__label { font-size: .9rem; font-weight: 600; }
 .appearance-switch__state { min-width: 2.2em; font-size: .78rem; font-weight: 700; }

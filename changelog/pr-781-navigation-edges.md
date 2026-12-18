@@ -41,3 +41,4 @@ Die Kopfleisten bleiben beim Scrollen erreichbar. Seitliche Sicherheitsabstände
 - Die Kiosk-Übersicht und der Dienstplan tragen das CampTower-Logo. Buchungszeilen und Inhaltsränder sind ausgerichtet. Im Dienstplan sind Kopf, Fortschritt und Filter kompakter, und die Sammelaktion erscheint bei auswählbaren Diensten.
 - Browser-Tabs im privaten und zentralen Kiosk verwenden das CampTower-Favicon.
 - Das Standardprodukt nutzt CampTower für Kiosk-Installation, App- und Benachrichtigungssymbole, den technischen Adminkopf sowie neu erzeugte Abrechnungs-PDFs.
+- Die Schalter für Farbschema und Kontrast behalten beim Darüberfahren lesbare Beschriftungen und einen deutlich erkennbaren Zustand.
