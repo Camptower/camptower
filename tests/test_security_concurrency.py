@@ -18,6 +18,7 @@ from billing import services as billing_services
 from billing import views as billing_views
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME
 from billing.models import (
+    BookingAuditLog,
     Camp,
     Charge,
     CreditPayout,
@@ -33,9 +34,11 @@ from billing.models import (
 )
 from billing.services import (
     calculate_participant_settlement,
+    charge_audit_snapshot,
     create_credit_payout,
     create_manual_charge,
     payment_audit_snapshot,
+    restore_booking_from_audit_log,
     restore_payment_from_audit_log,
 )
 from tests.factories import (
@@ -148,6 +151,46 @@ def test_payment_restore_has_one_winner_across_postgresql_connections():
     assert payment.note == "Original"
     assert PaymentAuditLog.objects.filter(action=PaymentAuditLog.Action.RESTORED).count() == 1
     assert calculate_participant_settlement(original_participant).total_paid == Decimal("42.50")
+
+
+def test_booking_restore_has_one_winner_across_postgresql_connections():
+    _require_postgresql()
+    admin = SuperUserFactory(username="booking-restore-race-admin")
+    charge = ChargeFactory(unit_price=Decimal("12.50"))
+    charge.deleted_at = timezone.now()
+    charge.deleted_by = admin
+    charge.save(update_fields=["deleted_at", "deleted_by"])
+    deletion_log = BookingAuditLog.objects.create(
+        participant=charge.participant,
+        charge=charge,
+        changed_by=admin,
+        action=BookingAuditLog.Action.DELETED,
+        before=charge_audit_snapshot(charge),
+        after={},
+    )
+    start_calls = Barrier(2)
+
+    def restore_once() -> str:
+        close_old_connections()
+        try:
+            stale_log = BookingAuditLog.objects.select_related("charge").get(pk=deletion_log.pk)
+            start_calls.wait(timeout=10)
+            try:
+                with transaction.atomic():
+                    restore_booking_from_audit_log(stale_log, admin)
+            except ValidationError:
+                return "validation_error"
+            return "restored"
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = sorted(executor.map(lambda _worker: restore_once(), (1, 2)))
+
+    charge.refresh_from_db()
+    assert results == ["restored", "validation_error"]
+    assert charge.deleted_at is None
+    assert BookingAuditLog.objects.filter(charge=charge, action=BookingAuditLog.Action.RESTORED).count() == 1
 
 
 def test_quick_booking_replay_is_idempotent_across_postgresql_connections(kiosk_client, monkeypatch):
@@ -792,3 +835,49 @@ def test_marking_order_sent_waits_for_booking_camp_lock(kiosk_client, monkeypatc
 
     assert MealSignup.objects.filter(participant=participant, meal_date=meal_date).exists()
     assert MealOrder.objects.filter(camp=camp, meal_date=meal_date, is_sent=True).exists()
+
+
+@pytest.mark.parametrize("kind", ["charge", "payment"])
+def test_parallel_delete_creates_one_audit_entry_across_postgresql_connections(kind, monkeypatch):
+    _require_postgresql()
+    admin = SuperUserFactory(username=f"{kind}-delete-race-admin")
+    if kind == "charge":
+        record = ChargeFactory(unit_price=Decimal("12.50"))
+        route_name = "charge-delete"
+        audit_model = BookingAuditLog
+        snapshot_name = "charge_audit_snapshot"
+    else:
+        record = PaymentFactory(amount=Decimal("12.50"))
+        route_name = "payment-delete"
+        audit_model = PaymentAuditLog
+        snapshot_name = "payment_audit_snapshot"
+    before_snapshot = getattr(billing_views, snapshot_name)
+    stale_reads = Barrier(2)
+    ready = Barrier(2)
+
+    def synchronized_snapshot(value):
+        result = before_snapshot(value)
+        if not connection.in_atomic_block:
+            stale_reads.wait(timeout=10)
+        return result
+
+    monkeypatch.setattr(billing_views, snapshot_name, synchronized_snapshot)
+    clients = [Client(), Client()]
+    for client in clients:
+        client.force_login(admin)
+
+    def delete_once(client):
+        close_old_connections()
+        try:
+            ready.wait(timeout=10)
+            return client.post(reverse(route_name, args=[record.pk])).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        statuses = sorted(executor.map(delete_once, clients))
+
+    record.refresh_from_db()
+    assert statuses == [302, 404]
+    assert record.deleted_at is not None
+    assert audit_model.objects.filter(action=audit_model.Action.DELETED).count() == 1

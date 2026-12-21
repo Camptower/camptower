@@ -186,6 +186,7 @@ def test_expense_receipt_download_sets_safe_preview_headers(
         assert response["Content-Disposition"] == f'{expected_disposition}; filename="{stored_basename}"'
         assert "rechnung" not in response["Content-Disposition"]
         assert response["Content-Type"] == content_type
+        assert response["Cache-Control"] == "private, no-store"
         if content_type == "application/pdf":
             assert response["X-Frame-Options"] == "SAMEORIGIN"
             assert response["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'self'"

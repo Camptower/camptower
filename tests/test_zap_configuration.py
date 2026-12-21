@@ -18,3 +18,11 @@ def test_modern_web_application_alert_is_documented_as_ignored() -> None:
             + "web application; this informational alert does not identify a security issue)",
         ]
     ]
+
+
+def test_zap_scans_only_prepared_target_and_keeps_findings_out_of_public_issues() -> None:
+    workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "dast.yml").read_text(encoding="utf-8")
+
+    assert workflow.count("scripts/dast-lifecycle.sh prepare") == 2
+    assert workflow.count("allow_issue_writing: false") == 2
+    assert "issues: write" not in workflow
