@@ -741,3 +741,28 @@ Verwaltung → Teilnehmerliste → Name (`/participants/1/`, synthetische Daten)
 ![Nachher mit direktem Abschluss nach den Bereichen, eef3d5b](guthaben/after-end-390.png)
 
 </details>
+
+### Kioskumsatz im lokalen Testlager
+
+Verwaltung → Local Testlager Active → Übersicht (`/camps/1/`, laufendes Lager, synthetische Daten). Verglichen wurden die Kacheln von `a2936aa` und `1886666` mit der bestehenden [Desktopvorlage](dashboard-2112/Laufend-Desktop-Stitch.png) (`node_14069420889207144739`) und [Mobilvorlage](dashboard-2112/Laufend-Mobil-Stitch.png) (`node_6475822740903585688`).
+
+Vor der Korrektur fehlte den Demobuchungen die Kioskzuordnung. Nach erneutem Start über `scripts/start-testinstanz.sh` enthielt die Grafik 27 Getränke- und 13 Essensbuchungen mit zusammen 240,50 €. Im zweiten Demolager „Buchung und Positionsauswertung“ (`/camps/5/`) waren es 54 Buchungen mit 225,00 €. Bei zwei Neustarts blieben IDs, Kontozuordnung, Art, Menge, Preis, Datum und Stornostatus aller 128 Positionen gleich. Die Umsatzberechnung blieb unverändert.
+
+<details>
+<summary>Desktop · Chromium · 1440 × 900</summary>
+
+![Fehlende Zuordnung beim ersten Start](kioskumsatz/before-1440.png)
+![Grafik mit vier Tageswerten nach Neustart](kioskumsatz/final-1440.png)
+
+</details>
+
+<details>
+<summary>Mobil · Chromium · 390 × 844 und 320 × 700</summary>
+
+![Leere Umsatzkarte vor der Korrektur](kioskumsatz/before-390.png)
+![Umsatzkarte bei 390 Pixeln](kioskumsatz/final-390.png)
+![Vier Tageswerte unter den zugehörigen Punkten im dunklen Schema bei 320 Pixeln](kioskumsatz/final-320.png)
+
+</details>
+
+Geprüft mit 19 gezielten Django-Tests, dem Chromium-Test für die drei Lagerphasen und Browseraufrufen beider Demolager. Bei allen drei Fenstergrößen lagen die Datumsmitten weniger als einen CSS-Pixel neben den zugehörigen Punkten.
