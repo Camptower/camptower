@@ -74,6 +74,7 @@ def test_kiosk_profile_errors_are_associated_with_invalid_controls():
             "participant": participant,
             "form": form,
             "managed_family_members": [],
+            "profile_editable": True,
             "kiosk_mode": "private",
             "kiosk_urls": {"home": "/kiosk/", "logout": "/kiosk/logout/", "login": "/kiosk/login/"},
         },

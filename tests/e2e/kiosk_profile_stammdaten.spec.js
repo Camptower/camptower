@@ -87,7 +87,8 @@ for (const [mode, base] of [["private", "/kiosk/"], ["central", "/central/kiosk/
         await expect(page.getByText("Lesemodus aktiv", { exact: true })).toBeVisible();
         await expect(form.getByLabel("Vorname")).toBeDisabled();
         await expect(form.getByRole("button", { name: "Speichern" })).toHaveCount(0);
-        await form.getByRole("link", { name: "Zur Übersicht", exact: true }).click();
+        const header = page.getByRole("banner");
+        await header.getByRole("link", { name: "Zurück zum Kiosk", exact: true }).click();
       } else if (layout.role === "own") {
         await form.getByLabel("Geburtsdatum").fill("2999-01-01");
         await form.getByRole("button", { name: "Speichern" }).click();

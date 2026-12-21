@@ -2805,8 +2805,16 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("button", { name: "Eintragen" }).first().click();
   await expect(page.getByText("Du hast dich für 'Spüldienst' eingetragen.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  // Mobile shift pages expose appearance settings through the More menu.
+  await page.getByRole("link", { name: "Mehr", exact: true }).click();
+  const kioskMenu = page.locator("#kiosk-menu-dialog");
+  await expect(kioskMenu).toBeVisible();
+  await kioskMenu.getByRole("switch", { name: "Dunkles Farbschema", exact: true }).click();
   await page.keyboard.press("Escape");
+  await expect(kioskMenu).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("link", { name: "Dienste", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dienstplan" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
   await shiftInfoButton.click();
