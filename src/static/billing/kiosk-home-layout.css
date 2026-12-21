@@ -610,14 +610,52 @@
 
 .kiosk-live-header .kiosk-nav .button { min-width: 44px; min-height: 44px; }
 
+/* Stitch CT27 · node_6078964362253997589 */
+#kiosk-menu-dialog:modal {
+  width: min(92%, 32rem);
+}
+
 .kiosk-live-header__preferences {
-  display: flex;
-  gap: 8px;
+  padding-block-end: 8px;
   margin-block-end: 16px;
+  border-block-end: 1px solid var(--line);
+}
+
+.kiosk-live-header__preferences h2 {
+  padding-inline: 8px;
+  margin-block-end: 4px;
+}
+
+.kiosk-live-header__preferences .appearance-controls__switches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kiosk-live-header__preferences .appearance-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2rem auto;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+}
+
+.kiosk-live-header__preferences .appearance-switch__label { overflow-wrap: anywhere; }
+.kiosk-live-header__preferences .appearance-switch__state { grid-area: 1 / 2; text-align: end; }
+.kiosk-live-header__preferences .appearance-switch__track { grid-area: 1 / 3; }
+
+/* Keep all options reachable in a short landscape window. */
+@media (max-height: 480px) {
+  #kiosk-menu-dialog:modal { overflow-y: auto; }
+  #kiosk-menu-dialog > .kiosk-menu { flex: none; overflow: visible; }
 }
 
 @media (max-width: 780px) {
   .kiosk-live-header--private .kiosk-nav [data-open-kiosk-menu] { display: none; }
+
+  /* Mehr carries the footer links. Keep the header logout on every live page. */
+  .kiosk-live-header--private ~ .kiosk-site-footer--mobile-nav:not(.kiosk-site-footer--restricted),
+  .kiosk-live-header--private ~ .kiosk-mobile-bottom-nav .kiosk-mobile-bottom-nav__logout {
+    display: none;
+  }
 }
 
 .kiosk-shell .kiosk-live-header {

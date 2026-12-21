@@ -128,6 +128,26 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   expect(pageErrors).toEqual([]);
 });
 
+async function expectAlignedKioskSwitches(menu) {
+  const switches = menu.getByRole("switch");
+  await expect(switches).toHaveCount(2);
+  const rows = await switches.evaluateAll(buttons => buttons.map(button => {
+    const row = button.getBoundingClientRect();
+    const track = button.querySelector(".appearance-switch__track").getBoundingClientRect();
+    const state = button.querySelector(".appearance-switch__state").getBoundingClientRect();
+    return { top: row.top, bottom: row.bottom, height: row.height, right: row.right,
+      state: state.left, track: track.left, end: track.right };
+  }));
+  expect(rows[0].bottom).toBeLessThanOrEqual(rows[1].top);
+  expect(rows[0].state).toBe(rows[1].state);
+  expect(rows[0].track).toBe(rows[1].track);
+  for (const row of rows) {
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.state).toBeLessThan(row.track);
+    expect(row.end).toBeLessThanOrEqual(row.right);
+  }
+}
+
 test("private and central kiosk menus link to the same protected legal pages", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
   await page.goto("/settings/legal/");
@@ -155,6 +175,7 @@ test("private and central kiosk menus link to the same protected legal pages", {
     await page.setViewportSize(viewport);
     await page.goto("/kiosk/");
     await openKioskMenu.click();
+    await expectAlignedKioskSwitches(menu);
     await expect(menu.getByRole("link", { name: "Impressum", exact: true })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Datenschutz", exact: true })).toBeVisible();
     await menu.getByRole("link", { name: "Impressum", exact: true }).click();
@@ -169,29 +190,26 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await expect(activeKioskLink).toHaveAccessibleName("Kiosk");
   expect(await activeKioskLink.evaluate((link) => getComputedStyle(link).backgroundColor))
     .not.toBe("rgba(0, 0, 0, 0)");
-  await expect(page.locator(".kiosk-site-footer")).toHaveClass(/kiosk-site-footer--mobile-nav/);
-  const footerLinks = page.locator(".kiosk-site-footer nav a");
-  await expect(footerLinks).toHaveCount(2);
+  await expect(page.locator(".kiosk-site-footer")).toBeHidden();
+  await openKioskMenu.click();
+  await menu.getByRole("link", { name: /Mein Profil/ }).click();
+  await expect(page.locator(".kiosk-profile-form")).toBeVisible();
+  await expect(page.locator(".kiosk-site-footer")).toBeHidden();
+  await expect(page.getByRole("link", { name: "Abmelden", exact: true })).toHaveCount(1);
+  await expect(page.locator(".kiosk-live-header").getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Installieren" })).toHaveCount(0);
+  await expect(page.locator(".appearance-popover > summary")).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const footerHitTargets = await footerLinks.evaluateAll((links) => {
-    const bottomNav = document.querySelector(".kiosk-mobile-bottom-nav").getBoundingClientRect();
-    return links.map((link) => {
-      const rect = link.getBoundingClientRect();
-      const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return {
-        clickable: target === link || link.contains(target),
-        aboveBottomNav: rect.bottom <= bottomNav.top,
-      };
-    });
-  });
-  expect(footerHitTargets).toEqual([
-    { clickable: true, aboveBottomNav: true },
-    { clickable: true, aboveBottomNav: true },
-  ]);
+  await openKioskMenu.click();
+  await expect(menu).toBeVisible();
+  for (const name of ["Impressum", "Datenschutz"]) {
+    const link = menu.getByRole("link", { name, exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toHaveAttribute("href", `/kiosk/legal/${name.toLowerCase()}/`);
+    await link.click({ trial: true });
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  const privacyLink = footerLinks.nth(1);
-  const privacyBox = await privacyLink.boundingBox();
-  await page.mouse.click(privacyBox.x + privacyBox.width / 2, privacyBox.y + privacyBox.height / 2);
+  await menu.getByRole("link", { name: "Datenschutz", exact: true }).click();
   await expect(page).toHaveURL(/\/kiosk\/legal\/datenschutz\/$/);
 
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -214,6 +232,7 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await page.screenshot({ path: testInfo.outputPath("central-navigation-tablet.png") });
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
   const centralMenu = page.locator("dialog#kiosk-menu-dialog");
+  await expectAlignedKioskSwitches(centralMenu);
   await expect(centralMenu.getByRole("link", { name: "Impressum", exact: true })).toHaveAttribute(
     "href",
     "/central/kiosk/legal/impressum/",
