@@ -100,13 +100,6 @@
       <p>Dieser Teilnehmer ist im Kiosk und in neuen Abrechnungsläufen nicht mehr verfügbar.</p>
     </section>
   {% endif %}
-
-  {% if settlement.balance < 0 %}
-    <section class="panel info-callout">
-      <h3>Guthaben vorhanden</h3>
-      <p>Möchtest du das Guthaben auszahlen lassen? Das aktuelle Guthaben beträgt {{ available_credit|money_eur }}. Auszahlungen werden ausschließlich als separate Audit-Einträge erfasst.</p>
-    </section>
-  {% endif %}
   {% endif %}
 
   {% if participant_section == "bookings" %}

@@ -23,7 +23,7 @@ def test_template_theme_properties_are_defined_in_the_shared_stylesheet():
 
 
 @pytest.mark.django_db
-def test_participant_detail_shows_donation_prompt_for_credit(client):
+def test_participant_overview_shows_credit_once_and_links_to_payouts(client):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp, first_name="Guthaben", last_name="Mensch")
     # Pay more than due (which is 0 here) -> creates a credit balance
@@ -34,8 +34,12 @@ def test_participant_detail_shows_donation_prompt_for_credit(client):
 
     assert response.status_code == 200
     content = response.content.decode("utf-8")
-    assert "Möchtest du das Guthaben" in content
-    assert "<dt>Guthaben</dt>" in content
+    assert "Guthaben vorhanden" not in content
+    assert "Möchtest du das Guthaben" not in content
+    assert content.count("<dt>Guthaben</dt>") == 1
+    assert '<dt>Guthaben</dt><dd class="positive"><strong>50,00 €</strong>' in content
+    assert f'href="{response.wsgi_request.path}?section=payouts"' in content
+    assert "Auszahlung protokollieren" not in content
     assert "1 Zahlungseingang" in content
     assert "IBAN oder PayPal" not in content
 
