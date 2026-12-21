@@ -120,13 +120,14 @@
 }
 
 .kiosk-live-home .kiosk-summary-card {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
+  justify-content: space-between;
 }
-
-.kiosk-live-home .kiosk-summary-card::before { display: none; }
 
 .kiosk-balance { display: grid; gap: 4px; }
 

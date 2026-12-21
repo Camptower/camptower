@@ -30,13 +30,7 @@
             <td role="cell" data-label="Betrag" class="finance-amount" data-sort-value="{{ expense.amount }}"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
             <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
               {% if expense.receipt %}
-                <a
-                  href="{% url 'expense-receipt' expense.pk %}"
-                  target="_blank"
-                  rel="noopener"
-                  class="button button-small button-secondary"
-                  {% if expense.receipt_preview_kind == "pdf" %}data-pdf-preview="true"{% elif expense.receipt_preview_kind == "image" %}data-receipt-preview="image" data-receipt-alt="{{ expense.receipt_preview_alt }}" aria-haspopup="dialog"{% endif %}
-                >Beleg ansehen</a>
+                {% include "includes/expense_receipt_link.html" %}
               {% else %}
                 Kein Beleg vorhanden
               {% endif %}
@@ -81,13 +75,7 @@
             <td role="cell" data-label="Genehmiger"><span class="responsive-record-table__label" aria-hidden="true">Genehmiger</span>{% if expense.approved_by %}{{ expense.approved_by.get_full_name|default:expense.approved_by.username }}{% else %}Kein Genehmiger angegeben{% endif %}</td>
             <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
               {% if expense.receipt and expense.receipt_storage_available %}
-                <a
-                  href="{% url 'expense-receipt' expense.pk %}"
-                  target="_blank"
-                  rel="noopener"
-                  class="button button-small button-secondary"
-                  {% if expense.receipt_preview_kind == "pdf" %}data-pdf-preview="true"{% elif expense.receipt_preview_kind == "image" %}data-receipt-preview="image" data-receipt-alt="{{ expense.receipt_preview_alt }}" aria-haspopup="dialog"{% endif %}
-                >Beleg ansehen</a>
+                {% include "includes/expense_receipt_link.html" %}
               {% elif expense.receipt %}
                 Beleg nicht verfügbar
               {% else %}

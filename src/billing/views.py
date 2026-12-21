@@ -17,6 +17,7 @@ from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, SuspiciousOperation, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, Q, Value, When
+from django.forms import BaseForm
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
@@ -1842,10 +1843,38 @@ def settlement_snapshot_export_pdf(request, settlement_id):
     return settlement_snapshot_pdf_response(snapshot)
 
 
+def _billing_return_url(request: HttpRequest, owner: Participant | Camp) -> str:
+    if isinstance(owner, Participant):
+        return _participant_return_url(request, owner.pk)
+    return reverse("camp-expenses", args=[owner.pk])
+
+
+def _billing_saved(request: HttpRequest, owner: Participant | Camp) -> HttpResponse:
+    if request.get_preferred_type(["text/html", "application/json"]) == "application/json":
+        return JsonResponse({"saved": True})
+    return redirect(_billing_return_url(request, owner))
+
+
+def _billing_form(
+    request: HttpRequest, owner: Participant | Camp, form: BaseForm, title: str, *, show_participant: bool = True
+) -> HttpResponse:
+    if request.method == "POST" and request.get_preferred_type(["text/html", "application/json"]) == "application/json":
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
+
+    context: dict[str, Any] = {"contextual_form": True, "form": form, "title": title}
+    return_url = _billing_return_url(request, owner)
+    if isinstance(owner, Participant):
+        context.update(camp=owner.camp, participant_return=return_url)
+        if show_participant:
+            context["participant"] = owner
+    else:
+        context.update(camp=owner, cancel_url=return_url)
+    return render(request, "billing/form.html", context)
+
+
 @editor_required
 def charge_create(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = ChargeForm(request.POST or None, guardian=participant)
     form.instance.participant = participant
     if request.method == "POST" and form.is_valid():
@@ -1853,23 +1882,8 @@ def charge_create(request, participant_id):
             charge = form.save(commit=False)
             charge.save()
         messages.success(request, "Kostenposition wurde gespeichert.")
-        if contextual:
-            return JsonResponse({"saved": True})
-        return redirect(_participant_return_url(request, participant.pk))
-    if contextual and request.method == "POST":
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
-    return render(
-        request,
-        "billing/form.html",
-        {
-            "contextual_form": True,
-            "form": form,
-            "participant_return": _participant_return_url(request, participant.pk),
-            "title": "Kostenposition erfassen",
-            "participant": participant,
-            "camp": participant.camp,
-        },
-    )
+        return _billing_saved(request, participant)
+    return _billing_form(request, participant, form, "Kostenposition erfassen")
 
 
 @admin_required
@@ -1880,7 +1894,6 @@ def charge_edit(request, charge_id):
     )
     before = charge_audit_snapshot(charge)
     form = ChargeForm(request.POST or None, instance=charge, guardian=charge.participant)
-    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             updated_charge = form.save(commit=False)
@@ -1892,22 +1905,8 @@ def charge_edit(request, charge_id):
             messages.success(request, "Buchung wurde gespeichert.")
         else:
             messages.success(request, "Buchung wurde gespeichert und protokolliert.")
-        if contextual:
-            return JsonResponse({"saved": True})
-        return redirect(_participant_return_url(request, charge.participant.pk))
-    if request.method == "POST" and contextual:
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
-    return render(
-        request,
-        "billing/form.html",
-        {
-            "form": form,
-            "contextual_form": True,
-            "participant_return": _participant_return_url(request, charge.participant_id),
-            "title": "Buchung bearbeiten",
-            "camp": charge.participant.camp,
-        },
-    )
+        return _billing_saved(request, charge.participant)
+    return _billing_form(request, charge.participant, form, "Buchung bearbeiten", show_participant=False)
 
 
 @admin_required
@@ -2031,7 +2030,6 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
 @editor_required
 def payment_create(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = PaymentForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -2039,23 +2037,8 @@ def payment_create(request, participant_id):
             payment.participant = participant
             payment.save()
         messages.success(request, "Zahlung wurde gespeichert.")
-        if contextual:
-            return JsonResponse({"saved": True})
-        return redirect(_participant_return_url(request, participant.pk))
-    if contextual and request.method == "POST":
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
-    return render(
-        request,
-        "billing/form.html",
-        {
-            "contextual_form": True,
-            "form": form,
-            "participant_return": _participant_return_url(request, participant.pk),
-            "title": "Zahlung erfassen",
-            "participant": participant,
-            "camp": participant.camp,
-        },
-    )
+        return _billing_saved(request, participant)
+    return _billing_form(request, participant, form, "Zahlung erfassen")
 
 
 @admin_required
@@ -2138,7 +2121,6 @@ def pin_unlock(request, participant_id):
 @admin_required
 def pin_set(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = ParticipantPinForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -2152,23 +2134,8 @@ def pin_set(request, participant_id):
                     kind=AccountRecoveryToken.Kind.PARTICIPANT_PIN, owner=locked_participant
                 )
         messages.success(request, "Teilnehmer-PIN wurde gesetzt.")
-        if contextual:
-            return JsonResponse({"saved": True})
-        return redirect(_participant_return_url(request, participant.pk))
-    if contextual and request.method == "POST":
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
-    return render(
-        request,
-        "billing/form.html",
-        {
-            "contextual_form": True,
-            "form": form,
-            "participant_return": _participant_return_url(request, participant.pk),
-            "title": "Teilnehmer-PIN setzen",
-            "participant": participant,
-            "camp": participant.camp,
-        },
-    )
+        return _billing_saved(request, participant)
+    return _billing_form(request, participant, form, "Teilnehmer-PIN setzen")
 
 
 @admin_required
@@ -2657,7 +2624,6 @@ def expense_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ExpenseForm(request.POST or None, request.FILES or None)
     form.fields["participant"].queryset = Participant.objects.filter(camp=camp, archived_at__isnull=True)
-    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -2668,22 +2634,8 @@ def expense_create(request, camp_id):
             form.add_error("receipt", "Der Rechnungsbeleg konnte nicht gespeichert werden.")
         else:
             messages.success(request, "Auslage wurde gespeichert.")
-            if contextual:
-                return JsonResponse({"saved": True})
-            return redirect("camp-expenses", camp_id=camp.pk)
-    if request.method == "POST" and contextual:
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
-    return render(
-        request,
-        "billing/form.html",
-        {
-            "form": form,
-            "contextual_form": True,
-            "camp": camp,
-            "title": "Auslage erfassen",
-            "cancel_url": reverse("camp-expenses", args=[camp.pk]),
-        },
-    )
+            return _billing_saved(request, camp)
+    return _billing_form(request, camp, form, "Auslage erfassen")
 
 
 def expense_receipt_download(request: HttpRequest, expense_id: int) -> HttpResponseBase:

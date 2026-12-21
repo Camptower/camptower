@@ -2,10 +2,28 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import Group
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from billing.models import Expense
 from tests.factories import CampFactory, ParticipantFactory, UserFactory
+
+
+@pytest.mark.django_db
+def test_camp_overview_reuses_dashboard_expense_count_for_sidebar(client):
+    user = UserFactory()
+    user.groups.add(Group.objects.get_or_create(name="Admin")[0])
+    camp = CampFactory()
+    client.force_login(user)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("camp-detail", args=[camp.pk]))
+
+    expense_queries = [query["sql"] for query in queries if '"billing_expense"' in query["sql"]]
+    assert len(expense_queries) == 1
+    assert response.context["dashboard"]["expenses"]["pending_count"] == 0
+    assert "Auslagen" in response.content.decode()
 
 
 @pytest.mark.django_db

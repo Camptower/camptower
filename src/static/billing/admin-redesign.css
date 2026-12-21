@@ -104,25 +104,6 @@ body:has(.admin-shell) {
 }
 .admin-shell .camp-overview > * { min-width: 0; }
 .admin-shell .camp-overview > .panel { margin-top: 0; }
-.admin-shell .overview-summary {
-  display: grid;
-  gap: .85rem;
-  padding: 1rem;
-  border: 1px solid var(--admin-line);
-  border-radius: var(--admin-radius);
-  background: var(--admin-surface);
-}
-.admin-shell .overview-summary__group + .overview-summary__group {
-  padding-top: .85rem;
-  border-top: 1px solid var(--admin-line);
-}
-.admin-shell .overview-summary__group h2 {
-  margin: 0 0 .55rem;
-  color: var(--admin-muted);
-  font-size: .9rem;
-  font-weight: 700;
-  letter-spacing: 0;
-}
 .admin-shell .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -149,7 +130,6 @@ body:has(.admin-shell) {
   overflow-wrap: anywhere;
 }
 .admin-shell .metric strong span { color: var(--admin-muted); font-size: .78em; font-weight: 600; }
-.admin-shell .camp-primary-action,
 .admin-shell .participant-primary-action {
   border: 1px solid var(--button-bg);
   background: var(--button-bg);
@@ -194,7 +174,6 @@ body:has(.admin-shell) {
 .admin-shell .compact-toolbar { align-items: center; margin: 0; }
 .admin-shell .compact-toolbar h2 { margin: 0 0 .2rem; }
 .admin-shell .compact-toolbar p { margin: 0; color: var(--admin-muted); }
-.admin-shell .overview-actions,
 .admin-shell .row-actions,
 .admin-shell .inline-actions {
   display: flex;
@@ -1145,9 +1124,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 @media (max-width: 560px) {
   .admin-shell.page { width: calc(100% - 1rem); margin-block: .75rem 1.5rem; }
   .admin-shell .camp-detail-heading { align-items: stretch; }
-  .admin-shell .camp-detail-heading .camp-primary-action { width: 100%; justify-content: center; }
-  .admin-shell .overview-summary { padding: .75rem; gap: .65rem; }
-  .admin-shell .overview-summary__group + .overview-summary__group { padding-top: .65rem; }
   .admin-shell .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
   .admin-shell .metric { padding: .55rem; }
   .admin-shell .metric dt { font-size: .78rem; }

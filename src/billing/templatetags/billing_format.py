@@ -81,9 +81,12 @@ def consent_enabled(camp):
 
 
 @register.simple_tag
-def pending_camp_expense_count(camp, user):
+def pending_camp_expense_count(camp, user, dashboard=None):
     if not is_editor(user):
         return 0
+    dashboard_expenses = dashboard.get("expenses") if isinstance(dashboard, dict) else None
+    if dashboard_expenses is not None:
+        return dashboard_expenses["pending_count"]
     return camp.expenses.filter(status=Expense.Status.PENDING).count()
 
 
