@@ -1,7 +1,16 @@
 {% extends "base.html" %}
 {% load billing_format static %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/participant-layout.css' %}">{% endblock %}
+{% block extra_styles %}
+  {% if participant_section == "attendance" %}
+    <link rel="stylesheet" href="{% static 'billing/admin-attendance.css' %}">
+    <script defer src="{% static 'billing/admin-attendance.js' %}"></script>
+  {% endif %}
+{% endblock %}
 {% block content %}
+  {% if participant_section == "attendance" and attendance_people %}
+    {% include "includes/participant_attendance.html" %}
+  {% else %}
   <header class="toolbar participant-heading">
     <div>
       <div class="participant-heading__title">
@@ -43,6 +52,7 @@
       </div></details>
     </div>{% endif %}
   </header>
+  {% endif %}
   {% if user|can_manage_users and not participant.is_archived %}
     {% include "includes/participant_confirm.html" with action="participant-archive" title="Teilnehmer archivieren" warning="Der Kiosk-Zugang endet. Alle Finanzdaten bleiben erhalten." %}
     {% include "includes/participant_confirm.html" with action="pin-reset" title="PIN sperren" warning="Die Lagerleitung muss vor der nächsten Anmeldung eine neue PIN setzen." %}
@@ -406,37 +416,6 @@
       {% for log in family_audit_logs %}<li>{{ log.created_at }}: {{ log.target_display_name|default:"Unbekanntes Ziel" }} – {{ log.description }}</li>{% empty %}<li>Keine Familien-Audit-Einträge vorhanden.</li>{% endfor %}
     </ul>
   </section>
-  {% endif %}
-
-  {% if participant_section == "attendance" and attendance_people %}
-    <section class="panel stack" aria-labelledby="attendance-title">
-      <h2 id="attendance-title">Tägliche Anwesenheit</h2>
-      <p id="participant-attendance-help" class="helptext">Auf kleinen Bildschirmen kannst du die Matrix horizontal scrollen. Status werden zusätzlich als Text angezeigt.</p>
-      <div class="kiosk-table__wrapper attendance-matrix-scroll" tabindex="0" role="region" aria-label="Anwesenheitsmatrix" aria-describedby="participant-attendance-help">
-        <table data-filterable>
-          <thead><tr><th id="participant-attendance-person-heading" scope="col">Person</th>{% for day in attendance_people.0.calendar %}<th id="participant-attendance-day-{{ day.date|date:'Ymd' }}" scope="col">{{ day.date|date:"d.m.Y" }}</th>{% endfor %}</tr></thead>
-          <tbody>
-            {% for person in attendance_people %}
-              <tr>
-                <th id="participant-attendance-person-{{ forloop.counter }}" scope="row">{{ person.name }}</th>
-                {% for day in person.calendar %}
-                  <td headers="participant-attendance-person-{{ forloop.parentloop.counter }} participant-attendance-day-{{ day.date|date:'Ymd' }}" data-label="{{ day.date|date:'d.m.Y' }}">
-                    {% if day.disabled %}Außerhalb des Aufenthalts{% elif day.is_present %}Anwesend{% else %}Abwesend{% endif %}
-                    {% if day.comment %}<br><small>{{ day.comment }}</small>{% endif %}
-                  </td>
-                {% endfor %}
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <h3 id="participant-attendance-legend-title">Legende</h3>
-      <dl class="attendance-legend" aria-labelledby="participant-attendance-legend-title">
-        <div><dt>Anwesend</dt><dd>Person übernachtet an diesem Datum.</dd></div>
-        <div><dt>Abwesend</dt><dd>Person übernachtet, ist aber als abwesend markiert.</dd></div>
-        <div><dt>Außerhalb des Aufenthalts</dt><dd>Datum liegt außerhalb von Anreise und Abreise.</dd></div>
-      </dl>
-    </section>
   {% endif %}
 
   {% if participant_section == "snapshots" %}

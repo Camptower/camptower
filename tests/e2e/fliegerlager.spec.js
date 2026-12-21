@@ -3453,6 +3453,30 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.locator('input[name="birth_date"]').fill("1990-01-02");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Marie Curie" })).toBeVisible();
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Anwesenheit/ }).click();
+  await expect(page).toHaveURL(/\?section=attendance$/);
+  await expect(page.locator("#attendance-title")).toHaveText("Tägliche Anwesenheit");
+  const originalViewport = page.viewportSize();
+  const participantAttendance = page.locator(".attendance-person-card").filter({ hasText: "Marie Curie" });
+  await expect(participantAttendance).toBeVisible();
+  const personSearch = page.getByRole("searchbox", { name: /Person, Status oder Kommentar/ });
+  await personSearch.fill("Kein Treffer");
+  await expect(participantAttendance).toBeHidden();
+  await expect(page.locator(".attendance-search [role=status]")).toHaveText("Keine passende Person gefunden.");
+  await personSearch.fill("Curie");
+  await expect(participantAttendance).toBeVisible();
+  const participantDays = participantAttendance.locator(".attendance-night[data-status]");
+  await expect(participantDays.first()).toContainText(/Anwesend|Abwesend|Außerhalb des Aufenthalts/);
+  await expect(participantAttendance).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    expect(await participantAttendance.locator(".attendance-nights").evaluate((grid) =>
+      getComputedStyle(grid).gridTemplateColumns.split(" ").length
+    )).toBe(7);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${viewport.width}px participant attendance overflow`)
+      .toBeLessThanOrEqual(viewport.width + 1);
+  }
+  await page.setViewportSize(originalViewport);
 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
@@ -3486,8 +3510,18 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await expect(participantRow).toBeVisible();
   expect(await participantRow.locator('[data-status="present"]').count()).toBeGreaterThan(0);
   expect(await participantRow.locator('[data-status="disabled"]').count()).toBeGreaterThan(0);
-
+  await expect(matrix.getByRole("columnheader").first()).toHaveText("Person");
+  const firstNameColumn = matrix.locator("tbody th[scope='row']").first();
+  await expect(firstNameColumn).toHaveText("Marie Curie");
+  expect(await firstNameColumn.evaluate((cell) => getComputedStyle(cell).position)).toBe("sticky");
   await page.setViewportSize({ width: 390, height: 844 });
+  const firstNameColumnX = await firstNameColumn.evaluate((cell) => cell.getBoundingClientRect().x);
+  const startOffset = await matrix.evaluate((element) => element.scrollLeft);
+  await matrix.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(() => matrix.evaluate((element) => element.scrollLeft)).toBeGreaterThan(startOffset);
+  await expect.poll(async () => Math.abs(await firstNameColumn.evaluate((cell) => cell.getBoundingClientRect().x) - firstNameColumnX))
+    .toBeLessThan(1);
+
   await expect(page.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
   const matrixLayout = await matrix.evaluate((region) => ({
     clientWidth: region.clientWidth,
@@ -3499,6 +3533,12 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(matrixLayout.pageScrollWidth).toBeLessThanOrEqual(matrixLayout.viewportWidth + 1);
   expect(matrixLayout.scrollWidth).toBeGreaterThan(matrixLayout.clientWidth);
   expect(matrixLayout.tabIndex).toBeGreaterThanOrEqual(0);
+  const totals = page.locator(".attendance-totals");
+  await totals.locator("summary").press("Enter");
+  await expect(totals.getByRole("table")).toBeHidden();
+  await totals.locator("summary").press("Enter");
+  await totals.getByRole("button", { name: /^Anwesend/ }).click();
+  await expect(totals.locator("thead th").nth(1)).toHaveAttribute("aria-sort", "ascending");
   await matrix.focus();
   await expect.poll(() => matrix.evaluate((region) => document.activeElement === region)).toBe(true);
 

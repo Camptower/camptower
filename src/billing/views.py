@@ -1695,6 +1695,11 @@ def participant_detail(request, participant_id):
             }
             for person in [participant, *family_members]
         ]
+        if participant_section == "attendance":
+            for person in attendance_people:
+                person["comments"] = [day for day in person["calendar"] if day["comment"]]
+                person["present_count"] = sum(day["status"] == "present" for day in person["calendar"])
+                person["absent_count"] = sum(day["status"] == "absent" for day in person["calendar"])
 
     return render(
         request,
