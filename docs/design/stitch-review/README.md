@@ -766,3 +766,40 @@ Vor der Korrektur fehlte den Demobuchungen die Kioskzuordnung. Nach erneutem Sta
 </details>
 
 Geprüft mit 19 gezielten Django-Tests, dem Chromium-Test für die drei Lagerphasen und Browseraufrufen beider Demolager. Bei allen drei Fenstergrößen lagen die Datumsmitten weniger als einen CSS-Pixel neben den zugehörigen Punkten.
+
+### Lokale Testzugänge und Beispielregeln · 21.12.2026
+
+[Anleitung und Konten](../../README.md#lokale-testkonten) · Chromium mit dem lokalen Startskript, synthetische Daten, Kopierwerte in den Aufnahmen verdeckt. Vergleich zwischen `e870c1f` und `a944d94`. Die HTML-Exporte aus Stitch-Projekt `10047472687122415544` liefern den aufklappbaren Bereich, die Namensschaltfläche und die getrennten Kopierfelder. Unter 320 Pixeln verfügbarer Kartenbreite entfällt das zusätzliche Wort „Anmelden“, damit lange Rollenbezeichnungen Platz haben. Der zugängliche Name bleibt erhalten.
+
+<details>
+<summary>Verwaltung · /login/ · Desktop 1440 × 940</summary>
+
+![Bisherige Kopierfelder](testzugang/admin-before.png)
+![Stitch CT25 Desktop, node_11557352992657700682](testzugang/node_11557352992657700682.png)
+![Adam Admin und weitere Testkonten mit Anmeldeaktion](testzugang/admin-desktop.png)
+
+</details>
+
+<details>
+<summary>Privater Kiosk · /kiosk/login/ · Desktop 1440 × 940 und Mobil 390 × 844</summary>
+
+![Vorher mit zwei Personen](testzugang/person-before.png)
+![Stitch CT25 Kiosk, node_2143252953634047373](testzugang/node_2143252953634047373.png)
+![Anmelde- und Kopiertasten am Desktop](testzugang/kiosk-desktop.png)
+![Anmeldung mit persönlicher PIN im dunklen Farbschema](testzugang/kiosk-mobil.png)
+
+</details>
+
+<details>
+<summary>Hinweise und Regeln · privat 1440 × 940 bzw. 1440 × 1180 und zentral 1024 × 768</summary>
+
+![Mara sieht auf der Kiosk-Startseite zwei Hinweise](testzugang/home.png)
+![Nils sieht im zentralen Kiosk zwei Freigaben](testzugang/regeln-tablet.png)
+![Vorher, einzelne Bestätigung mit gestreckter Meldung](testzugang/message-before.png)
+![Oona nach Einreichen der ersten von zwei Regeln](testzugang/message-after.png)
+
+</details>
+
+Die Regelseite nutzt weiterhin `node_1254069492453958641`. Unter `/kiosk/consent/` schrumpfte der einzeilige Erfolgshinweis bei gleicher Fenstergröße von 239 auf 47 Pixel. Er ist mit den Regelkarten ausgerichtet. Die Beispiele enthalten unterschiedlich viele Regeln. Unter `/central/kiosk/consent/` waren dieselben Einreichungen nach erneutem Start vorhanden.
+
+Die Namensauswahl schickte pro Anmeldeschritt genau einen regulären POST. Kopieren löste keine Anmeldung aus. Geprüft wurden auch die Tastatur, die manuelle Anmeldung ohne JavaScript, die Begleitperson mit eigenem Datensatz, der Pflichtstopp bei offenen Regeln und die Abgrenzung des lokalen Testmodus. Eine manuell geänderte persönliche PIN blendet den Schnellzugang aus, ohne den Fehlversuchszähler zu verändern.
