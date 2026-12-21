@@ -21,11 +21,13 @@ from billing.management.commands.seed_local_test_db import Command
 from billing.models import (
     AttendanceDay,
     Camp,
+    CampAnnouncement,
     CampConsentDefinitionVersion,
     CampKioskAccess,
     Charge,
     ConsentGuardianContact,
     ConsentGuardianInvite,
+    ConsentProfile,
     ConsentPublicationNoticeJob,
     ConsentSubmission,
     EmailDelivery,
@@ -850,6 +852,97 @@ def test_local_launcher_seed_modes_work_together_across_a_year_boundary(fast_see
     assert set(active.participants.values_list("pk", flat=True)) == roster_ids
     assert set(visual.participants.values_list("pk", flat=True)) == visual_ids
     assert visual.notes == "Synthetische lokale Änderung"
+    assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
+def test_realistic_demo_seeds_rule_examples_without_replacing_local_edits(fast_seed_hashing, settings):
+    settings.DEBUG = settings.LOCAL_TEST_INSTANCE = True
+    call_command("seed_local_test_db", "--realistic-demo", "--active-today", verbosity=0)
+    camp = Camp.objects.get(is_active=True)
+    people = {name: Participant.objects.get(camp=camp, first_name=name) for name in ("Nora", "Mara", "Nils", "Oona")}
+    assert all(
+        ParticipantPin.objects.get(participant=people[name]).check_pin("2468") for name in ("Mara", "Nils", "Oona")
+    )
+    ben = ParticipantFamilyMember.objects.get(guardian=people["Nora"], first_name="Ben")
+
+    definition = CampConsentDefinitionVersion.objects.get(camp=camp, key="local-demo-rule-hint", version=1)
+    assert definition.status == CampConsentDefinitionVersion.Status.PUBLISHED
+    assert definition.kind == CampConsentDefinitionVersion.Kind.RULE
+    assert definition.required is True
+    assert feature_enabled(camp, "consent")
+    assert {
+        name: ConsentSubmission.objects.get(profile__participant=person, definition=definition).status
+        for name, person in people.items()
+        if name != "Oona"
+    } == {
+        "Nora": ConsentSubmission.Status.APPROVED,
+        "Mara": ConsentSubmission.Status.APPROVED,
+        "Nils": ConsentSubmission.Status.APPROVED,
+    }
+    assert (
+        ConsentSubmission.objects.filter(profile__family_member=ben, definition=definition).get().status
+        == ConsentSubmission.Status.APPROVED
+    )
+    assert ParticipantFamilyMemberPin.objects.get(family_member=ben).check_pin("9753")
+    assert not ConsentSubmission.objects.filter(profile__participant=people["Oona"], definition=definition).exists()
+    assert set(CampAnnouncement.objects.filter(camp=camp, is_active=True).values_list("title", flat=True)) == {
+        "Treffpunkt für die Morgenrunde",
+        "Trinkflaschen auffüllen",
+    }
+    second = CampConsentDefinitionVersion.objects.get(camp=camp, key="local-demo-fire", version=1)
+    assert second.kind == "rule" and second.status == "published" and second.required
+    assert ConsentSubmission.objects.filter(definition=second, status="approved").count() == 4
+    custom = CampConsentDefinitionVersion.objects.create(
+        camp=camp, key="custom", version=1, kind="rule", title="Eigene Regel", text="Bitte lesen."
+    )
+    custom.publish()
+    camp.announcements.filter(title="Trinkflaschen auffüllen").update(is_active=False)
+    seed_module.CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").update(enabled=False)
+
+    mara_pin = ParticipantPin.objects.get(participant=people["Mara"])
+    mara_pin.set_pin("1357")
+    mara_pin.save()
+    mara_submission = ConsentSubmission.objects.get(profile__participant=people["Mara"], definition=definition)
+    admin = User.objects.get(username="local-admin")
+    mara_submission.reviewed_by = admin
+    mara_submission.save(update_fields=["reviewed_by"])
+    nils_profile = ConsentProfile.objects.get(participant=people["Nils"])
+    nils_submission = ConsentSubmission.objects.get(profile=nils_profile, definition=definition)
+    LocalSeedOwnership.objects.filter(
+        seed_key=seed_module.SEED_KEY,
+        model_label=ConsentProfile._meta.label_lower,
+        object_id=str(nils_profile.pk),
+    ).delete()
+    LocalSeedOwnership.objects.filter(
+        seed_key=seed_module.SEED_KEY,
+        model_label=ConsentSubmission._meta.label_lower,
+        object_id=str(nils_submission.pk),
+    ).delete()
+    counts = (
+        CampConsentDefinitionVersion.objects.filter(camp=camp).count(),
+        ConsentSubmission.objects.filter(definition=definition).count(),
+        ConsentProfile.objects.filter(participant__in=people.values()).count(),
+    )
+
+    call_command("seed_local_test_db", "--realistic-demo", "--active-today", verbosity=0)
+
+    assert (
+        CampConsentDefinitionVersion.objects.filter(camp=camp).count(),
+        ConsentSubmission.objects.filter(definition=definition).count(),
+        ConsentProfile.objects.filter(participant__in=people.values()).count(),
+    ) == counts
+    mara_pin.refresh_from_db()
+    mara_submission.refresh_from_db()
+    assert not feature_enabled(camp, "consent")
+    assert not ConsentSubmission.objects.filter(definition=custom).exists()
+    assert camp.announcements.filter(is_active=True).count() == 1
+    assert not mara_pin.check_pin("2468") and mara_pin.check_pin("1357")
+    assert mara_submission.reviewed_by == admin
+    assert ConsentSubmission.objects.filter(pk=nils_submission.pk).exists()
+    assert not LocalSeedOwnership.objects.filter(
+        model_label=ConsentProfile._meta.label_lower, object_id=str(nils_profile.pk)
+    ).exists()
     assert not EmailDelivery.objects.exists()
 
 

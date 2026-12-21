@@ -109,12 +109,14 @@ Die lokale Testinstanz startet mit `./scripts/start-testinstanz.sh` auf `http://
 
 ### Lokale Testkonten
 
-Starte im Projektordner `./scripts/start-testinstanz.sh`. Öffne **Testzugänge** unter dem Anmeldeformular. Ein Klick oder die Eingabetaste kopiert genau einen Wert. Wenn der Browser die Zwischenablage sperrt, markiert die Seite den Wert zum manuellen Kopieren. Mit deaktiviertem JavaScript kannst du den Text selbst markieren.
+Starte im Projektordner `./scripts/start-testinstanz.sh`. Öffne **Testzugänge** unter dem Anmeldeformular. Ein Klick auf einen Namen oder die Eingabetaste auf dem Namensbutton meldet dich über das normale Formular an. Die getrennten Schaltflächen für Benutzername, Passwort oder PIN kopieren jeweils einen Wert. Wenn der Browser die Zwischenablage sperrt, markiert die Seite den Wert zum manuellen Kopieren. Ohne JavaScript kannst du die Werte selbst markieren und eintragen.
 
-- [Verwaltung](http://localhost:8000/login/) zeigt Benutzername und Passwort getrennt. Melde dich zum Beispiel als Adam Admin an, um das Lager zu wechseln.
-- [Privater Kiosk](http://localhost:8000/kiosk/login/) und [Zentraler Kiosk](http://localhost:8000/central/kiosk/login/) zeigen zuerst nur die gemeinsame Lager-PIN. Nach „Weiter“ wählst du die Person und kopierst die persönliche PIN für das aktive Demo-Lager. Bereits freigeschaltete Browser überspringen den ersten Schritt.
+- In der [Verwaltung](http://localhost:8000/login/) öffnet **Adam Admin** die Lagerverwaltung. Beim deaktivierten Konto Ivo Inaktiv kannst du die Werte für einen manuellen Fehlversuch kopieren.
+- Im [privaten Kiosk](http://localhost:8000/kiosk/login/) und im [zentralen Kiosk](http://localhost:8000/central/kiosk/login/) klickst du zuerst unter **Testzugänge** auf **Gemeinsame Lager-PIN**. Bereits freigeschaltete Browser überspringen diesen Schritt. Öffne anschließend **Testzugänge** bei der Personenauswahl und wähle den Namen.
 
-Die Anzeige enthält feste, synthetische Startwerte. Sie liest keine geänderten Passwörter oder PINs aus. Sie setzt den lokalen Testmodus mit DEBUG, SQLite und lokalem Host und Client voraus. Ein gewöhnlicher Entwicklungsserver oder der normale Betrieb zeigt keine Testzugänge. Verwende diese Werte ausschließlich für Testdaten.
+Im **Local Testlager Active** findest du zwei Regeln zu Nachtruhe und Feuerstelle sowie Hinweise zur Morgenrunde und zum Trinkwasser. Mara, Nils, Nora und Ben haben beide Beispielregeln bereits bestätigt und sind dafür freigegeben. Unter **Bereiche → Lagerregeln und Unterlagen** kannst du den Stand prüfen. Oona startet mit zwei offenen Regeln. Nach dem Einreichen prüft die Lagerleitung die Bestätigung. Beim Neustart bleiben Einreichungen erhalten. Selbst angelegte Regeln und neue Fassungen brauchen eine eigene Bestätigung.
+
+Die Anzeige enthält feste, synthetische Startwerte. Bei geänderter oder gesperrter persönlicher PIN entfällt der jeweilige Schnellzugang. Die Anzeige setzt den lokalen Testmodus mit DEBUG, SQLite und lokalem Host und Client voraus. Ein gewöhnlicher Entwicklungsserver oder der normale Betrieb zeigt keine Testzugänge. Verwende diese Werte ausschließlich für Testdaten.
 
 | Name und Rolle | Lokaler Einstieg | Camp und erwarteter Zustand |
 | --- | --- | --- |
@@ -124,6 +126,8 @@ Die Anzeige enthält feste, synthetische Startwerte. Sie liest keine geänderten
 | Hanna Hübers · Verpflegung | `/login/`, `local-huebers` / `LocalHuebers-417-Only!` | Essensverwaltung gemäß Huebers-Rolle |
 | Gerd Gast | `/login/`, `local-visitor` / `LocalDemo-417-Only!` | Aktives Konto ohne Verwaltungsrolle |
 | Ivo Inaktiv | `/login/`, `local-inactive` / `LocalInactive-417-Only!` | Anmeldung wegen deaktiviertem Konto gesperrt |
+| Mara Morgenstern und Nils Nebelung | Beide Kioske, gleiche Startwerte wie Nora | **Local Testlager Active**, beide Beispielregeln freigegeben |
+| Oona Ostwind | Beide Kioske, gleiche Startwerte wie Nora | **Local Testlager Active**, offene Regeln selbst einreichen |
 | Nora Nordwind | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Local Testlager Active**, eigenes Profil und Familienmitglieder |
 | Elias Eichholz | Beide Kioske, Lager-PIN `864208`, Personen-PIN `8642` | **Local Testlager Active**, nach dem Start für fünf Minuten gesperrt. Bewusster Sperrfall ohne Kopierhilfe |
 | Ben Nordwind · Begleitperson | Gleiche Kiosk-Einstiege und Lager-PIN, eigene PIN `9753` | **Local Testlager Active**, eigener Begleitdatensatz |

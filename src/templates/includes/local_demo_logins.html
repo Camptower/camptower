@@ -1,21 +1,37 @@
 {% if rows %}{% load static %}
-<details class="local-demo-logins" data-demo-logins>
-  <summary>Testzugänge</summary>
-  <p>Nur lokale Beispieldaten. Wähle einen Wert zum Kopieren aus.</p>
-  {% for name, username, credential in rows %}
-    <div class="local-demo-logins__account">
-      <strong>{{ name }}</strong>
-      {% if username %}
-        <button type="button" aria-label="Benutzername für {{ name }} kopieren">
-          <span>Benutzername</span><code>{{ username }}</code>
+<details class="local-demo-logins" data-demo-logins data-demo-screen="{{ screen }}">
+  <summary>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8m-6 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>
+    Testzugänge <span>Lokal</span>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="local-demo-logins__body">
+    <p>{% if screen == "access" %}Klicke auf „Gemeinsame Lager-PIN“, um das Lager zu öffnen.{% else %}Klicke zum Anmelden auf einen Namen.{% endif %} Die Werte kannst du einzeln kopieren.</p>
+    {% for name, username, credential, target in rows %}
+      <div class="local-demo-logins__account">
+        {% if username == "local-inactive" %}
+          <strong>{{ name }}</strong>
+        {% else %}
+          <button type="button" class="local-demo-logins__login" data-demo-login data-demo-person="{{ name }}" data-demo-target="{{ target }}" aria-label="Mit {{ name }} anmelden">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5M15 12H3m9-7h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6"/></svg>
+            <span>{{ name }}</span>
+            {% if username %}<small>Anmelden</small>{% endif %}
+          </button>
+        {% endif %}
+        {% if username %}
+          <button type="button" aria-label="Benutzername für {{ name }} kopieren">
+            <span>Benutzername</span><code data-demo-username>{{ username }}</code>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M4 7v12q0 2 2 2h10"/></svg>
+          </button>
+        {% endif %}
+        <button type="button" aria-label="{% if username %}Passwort{% else %}PIN{% endif %} für {{ name }} kopieren">
+          <span>{% if username %}Passwort{% else %}PIN{% endif %}</span><code data-demo-credential>{{ credential }}</code>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M4 7v12q0 2 2 2h10"/></svg>
         </button>
-      {% endif %}
-      <button type="button" aria-label="{% if username %}Passwort{% else %}PIN{% endif %} für {{ name }} kopieren">
-        <span>{% if username %}Passwort{% else %}PIN{% endif %}</span><code>{{ credential }}</code>
-      </button>
-    </div>
-  {% endfor %}
-  <span role="status" aria-live="polite"></span>
+      </div>
+    {% endfor %}
+    <span role="status" aria-live="polite"></span>
+  </div>
 </details>
 <link rel="stylesheet" href="{% static 'billing/local-demo-logins.css' %}">
 <script src="{% static 'billing/local-demo-logins.js' %}" defer></script>

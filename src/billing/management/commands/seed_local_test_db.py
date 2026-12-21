@@ -18,6 +18,7 @@ from billing.models import (
     AttendanceDay,
     BookingAuditLog,
     Camp,
+    CampAnnouncement,
     CampConsentDefinitionVersion,
     CampFeatureOverride,
     CampKioskAccess,
@@ -1302,6 +1303,8 @@ class Command(BaseCommand):
             )
             if status == Participant.Status.ACTIVE:
                 self._seed_demo_account(people[first_name], index)
+        if settings.LOCAL_TEST_INSTANCE:
+            self._seed_local_rule_examples(camp, people, adult)
         for name, person, slots, offset, start_hour in (
             ("Küchendienst", people["Mara"], 1, 0, 17),
             ("Abenddienst", adult, 2, 1, 19),
@@ -1345,6 +1348,68 @@ class Command(BaseCommand):
                 "rejection_reason": "Der Einkauf war nicht für die Gemeinschaft.",
             },
         )
+
+    @staticmethod
+    def _seed_local_rule_examples(camp: Camp, people: dict[str, Participant], adult: Participant) -> None:
+        """Show seed-owned published rules, explicit acceptance states and a kiosk notice."""
+        for name in ("Mara", "Nils", "Oona"):
+            pin, _ = _owned_row(ParticipantPin, participant=people[name], update=False)
+            if not pin.pin_hash and not pin.changed_by_id and not pin.failed_attempts and not pin.locked_until:
+                pin.set_pin("2468")
+                pin.save(update_fields=["pin_hash", "must_set_pin", "updated_at"])
+
+        for title, body in (
+            ("Treffpunkt für die Morgenrunde", "Wir treffen uns um 9 Uhr vor dem Vereinsheim."),
+            ("Trinkflaschen auffüllen", "Frisches Trinkwasser gibt es neben dem Speisesaal."),
+        ):
+            if not CampAnnouncement.objects.filter(camp=camp, title=title).exists():
+                _owned_row(CampAnnouncement, camp=camp, title=title, defaults={"body": body}, update=False)
+
+        if not CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").exists():
+            _owned_row(CampFeatureOverride, camp=camp, feature_id="consent", defaults={"enabled": True})
+
+        companion = ParticipantFamilyMember.objects.get(
+            guardian=adult, first_name=PERSONAS["FamilyCompanion"][0], last_name=PERSONAS["FamilyCompanion"][1]
+        )
+        _require_owned(companion)
+        for key, title, text in (
+            (
+                "local-demo-rule-hint",
+                "Nachtruhe im Lager",
+                "Ab 22 Uhr gilt Nachtruhe. Bitte verhaltet euch in der Nähe der Zelte leise.",
+            ),
+            (
+                "local-demo-fire",
+                "Feuerstelle",
+                "Ein Lagerfeuer ist nur an der markierten Feuerstelle mit der Lagerleitung erlaubt.",
+            ),
+        ):
+            # Never grant approval for existing rules, including edited or newer versions.
+            if CampConsentDefinitionVersion.objects.filter(camp=camp, key=key).exists():
+                continue
+            definition, _ = _owned_row(
+                CampConsentDefinitionVersion,
+                camp=camp,
+                key=key,
+                version=1,
+                defaults={"kind": CampConsentDefinitionVersion.Kind.RULE, "title": title, "text": text},
+            )
+            definition.publish()
+            for person in (adult, people["Mara"], people["Nils"], companion):
+                profile, created = ConsentProfile.objects.get_or_create(
+                    family_member=person if isinstance(person, ParticipantFamilyMember) else None,
+                    participant=person if isinstance(person, Participant) else None,
+                )
+                if created:
+                    _mark_owned(profile)
+                _owned_row(
+                    ConsentSubmission,
+                    profile=profile,
+                    definition=definition,
+                    revision=1,
+                    defaults={"status": ConsentSubmission.Status.APPROVED, "reviewed_at": timezone.now()},
+                    update=False,
+                )
 
     def _seed_demo_account(self, person: Participant, index: int) -> None:
         """Show varied transactions on the rolling demo date, using stable, owned keys."""

@@ -1,0 +1,1 @@
+In der lokalen Testinstanz meldet ein Klick auf den Namen direkt über das Anmeldeformular an. Das aktive Testlager enthält Personen mit offenen und bereits freigegebenen Regeln sowie zwei Kiosk-Hinweise. Bestätigungsmeldungen auf der Regelseite bleiben auch auf hohen Bildschirmen kompakt.

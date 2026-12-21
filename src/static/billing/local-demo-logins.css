@@ -1,41 +1,122 @@
+/* Stitch CT25 · node_11557352992657700682 / node_2143252953634047373 */
 details.local-demo-logins {
   grid-column: 1 / -1;
+  container-type: inline-size;
   min-width: 0;
   width: 100%;
-  color: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   text-align: start;
   overflow-wrap: anywhere;
 }
 .local-demo-logins summary {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem 1rem;
   min-height: 44px;
-  padding: .75rem 0;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
+  border-radius: inherit;
+  background: var(--panel-soft);
+}
+.local-demo-logins summary::-webkit-details-marker { display: none; }
+.local-demo-logins svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.local-demo-logins summary span {
+  padding: .1rem .5rem;
+  font-size: .75rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 1rem;
+}
+.local-demo-logins summary svg:last-child { margin-left: auto; }
+.local-demo-logins[open] summary svg:last-child { transform: rotate(180deg); }
+.local-demo-logins__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+}
+.local-demo-logins__body p {
+  margin: 0 0 .5rem;
+  font-size: .9rem;
+  color: var(--muted);
 }
 .local-demo-logins__account {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  padding: .75rem 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem;
 }
-.local-demo-logins__account strong { width: 100%; }
+[data-demo-screen="admin"] .local-demo-logins__account {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  padding: .5rem;
+  background: var(--panel-soft);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+[data-demo-screen="admin"] .local-demo-logins__account > :first-child,
+.local-demo-logins [role="status"] { grid-column: 1 / -1; }
+.local-demo-logins [role="status"]:empty { position: absolute; }
 .local-demo-logins .local-demo-logins__account button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .1rem .35rem;
+  align-content: center;
   min-height: 44px;
   min-width: 44px;
-  width: 100%;
-  padding: .5rem .75rem;
-  background: transparent;
-  color: inherit;
-  border: 1px solid currentColor;
-  border-radius: .5rem;
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: .25rem .75rem;
-  font-size: .9rem;
+  padding: .35rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
 }
-.local-demo-logins button code { color: inherit; background: transparent; user-select: all; }
-.local-demo-logins :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.local-demo-logins [role="status"] { align-self: center; }
-.local-demo-logins__account button:hover { text-decoration: underline; }
+.local-demo-logins button code {
+  color: var(--text);
+  background: transparent;
+  white-space: normal;
+  user-select: all;
+}
+.local-demo-logins button:not([data-demo-login]) svg {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  width: 1rem;
+}
+.local-demo-logins .local-demo-logins__account .local-demo-logins__login {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .5rem;
+  font-size: .95rem;
+  color: var(--text);
+}
+.local-demo-logins__login small { margin-left: auto; white-space: nowrap; }
+.local-demo-logins__login small,
+.local-demo-logins__login svg,
+.local-demo-logins summary svg:first-child { color: var(--accent); }
+.local-demo-logins .local-demo-logins__account button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.local-demo-logins :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@container (max-width: 20rem) {
+  .local-demo-logins__login small { display: none; }
+}
