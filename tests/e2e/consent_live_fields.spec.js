@@ -1,17 +1,14 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 
 test("changing the count edits actual draft fields without submitting", async ({ page }, testInfo) => {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  const campId = execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  const campId = runDjangoShell(testInfo.workerIndex, `
 from django.contrib.auth import get_user_model
 from billing.models import Camp
 get_user_model().objects.create_superuser(
     username="consent-fields-demo", email="consent-fields@example.test", password="synthetic-demo-42",
 )
 print(Camp.objects.get(name="E2E-Lagerzugang").pk)
-`], { encoding: "utf8", env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } }).trim();
+`).trim();
 
   await page.goto("/login/");
   await page.getByLabel("Benutzername oder E-Mail:").fill("consent-fields@example.test");

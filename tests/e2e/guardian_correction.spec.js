@@ -1,6 +1,4 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test: base } = require("./fixtures");
+const { runDjangoShell, expect, test: base } = require("./fixtures");
 
 // The review history requires its own superuser. Keep first-run setup intact for other specs.
 const test = base.extend({
@@ -10,8 +8,7 @@ const test = base.extend({
 });
 
 test("the guardian can correct an invalid resubmission without re-entering other values", async ({ page }, testInfo) => {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  const [ticket, code] = execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  const [ticket, code] = runDjangoShell(testInfo.workerIndex, `
 from datetime import timedelta
 import sys
 from django.utils import timezone
@@ -31,7 +28,7 @@ ConsentSubmission.objects.create(
 )
 issued = issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(hours=1))
 print(issued.ticket_id, issued.email_code)
-`], { encoding: "utf8", env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } }).trim().split(/\s+/);
+`).trim().split(/\s+/);
 
   await page.goto("/guardian/access/code/");
   await page.getByLabel("Einladung:").fill(ticket);

@@ -1,7 +1,5 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -325,14 +323,13 @@ async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
     // Other specs can create their own superuser without creating the shared test admin.
-    const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-    execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+    runDjangoShell(test.info().workerIndex, `
 from django.contrib.auth import get_user_model
 
 users = get_user_model().objects
 if not users.filter(email__iexact="admin@example.test").exists():
     users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
-`], { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(test.info().workerIndex) } });
+`);
     await loginAsAdmin(page);
     await expect(page).toHaveURL(/\/camps\/?$/);
     return;
@@ -1267,11 +1264,10 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
 async function openSeededKioskScenario(
   page, testInfo, name, accessPin, { firstName = "Marie", lastName = "Curie" } = {},
 ) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
   const campName = `${name} ${Date.now()}`;
   const participantPin = "123456";
   // The tests enter through the real kiosk. Admin setup and price editing are covered separately.
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 import os
 from datetime import timedelta
 from django.contrib.auth import get_user_model
@@ -1300,18 +1296,12 @@ prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_
 if not prices.is_valid():
     raise ValueError(prices.errors.as_text())
 prices.save()
-`], {
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      DJANGO_DEBUG: "1",
-      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
-      E2E_CAMP_NAME: campName,
-      E2E_CAMP_PIN: accessPin,
-      E2E_PARTICIPANT_PIN: participantPin,
-      E2E_FIRST_NAME: firstName,
-      E2E_LAST_NAME: lastName,
-    },
+`, {
+    E2E_CAMP_NAME: campName,
+    E2E_CAMP_PIN: accessPin,
+    E2E_PARTICIPANT_PIN: participantPin,
+    E2E_FIRST_NAME: firstName,
+    E2E_LAST_NAME: lastName,
   });
 
   await openKiosk(page, "/kiosk/login/", accessPin);
@@ -3148,13 +3138,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   await expect(page.getByText("Zu viele Fehlversuche. Bitte versuche es in fünf Minuten erneut.")).toBeVisible();
 
   // Clear rate limits so we don't break subsequent tests on the same IP
-  const fs = require("fs");
-  const pythonBin = fs.existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  require("child_process").execFileSync(
-    pythonBin,
-    ["src/manage.py", "shell", "-c", "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()"],
-    { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex) } }
-  );
+  runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
 test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }) => {
@@ -3311,8 +3295,7 @@ test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted
   const campName = await createCamp(page, "Shifts Mobile Camp", 0, 4);
   await createParticipant(page, "Shift", "Master", "", "123456");
   // A positive target must be met before the completion icon can appear.
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 import os
 from decimal import Decimal
 from billing.models import Camp, Shift
@@ -3324,9 +3307,7 @@ participant = camp.participants.get(first_name="Shift", last_name="Master")
 participant.booked_nights = 2
 participant.save(update_fields=["booked_nights"])
 Shift.objects.create(camp=camp, name="Testdienst", date=camp.starts_on)
-`], {
-    env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), E2E_CAMP_NAME: campName },
-  });
+`, { E2E_CAMP_NAME: campName });
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -3686,17 +3667,14 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
 test("Kiosk announcements share a desktop row without squeezing the only drink", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const campName = await setupKioskScenario(page, "Kiosk mit Hinweisen");
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 import os
 from billing.models import Camp, CampAnnouncement
 camp = Camp.objects.get(name=os.environ["E2E_CAMP_NAME"], is_active=True)
 CampAnnouncement.objects.create(camp=camp, title="Morgenrunde", body="Wir treffen uns vor dem Lagerhaus.")
 CampAnnouncement.objects.create(camp=camp, title="Trinkwasser", body="Bitte die Flaschen auffüllen.")
 CampAnnouncement.objects.create(camp=camp, title="Zurückgezogen", body="Alter Hinweis", is_active=False)
-`], {
-    env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), E2E_CAMP_NAME: campName },
-  });
+`, { E2E_CAMP_NAME: campName });
   await page.reload();
   const notices = page.locator(".kiosk-announcements article");
   await expect(notices).toHaveCount(2);

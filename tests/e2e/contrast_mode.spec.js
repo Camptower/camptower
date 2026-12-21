@@ -1,16 +1,13 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { openAppearanceSwitch } = require("./kioskAccess");
 
 async function signInApplicationAdmin(page, workerIndex) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(workerIndex, `
 from django.contrib.auth import get_user_model
 get_user_model().objects.create_superuser(
     username="contrast-demo", email="contrast-demo@example.test", password="synthetic-demo-42",
 )
-`], { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } });
+`);
   await page.goto("/login/");
   await page.getByLabel("Benutzername oder E-Mail:").fill("contrast-demo@example.test");
   await page.getByLabel("Passwort:").fill("synthetic-demo-42");

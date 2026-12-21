@@ -1,6 +1,4 @@
-const { existsSync } = require("node:fs");
-const { execFileSync } = require("node:child_process");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { syntheticPdfBuffer } = require("./syntheticPdf");
 
@@ -8,8 +6,7 @@ test.use({ serviceWorkers: "block" });
 
 for (const mode of ["private", "central"]) {
   test(`required rules remain reachable in the locked ${mode} kiosk`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
-    const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-    const ids = execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+    const ids = runDjangoShell(testInfo.workerIndex, `
 from base64 import b64decode
 from billing.models import Camp, CampConsentDefinitionVersion, CampFeatureOverride, Participant, ParticipantPin
 camp = Camp.objects.get(name="E2E-Lagerzugang")
@@ -29,7 +26,7 @@ if rule is None:
     )
     rule.publish()
 print(f"{participant.pk} {rule.pk}")
-`], { encoding: "utf8", env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: "test_sk_playwright_local_only" } }).trim().split(/\s+/);
+`).trim().split(/\s+/);
     const [participantId, ruleId] = ids;
     const prefix = mode === "central" ? "/central/kiosk" : "/kiosk";
     await openKiosk(page, `${prefix}/login/`);

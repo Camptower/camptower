@@ -1,13 +1,10 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, openKiosk } = require("./kioskAccess");
 
 const participantPin = "246810";
 
 function seedBalanceScenario(testInfo) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 import os
 from datetime import timedelta
 from decimal import Decimal
@@ -30,14 +27,10 @@ for first_name, last_name, amount in (("Ada", "Balance", "12.34"), ("Ben", "Bala
     if first_name == "Ada":
         Payment.objects.create(participant=participant, amount=Decimal("20.00"), paid_on=today,
                                method="synthetisch", note="Testguthaben")
-`], {
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      E2E_CAMP_NAME: `Saldo-Sitzung ${testInfo.testId}`,
-      E2E_ACCESS_PIN: KIOSK_ACCESS_PIN,
-      E2E_PERSON_PIN: participantPin,
-    },
+`, {
+    E2E_CAMP_NAME: `Saldo-Sitzung ${testInfo.testId}`,
+    E2E_ACCESS_PIN: KIOSK_ACCESS_PIN,
+    E2E_PERSON_PIN: participantPin,
   });
 }
 

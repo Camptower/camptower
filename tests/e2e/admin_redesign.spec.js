@@ -1,30 +1,8 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
-
-async function signInApplicationAdmin(page) {
-  await page.goto("/setup/");
-  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-    await expect(page).toHaveURL(/\/camps\/?$/);
-    return;
-  }
-  await page.goto("/login/");
-  if (await page.getByRole("heading", { name: "CampTower" }).isVisible().catch(() => false)) {
-    await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
-    await page.getByLabel("Passwort:").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  }
-  await expect(page).toHaveURL(/\/camps\/?$/);
-}
+const { runDjangoShell, expect, test, openAdmin } = require("./fixtures");
 
 async function setupAdminWithCamp(page) {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   await page.goto("/camps/");
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   const campName = `Übersicht ${Date.now()}`;
@@ -46,7 +24,7 @@ async function createParticipant(page, campUrl, firstName, lastName) {
 }
 
 test("profile and settings open independently above an unchanged header", { tag: "@cross-browser" }, async ({ page }) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/camps/");
@@ -143,7 +121,7 @@ test("the camp list keeps filtering and sorting usable as mobile records", async
 });
 
 test("the administration uses the shared Stitch colours in both themes", async ({ page }, testInfo) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   const action = page.getByRole("link", { name: "Lager anlegen" });
   const list = page.getByRole("region", { name: "Lagerliste" });
   await expect(page.getByRole("heading", { name: "Alle Lager", exact: true })).toHaveCSS("font-family", /^Archivo,/i);
@@ -172,7 +150,7 @@ test("administration footer stays at the end of short and long pages", { tag: "@
     if (viewport.width === 1440) {
       await page.goto("/login/");
       await expect(page.locator("body > .site-footer")).toHaveCount(0);
-      await signInApplicationAdmin(page);
+      await openAdmin(page);
     }
     // The full admin shell remains short here even when other tests add camps.
     await page.goto("/passkeys/");
@@ -198,7 +176,7 @@ test("administration footer stays at the end of short and long pages", { tag: "@
 });
 
 test("camp task menu is keyboard accessible on mobile and stays sticky on desktop", { tag: "@cross-browser" }, async ({ page }) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/camps/");
   await page.getByRole("link", { name: /E2E-Lagerzugang/ }).click();
@@ -308,10 +286,9 @@ test("administrators can reach camp rules from the desktop and mobile settings m
 });
 
 async function setupAdminWithBadgeData(page, testInfo) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
   const { campUrl } = await setupAdminWithCamp(page);
   const campId = new URL(campUrl).pathname.match(/\/camps\/(\d+)\//)[1];
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 from billing.models import (
     Camp, CampConsentDefinitionVersion, CampFeatureOverride, ConsentGuardianContact,
     ConsentProfile, ConsentSubmission, Expense, Participant,
@@ -336,15 +313,7 @@ Expense.objects.create(
     camp=camp, category="Material", description="Synthetische Auslage", amount="12.50",
     status=Expense.Status.PENDING,
 )
-`], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      DJANGO_DEBUG: "1",
-      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
-    },
-  });
+`);
   await page.reload();
 }
 
@@ -724,7 +693,7 @@ test("price rule dialog stays centered and scrollable on desktop, mobile, and sh
 });
 
 test("technical admin intro precedes model lists and follows the native automatic theme", async ({ page }) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   await page.goto("/admin/");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.evaluate(() => {
@@ -864,7 +833,7 @@ test("camp navigation and tables remain available without JavaScript", { tag: "@
 });
 
 test("appearance switches keep their confirmed state when browser storage fails", async ({ page }) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 884 });
     await page.goto("/settings/email/");
@@ -887,7 +856,7 @@ test("appearance switches keep their confirmed state when browser storage fails"
 });
 
 test("appearance controls live in the settings menu and expose switch state", async ({ page }, testInfo) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   await page.goto("/settings/email/");
   const settings = page.locator(".admin-global-menu");
   await settings.locator(":scope > summary").click();
@@ -911,7 +880,7 @@ test("appearance controls live in the settings menu and expose switch state", as
 });
 
 test("new camp explains consent only when selected and lets the user cancel", async ({ page }) => {
-  await signInApplicationAdmin(page);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   const choice = page.locator("#id_feature_consent");
   const modal = page.getByRole("dialog", { name: "Lagerregeln aktivieren?" });

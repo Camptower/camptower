@@ -1,14 +1,11 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, openKiosk } = require("./kioskAccess");
 
 const accessPin = KIOSK_ACCESS_PIN;
 const personPin = "246810";
 
 function seedProfileScenario(testInfo, readOnly) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 import os
 from datetime import timedelta
 from django.utils import timezone
@@ -35,15 +32,11 @@ companion = ParticipantFamilyMember.objects.create(
 companion_pin, _ = ParticipantFamilyMemberPin.objects.get_or_create(family_member=companion)
 companion_pin.set_pin(os.environ["E2E_PERSON_PIN"])
 companion_pin.save()
-`], {
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      E2E_CAMP_NAME: `Stammdaten Testlager ${testInfo.testId}`,
-      E2E_ACCESS_PIN: accessPin,
-      E2E_PERSON_PIN: personPin,
-      E2E_PROFILE_EDITABLE: readOnly ? "0" : "1",
-    },
+`, {
+    E2E_CAMP_NAME: `Stammdaten Testlager ${testInfo.testId}`,
+    E2E_ACCESS_PIN: accessPin,
+    E2E_PERSON_PIN: personPin,
+    E2E_PROFILE_EDITABLE: readOnly ? "0" : "1",
   });
 }
 

@@ -1,6 +1,5 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync, readFileSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { readFileSync } = require("node:fs");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
 
@@ -100,8 +99,7 @@ test("Central kiosk exposes a distinct scope without a public login timer", { ta
 });
 
 function seedInstallGuideParticipant(testInfo) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 from datetime import timedelta
 from django.utils import timezone
 from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin
@@ -118,14 +116,7 @@ participant, _ = Participant.objects.get_or_create(camp=camp, first_name="Mira",
 pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
 pin.set_pin("246813")
 pin.save()
-`], {
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      DJANGO_DEBUG: "1",
-      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
-    },
-  });
+`);
 }
 
 const installGuidePlatforms = [

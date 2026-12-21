@@ -1,11 +1,8 @@
-const { execFileSync } = require("node:child_process");
-const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN } = require("./kioskAccess");
 
 async function seedKioskLayoutCamp(testInfo) {
-  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+  runDjangoShell(testInfo.workerIndex, `
 from datetime import timedelta
 from django.utils import timezone
 from billing.models import Camp, CampFeatureOverride, CampKioskAccess, Participant, ParticipantPin
@@ -26,14 +23,7 @@ pin.save()
 CampFeatureOverride.objects.update_or_create(
     camp=camp, feature_id="self_registration", defaults={"enabled": True}
 )
-`], {
-    env: {
-      ...process.env,
-      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
-      DJANGO_DEBUG: "1",
-      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
-    },
-  });
+`);
 }
 
 function bottom(box) {

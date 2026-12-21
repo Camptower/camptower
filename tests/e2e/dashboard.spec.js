@@ -1,23 +1,10 @@
-const { test, expect } = require("./fixtures");
+const { test, expect, openAdmin } = require("./fixtures");
 
 const dateAt = days => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" })
   .format(new Date(Date.now() + days * 86400000));
 
 test("camp phase dashboard keeps the same navigation and usable charts at all widths", { tag: "@cross-browser" }, async ({page}) => {
-  await page.goto("/setup/");
-  if (new URL(page.url()).pathname === "/setup/") {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-  } else {
-    await page.goto("/login/");
-    await page.locator("#id_username").fill("admin@example.test");
-    await page.locator("#id_password").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  }
-  await expect(page).toHaveURL(/\/camps\/$/);
+  await openAdmin(page);
   let entries;
   for (const [phase,offset] of [["pre",12],["live",-3],["post",-12]]) {
     await page.setViewportSize({width:1440,height:900});

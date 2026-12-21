@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { expect, test, openAdmin } = require("./fixtures");
 const { openCampGroup } = require("./kioskAccess");
 
 const settingsUrl = /\/camps\/\d+\/edit\/$/;
@@ -22,22 +22,6 @@ const settingsList = [
 ];
 // These tests mock POST responses; blocking the app service worker keeps those requests observable.
 test.use({ serviceWorkers: "block" });
-
-async function openAdmin(page) {
-  await page.goto("/setup/");
-  if (new URL(page.url()).pathname === "/setup/") {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-  } else {
-    await page.locator("#id_username").fill("admin@example.test");
-    await page.locator("#id_password").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  }
-  await expect(page).toHaveURL(/\/camps\/$/);
-}
 
 async function openCampSettings(page, campName) {
   await page.goto("/camps/");
