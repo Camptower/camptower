@@ -667,3 +667,57 @@ Die beiden HTML-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/1004
 </details>
 
 **Nachweis für `c49c415abd4b`** mit synthetischen Daten. Das Formular basiert auf `node_3690625063198790083` (Desktop) und `node_3602289698437182972` (Mobil). Chromium, Firefox und WebKit prüften Tastatur, Abbruch, erneutes Öffnen, Speichern und ungültige Abreise. Bei 390 × 844 bleibt die Meldung über der unteren Navigation. In Chromium zusätzlich bei 320 × 844, 844 × 390 und 1440 × 900 nachgemessen. Der Speichervorgang ohne JavaScript wurde in Chromium geprüft. Die 15 fokussierten Django-Tests decken unter anderem den Rollen- und KJFP-Zugriff ab.
+
+## Anwesenheit in der Verwaltung
+
+Admin · synthetisches Testlager · vor der Änderung `b9099a5b493a` · nach der Änderung `6bc9d56fc8ea`. Die Stitch-Bilder zeigen die vollständigen Exporte mit lokal geladenen Schriften und CampTower-Logo, die App-Bilder den sichtbaren Fensterausschnitt. Die HTML/CSS-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/10047472687122415544) ergänzen die Vorlagen `node_9816859159196263647` und `node_11263507613059360273` um zwei reine Leseansichten. PIN- und Speicheraktionen gehören in andere Abläufe. Die bestehende Navigation, die Rechte und die Berechnung der Übernachtungen bleiben erhalten.
+
+| Einstieg und Zustand | Desktop · 1440 × 900 | Mobil · 390 × 844 | Übernahme |
+| --- | --- | --- | --- |
+| Teilnehmende → Teilnehmerliste → Nora Nordwind → Anwesenheit · `/participants/1/?section=attendance` · vier Personen, unterschiedliche Aufenthalte, Kommentar | `node_13602502574590931515` | `node_15949712281598940130` | Karten mit sieben Nächten je Reihe, getrennten Summen, Symbolen mit Textalternative und datierten Kommentaren. Die Suche findet auch Status und Kommentare. |
+| Teilnehmende → Anwesenheit · `/camps/1/attendance/` · 35 Zeilen, 18 Nächte | `node_12897436894828609998` | `node_6392835323097415294` | Legende, Suche, fixierte Namen und Daten, sortierbare Tagessummen, Kommentare und Export. Bei Platzmangel startet die Matrix an der ersten Nacht eines Aufenthalts. Frühere und spätere Nächte bleiben erreichbar. |
+
+Der Export bleibt im Seitenkopf der Lageransicht, damit die gemeinsame Navigation unverändert bleibt. Tage außerhalb eines Aufenthalts werden in den Personensummen nicht mitgezählt. Bei null Übernachtungen wird kein Erhebungsstatus unterstellt. Die Summen gelten für das gesamte Lager, auch wenn die Matrix gefiltert ist.
+
+<details>
+<summary>Person und Familie · Desktop</summary>
+
+![Vorher, breite Tabelle](anwesenheit/before-person-1440.png)
+![Stitch, Karten für Familienmitglieder](anwesenheit/node_13602502574590931515.png)
+![App, vier Personen mit eigenen Summen](anwesenheit/final-person-1440.png)
+
+</details>
+
+<details>
+<summary>Person und Familie · Mobil</summary>
+
+![Vorher, die ersten Nächte außerhalb des Aufenthalts](anwesenheit/before-person-390.png)
+![Stitch, einspaltige Ansicht](anwesenheit/node_15949712281598940130.png)
+![App, vollständiger Kalender mit Kommentar](anwesenheit/final-person-390.png)
+![App, dunkles Schema bei 320 × 844](anwesenheit/final-person-320.png)
+
+</details>
+
+<details>
+<summary>Gesamtes Lager · Desktop</summary>
+
+![Vorher, Summen vor dem Kalender](anwesenheit/before-camp-1440.png)
+![Stitch, Matrix vor den Tagessummen](anwesenheit/node_12897436894828609998.png)
+![App, erste Nächte und Tagessummen](anwesenheit/final-camp-1440.png)
+
+</details>
+
+<details>
+<summary>Gesamtes Lager · Mobil</summary>
+
+![Vorher, lange Liste der Summen](anwesenheit/before-camp-390.png)
+![Stitch, kompakte Matrix](anwesenheit/node_6392835323097415294.png)
+![App, Matrix mit Datum und Namensspalte](anwesenheit/final-camp-390.png)
+![App, Familienname als Filter](anwesenheit/final-filtered.png)
+![App, sortierte Tagessummen bei 320 × 844](anwesenheit/final-totals-320.png)
+
+</details>
+
+Die Datenaufbereitung und Django-Regressionen übernahm `attendance_data`, den ersten Browserfall `attendance_browser`. Sol integrierte die Vorlagen, erweiterte die Browserprüfung und prüfte beide Wege. `attendance_review` verglich die Ansichten unabhängig anhand der Bilder und des Codes. Die längere Lagerbezeichnung darf mobil umbrechen.
+
+31 gezielte Django-Tests decken unter anderem Familien, ungültige Lagerzeiträume, Rollen und XLSX ab. Der Browserfall zu Personenansicht, Matrix, Suche, Sortierung, Tastatur und Download bestand in Chromium, Firefox und WebKit ohne Wiederholungen. In Chromium blieben beim horizontalen und vertikalen Scrollen die Namensspalte und die Datumszeile an ihrer Position. Kein seitlicher Seitenüberlauf bei 320 × 844, 390 × 844, 844 × 390 oder 1440 × 900. Bildschirmleser auf einem echten Gerät wurden nicht geprüft.
