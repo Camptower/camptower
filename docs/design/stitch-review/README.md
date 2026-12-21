@@ -642,3 +642,28 @@ Der App-Vergleich führt von `dd51c42` zu `5ff687acd203`. Die vorherigen Aufnahm
 ![Buchungen mit mobiler Sortierung](personen-lager-2112/bookings-390.png)
 
 </details>
+
+## Stammdaten direkt bearbeiten · 21.12.2026
+
+Als Admin über **Teilnehmende → Teilnehmerliste → Name → Stammdaten → Bearbeiten**. Auf `/participants/1/?section=profile` wechseln die vorhandenen Karten zwischen Lesewerten und Eingabefeldern. Ohne JavaScript öffnet `&edit=1` dieselben Karten. „Teilnehmer bearbeiten“ unter Aktionen bleibt für die übrigen Angaben erhalten.
+
+Die beiden HTML-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/10047472687122415544) ergänzen die oben dokumentierten Leseansichten. Die App übernimmt die Feldgruppen, die Aktionen im Kopf, den Alterswert als Text und die Meldung direkt am Feld. Die vorhandene Navigation mit Personenname und Lager bleibt erhalten. Das Datumsformat der Eingabefelder hängt vom Browser ab. Die KJFP-Rolle erscheint nur bei aktivierter Funktion.
+
+<details>
+<summary>Desktop · 1440 × 900 · Abreise vor Anreise</summary>
+
+![Stitch Desktop mit Validierungsfehler](inline-stammdaten/node_3690625063198790083.png)
+![App mit fokussierter Abreise und Fehlermeldung](inline-stammdaten/error-1440.png)
+
+</details>
+
+<details>
+<summary>Mobil · 390 × 844 · Bearbeiten und Fehleranzeige</summary>
+
+![Stitch Mobil mit allen drei Karten](inline-stammdaten/node_3602289698437182972.png)
+![App nach dem Einschalten der Bearbeitung](inline-stammdaten/edit-390.png)
+![App nach ungültiger Abreise mit sichtbarem Hinweis über der Navigation](inline-stammdaten/focus-390.png)
+
+</details>
+
+**Nachweis für `c49c415abd4b`** mit synthetischen Daten. Das Formular basiert auf `node_3690625063198790083` (Desktop) und `node_3602289698437182972` (Mobil). Chromium, Firefox und WebKit prüften Tastatur, Abbruch, erneutes Öffnen, Speichern und ungültige Abreise. Bei 390 × 844 bleibt die Meldung über der unteren Navigation. In Chromium zusätzlich bei 320 × 844, 844 × 390 und 1440 × 900 nachgemessen. Der Speichervorgang ohne JavaScript wurde in Chromium geprüft. Die 15 fokussierten Django-Tests decken unter anderem den Rollen- und KJFP-Zugriff ab.
