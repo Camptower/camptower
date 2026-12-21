@@ -721,3 +721,23 @@ Der Export bleibt im Seitenkopf der Lageransicht, damit die gemeinsame Navigatio
 Die Datenaufbereitung und Django-Regressionen übernahm `attendance_data`, den ersten Browserfall `attendance_browser`. Sol integrierte die Vorlagen, erweiterte die Browserprüfung und prüfte beide Wege. `attendance_review` verglich die Ansichten unabhängig anhand der Bilder und des Codes. Die längere Lagerbezeichnung darf mobil umbrechen.
 
 31 gezielte Django-Tests decken unter anderem Familien, ungültige Lagerzeiträume, Rollen und XLSX ab. Der Browserfall zu Personenansicht, Matrix, Suche, Sortierung, Tastatur und Download bestand in Chromium, Firefox und WebKit ohne Wiederholungen. In Chromium blieben beim horizontalen und vertikalen Scrollen die Namensspalte und die Datumszeile an ihrer Position. Kein seitlicher Seitenüberlauf bei 320 × 844, 390 × 844, 844 × 390 oder 1440 × 900. Bildschirmleser auf einem echten Gerät wurden nicht geprüft.
+
+### Guthaben in der Personenübersicht
+
+Verwaltung → Teilnehmerliste → Name (`/participants/1/`, synthetische Daten). Wie in [Stitch](personen-lager-2112/node_1255013651202069044.png) (`node_1255013651202069044`) folgen auf die Kennzahlen die Bereichskarten. Die Kachel „Auszahlungen“ führt zu `?section=payouts`. In Chromium waren dort dieselben 352,00 € verfügbar wie in der Kennzahl der Übersicht. Es wurde keine Auszahlung ausgelöst. Fünf gezielte Django-Tests prüften Anzeige, Navigation, Auszahlungsrechte und Export.
+
+<details>
+<summary>Desktop · 1440 × 900 · vollständige Seite</summary>
+
+![Vorher mit zusätzlicher Aufforderung, 42b571f](guthaben/before-1440.png)
+![Nachher mit Guthaben als Kennzahl, eef3d5b](guthaben/after-1440.png)
+
+</details>
+
+<details>
+<summary>Mobil · 390 × 844 · Seitenende</summary>
+
+![Vorher mit doppeltem Hinweis, 42b571f](guthaben/before-end-390.png)
+![Nachher mit direktem Abschluss nach den Bereichen, eef3d5b](guthaben/after-end-390.png)
+
+</details>
