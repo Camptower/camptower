@@ -803,3 +803,41 @@ Geprüft mit 19 gezielten Django-Tests, dem Chromium-Test für die drei Lagerpha
 Die Regelseite nutzt weiterhin `node_1254069492453958641`. Unter `/kiosk/consent/` schrumpfte der einzeilige Erfolgshinweis bei gleicher Fenstergröße von 239 auf 47 Pixel. Er ist mit den Regelkarten ausgerichtet. Die Beispiele enthalten unterschiedlich viele Regeln. Unter `/central/kiosk/consent/` waren dieselben Einreichungen nach erneutem Start vorhanden.
 
 Die Namensauswahl schickte pro Anmeldeschritt genau einen regulären POST. Kopieren löste keine Anmeldung aus. Geprüft wurden auch die Tastatur, die manuelle Anmeldung ohne JavaScript, die Begleitperson mit eigenem Datensatz, der Pflichtstopp bei offenen Regeln und die Abgrenzung des lokalen Testmodus. Eine manuell geänderte persönliche PIN blendet den Schnellzugang aus, ohne den Fehlversuchszähler zu verändern.
+
+## Kiosk mit Lagerhinweisen
+
+Vergleich der angemeldeten Startseite im laufenden Lager von `283f928` mit `2935b39` in Chromium. Alle Namen, Hinweise und Buchungsdaten sind synthetisch. Einstieg über Lager-PIN und persönliche Anmeldung, privat unter `/kiosk/` und zentral unter `/central/kiosk/`.
+
+Die Vorlagen `node_7616560706951260963` und `node_6671429459441026653` zeigten den Zustand mit zwei Hinweisen und einem einzelnen Getränk nicht. Die Ergänzung im Stitch-Projekt `10047472687122415544` ist `node_7988925493297571105`. Aus dem HTML/CSS-Export `screens/ct26-kiosk-hinweise/CT26KioskHinweise.html` wurden die kompakte Erfolgsmeldung, das responsive Hinweisraster und die volle Breite für ein einzelnes Angebot in die gemeinsame Kioskansicht übernommen. Buchungshilfe und Tagesdialog bleiben über die vorhandenen Aktionen erreichbar.
+
+Zuvor summierten sich die Abstände der untereinander angeordneten Karten. Bei 1280 × 720 sank die Höhe der beiden Hinweise von 309 auf 83 Pixel. Die ersten Buchungsflächen beginnen bei 278 statt 564 Pixeln. Bei 390 × 844 bleiben die Hinweise untereinander. Die erste Essensbuchung beginnt bei 501 statt 686 Pixeln.
+
+<details>
+<summary>Privater Kiosk · hell · 1440 × 940</summary>
+
+![Vorher mit zwei gestapelten Hinweisen und halber Getränkekachel](kiosk-hinweise/before-private-1440.png)
+![Stitch mit zwei Hinweisen über der Buchungszeile](kiosk-hinweise/stitch-desktop.png)
+![Nachher mit Hinweisen in einer Zeile und breiter Getränkekachel](kiosk-hinweise/after-private-1440.png)
+![Zusatzfall mit sechs Getränken und einem Hinweis bei 1440 × 900](kiosk-hinweise/edge-1.png)
+
+</details>
+
+<details>
+<summary>Zentraler Kiosk · dunkel · 1280 × 720</summary>
+
+![Vorher mit wenig Platz zum Buchen](kiosk-hinweise/before-central-1280.png)
+![Nachher mit sichtbaren Buchungen, Saldo und Diensten](kiosk-hinweise/after-central-1280.png)
+
+</details>
+
+<details>
+<summary>Privater Kiosk · hell · 390 × 844</summary>
+
+![Vorher mit schmaler Getränkekachel](kiosk-hinweise/before-private-390.png)
+![Stitch bei 390 Pixeln Breite, vollständige Seite](kiosk-hinweise/stitch-mobile.png)
+![Nachher mit Getränk und Essen über dem Saldo](kiosk-hinweise/after-private-390.png)
+![Nach dem Scrollen sind die Saldo-Aktionen und der Check-in erreichbar](kiosk-hinweise/mobile-scroll.png)
+
+</details>
+
+23 fokussierte Django-Tests und vier Chromium-Tests bestanden. Der neue Browserfall prüft zwei aktive Hinweise, einen ausgeblendeten Hinweis, die Desktop-Anordnung, die einzelne Getränkekachel und den mobilen Umbruch. Zusätzlich geprüft wurden die Buchungshilfe, Mengenwahl und Essensdialog sowie sechs Getränke mit null, einem und drei Hinweisen einschließlich langer Texte bei 320, 390, 1024 und 1440 Pixeln. Kein horizontaler Überlauf. Die unabhängige Sichtprüfung ergab keinen weiteren Desktop-Befund.
