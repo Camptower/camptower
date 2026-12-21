@@ -1,0 +1,41 @@
+details.local-demo-logins {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.local-demo-logins summary {
+  min-height: 44px;
+  padding: .75rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.local-demo-logins__account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem 0;
+}
+.local-demo-logins__account strong { width: 100%; }
+.local-demo-logins .local-demo-logins__account button {
+  min-height: 44px;
+  min-width: 44px;
+  width: 100%;
+  padding: .5rem .75rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .75rem;
+  font-size: .9rem;
+}
+.local-demo-logins button code { color: inherit; background: transparent; user-select: all; }
+.local-demo-logins :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.local-demo-logins [role="status"] { align-self: center; }
+.local-demo-logins__account button:hover { text-decoration: underline; }

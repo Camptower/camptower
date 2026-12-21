@@ -1,0 +1,22 @@
+{% if rows %}{% load static %}
+<details class="local-demo-logins" data-demo-logins>
+  <summary>Testzugänge</summary>
+  <p>Nur lokale Beispieldaten. Wähle einen Wert zum Kopieren aus.</p>
+  {% for name, username, credential in rows %}
+    <div class="local-demo-logins__account">
+      <strong>{{ name }}</strong>
+      {% if username %}
+        <button type="button" aria-label="Benutzername für {{ name }} kopieren">
+          <span>Benutzername</span><code>{{ username }}</code>
+        </button>
+      {% endif %}
+      <button type="button" aria-label="{% if username %}Passwort{% else %}PIN{% endif %} für {{ name }} kopieren">
+        <span>{% if username %}Passwort{% else %}PIN{% endif %}</span><code>{{ credential }}</code>
+      </button>
+    </div>
+  {% endfor %}
+  <span role="status" aria-live="polite"></span>
+</details>
+<link rel="stylesheet" href="{% static 'billing/local-demo-logins.css' %}">
+<script src="{% static 'billing/local-demo-logins.js' %}" defer></script>
+{% endif %}

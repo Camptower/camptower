@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static local_demo %}
 {% block title %}Anmelden | CampTower{% endblock %}
 {% block passkey_scripts %}{% if passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
@@ -41,6 +41,7 @@
         <p class="message error" role="alert" data-passkey-status hidden></p>
       </div>
     {% endif %}
+    {% local_demo_logins "admin" %}
     <footer class="login-card__footer">
       <nav aria-label="Weitere Optionen">
         <a href="{% url 'kiosk-login' %}">Zurück zum Kiosk</a>

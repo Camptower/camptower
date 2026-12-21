@@ -1,5 +1,5 @@
 {% extends "billing/kiosk_base.html" %}
-{% load static %}
+{% load static local_demo %}
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-pin.css' %}">
   <script src="{% static 'billing/kiosk-pin.js' %}" defer></script>
@@ -63,6 +63,7 @@
         </form>
       </section>
 
+      {% local_demo_logins "person" %}
       <details class="kiosk-login-card__tips kiosk-pin-options">
         <summary>Hilfe und weitere Optionen</summary>
         <p>Für durch die Lagerleitung angelegte Konten setzt die Lagerleitung die PIN vor der ersten Anmeldung.</p>

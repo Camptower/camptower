@@ -99,7 +99,7 @@ python src/manage.py seed_local_test_db
 
 Der Befehl ist idempotent, verwendet ausschließlich `example.test`-Daten und schreibt keine E-Mails, Push-Nachrichten oder Passkeys. pytest, CI und parallele Playwright-Worker behalten ihre isolierten Datenbanken. Für einen einzelnen E2E- beziehungsweise Review-Server kann `SEED_LOCAL_TEST_DB=1` gesetzt werden.
 
-Die lokalen Demo-Zugangsdaten sind fest definiert: `local-admin` / `LocalAdmin-417-Only!`, `local-editor` / `LocalEditor-417-Only!`, gemeinsamer Lager-PIN `864208`, Teilnehmer-PIN `2468` und Begleitpersonen-PIN `9753`. Sie sind ausschließlich für lokale Tests bestimmt und werden vom Command nie ausgegeben.
+Die [Tabelle der lokalen Testkonten](#lokale-testkonten) nennt die Zugangsdaten des Startskripts. Der direkte Seed ohne Zusatzoptionen verwendet technische Namen, etwa „AdultComplete Synthetic“ statt „Nora Nordwind“. Er richtet weder die zusätzlichen visuellen Szenarien noch die Kopierhilfe ein.
 
 Der Startbefehl befüllt das aktive Lager mit 36 frei erfundenen Teilnahmeprofilen: etwa Nora Nordwind mit Familienkonto, Alma Aufwind als Lagerleitung sowie Jugendliche, Angemeldete, offene Freigaben und Stornos. Die bisherigen Login-Namen und Demo-PINs bleiben gleich. Die Leitungs-, Kiosk- und Finanzansichten zeigen benannte Dienste, Mahlzeiten und Auslagen. Direkte Seed-Aufrufe und isolierte CI-Tests nutzen weiterhin ihre bisherigen technischen Beispieldaten.
 
@@ -109,7 +109,12 @@ Die lokale Testinstanz startet mit `./scripts/start-testinstanz.sh` auf `http://
 
 ### Lokale Testkonten
 
-Diese synthetischen Konten gehören zum Startskript mit realistischen Demodaten. Die Kiosk-Auswahl bezieht sich auf das jeweils aktive Lager.
+Starte im Projektordner `./scripts/start-testinstanz.sh`. Öffne **Testzugänge** unter dem Anmeldeformular. Ein Klick oder die Eingabetaste kopiert genau einen Wert. Wenn der Browser die Zwischenablage sperrt, markiert die Seite den Wert zum manuellen Kopieren. Mit deaktiviertem JavaScript kannst du den Text selbst markieren.
+
+- [Verwaltung](http://localhost:8000/login/) zeigt Benutzername und Passwort getrennt. Melde dich zum Beispiel als Adam Admin an, um das Lager zu wechseln.
+- [Privater Kiosk](http://localhost:8000/kiosk/login/) und [Zentraler Kiosk](http://localhost:8000/central/kiosk/login/) zeigen zuerst nur die gemeinsame Lager-PIN. Nach „Weiter“ wählst du die Person und kopierst die persönliche PIN für das aktive Demo-Lager. Bereits freigeschaltete Browser überspringen den ersten Schritt.
+
+Die Anzeige enthält feste, synthetische Startwerte. Sie liest keine geänderten Passwörter oder PINs aus. Sie setzt den lokalen Testmodus mit DEBUG, SQLite und lokalem Host und Client voraus. Ein gewöhnlicher Entwicklungsserver oder der normale Betrieb zeigt keine Testzugänge. Verwende diese Werte ausschließlich für Testdaten.
 
 | Name und Rolle | Lokaler Einstieg | Camp und erwarteter Zustand |
 | --- | --- | --- |
@@ -120,6 +125,7 @@ Diese synthetischen Konten gehören zum Startskript mit realistischen Demodaten.
 | Gerd Gast | `/login/`, `local-visitor` / `LocalDemo-417-Only!` | Aktives Konto ohne Verwaltungsrolle |
 | Ivo Inaktiv | `/login/`, `local-inactive` / `LocalInactive-417-Only!` | Anmeldung wegen deaktiviertem Konto gesperrt |
 | Nora Nordwind | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Local Testlager Active**, eigenes Profil und Familienmitglieder |
+| Elias Eichholz | Beide Kioske, Lager-PIN `864208`, Personen-PIN `8642` | **Local Testlager Active**, nach dem Start für fünf Minuten gesperrt. Bewusster Sperrfall ohne Kopierhilfe |
 | Ben Nordwind · Begleitperson | Gleiche Kiosk-Einstiege und Lager-PIN, eigene PIN `9753` | **Local Testlager Active**, eigener Begleitdatensatz |
 | Mira Morgen, Maximilian-Alexander Sonnenberg-Westerhagen-Rheinaue | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Buchung und Positionsauswertung** aktivieren. Getränke, Essen und Dienste sowie gefüllte Tabellen |
 | Paul Vater | Dieselben Kiosk-Einstiege, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Lagerregeln und Unterlagen** aktivieren. Pflichtregel sperrt Buchungen bis zur Bestätigung |

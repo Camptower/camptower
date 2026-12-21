@@ -1,5 +1,5 @@
 {% extends "billing/kiosk_base.html" %}
-{% load static %}
+{% load static local_demo %}
 {% block title %}Lagerzugang{% endblock %}
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">
@@ -33,6 +33,7 @@
         </div>
         <div class="form-actions"><button class="button" type="submit">Weiter</button></div>
       </form>
+      {% local_demo_logins "access" %}
     {% endif %}
   </section>
 {% endblock %}
