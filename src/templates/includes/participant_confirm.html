@@ -9,7 +9,7 @@
     <button type="submit" form="confirm-{{ action }}" class="button-danger">{{ title }}</button>
   </div>
 </dialog>
-<form id="confirm-{{ action }}" method="post" action="{% url action participant.pk %}">
+<form id="confirm-{{ action }}" method="post" action="{% url action participant.pk %}{% if action == 'pin-reset' and participant_section != 'overview' %}?section={{ participant_section }}{% endif %}">
   {% csrf_token %}
   <noscript><details><summary>{{ title }}</summary><p>{{ warning }}</p><button type="submit">{{ title }}</button></details></noscript>
 </form>

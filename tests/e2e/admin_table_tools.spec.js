@@ -175,6 +175,9 @@ test("responsive table offers a sort select on mobile", async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   const { campUrl } = await setupAdminWithCamp(page);
   await createParticipant(page, campUrl, "Mia", "Mobil");
+  await waitForPageFonts(page);
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Buchungen/ }).click();
+  await waitForPageFonts(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const bookingsSection = page.locator("section", { hasText: "Buchungen" }).filter({ has: page.locator("table[data-sortable]") }).first();

@@ -457,7 +457,7 @@ def test_deleted_payment_is_hidden_from_participant_detail_and_settlement(client
     deleted.save(update_fields=["deleted_at", "deleted_by"])
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "payments"})
     settlement = calculate_participant_settlement(participant)
 
     assert response.status_code == 200

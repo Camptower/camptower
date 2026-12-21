@@ -787,10 +787,18 @@ test("participant navigation is contextual and booking and lock actions stay on 
   await createParticipant(page, campUrl, "Anja", "Beispiel");
   const personUrl = page.url();
   await openCampGroup(page, "participants");
-  await links.locator("summary").filter({ hasText: "Anja Beispiel" }).press("Enter");
+  const personSummary = links.locator(":scope > summary");
+  await expect(personSummary).toContainText("Anja Beispiel");
+  await expect(links).toHaveAttribute("open", "");
+  await personSummary.press("Enter");
+  await expect(links).not.toHaveAttribute("open", "");
+  await personSummary.press("Enter");
+  await expect(page.locator("#participant-bookings")).toHaveCount(0);
   await links.getByRole("link", { name: "Buchungen", exact: true }).click();
-  await expect(page).toHaveURL(personUrl + "#participant-bookings");
-  await page.getByRole("link", { name: "Position buchen" }).click();
+  await expect(page).toHaveURL(personUrl + "?section=bookings");
+  await expect(links.getByRole("link", { name: "Buchungen", exact: true })).toHaveAttribute("aria-current", "page");
+  await links.locator(".person-links__action-menu > summary").press("Enter");
+  await links.getByRole("link", { name: "Position buchen", exact: true }).click();
   const booking = page.getByRole("dialog", { name: "Position buchen" });
   await expect(booking.getByText("Für Anja Beispiel")).toBeVisible();
   await booking.locator('[name="kind"]').selectOption("other");
@@ -800,20 +808,53 @@ test("participant navigation is contextual and booking and lock actions stay on 
   await booking.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Kostenposition wurde gespeichert.")).toBeVisible();
   await expect(page.locator("#participant-bookings")).toContainText("Material für Bastelgruppe");
-  await expect(page).toHaveURL(personUrl + "#participant-bookings");
+  await expect(page).toHaveURL(personUrl + "?section=bookings");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openCampGroup(page, "participants");
-  await links.locator("summary").press("Enter");
+  await expect(links).toHaveAttribute("open", "");
   await links.getByRole("link", { name: "Zahlungen", exact: true }).click();
   await expect(page.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
-  await expect(page).toHaveURL(personUrl + "#participant-payments");
-  await page.locator(".participant-more-actions > summary").press("Enter");
-  const lock = page.getByRole("button", { name: "PIN sperren", exact: true });
+  await expect(page).toHaveURL(personUrl + "?section=payments");
+  await openCampGroup(page, "participants");
+  await links.locator(".person-links__action-menu > summary").press("Enter");
+  const lock = links.getByRole("button", { name: "PIN sperren", exact: true });
+  await expect(lock).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const actionRows = await links.locator(".person-links__actions :is(a, button)").evaluateAll(items =>
+    items.map(item => {
+      const text = document.createRange();
+      text.selectNodeContents(item);
+      const rect = item.getBoundingClientRect();
+      return { x: text.getBoundingClientRect().left, width: rect.width, height: rect.height };
+    })
+  );
+  expect(actionRows.length).toBeGreaterThanOrEqual(7);
+  for (const row of actionRows) {
+    expect(row.width).toBeGreaterThanOrEqual(44);
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(row.x - actionRows[0].x)).toBeLessThanOrEqual(1);
+  }
   await lock.press("Enter");
   const confirm = page.getByRole("dialog", { name: "PIN sperren?" });
   await expect(confirm.getByText("Anja Beispiel")).toBeVisible();
   await confirm.getByRole("button", { name: "Abbrechen" }).press("Enter");
   await expect(lock).toBeFocused();
-  await expect(page).toHaveURL(personUrl + "#participant-payments");
+  await lock.click();
+  await confirm.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(lock).toBeFocused();
+  const payment = links.getByRole("link", { name: "Zahlung erfassen", exact: true });
+  await payment.click();
+  const edit = page.getByRole("dialog", { name: "Zahlung erfassen" });
+  await expect(edit).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(payment).toBeFocused();
+  await payment.press("Enter");
+  await edit.getByLabel("Betrag").fill("3.50");
+  await edit.locator('[name="paid_on"]').fill("2026-07-01");
+  await edit.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Zahlung wurde gespeichert.")).toBeVisible();
+  await expect(page.locator("#participant-payments")).toContainText("01.07.2026");
+  await expect(page.locator("[data-admin-mobile-trigger] > summary")).toBeFocused();
+  await expect(page).toHaveURL(personUrl + "?section=payments");
 });

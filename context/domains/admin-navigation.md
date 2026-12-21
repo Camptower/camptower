@@ -11,3 +11,9 @@ Geht es um die Frage, wer den Wartungsmodus ändern darf, beginne mit dem direkt
 ### Lagerübersicht im Redesign-Draft
 
 Die [Übersicht](../../src/templates/billing/camp_detail.html) unter `/camps/<id>/` wechselt nach dem lokalen Datum vor, während und nach dem Lager. Ein fehlender Zeitraum bleibt als „Zeitraum offen“ erkennbar. Für dieselben Rechte und Funktionen bleibt die [Seitennavigation](../../src/templates/includes/camp_task_nav.html) identisch. „Dienste“ enthält Dienstpläne und Teilnehmer-Ranking. Die Teilnehmerliste bietet den Filter „Archiviert“. Die Wiederherstellung bleibt auf Admins beschränkt. [Browserprüfung](../../tests/e2e/dashboard.spec.js) und [Bildvergleiche](../../docs/design/stitch-review/README.md#lagerübersicht-nach-lagerphase).
+
+### Personen und Schalter im Redesign-Draft
+
+Die [Teilnehmerliste](../../src/templates/includes/camp_task_nav.html) führt über den Namen zur [Personenübersicht](../../src/templates/billing/participant_detail.html). Unter `/participants/<id>/` wählt `?section=` die Unterseite. Die [Personennavigation](../../src/templates/includes/person_links.html) erscheint nur im Detailkontext. Die serverseitige Abschnittsliste in [views.py](../../src/billing/views.py) begrenzt Stammdaten und Anwesenheit auf die bisher berechtigte Rolle. Nach Aktionen erzeugt der Server den Rückweg aus der betroffenen Person und dem zulässigen Abschnitt. Die Archivierung führt weiterhin zur Archivliste.
+
+Unter „Lager“ führen eigene Einträge zu den Lagerdaten, den vier Gruppen der Nutzerfunktionen und den Vorbestellungen. Die [Vorbestellungen](../../src/templates/billing/preorder_settings.html) verwenden für Frühstück und Abendessen je einen eigenen POST an `camp-quick-feature` des ausgewählten Lagers. [Regressionstests](../../tests/test_participant_sections.py) prüfen getrennte Inhalte und Rückwege, [Browsertests](../../tests/e2e/camp_setting_switches.spec.js) die Bestätigung und Rücknahme eines Schalterzustands.

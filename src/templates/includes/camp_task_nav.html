@@ -8,7 +8,7 @@
   {% else %}
     <span>{{ active_camp.name }} · {{ active_camp.year }}</span>
   {% endif %}
-  {% if current_participant %}<span aria-current="page">{{ current_participant.full_name }}</span>{% endif %}
+  {% if current_participant %}<span aria-current="location">{{ current_participant.full_name }}</span>{% endif %}
   {% if request.resolver_match.url_name == 'consent-submissions' %}<span aria-current="page">Einreichungen kontrollieren</span>{% endif %}
   {% if request.resolver_match.url_name == 'consent-rules-manage' %}<span aria-current="page">Regeln einstellen</span>{% endif %}
   {% if request.resolver_match.url_name == 'consent-guardian-contacts' %}<span aria-current="page">Elternkontakte zuordnen</span>{% endif %}
@@ -28,10 +28,10 @@
       {% if user|can_manage_users %}<a data-nav-icon="settings" href="{% url 'camp-features' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-features' %} aria-current="page"{% endif %}>Nutzerfunktionen</a>{% endif %}
       {% if user|can_manage_users %}<a data-nav-icon="calendar" href="{% url 'camp-preorders' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-preorders' %} aria-current="page"{% endif %}>Vorbestellungen</a>{% endif %}
     </details>
-    <details data-camp-nav-group="participants"><summary data-nav-icon="people">Teilnehmende</summary>
+    <details data-camp-nav-group="participants"{% if request.resolver_match.url_name == 'participant-detail' and participant %} open data-context-active{% endif %}><summary data-nav-icon="people">Teilnehmende</summary>
       <a data-nav-icon="people" href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% endif %}>Teilnehmerliste</a>
       {% if request.resolver_match.url_name == 'participant-detail' and participant %}
-        <details class="person-links" data-person-navigation>
+        <details class="person-links" data-person-navigation open>
           <summary data-nav-icon="people">{{ participant.full_name }}</summary>
           {% include "includes/person_links.html" %}
         </details>

@@ -18,7 +18,7 @@ def test_camp_preorder_switches_are_closed_by_default():
 
 
 @pytest.mark.django_db
-def test_admin_preorder_settings_show_camp_period_and_save_meals_independently(client):
+def test_admin_preorder_settings_show_camp_period_and_independently_render_switches(client):
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 7), is_active=True)
     client.force_login(SuperUserFactory())
 
@@ -27,16 +27,23 @@ def test_admin_preorder_settings_show_camp_period_and_save_meals_independently(c
     assert response.status_code == 200
     assert "01.07.2026" in response.content.decode()
     assert "07.07.2026" in response.content.decode()
+    assert response.content.count(b"data-camp-switch-toggle") == 2
+    assert 'aria-label="Frühstück vor Lagerbeginn freigeben"'.encode() in response.content
+    assert b'aria-label="Abendessen vor Lagerbeginn freigeben"' in response.content
+    assert b'aria-describedby="camp-switch-help-allow_breakfast_prebooking_before_camp"' in response.content
+    assert b'aria-describedby="camp-switch-help-allow_dinner_prebooking_before_camp"' in response.content
+    assert b'class="appearance-switch camp-settings__switch"' in response.content
 
-    response = client.post(
-        reverse("camp-preorders", args=[camp.pk]),
-        {"allow_breakfast_prebooking_before_camp": "on"},
-    )
-
-    assert response.status_code == 302
+    breakfast_url = reverse("camp-quick-feature", args=[camp.pk, "allow_breakfast_prebooking_before_camp"])
+    dinner_url = reverse("camp-quick-feature", args=[camp.pk, "allow_dinner_prebooking_before_camp"])
+    response = client.post(breakfast_url, {"enabled": "1"}, HTTP_ACCEPT="application/json")
+    assert response.json() == {"enabled": True, "changed": True}
+    response = client.post(dinner_url, {"enabled": "1"}, HTTP_ACCEPT="application/json")
+    assert response.json() == {"enabled": True, "changed": True}
     camp.refresh_from_db()
     assert camp.allow_breakfast_prebooking_before_camp is True
-    assert camp.allow_dinner_prebooking_before_camp is False
+    assert camp.allow_dinner_prebooking_before_camp is True
+    assert client.post(reverse("camp-preorders", args=[camp.pk]), {}).status_code == 405
 
 
 @pytest.mark.django_db

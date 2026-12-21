@@ -11,19 +11,21 @@
       <p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p>
     </header>
     <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
-    <div class="camp-feature-columns">
-      <section class="panel camp-settings__card" aria-label="Nutzerfunktionen">
-        <h2 id="camp-feature-controls-title">Kiosk &amp; Teilnehmende</h2>
-        <div class="camp-settings__features">
-          {% for switch in feature_switches %}{% include "includes/camp_switch_toggle.html" %}{% endfor %}
-        </div>
-      </section>
-      <section class="panel camp-settings__card" aria-labelledby="administration-features">
-        <h2 id="administration-features">Verwaltung</h2>
-        {% include "includes/camp_switch_toggle.html" with switch=kjfp_switch %}
-        <p class="hint">Schaltet die KJFP-Prüfung, Rollenfelder und Downloads für dieses Lager ein oder aus. Gespeicherte Angaben bleiben erhalten.</p>
-      </section>
-    </div>
+    <section class="camp-feature-columns" aria-label="Nutzerfunktionen" id="camp-feature-controls-title">
+      {% for title, switches in feature_groups %}
+        <section class="panel camp-settings__card" aria-labelledby="features-{{ forloop.counter }}">
+          <h2 id="features-{{ forloop.counter }}">{{ title }}</h2>
+          <div class="camp-settings__features">
+            {% for switch in switches %}
+              {% include "includes/camp_switch_toggle.html" %}
+              {% if switch.key == "kjfp" %}
+                <p class="hint">Steuert die KJFP-Prüfung, Rollenfelder und Downloads. Gespeicherte Angaben bleiben erhalten.</p>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </section>
     {% include "includes/camp_switch_dialog.html" %}
   </div>
 {% endblock %}

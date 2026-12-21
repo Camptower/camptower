@@ -90,7 +90,8 @@
   .camp-settings * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 .camp-settings__switch-forms { display: none; }
-.camp-settings__switch-row { display: grid; gap: .35rem; min-width: 0; }
+.camp-settings__switch-row { display: grid; gap: .35rem; min-width: 0; padding: .5rem 0; border-top: 1px solid var(--line); }
+.camp-settings__switch-row:first-child { border-top: 0; }
 .camp-settings__switch {
   display: grid;
   width: 100%;
@@ -153,11 +154,13 @@
 
 .camp-feature-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 1.25rem;
 }
-
+.camp-feature-columns .camp-settings__card { min-width: 0; }
+.camp-feature-columns h2 { margin: 0 0 .5rem; }
+.camp-feature-columns .hint { margin: 0; color: var(--muted); }
 @media (max-width: 1000px) {
   .camp-feature-columns { grid-template-columns: minmax(0, 1fr); }
 }

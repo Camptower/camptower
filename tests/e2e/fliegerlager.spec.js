@@ -525,7 +525,7 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
   }
 });
 
-test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
+test("Mobile preorder switches save independently and show help below their touch targets", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Vorbestellungen-Touch", 0, 2);
   const preorderUrl = new URL("preorders/", page.url()).pathname;
@@ -540,32 +540,42 @@ test("Mobile form checkbox help text stays below its touch target", async ({ pag
       await page.goto(preorderUrl);
       await expect(page.getByRole("heading", { name: "Vorbestellungen" })).toBeVisible();
 
-      const field = page.locator('form.form-grid > p:has(input[type="checkbox"])').first();
-      const metrics = await field.evaluate((element) => {
-        const container = element.getBoundingClientRect();
-        const label = element.querySelector("label").getBoundingClientRect();
-        const input = element.querySelector('input[type="checkbox"]').getBoundingClientRect();
-        const help = element.querySelector(".helptext").getBoundingClientRect();
-        return {
-          container: { left: container.left, right: container.right },
-          label: { bottom: label.bottom },
-          input: { width: input.width, height: input.height, bottom: input.bottom },
-          help: { left: help.left, right: help.right, top: help.top, height: help.height },
-          display: window.getComputedStyle(element).display,
-        };
-      });
-
-      expect(metrics.input.width, `${viewport.width}px checkbox width`).toBeGreaterThanOrEqual(44);
-      expect(metrics.input.height, `${viewport.width}px checkbox height`).toBeGreaterThanOrEqual(44);
-      expect(metrics.help.left, `${viewport.width}px help text starts at field`).toBeCloseTo(metrics.container.left, 0);
-      expect(metrics.help.right, `${viewport.width}px help text spans field`).toBeCloseTo(metrics.container.right, 0);
-      expect(metrics.help.top, `${viewport.width}px help text follows control`).toBeGreaterThanOrEqual(
-        Math.max(metrics.label.bottom, metrics.input.bottom),
-      );
-      expect(metrics.display, `${viewport.width}px ${colorScheme} uses a field layout`).toBe("grid");
-      const checkbox = field.locator('input[type="checkbox"]');
-      await checkbox.focus();
-      await expect(checkbox).toBeFocused();
+      const switches = page.locator("main").getByRole("switch");
+      await expect(switches).toHaveCount(2);
+      for (const [index, meal] of ["Frühstück", "Abendessen"].entries()) {
+        const control = switches.nth(index);
+        await expect(control).toHaveAccessibleName(meal + " vor Lagerbeginn freigeben");
+        await expect(control).toHaveAccessibleDescription(/vorbestellt|Vorbestell|Lagerbeginn/);
+        const metrics = await control.evaluate((element) => {
+          const field = element.closest("[data-camp-switch-row]");
+          const help = document.getElementById(element.getAttribute("aria-describedby"));
+          return {
+            display: getComputedStyle(field).display,
+            container: field.getBoundingClientRect().toJSON(),
+            input: element.getBoundingClientRect().toJSON(),
+            label: element.querySelector(".appearance-switch__label").getBoundingClientRect().toJSON(),
+            help: help.getBoundingClientRect().toJSON(),
+          };
+        });
+        expect(metrics.input.width).toBeGreaterThanOrEqual(44);
+        expect(metrics.input.height).toBeGreaterThanOrEqual(44);
+        expect(metrics.help.left).toBeCloseTo(metrics.container.left, 0);
+        expect(metrics.help.right).toBeCloseTo(metrics.container.right, 0);
+        expect(metrics.help.top).toBeGreaterThanOrEqual(Math.max(metrics.label.bottom, metrics.input.bottom));
+        expect(metrics.display).toBe("grid");
+        await control.focus();
+        await expect(control).toBeFocused();
+      }
+      const breakfast = switches.first();
+      const dinner = switches.last();
+      const next = (await breakfast.getAttribute("aria-checked")) === "true" ? "false" : "true";
+      await breakfast.press("Space");
+      await expect(page.locator("[data-camp-switch-status]")).toContainText("Gespeichert");
+      await expect(breakfast).toBeFocused();
+      await page.reload();
+      await expect(breakfast).toHaveAttribute("aria-checked", next);
+      await expect(dinner).toHaveAttribute("aria-checked", "false");
+      await assertNoUnexpectedOverflow(page);
     }
   }
   await assertNoUnexpectedOverflow(page);
@@ -834,8 +844,8 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   const campEnd = addDays(campStart, 2);
   const serviceDate = dateInputValue(campStart);
   const serviceDateDisplay = new Intl.DateTimeFormat("de-DE", {
-    day: "numeric",
-    month: "long",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
   }).format(campStart);
   const { browserErrors, failedRequests } = trackPageIssues(page);
@@ -854,6 +864,7 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await page.getByRole("link", { name: "Zurück zum Lager" }).click();
   await createParticipant(page, "Ada", "Lovelace");
 
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Buchungen/ }).click();
   const openButton = page.getByRole("button", { name: "Buchung hinzufügen" });
   await openButton.click();
 
@@ -935,6 +946,12 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await expect(page.getByText("Buchung wurde gespeichert und protokolliert.")).toBeVisible();
   await expect(page.getByRole("cell", { name: correctedDescription }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "7,50 €" })).toBeVisible();
+  const bookingLayout = await bookings.evaluate((panel) => ({
+    clientWidth: panel.clientWidth,
+    scrollWidth: panel.scrollWidth,
+  }));
+  await openCampGroup(page, "participants");
+  await page.locator("[data-person-navigation]").getByRole("link", { name: "Änderungsprotokoll" }).click();
   await expect(page.getByRole("heading", { name: "Änderungsprotokoll" })).toBeVisible();
   await expect(page.getByText("Cola · 2.00 x 2.50")).toBeVisible();
   await expect(page.getByText(`${correctedDescription} · 3.00 x 2.50`)).toBeVisible();
@@ -942,10 +959,6 @@ test("Admin creates and edits a manual booking and sees the change log", async (
     has: page.getByRole("heading", { name: "Änderungsprotokoll" }),
   });
   const auditLayout = await auditPanel.evaluate((panel) => ({
-    clientWidth: panel.clientWidth,
-    scrollWidth: panel.scrollWidth,
-  }));
-  const bookingLayout = await bookings.evaluate((panel) => ({
     clientWidth: panel.clientWidth,
     scrollWidth: panel.scrollWidth,
   }));
@@ -1973,6 +1986,7 @@ test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   const participantList = page.getByRole("region", { name: "Teilnehmerliste", exact: true });
   await participantList.getByRole("link", { name: "Marie Curie", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Marie Curie" })).toBeVisible();
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Familie/ }).click();
   await expect(page.getByRole("heading", { name: "Familienmitglieder", exact: true })).toBeVisible();
   const familyMembersSection = page
     .getByRole("heading", { name: "Familienmitglieder", exact: true })
@@ -2581,7 +2595,7 @@ test("Finance flow: payments and expenses", async ({ page }) => {
 
   const primaryFigures = page.locator(".participant-finances__primary .metric");
   await expect(primaryFigures).toHaveCount(3);
-  await expect(primaryFigures.last()).toContainText("Offen");
+  await expect(primaryFigures.locator("dt")).toHaveText(["Offen", "Soll gesamt", "Gezahlt"]);
   await page.getByRole("link", { name: "Zahlung erfassen", exact: true }).press("Enter");
   const paymentDialog = page.getByRole("dialog", { name: "Zahlung erfassen" });
   await paymentDialog.getByLabel("Betrag").fill("50.00");

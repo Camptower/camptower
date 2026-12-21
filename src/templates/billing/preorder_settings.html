@@ -1,22 +1,24 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}"><script src="{% static 'billing/camp-feature-switch.js' %}" defer></script>{% endblock %}
+{% block title %}Vorbestellungen{% endblock %}
 {% block content %}
-  <section class="panel admin-form-panel">
-    <header class="page-heading">
-      <div>
-        <h1>Vorbestellungen</h1>
-        {% if camp %}
-          <p>{{ camp.name }} · {{ camp.year }} · Lagerzeitraum: {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}</p>
-        {% endif %}
-      </div>
+  <div class="camp-settings">
+    {% include "includes/camp_switch_forms.html" %}
+    <header class="camp-settings__heading">
+      <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }} · {{ camp.starts_on|date:"d.m.Y" }}–{{ camp.ends_on|date:"d.m.Y" }}</p>
+      <h1>Vorbestellungen</h1>
+      <p>Zeitraum und Freigabe von Essensvorbestellungen vor Beginn von {{ camp.name }}.</p>
     </header>
-    {% if form %}
-      <form method="post" class="form-grid">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <div class="form-actions"><button type="submit">Speichern</button></div>
-      </form>
-    {% else %}
-      <p>Es ist kein aktives Lager konfiguriert.</p>
-    {% endif %}
-  </section>
+    <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
+    <section class="panel camp-settings__card" aria-labelledby="preorder-switches-title">
+      <header class="camp-settings__card-heading">
+        <div><h2 id="preorder-switches-title">Mahlzeiten vor Lagerbeginn</h2><p>Lagerbeginn: {{ camp.starts_on|date:"d.m.Y" }}</p></div>
+      </header>
+      <div class="camp-settings__features">
+        {% for switch in preorder_switches %}{% include "includes/camp_switch_toggle.html" %}{% endfor %}
+      </div>
+    </section>
+    {% include "includes/camp_switch_dialog.html" %}
+  </div>
 {% endblock %}

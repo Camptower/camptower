@@ -101,32 +101,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
   document.addEventListener("pointerdown", (event) => {
+    // A modal opened from the sidebar returns focus to its visible trigger.
+    if (event.target.closest("dialog[open]")) return;
     if (globalNavigation.open && !globalNavigation.contains(event.target) && !bottomMenu?.contains(event.target)) {
       globalNavigation.open = false;
     }
     if (profileMenu.open && !profileMenu.contains(event.target)) profileMenu.open = false;
   });
-  const personNav = sidebarItems?.querySelector("[data-person-navigation]");
-  if (personNav) {
-    const links = [...personNav.querySelectorAll("a")];
-    const highlight = () => {
-      const current = links.find(link => link.hash === location.hash) || links[0];
-      for (const link of links) link.removeAttribute("aria-current");
-      current.setAttribute("aria-current", "location");
-    };
-    highlight();
-    window.addEventListener("hashchange", highlight);
-    personNav.addEventListener("click", event => {
-      const link = event.target.closest("a");
-      if (!link || !mobileMenu()) return;
-      globalNavigation.open = false;
-      const target = document.getElementById(link.hash.slice(1));
-      if (target) {
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-      }
-    });
-  }
   syncNavigation();
   desktopSidebar.addEventListener("change", syncNavigation);
   desktopHeader.addEventListener("change", syncNavigation);

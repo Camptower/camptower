@@ -85,14 +85,14 @@ async function checkFeatureMode({ page, browser, baseURL }, mode) {
           rowHeight: row.getBoundingClientRect().height,
           trackHeight: trackRect.height,
           trackWidth: trackRect.width,
-          trackRight: trackRect.right,
+          trackRight: row.getBoundingClientRect().right - trackRect.right,
           targetHeight: controlRect.height,
           targetWidth: controlRect.width,
           hasAccessibleLabel: control.getAttribute("aria-label") === control.querySelector(".appearance-switch__label").textContent.trim(),
         };
       }),
     );
-    expect(layout).toHaveLength(12);
+    expect(layout).toHaveLength(13);
     for (const { rowHeight, trackHeight, trackWidth, targetHeight, targetWidth, hasAccessibleLabel } of layout) {
       expect(rowHeight).toBeGreaterThanOrEqual(targetHeight);
       expect(trackHeight).toBe(20);

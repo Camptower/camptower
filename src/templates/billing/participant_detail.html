@@ -12,7 +12,7 @@
         <p>{{ participant.arrival_date|date:"d.m.Y" }} – {{ participant.departure_date|date:"d.m.Y" }}</p>
       {% endif %}
     </div>
-    <div class="actions">
+    {% if participant_section == "overview" %}<div class="actions">
       {% if not participant.is_archived %}
         <a class="button button-secondary" href="{% url 'charge-create' participant.pk %}" data-edit-dialog="Position buchen" aria-haspopup="dialog">Position buchen</a>
         <a class="button participant-primary-action" href="{% url 'payment-create' participant.pk %}" data-edit-dialog="Zahlung erfassen" aria-haspopup="dialog">Zahlung erfassen</a>
@@ -41,18 +41,23 @@
       {% endif %}
       <a class="button" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
       </div></details>
-    </div>
+    </div>{% endif %}
   </header>
   {% if user|can_manage_users and not participant.is_archived %}
     {% include "includes/participant_confirm.html" with action="participant-archive" title="Teilnehmer archivieren" warning="Der Kiosk-Zugang endet. Alle Finanzdaten bleiben erhalten." %}
     {% include "includes/participant_confirm.html" with action="pin-reset" title="PIN sperren" warning="Die Lagerleitung muss vor der nächsten Anmeldung eine neue PIN setzen." %}
   {% endif %}
 
+  {% if participant_section == "overview" %}
   <section id="participant-accounting" class="participant-finances" aria-label="Teilnehmerkennzahlen">
     <dl class="metrics participant-finances__primary">
-      <div class="metric"><dt>Soll gesamt</dt><dd><strong>{{ settlement.total_due }} EUR</strong></dd></div>
-      <div class="metric"><dt>Gezahlt</dt><dd class="positive"><strong>{{ settlement.total_paid }} EUR</strong></dd></div>
-      <div class="metric"><dt>Offen</dt><dd{% if settlement.balance > 0 %} class="negative"{% endif %}><strong>{{ settlement.balance }} EUR</strong></dd></div>
+      {% if available_credit %}
+        <div class="metric"><dt>Guthaben</dt><dd class="positive"><strong>{{ available_credit|money_eur }}</strong></dd></div>
+      {% else %}
+        <div class="metric"><dt>Offen</dt><dd{% if settlement.balance > 0 %} class="negative"{% endif %}><strong>{{ settlement.balance|money_eur }}</strong></dd></div>
+      {% endif %}
+      <div class="metric"><dt>Soll gesamt</dt><dd><strong>{{ settlement.total_due|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Gezahlt</dt><dd class="positive"><strong>{{ settlement.total_paid|money_eur }}</strong></dd></div>
     </dl>
     <details class="participant-finances__details">
       <summary>Weitere Abrechnungswerte</summary>
@@ -63,6 +68,20 @@
         <div class="metric"><dt>Ausgezahlt</dt><dd>{{ settlement.total_payouts }} EUR</dd></div>
       </dl>
     </details>
+  </section>
+  <section class="participant-section-cards" aria-labelledby="participant-sections-title">
+    <h2 id="participant-sections-title">Bereiche</h2>
+    <div class="participant-section-cards__grid">
+      {% if can_view_profile_pii %}<a class="participant-section-card" href="{{ request.path }}?section=profile"><strong>Stammdaten und Aufenthalt</strong><span>Kontakt, Person und Aufenthaltsdaten</span></a>{% endif %}
+      <a class="participant-section-card" href="{{ request.path }}?section=bookings"><strong>Buchungen</strong><span>{% with n=charges.count %}{{ n }} Position{{ n|pluralize:"en" }} erfasst{% endwith %}</span></a>
+      <a class="participant-section-card" href="{{ request.path }}?section=payments"><strong>Zahlungen</strong><span>{% with n=payments.count %}{{ n }} {{ n|pluralize:"Zahlungseingang,Zahlungseingänge" }}{% endwith %}</span></a>
+      <a class="participant-section-card" href="{{ request.path }}?section=automatic"><strong>Automatische Positionen</strong><span>{% with n=settlement.automatic_lines|length %}{{ n }} Position{{ n|pluralize:"en" }} aus{% endwith %} Preisregeln und Förderungen</span></a>
+      <a class="participant-section-card" href="{{ request.path }}?section=payouts"><strong>Auszahlungen</strong><span>{% with n=credit_payouts.count %}{{ n }} protokollierte Auszahlung{{ n|pluralize:"en" }}{% endwith %}</span></a>
+      <a class="participant-section-card" href="{{ request.path }}?section=family"><strong>Familie</strong><span>{% with n=family_members|length %}{{ n }} verknüpfte Person{{ n|pluralize:"en" }}{% endwith %}</span></a>
+      {% if attendance_people %}<a class="participant-section-card" href="{{ request.path }}?section=attendance"><strong>Anwesenheit</strong><span>Aufenthalt der Person und Familie</span></a>{% endif %}
+      <a class="participant-section-card" href="{{ request.path }}?section=snapshots"><strong>Gespeicherte Abrechnungen</strong><span>{% with n=settlement_snapshots.count %}{{ n }} {{ n|pluralize:"historischer Stand,historische Stände" }}{% endwith %}</span></a>
+      <a class="participant-section-card" href="{{ request.path }}?section=audit"><strong>Änderungsprotokoll</strong><span>{% with n=audit_logs.count %}{{ n }} protokollierte Änderung{{ n|pluralize:"en" }}{% endwith %}</span></a>
+    </div>
   </section>
 
   {% if participant.is_archived %}
@@ -78,9 +97,11 @@
       <p>Möchtest du das Guthaben auszahlen lassen? Das aktuelle Guthaben beträgt {{ available_credit|money_eur }}. Auszahlungen werden ausschließlich als separate Audit-Einträge erfasst.</p>
     </section>
   {% endif %}
+  {% endif %}
 
+  {% if participant_section == "bookings" %}
   <section id="participant-bookings" class="panel stack">
-    <form class="booking-records-form" method="post" action="{% url 'charge-batch-delete' participant.pk %}">
+    <form class="booking-records-form" method="post" action="{% url 'charge-batch-delete' participant.pk %}?section={{ participant_section }}">
       {% csrf_token %}
       <div class="toolbar compact-toolbar">
         <div>
@@ -142,10 +163,10 @@
               <td data-label="Aktionen">
                 {% if user|can_manage_users %}
                   <div class="row-actions">
-                    <a href="{% url 'charge-edit' charge.pk %}" data-edit-dialog="Buchung bearbeiten" aria-haspopup="dialog">Bearbeiten</a>
+                    <a href="{% url 'charge-edit' charge.pk %}?section={{ participant_section }}" data-edit-dialog="Buchung bearbeiten" aria-haspopup="dialog">Bearbeiten</a>
                     <button
                       type="submit"
-                      formaction="{% url 'charge-delete' charge.pk %}"
+                      formaction="{% url 'charge-delete' charge.pk %}?section={{ participant_section }}"
                       class="button-link button-link-danger"
                       onclick="return confirm('Diese Buchung wirklich löschen?');"
                     >
@@ -164,7 +185,9 @@
       </table></div>
     </form>
   </section>
+  {% endif %}
 
+  {% if participant_section == "payments" %}
   <section id="participant-payments" class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
@@ -188,7 +211,7 @@
             <td data-label="Notiz">{{ payment.note|default:"-" }}</td>
             <td data-label="Aktionen">
               {% if user|can_manage_users %}
-                <form method="post" action="{% url 'payment-delete' payment.pk %}" class="participant-inline-action">
+                <form method="post" action="{% url 'payment-delete' payment.pk %}?section={{ participant_section }}" class="participant-inline-action">
                   {% csrf_token %}
                   <button
                     type="submit"
@@ -209,7 +232,9 @@
       </tbody>
     </table></div>
   </section>
+  {% endif %}
 
+  {% if participant_section == "payment-log" %}
   <section id="participant-payment-log" class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
@@ -246,7 +271,7 @@
             </td>
             <td data-label="Aktion">
               {% if user|can_manage_users and log.action == "deleted" and log.payment.deleted_at and log.participant %}
-                <form method="post" action="{% url 'payment-audit-restore' log.pk %}" class="participant-inline-action">
+                <form method="post" action="{% url 'payment-audit-restore' log.pk %}?section={{ participant_section }}" class="participant-inline-action">
                   {% csrf_token %}
                   <button
                     type="submit"
@@ -267,7 +292,9 @@
       </tbody>
     </table></div>
   </section>
+  {% endif %}
 
+  {% if participant_section == "automatic" %}
   <section id="participant-automatic" class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
@@ -286,7 +313,9 @@
       </tbody>
     </table></div>
   </section>
+  {% endif %}
 
+  {% if participant_section == "payouts" %}
   <section id="participant-payouts" class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
@@ -318,31 +347,42 @@
     {% if credit_payout_form %}
       <h3>Guthaben auszahlen</h3>
       <p>Verfügbares Guthaben: {{ available_credit|money_eur }}. Keine Konto- oder Kartendaten hier eintragen.</p>
-      <form method="post" action="{% url 'credit-payout-create' participant.pk %}">
+      <form method="post" action="{% url 'credit-payout-create' participant.pk %}?section={{ participant_section }}">
         {% csrf_token %}
         {{ credit_payout_form.as_p }}
         <button type="submit">Auszahlung protokollieren</button>
       </form>
     {% endif %}
   </section>
+  {% endif %}
 
-  {% if can_view_profile_pii %}
-    <section id="participant-profile" class="panel stack" aria-labelledby="participant-profile-title">
-      <h2 id="participant-profile-title">Stammdaten und Aufenthalt</h2>
-      <dl>
-        <dt>E-Mail</dt><dd>{{ participant.email|default:"-" }}</dd>
-        <dt>Telefon</dt><dd>{{ participant.phone|default:"-" }}</dd>
-        <dt>Geburtsdatum</dt><dd>{{ participant.birth_date|date:"d.m.Y"|default:"-" }}</dd>
-        <dt>Alter bei Lagerbeginn</dt><dd>{{ participant_age|default_if_none:"-" }}</dd>
-        <dt>PLZ</dt><dd>{{ participant.postal_code|default:"-" }}</dd>
-        <dt>Geschlecht</dt><dd>{{ participant.get_gender_display|default:"-" }}</dd>
-        {% if show_kjfp %}<dt>KJFP-Rolle</dt><dd>{{ participant.get_kjfp_role_display|default:"Teilnehmer/in" }}</dd>{% endif %}
-        <dt>Anreise</dt><dd>{{ participant.arrival_date|date:"d.m.Y"|default:"-" }}</dd>
-        <dt>Abreise</dt><dd>{{ participant.departure_date|date:"d.m.Y"|default:"-" }}</dd>
-      </dl>
+  {% if participant_section == "profile" and can_view_profile_pii %}
+    <section id="participant-profile" class="stack" aria-labelledby="participant-profile-title">
+      <header class="participant-profile-header">
+        <h2 id="participant-profile-title">Stammdaten und Aufenthalt</h2>
+        <a class="button" href="{% url 'participant-edit' participant.pk %}?section=profile">Bearbeiten</a>
+      </header>
+      <div class="participant-profile-card-grid">
+        <section class="participant-profile-card" aria-labelledby="participant-contact-title"><h3 id="participant-contact-title" data-nav-icon="mail">Kontakt</h3><dl class="participant-profile-grid">
+          <div><dt>E-Mail</dt><dd>{{ participant.email|default:"-" }}</dd></div>
+          <div><dt>Telefon</dt><dd>{{ participant.phone|default:"-" }}</dd></div>
+          <div><dt>PLZ</dt><dd>{{ participant.postal_code|default:"-" }}</dd></div>
+        </dl></section>
+        <section class="participant-profile-card" aria-labelledby="participant-person-title"><h3 id="participant-person-title" data-nav-icon="people">Person</h3><dl class="participant-profile-grid">
+          <div><dt>Geburtsdatum</dt><dd>{{ participant.birth_date|date:"d.m.Y"|default:"-" }}</dd></div>
+          <div><dt>Alter bei Lagerbeginn</dt><dd>{{ participant_age|default_if_none:"-" }}</dd></div>
+          <div><dt>Geschlecht</dt><dd>{{ participant.get_gender_display|default:"-" }}</dd></div>
+          {% if show_kjfp %}<div><dt>KJFP-Rolle</dt><dd>{{ participant.get_kjfp_role_display|default:"Teilnehmer/in" }}</dd></div>{% endif %}
+        </dl></section>
+        <section class="participant-profile-card" aria-labelledby="participant-stay-title"><h3 id="participant-stay-title" data-nav-icon="calendar">Aufenthalt</h3><dl class="participant-profile-grid">
+          <div><dt>Anreise</dt><dd>{{ participant.arrival_date|date:"d.m.Y"|default:"-" }}</dd></div>
+          <div><dt>Abreise</dt><dd>{{ participant.departure_date|date:"d.m.Y"|default:"-" }}</dd></div>
+        </dl></section>
+      </div>
     </section>
   {% endif %}
 
+  {% if participant_section == "family" %}
   <section id="participant-family" class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
@@ -370,7 +410,7 @@
             <td data-label="Anreise" data-sort-value="{{ member.arrival_date|date:'Ymd' }}">{{ member.arrival_date|default:"-" }}</td>
             <td data-label="Abreise" data-sort-value="{{ member.departure_date|date:'Ymd' }}">{{ member.departure_date|default:"-" }}</td>
             <td data-label="Status">{% if member.is_active %}Aktiv{% else %}Inaktiv{% endif %}</td>
-            <td data-label="Aktionen">{% if user|can_manage_users %}<a href="{% url 'participant-family-member-edit' participant.pk member.pk %}">Bearbeiten</a>{% else %}-{% endif %}</td>
+            <td data-label="Aktionen">{% if user|can_manage_users %}<a href="{% url 'participant-family-member-edit' participant.pk member.pk %}?section={{ participant_section }}">Bearbeiten</a>{% else %}-{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="{% if can_view_profile_pii %}{{ show_kjfp|yesno:'14,13' }}{% else %}7{% endif %}">Keine Familienmitglieder vorhanden.</td></tr>
@@ -388,8 +428,9 @@
       {% for log in family_audit_logs %}<li>{{ log.created_at }}: {{ log.target_display_name|default:"Unbekanntes Ziel" }} – {{ log.description }}</li>{% empty %}<li>Keine Familien-Audit-Einträge vorhanden.</li>{% endfor %}
     </ul>
   </section>
+  {% endif %}
 
-  {% if attendance_people %}
+  {% if participant_section == "attendance" and attendance_people %}
     <section class="panel stack" aria-labelledby="attendance-title">
       <h2 id="attendance-title">Tägliche Anwesenheit</h2>
       <p id="participant-attendance-help" class="helptext">Auf kleinen Bildschirmen kannst du die Matrix horizontal scrollen. Status werden zusätzlich als Text angezeigt.</p>
@@ -420,6 +461,7 @@
     </section>
   {% endif %}
 
+  {% if participant_section == "snapshots" %}
   <section id="participant-snapshots" class="panel stack">
     <h2>Gespeicherte Abrechnungen</h2>
     <div class="admin-table-scroll person-table" role="region" aria-label="Gespeicherte Abrechnungen" tabindex="0"><table data-sortable>
@@ -440,9 +482,11 @@
       </tbody>
     </table></div>
   </section>
+  {% endif %}
 
+  {% if participant_section == "audit" %}
   <section id="participant-audit" class="panel stack">
-    <form class="booking-audit-form" method="post" action="{% url 'booking-audit-batch-restore' participant.pk %}">
+    <form class="booking-audit-form" method="post" action="{% url 'booking-audit-batch-restore' participant.pk %}?section={{ participant_section }}">
       {% csrf_token %}
       <div class="toolbar compact-toolbar">
         <div>
@@ -515,7 +559,7 @@
               </td>
               <td data-label="Aktion">
                 {% if user|can_manage_users and log.action == "deleted" and log.charge.deleted_at and log.participant %}
-                  <button type="submit" class="button-link" formaction="{% url 'booking-audit-restore' log.pk %}"
+                  <button type="submit" class="button-link" formaction="{% url 'booking-audit-restore' log.pk %}?section={{ participant_section }}"
                     onclick="return confirm('Diese Buchung wiederherstellen?');">Wiederherstellen</button>
                 {% else %}
                   -
@@ -529,8 +573,10 @@
       </table></div>
     </form>
   </section>
+  {% endif %}
 
   {% if not participant.is_archived %}
+    {% if participant_section == "bookings" or manual_charge_form.errors %}
     <dialog
       id="manual-charge-dialog"
       closedby="any"
@@ -605,29 +651,28 @@
         </div>
       </form>
     </dialog>
+    {% endif %}
     <script nonce="{{ request.csp_nonce }}">
       (() => {
+        {% if participant_section == "bookings" or manual_charge_form.errors %}
         const manualChargeDialog = document.getElementById("manual-charge-dialog");
         const manualChargeDialogTrigger = document.getElementById("manual-charge-dialog-trigger");
-        if (!manualChargeDialog || !manualChargeDialogTrigger) {
-          return;
+        if (manualChargeDialog) {
+          manualChargeDialogTrigger?.addEventListener("click", () => manualChargeDialog.showModal());
+          manualChargeDialog.addEventListener("close", () => {
+            if (manualChargeDialogTrigger?.isConnected) manualChargeDialogTrigger.focus();
+          });
+
+          {% if manual_charge_form.errors %}
+            if (!manualChargeDialog.open) {
+              manualChargeDialog?.showModal();
+              const errorTarget = manualChargeDialog?.querySelector("[aria-invalid='true'], [role='alert']");
+              errorTarget?.focus();
+            }
+          {% endif %}
         }
 
-        manualChargeDialogTrigger.addEventListener("click", () => {
-          manualChargeDialog.showModal();
-        });
-        manualChargeDialog.addEventListener("close", () => {
-          manualChargeDialogTrigger.focus();
-        });
-
-        {% if manual_charge_form.errors %}
-          if (!manualChargeDialog.open) {
-            manualChargeDialog?.showModal();
-            const errorTarget = manualChargeDialog?.querySelector("[aria-invalid='true'], [role='alert']");
-            errorTarget?.focus();
-          }
         {% endif %}
-
         const setupBatchSelection = (selectAllId, checkboxClass, btnId, countId) => {
           const selectAllEl = document.getElementById(selectAllId);
           const btnEl = document.getElementById(btnId);

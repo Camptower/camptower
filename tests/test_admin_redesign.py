@@ -201,24 +201,45 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert content.count('aria-current="page"') == 1
-    for section_id in (
-        "participant-profile",
-        "participant-accounting",
-        "participant-bookings",
-        "participant-payments",
-        "participant-family",
-        "participant-snapshots",
-        "participant-audit",
-    ):
-        assert f'id="{section_id}"' in content
-        assert f'href="#{section_id}"' in content
-    assert content.index('id="participant-bookings"') < content.index('id="participant-payments"')
-    assert content.index('id="participant-payments"') < content.index('id="participant-profile"')
+
+    def check_current_page(markup):
+        # The breadcrumb and the sidebar are distinct navigation landmarks.
+        breadcrumb = markup.split('class="camp-context-nav"', 1)[1].split("</nav>", 1)[0]
+        sidebar = markup.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+        assert breadcrumb.count('aria-current="location"') == 1
+        assert markup.count('aria-current="page"') == 1
+        assert sidebar.count('aria-current="page"') == 1
+
+    check_current_page(content)
+    base = reverse("participant-detail", args=[participant.pk])
     assert "Weitere Aktionen" in content
-    assert "Stammdaten und Aufenthalt" in content
-    assert "01.06.2026" in content
-    assert "08.06.2026" in content
+    assert 'id="participant-accounting"' in content
+    for section in (
+        "profile",
+        "bookings",
+        "payments",
+        "payment-log",
+        "automatic",
+        "payouts",
+        "family",
+        "attendance",
+        "snapshots",
+        "audit",
+    ):
+        href = f"{base}?section={section}"
+        target = "attendance-title" if section == "attendance" else f"participant-{section}"
+        assert f'href="{href}"' in content
+        assert f'id="{target}"' not in content
+        subpage = client.get(href)
+        assert subpage.status_code == 200
+        html = subpage.content.decode()
+        check_current_page(html)
+        assert f'href="{href}" aria-current="page"' in html
+        assert f'id="{target}"' in html
+        if section == "profile":
+            assert "Stammdaten" in html
+            assert "01.06.2026" in html
+            assert "08.06.2026" in html
 
 
 @pytest.mark.django_db

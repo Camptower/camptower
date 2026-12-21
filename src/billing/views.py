@@ -53,6 +53,7 @@ from .exporters import (
     settlement_snapshot_pdf_response,
 )
 from .feature_controls import (
+    CAMP_PREORDER_SWITCH_KEYS,
     CAMP_SWITCH_LABELS,
     FEATURE_LABELS,
     camp_switch_settings,
@@ -78,7 +79,6 @@ from .forms import (
     MealBookingForm,
     MealCutoffForm,
     MealPlanForm,
-    MealPreorderSettingsForm,
     MealStandardPricesForm,
     ParticipantFamilyMemberForm,
     ParticipantForm,
@@ -288,20 +288,19 @@ def preorder_settings(request: HttpRequest) -> HttpResponse:
 
 
 @admin_required
+@require_GET
 def camp_preorders(request: HttpRequest, camp_id: int) -> HttpResponse:
     camp = get_object_or_404(Camp, pk=camp_id)
-    form = MealPreorderSettingsForm(request.POST if request.method == "POST" else None, instance=camp)
-    if request.method == "POST" and form.is_valid():
-        form.save(commit=False).save(
-            update_fields=[
-                "allow_breakfast_prebooking_before_camp",
-                "allow_dinner_prebooking_before_camp",
-                "updated_at",
-            ]
-        )
-        messages.success(request, "Vorbestellungen wurden gespeichert.")
-        return redirect("camp-preorders", camp_id=camp.pk)
-    return render(request, "billing/preorder_settings.html", {"camp": camp, "form": form})
+    switches = camp_switch_settings(camp)
+    return render(
+        request,
+        "billing/preorder_settings.html",
+        {
+            "camp": camp,
+            "camp_switches": {key: switches[key] for key in CAMP_PREORDER_SWITCH_KEYS},
+            "preorder_switches": [switches[key] for key in CAMP_PREORDER_SWITCH_KEYS],
+        },
+    )
 
 
 POST_CAMP_KIOSK_ACTIONS = frozenset({"pin_change", "donate"})
@@ -1184,14 +1183,19 @@ def camp_edit(request, camp_id):
 def camp_features(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     switches = camp_switch_settings(camp)
+    groups = (
+        ("Zugriff und Profile", ("self_registration", "consent", "profile", "family", "partners")),
+        ("Angebote und Lageralltag", ("meals", "drinks", "attendance", "shifts", "notifications")),
+        ("Finanzen", ("expenses", "donations")),
+        ("Verwaltung", ("kjfp",)),
+    )
     return render(
         request,
         "billing/camp_features.html",
         {
             "camp": camp,
             "camp_switches": {key: switches[key] for key in FEATURE_LABELS},
-            "feature_switches": [switches[key] for key in FEATURE_LABELS if key != "kjfp"],
-            "kjfp_switch": switches["kjfp"],
+            "feature_groups": [(title, [switches[key] for key in keys]) for title, keys in groups],
         },
     )
 
@@ -1202,7 +1206,13 @@ def camp_quick_feature(request, camp_id, feature_id):
     if feature_id not in CAMP_SWITCH_LABELS:
         raise Http404
     json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
-    edit_url = reverse("camp-features" if feature_id in FEATURE_LABELS else "camp-edit", args=[camp_id])
+    if feature_id in FEATURE_LABELS:
+        edit_route = "camp-features"
+    elif feature_id in CAMP_PREORDER_SWITCH_KEYS:
+        edit_route = "camp-preorders"
+    else:
+        edit_route = "camp-edit"
+    edit_url = reverse(edit_route, args=[camp_id])
 
     def error(message, status=400):
         if json_response:
@@ -1245,6 +1255,8 @@ def camp_quick_feature(request, camp_id, feature_id):
                 camp.save(update_fields=["is_active", "updated_at"])
             elif feature_id == "show_kiosk_invoices":
                 Camp.objects.filter(pk=camp.pk).update(show_kiosk_invoices=enabled, updated_at=timezone.now())
+            elif feature_id in CAMP_PREORDER_SWITCH_KEYS:
+                Camp.objects.filter(pk=camp.pk).update(**{feature_id: enabled, "updated_at": timezone.now()})
             else:
                 CampFeatureOverride.objects.update_or_create(
                     camp=camp, feature_id=feature_id, defaults={"enabled": enabled}
@@ -1471,6 +1483,32 @@ def participant_create(request, camp_id):
     return render(request, "billing/form.html", {"form": form, "title": "Teilnehmer anlegen", "camp": camp})
 
 
+def _participant_sections(user):
+    participant_sections = {
+        "overview",
+        "bookings",
+        "payments",
+        "payment-log",
+        "automatic",
+        "payouts",
+        "family",
+        "snapshots",
+        "audit",
+    }
+    if is_admin(user):
+        participant_sections.update({"profile", "attendance"})
+    return participant_sections
+
+
+def _participant_return_url(request, participant_id):
+    """Use only the original section and the server-side person's ID."""
+    section = request.GET.get("section")
+    url = reverse("participant-detail", kwargs={"participant_id": participant_id})
+    if section and section != "overview" and section in _participant_sections(request.user):
+        return f"{url}?section={section}"
+    return url
+
+
 @editor_required
 def participant_edit(request, participant_id):
     participant = get_object_or_404(Participant.objects.select_related("camp"), pk=participant_id)
@@ -1480,11 +1518,16 @@ def participant_edit(request, participant_id):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Teilnehmer wurde gespeichert.")
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
     return render(
         request,
         "billing/form.html",
-        {"form": form, "title": "Teilnehmer bearbeiten", "camp": participant.camp},
+        {
+            "form": form,
+            "participant_return": _participant_return_url(request, participant.pk),
+            "title": "Teilnehmer bearbeiten",
+            "camp": participant.camp,
+        },
     )
 
 
@@ -1514,7 +1557,7 @@ def participant_restore(request, participant_id):
     participant.archived_by = None
     participant.save(update_fields=["archived_at", "archived_by", "updated_at"])
     messages.success(request, "Teilnehmer wurde wiederhergestellt.")
-    return redirect("participant-detail", participant_id=participant.pk)
+    return redirect(_participant_return_url(request, participant.pk))
 
 
 @editor_required
@@ -1533,6 +1576,9 @@ def participant_detail(request, participant_id):
         participant_queryset,
         pk=participant_id,
     )
+    participant_section = request.GET.get("section", "overview")
+    if participant_section not in _participant_sections(request.user):
+        raise Http404
     manual_charge_form = ManualChargeForm(camp=participant.camp)
 
     if request.method == "POST" and request.POST.get("action") == "add_manual_charge":
@@ -1563,7 +1609,7 @@ def participant_detail(request, participant_id):
                 manual_charge_form.add_error(error_field, error)
             else:
                 messages.success(request, f"Buchung '{rule.name}' hinzugefügt.")
-                return redirect("participant-detail", participant_id=participant.pk)
+                return redirect(_participant_return_url(request, participant.pk))
 
     settlement = calculate_participant_settlement(participant)
     charges = (
@@ -1633,6 +1679,7 @@ def participant_detail(request, participant_id):
         "billing/participant_detail.html",
         {
             "participant": participant,
+            "participant_section": participant_section,
             "settlement": settlement,
             "charges": charges,
             "payments": payments,
@@ -1675,8 +1722,16 @@ def credit_payout_create(request, participant_id):
             form.add_error(None, error)
         else:
             messages.success(request, f"Auszahlung über {payout.amount} EUR wurde protokolliert.")
-            return redirect("participant-detail", participant_id=participant.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Guthaben auszahlen"})
+            return redirect(_participant_return_url(request, participant.pk))
+    return render(
+        request,
+        "billing/form.html",
+        {
+            "form": form,
+            "participant_return": _participant_return_url(request, participant.pk),
+            "title": "Guthaben auszahlen",
+        },
+    )
 
 
 @admin_required
@@ -1699,6 +1754,7 @@ def participant_family_member_edit(request, participant_id, family_member_id):
                 "billing/participant_family_member_edit.html",
                 {
                     "form": form,
+                    "participant_return": _participant_return_url(request, participant_id),
                     "title": "Familienmitglied bearbeiten",
                     "camp": member.guardian.camp,
                     "confirmation_required": True,
@@ -1706,11 +1762,16 @@ def participant_family_member_edit(request, participant_id, family_member_id):
             )
         form.save()
         messages.success(request, "Familienmitglied wurde gespeichert.")
-        return redirect("participant-detail", participant_id=participant_id)
+        return redirect(_participant_return_url(request, participant_id))
     return render(
         request,
         "billing/participant_family_member_edit.html",
-        {"form": form, "title": "Familienmitglied bearbeiten", "camp": member.guardian.camp},
+        {
+            "form": form,
+            "participant_return": _participant_return_url(request, participant_id),
+            "title": "Familienmitglied bearbeiten",
+            "camp": member.guardian.camp,
+        },
     )
 
 
@@ -1763,7 +1824,7 @@ def charge_create(request, participant_id):
         messages.success(request, "Kostenposition wurde gespeichert.")
         if contextual:
             return JsonResponse({"saved": True})
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
     if contextual and request.method == "POST":
         return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
@@ -1772,6 +1833,7 @@ def charge_create(request, participant_id):
         {
             "contextual_form": True,
             "form": form,
+            "participant_return": _participant_return_url(request, participant.pk),
             "title": "Kostenposition erfassen",
             "participant": participant,
             "camp": participant.camp,
@@ -1801,13 +1863,19 @@ def charge_edit(request, charge_id):
             messages.success(request, "Buchung wurde gespeichert und protokolliert.")
         if contextual:
             return JsonResponse({"saved": True})
-        return redirect("participant-detail", participant_id=charge.participant.pk)
+        return redirect(_participant_return_url(request, charge.participant.pk))
     if request.method == "POST" and contextual:
         return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
         request,
         "billing/form.html",
-        {"form": form, "contextual_form": True, "title": "Buchung bearbeiten", "camp": charge.participant.camp},
+        {
+            "form": form,
+            "contextual_form": True,
+            "participant_return": _participant_return_url(request, charge.participant_id),
+            "title": "Buchung bearbeiten",
+            "camp": charge.participant.camp,
+        },
     )
 
 
@@ -1826,7 +1894,7 @@ def charge_delete(request: HttpRequest, charge_id: int) -> HttpResponse:
         charge.deleted_by_id = request.user.pk
         charge.save(update_fields=["deleted_at", "deleted_by"])
     messages.success(request, "Buchung wurde gelöscht und protokolliert.")
-    return redirect("participant-detail", participant_id=participant_id)
+    return redirect(_participant_return_url(request, participant_id))
 
 
 @admin_required
@@ -1844,12 +1912,12 @@ def charge_batch_delete(request: HttpRequest, participant_id: int) -> HttpRespon
 
     if not selected_ids:
         messages.warning(request, "Keine Buchungen zum Löschen ausgewählt.")
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
 
     charges = list(Charge.objects.filter(participant=participant, pk__in=selected_ids, deleted_at__isnull=True))
     if not charges:
         messages.warning(request, "Keine gültigen Buchungen zum Löschen gefunden.")
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
 
     now = timezone.now()
     with transaction.atomic():
@@ -1861,7 +1929,7 @@ def charge_batch_delete(request: HttpRequest, participant_id: int) -> HttpRespon
             charge.save(update_fields=["deleted_at", "deleted_by"])
 
     messages.success(request, f"{len(charges)} Buchung(en) wurden gelöscht und protokolliert.")
-    return redirect("participant-detail", participant_id=participant.pk)
+    return redirect(_participant_return_url(request, participant.pk))
 
 
 @admin_required
@@ -1880,10 +1948,10 @@ def booking_audit_restore(request: HttpRequest, audit_log_id: int) -> HttpRespon
         messages.error(request, error.message)
         if participant_id is None:
             return redirect("camp-list")
-        return redirect("participant-detail", participant_id=participant_id)
+        return redirect(_participant_return_url(request, participant_id))
 
     messages.success(request, f"Buchung „{restored_charge.description}“ wurde wiederhergestellt.")
-    return redirect("participant-detail", participant_id=restored_charge.participant_id)
+    return redirect(_participant_return_url(request, restored_charge.participant_id))
 
 
 @admin_required
@@ -1901,7 +1969,7 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
 
     if not selected_ids:
         messages.warning(request, "Keine Protokolleinträge zur Wiederherstellung ausgewählt.")
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
 
     audit_logs = list(
         BookingAuditLog.objects.select_related("participant", "charge").filter(
@@ -1926,7 +1994,7 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
     else:
         messages.warning(request, "Keine Buchungen konnten wiederhergestellt werden.")
 
-    return redirect("participant-detail", participant_id=participant.pk)
+    return redirect(_participant_return_url(request, participant.pk))
 
 
 @editor_required
@@ -1942,7 +2010,7 @@ def payment_create(request, participant_id):
         messages.success(request, "Zahlung wurde gespeichert.")
         if contextual:
             return JsonResponse({"saved": True})
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
     if contextual and request.method == "POST":
         return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
@@ -1951,6 +2019,7 @@ def payment_create(request, participant_id):
         {
             "contextual_form": True,
             "form": form,
+            "participant_return": _participant_return_url(request, participant.pk),
             "title": "Zahlung erfassen",
             "participant": participant,
             "camp": participant.camp,
@@ -1973,7 +2042,7 @@ def payment_delete(request: HttpRequest, payment_id: int) -> HttpResponse:
         payment.deleted_by_id = request.user.pk
         payment.save(update_fields=["deleted_at", "deleted_by"])
     messages.success(request, "Zahlung wurde gelöscht und protokolliert.")
-    return redirect("participant-detail", participant_id=participant_id)
+    return redirect(_participant_return_url(request, participant_id))
 
 
 @admin_required
@@ -1992,10 +2061,10 @@ def payment_audit_restore(request: HttpRequest, audit_log_id: int) -> HttpRespon
         messages.error(request, error.message)
         if participant_id is None:
             return redirect("camp-list")
-        return redirect("participant-detail", participant_id=participant_id)
+        return redirect(_participant_return_url(request, participant_id))
 
     messages.success(request, f"Zahlung „{restored_payment.payment_reference}“ wurde wiederhergestellt.")
-    return redirect("participant-detail", participant_id=restored_payment.participant_id)
+    return redirect(_participant_return_url(request, restored_payment.participant_id))
 
 
 @admin_required
@@ -2014,7 +2083,7 @@ def pin_reset(request, participant_id):
             request,
             "Teilnehmer-PIN wurde gesperrt. Vor der nächsten Anmeldung muss eine neue PIN gesetzt werden.",
         )
-    return redirect("participant-detail", participant_id=participant.pk)
+    return redirect(_participant_return_url(request, participant.pk))
 
 
 @admin_required
@@ -2032,7 +2101,7 @@ def pin_unlock(request, participant_id):
         participant.pk,
     )
     messages.success(request, "Timeout wurde zurückgesetzt.")
-    return redirect("participant-detail", participant_id=participant.pk)
+    return redirect(_participant_return_url(request, participant.pk))
 
 
 @admin_required
@@ -2054,7 +2123,7 @@ def pin_set(request, participant_id):
         messages.success(request, "Teilnehmer-PIN wurde gesetzt.")
         if contextual:
             return JsonResponse({"saved": True})
-        return redirect("participant-detail", participant_id=participant.pk)
+        return redirect(_participant_return_url(request, participant.pk))
     if contextual and request.method == "POST":
         return JsonResponse({"fields": str(form.as_p())}, status=422)
     return render(
@@ -2063,6 +2132,7 @@ def pin_set(request, participant_id):
         {
             "contextual_form": True,
             "form": form,
+            "participant_return": _participant_return_url(request, participant.pk),
             "title": "Teilnehmer-PIN setzen",
             "participant": participant,
             "camp": participant.camp,

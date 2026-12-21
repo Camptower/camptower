@@ -142,10 +142,18 @@
     });
     if (state) {
       restore(state);
-      const trigger = [...document.querySelectorAll("[data-edit-dialog]")].find(link => link.pathname === state.trigger);
-      const fallback = trigger?.closest("details")?.querySelector("summary")
-        || trigger?.closest("section")?.querySelector("input[type=search]") || document.querySelector("main");
-      (trigger?.getClientRects().length ? trigger : fallback)?.focus({ preventScroll: true });
+      const candidates = [...document.querySelectorAll("[data-edit-dialog]")].filter(link =>
+        `${link.pathname}${link.search}` === state.trigger || link.pathname === state.trigger
+      );
+      const trigger = candidates.find(link => link.getClientRects().length > 0) || candidates[0];
+      // A successful save reloads the page with nested action menus closed.
+      let focusTarget = trigger;
+      for (let group = trigger?.closest("details"); group && !focusTarget.getClientRects().length;
+        group = group.parentElement?.closest("details")) {
+        focusTarget = group.querySelector(":scope > summary") || focusTarget;
+      }
+      const fallback = trigger?.closest("section")?.querySelector("input[type=search]") || document.querySelector("main");
+      (focusTarget?.getClientRects().length ? focusTarget : fallback)?.focus({ preventScroll: true });
       requestAnimationFrame(() => window.scrollTo(state.x, state.y));
     }
     if (kioskState?.source === location.pathname + location.search) {
@@ -296,7 +304,7 @@
       if (response.redirected || ![200, 422].includes(response.status)) throw new Error("Save unavailable");
       const data = await response.json();
       if (response.ok && data.saved === true) {
-        useStorage(storage => storage.setItem(pageKey, JSON.stringify({ ...beforeEdit, trigger: trigger.pathname })));
+        useStorage(storage => storage.setItem(pageKey, JSON.stringify({ ...beforeEdit, trigger: `${trigger.pathname}${trigger.search}` })));
         location.reload();
         return;
       }

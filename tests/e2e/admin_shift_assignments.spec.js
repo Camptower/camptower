@@ -82,3 +82,46 @@ test.describe("Admin-Dienstbesetzung ohne JavaScript", () => {
     await expect(page.getByText("Noch niemand eingetragen.")).toBeVisible();
   });
 });
+
+test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
+  await setupAdminCampParticipantAndShift(page);
+  await expect(page.getByRole("heading", { name: "Dienst bearbeiten" })).toBeVisible();
+
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport);
+
+      const field = page.locator('form.form-grid > p:has(input[type="checkbox"])').first();
+      const metrics = await field.evaluate((element) => {
+        const container = element.getBoundingClientRect();
+        const label = element.querySelector("label").getBoundingClientRect();
+        const input = element.querySelector('input[type="checkbox"]').getBoundingClientRect();
+        const help = element.querySelector(".helptext").getBoundingClientRect();
+        return {
+          container: { left: container.left, right: container.right },
+          label: { bottom: label.bottom },
+          input: { width: input.width, height: input.height, bottom: input.bottom },
+          help: { left: help.left, right: help.right, top: help.top, height: help.height },
+          display: window.getComputedStyle(element).display,
+        };
+      });
+
+      expect(metrics.input.width, `${viewport.width}px checkbox width`).toBeGreaterThanOrEqual(44);
+      expect(metrics.input.height, `${viewport.width}px checkbox height`).toBeGreaterThanOrEqual(44);
+      expect(metrics.help.left, `${viewport.width}px help text starts at field`).toBeCloseTo(metrics.container.left, 0);
+      expect(metrics.help.right, `${viewport.width}px help text spans field`).toBeCloseTo(metrics.container.right, 0);
+      expect(metrics.help.top, `${viewport.width}px help text follows control`).toBeGreaterThanOrEqual(
+        Math.max(metrics.label.bottom, metrics.input.bottom),
+      );
+      expect(metrics.display, `${viewport.width}px ${colorScheme} uses a field layout`).toBe("grid");
+      const checkbox = field.locator('input[type="checkbox"]');
+      await checkbox.focus();
+      await expect(checkbox).toBeFocused();
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

@@ -534,16 +534,6 @@ class CampForm(forms.ModelForm):
             suppress_disabled_camp_features(self.instance, turned_off)
 
 
-class MealPreorderSettingsForm(forms.ModelForm):
-    class Meta:
-        model = Camp
-        fields = ["allow_breakfast_prebooking_before_camp", "allow_dinner_prebooking_before_camp"]
-        labels = {
-            "allow_breakfast_prebooking_before_camp": "Frühstück vor Lagerbeginn freigeben",
-            "allow_dinner_prebooking_before_camp": "Abendessen vor Lagerbeginn freigeben",
-        }
-
-
 class MealCutoffForm(forms.ModelForm):
     """Edit a camp's meal reminder time and notification switches."""
 

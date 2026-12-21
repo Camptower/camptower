@@ -43,7 +43,8 @@
         {{ form.as_p }}
       {% endif %}
       <div class="form-actions">
-        {% if participant %}<a class="button button-secondary" href="{% url 'participant-detail' participant.pk %}">Abbrechen</a>{% endif %}
+        {% if participant_return %}<a class="button button-secondary" href="{{ participant_return }}">Abbrechen</a>
+        {% elif participant %}<a class="button button-secondary" href="{% url 'participant-detail' participant.pk %}">Abbrechen</a>{% endif %}
         <button type="submit">Speichern</button>
       </div>
     </form>

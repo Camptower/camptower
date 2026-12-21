@@ -74,10 +74,6 @@
             <p>Schalter speichern sofort. Stammdaten werden erst mit „Änderungen speichern“ übernommen.</p>
             <div class="camp-settings__status-line"><span>Lager</span><strong data-camp-active-status>{% if camp.is_active %}Aktiv{% else %}Inaktiv{% endif %}</strong></div>
           </section>
-          <nav class="panel stack" aria-label="Weitere Lagereinstellungen">
-            <a class="button button-secondary" href="{% url 'camp-features' camp.pk %}">Nutzerfunktionen</a>
-            <a class="button button-secondary" href="{% url 'camp-preorders' camp.pk %}">Vorbestellungen</a>
-          </nav>
         </aside>
       </div>
       <div class="camp-settings__actions"><button type="submit">Änderungen speichern</button></div>

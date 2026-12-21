@@ -44,10 +44,15 @@ def test_camp_preorders_do_not_follow_the_active_camp(client):
     target = CampFactory(name="Auswahl", is_active=False)
     client.force_login(SuperUserFactory())
     url = reverse("camp-preorders", args=[target.pk])
-    assert url in client.get(reverse("camp-edit", args=[target.pk])).content.decode()
-    post = {"allow_dinner_prebooking_before_camp": "on"}
-    assert client.post(url, post).url == url
-    assert client.post(reverse("preorder-settings"), post).status_code == 405
+    edit_content = client.get(reverse("camp-edit", args=[target.pk])).content.decode()
+    aside = edit_content.split('class="camp-settings__side"', 1)[1].split("</aside>", 1)[0]
+    assert url not in aside
+    assert edit_content.count(url) == 1
+    switch_url = reverse("camp-quick-feature", args=[target.pk, "allow_dinner_prebooking_before_camp"])
+    assert switch_url in client.get(url).content.decode()
+    response = client.post(switch_url, {"enabled": "1"}, HTTP_ACCEPT="application/json")
+    assert response.json() == {"enabled": True, "changed": True}
+    assert client.post(reverse("preorder-settings"), {"enabled": "0"}).status_code == 405
     active.refresh_from_db()
     target.refresh_from_db()
     assert target.allow_dinner_prebooking_before_camp and not active.allow_dinner_prebooking_before_camp
@@ -55,8 +60,10 @@ def test_camp_preorders_do_not_follow_the_active_camp(client):
     editor.groups.add(GroupFactory(name="Bearbeiter"))
     client.force_login(editor)
     for route in ["camp-features", "camp-preorders"]:
-        assert client.get(reverse(route, args=[target.pk])).url.startswith(reverse("login"))
-        assert client.post(reverse(route, args=[target.pk]), post).url.startswith(reverse("login"))
+        protected_url = reverse(route, args=[target.pk])
+        assert client.get(protected_url).url.startswith(reverse("login"))
+        assert client.post(protected_url, {}).url.startswith(reverse("login"))
+    assert client.post(switch_url, {"enabled": "0"}, HTTP_ACCEPT="application/json").status_code == 302
 
 
 def test_kjfp_disables_overview_and_files_only_in_one_camp(client):
@@ -94,7 +101,7 @@ def test_person_navigation_has_no_admin_actions_for_editors(client):
     editor.groups.add(GroupFactory(name="Bearbeiter"))
     client.force_login(editor)
     html = client.get(reverse("participant-detail", args=[p.pk])).content.decode()
-    assert "data-person-navigation" in html and "#participant-bookings" in html
+    assert "data-person-navigation" in html and "?section=bookings" in html
     for route in ["pin-set", "pin-reset", "participant-archive"]:
         assert reverse(route, args=[p.pk]) not in html
     assert "data-person-navigation" not in client.get(reverse("camp-detail", args=[p.camp_id])).content.decode()
@@ -105,7 +112,7 @@ def test_disabled_kjfp_preserves_roles_and_rejects_changes_to_hidden_fields(clie
     client.force_login(SuperUserFactory())
     switch = reverse("camp-quick-feature", args=[person.camp_id, "kjfp"])
     assert client.post(switch, {"enabled": "0"}).status_code == 302
-    detail = reverse("participant-detail", args=[person.pk])
+    detail = reverse("participant-detail", args=[person.pk]) + "?section=profile"
     edit = reverse("participant-edit", args=[person.pk])
     assert "KJFP-Rolle" not in client.get(detail).content.decode()
     form = client.get(edit).context["form"]

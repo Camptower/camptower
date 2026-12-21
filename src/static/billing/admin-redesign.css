@@ -424,7 +424,7 @@ body:has(.admin-shell) {
   font-size: .88rem;
   overflow-wrap: anywhere;
 }
-.admin-shell .camp-task-nav__groups :is(a, h2, summary)[data-nav-icon]::before {
+.admin-shell .camp-task-nav__groups :is(a, button, h2, summary)[data-nav-icon]::before {
   content: "";
   flex: 0 0 1.35rem;
   width: 1.35rem;

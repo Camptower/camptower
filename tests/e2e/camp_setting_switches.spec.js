@@ -5,7 +5,7 @@ const settingsUrl = /\/camps\/\d+\/edit\/$/;
 const quickSettingsUrl = /\/camps\/\d+\/settings\/features\/[^/]+\/$/;
 const activeSetting = { key: "is_active", name: "Aktiv", on: /bisher aktive Lager/ };
 const settingsList = [
-  { key: "show_kiosk_invoices", name: "Rechnungen im Kiosk anzeigen", on: /Abrechnungen im Kiosk/ },
+  { key: "show_kiosk_invoices", name: "Rechnungen im Kiosk anzeigen", on: /Lagerabrechnungen im Kiosk freigeben/ },
   { key: "consent", name: "Lagerregeln und Unterlagen", on: /Pflicht-Erklärungen/, off: /keine Freigabe/ },
   { key: "profile", name: "Profil bearbeiten", on: /Profil im Kiosk bearbeiten/ },
   { key: "family", name: "Familienmitglieder verwalten", on: /Familienmitglieder im Kiosk/ },
@@ -142,6 +142,30 @@ async function checkFailedSave(page, setting, confirmed) {
 
 const viewports = [{ width: 1280, height: 900 }, { width: 390, height: 844 }];
 for (const viewport of viewports) {
+  test(`Preorder switches confirm only persisted changes at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openAdmin(page);
+    await openCampSettings(page, "E2E-Lagerzugang");
+    await openCampGroup(page, "camp");
+    await page.locator("#admin-sidebar-items").getByRole("link", { name: "Vorbestellungen" }).click();
+    await expect(campSettings(page).getByRole("button", { name: "Speichern" })).toHaveCount(0);
+    for (const setting of [
+      { key: "allow_breakfast_prebooking_before_camp", name: "Frühstück vor Lagerbeginn freigeben" },
+      { key: "allow_dinner_prebooking_before_camp", name: "Abendessen vor Lagerbeginn freigeben" },
+    ]) {
+      const control = campSwitch(page, setting.name);
+      const initial = await control.getAttribute("aria-checked");
+      await checkDelayedSave(page, setting, initial);
+      await checkFailedSave(page, setting, nextState(initial));
+      await page.reload();
+      await expectSwitchState(control, nextState(initial));
+      await pressSwitch(page, setting, "Enter", nextState(initial));
+      await expectSwitchState(control, initial);
+    }
+  });
+}
+
+for (const viewport of viewports) {
   test(`Camp switches save independently at ${viewport.width}px`, async ({ page }) => {
     test.slow();
     await page.setViewportSize(viewport);
@@ -151,7 +175,8 @@ for (const viewport of viewports) {
     for (const editable of [settingsList.slice(0, 1), settingsList.slice(1)]) {
       const basic = editable[0].key === "show_kiosk_invoices";
       if (!basic) {
-        await page.getByRole("navigation", { name: "Weitere Lagereinstellungen" }).getByRole("link", { name: "Nutzerfunktionen" }).click();
+        await openCampGroup(page, "camp");
+        await page.locator("#admin-sidebar-items").getByRole("link", { name: "Nutzerfunktionen" }).click();
         await expect(page.getByRole("heading", { name: "Nutzerfunktionen" })).toBeVisible();
       }
       const visible = basic ? [activeSetting, ...editable] : editable;

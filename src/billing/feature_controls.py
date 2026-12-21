@@ -29,15 +29,22 @@ FEATURE_LABELS: Mapping[str, str] = {
 CAMP_SWITCH_LABELS = {
     "is_active": "Aktiv",
     "show_kiosk_invoices": "Rechnungen im Kiosk anzeigen",
+    "allow_breakfast_prebooking_before_camp": "Frühstück vor Lagerbeginn freigeben",
+    "allow_dinner_prebooking_before_camp": "Abendessen vor Lagerbeginn freigeben",
     **FEATURE_LABELS,
 }
+
+CAMP_PREORDER_SWITCH_KEYS = (
+    "allow_breakfast_prebooking_before_camp",
+    "allow_dinner_prebooking_before_camp",
+)
 
 CAMP_CONSENT_HELP = (
     "Bei Aktivierung ist der Kiosk für Personen mit fehlenden, ungeklärten, eingereichten oder "
     "zur Korrektur zurückgegebenen Pflicht-Erklärungen gesperrt, bis alle aktuellen Fassungen "
     "freigegeben sind. Der Teilnehmerstatus und bestehende Buchungen bleiben unverändert."
 )
-CAMP_INVOICE_HELP = "Teilnehmende können ihre Abrechnungen im Kiosk einsehen und herunterladen."
+CAMP_INVOICE_HELP = "Lagerabrechnungen im Kiosk freigeben."
 
 CAMP_SWITCH_CONFIRM_ON = {
     "is_active": "Dieses Lager wird zum aktiven Lager. Das bisher aktive Lager wird deaktiviert.",
@@ -63,6 +70,8 @@ def camp_switch_settings(camp: Camp) -> dict[str, dict]:
     states = {
         "is_active": camp.is_active,
         "show_kiosk_invoices": camp.show_kiosk_invoices,
+        "allow_breakfast_prebooking_before_camp": camp.allow_breakfast_prebooking_before_camp,
+        "allow_dinner_prebooking_before_camp": camp.allow_dinner_prebooking_before_camp,
         **feature_states(camp),
     }
     return {
@@ -70,7 +79,14 @@ def camp_switch_settings(camp: Camp) -> dict[str, dict]:
             "key": key,
             "label": label,
             "enabled": states[key],
-            "help": {"show_kiosk_invoices": CAMP_INVOICE_HELP}.get(key, ""),
+            "help": {
+                "allow_breakfast_prebooking_before_camp": (
+                    "Ermöglicht berechtigten Teilnehmenden, Frühstück vor Lagerbeginn zu bestellen."
+                ),
+                "allow_dinner_prebooking_before_camp": (
+                    "Ermöglicht berechtigten Teilnehmenden, Abendessen vor Lagerbeginn zu bestellen."
+                ),
+            }.get(key, ""),
             "confirmation_on": CAMP_SWITCH_CONFIRM_ON.get(key, ""),
             "confirmation_off": CAMP_SWITCH_CONFIRM_OFF.get(key, ""),
         }

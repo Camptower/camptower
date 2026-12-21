@@ -342,7 +342,9 @@ def test_admin_participant_detail_exposes_birth_date_derived_age_and_contact(cli
     participant = ParticipantFactory(email="ada@example.test", phone="+49 111")
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("participant-detail", kwargs={"participant_id": participant.pk}))
+    response = client.get(
+        reverse("participant-detail", kwargs={"participant_id": participant.pk}), {"section": "profile"}
+    )
 
     assert response.status_code == 200
     content = response.content.decode()
@@ -359,12 +361,15 @@ def test_admin_participant_detail_renders_zero_age_for_participant_and_family_me
     ParticipantFamilyMemberFactory(guardian=participant, birth_date=date(2026, 7, 1))
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("participant-detail", kwargs={"participant_id": participant.pk}))
+    response = client.get(
+        reverse("participant-detail", kwargs={"participant_id": participant.pk}), {"section": "profile"}
+    )
 
     assert response.status_code == 200
     content = response.content.decode()
     assert "Alter bei Lagerbeginn</dt><dd>0</dd>" in content
-    assert 'data-label="Alter bei Lagerbeginn">0</td>' in content
+    family = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "family"})
+    assert 'data-label="Alter bei Lagerbeginn">0</td>' in family.content.decode()
 
 
 @pytest.mark.django_db
@@ -742,9 +747,11 @@ def test_checkin_audit_snapshots_expose_only_allowed_attendance_metadata(kiosk_c
     assert "1990-01-02" not in snapshot
 
 
-def _participant_detail_attendance_query_count(client, participant):
+def _participant_detail_attendance_query_count(client, participant, section="attendance"):
     with CaptureQueriesContext(connection) as queries:
-        response = client.get(reverse("participant-detail", kwargs={"participant_id": participant.pk}))
+        response = client.get(
+            reverse("participant-detail", kwargs={"participant_id": participant.pk}), {"section": section}
+        )
 
     assert response.status_code == 200
     return [query["sql"] for query in queries]
@@ -793,7 +800,10 @@ def test_editor_participant_detail_does_not_query_attendance(client):
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
-    queries = _participant_detail_attendance_query_count(client, participant)
+    queries = _participant_detail_attendance_query_count(client, participant, "overview")
+    assert (
+        client.get(reverse("participant-detail", args=[participant.pk]), {"section": "attendance"}).status_code == 404
+    )
 
     assert [query for query in queries if "billing_attendanceday" in query.lower()] == []
 
@@ -893,7 +903,9 @@ def test_own_guardian_and_admin_can_read_daily_comments_and_totals(client, kiosk
     kiosk_client.get(reverse("kiosk-home"))
     client.force_login(SuperUserFactory())
 
-    detail = client.get(reverse("participant-detail", kwargs={"participant_id": participant.pk}))
+    detail = client.get(
+        reverse("participant-detail", kwargs={"participant_id": participant.pk}), {"section": "attendance"}
+    )
     overview = client.get(reverse("camp-attendance-overview", kwargs={"camp_id": participant.camp.pk}))
 
     assert detail.status_code == 200
