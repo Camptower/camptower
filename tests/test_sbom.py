@@ -309,6 +309,13 @@ def _build_oci_bundle(
             statement["subject"] = [
                 {"name": f"pkg:docker/{repository}?platform={encoded_platform}", "digest": {"sha256": image_hex}}
             ]
+        elif mode == "whole-image-purl-tagged":
+            statement["subject"] = [
+                {
+                    "name": f"pkg:docker/{repository}@sbom-probe?platform={encoded_platform}",
+                    "digest": {"sha256": image_hex},
+                }
+            ]
         elif mode == "whole-image-underscore":
             statement["subject"] = [{"name": "_", "digest": {"sha256": image_hex}}]
         elif mode == "config-object":
@@ -317,6 +324,8 @@ def _build_oci_bundle(
             statement["subject"] = [{"name": "opt/venv/lib/python3.13/site-packages", "digest": {"sha256": layer_hex}}]
         elif mode == "empty":
             statement["subject"] = []
+        elif mode == "null":
+            statement["subject"] = None
         elif mode == "missing":
             pass
         elif mode == "wrong-whole-image-digest":
@@ -674,6 +683,8 @@ def test_docker_test_runs_oci_sbom_probe_without_write_permissions() -> None:
     probe = next(step for step in steps if step.get("name") == "Generate and verify container SBOMs")
     assert "--sbom=true" in probe["run"]
     assert "type=oci,dest=" in probe["run"]
+    assert "--tag ghcr.io/camptower/camptower:sbom-probe" in probe["run"]
+    assert "--tag ghcr.io/camptower/camptower-updater:sbom-probe" in probe["run"]
     assert "python scripts/sbom.py verify-oci" in probe["run"]
     for build_arg in (
         "APP_VERSION=$APP_VERSION",
@@ -920,11 +931,13 @@ def test_docs_sbom_local_oci_probe_passes_required_build_args() -> None:
     assert probe_section.count("APP_REVISION=") >= 2
     assert probe_section.count("APP_BUILD_DATE=") >= 2
     assert probe_section.count("MIGRATION_MANIFEST=") >= 2
+    assert "--tag ghcr.io/camptower/camptower:sbom-probe" in probe_section
+    assert "--tag ghcr.io/camptower/camptower-updater:sbom-probe" in probe_section
 
 
 @pytest.mark.parametrize(
     "subject_mode",
-    ["whole-image-purl", "whole-image-underscore", "config-object", "layer-object"],
+    ["whole-image-purl", "whole-image-purl-tagged", "whole-image-underscore", "config-object", "layer-object"],
 )
 def test_sbom_verify_oci_extracts_valid_multiarch_spdx_and_supports_buildkit_subjects(
     tmp_path: Path, subject_mode: str
@@ -1023,6 +1036,7 @@ def test_sbom_verify_oci_extracts_valid_multiarch_spdx_and_supports_buildkit_sub
         ("multiple_spdx_layers", ("spdx",)),
         ("missing_subject", ("subject",)),
         ("empty_subject", ("subject",)),
+        ("null_subject", ("subject",)),
         ("wrong_whole_image_digest", ("subject",)),
         ("wrong_whole_image_platform", ("platform", "subject")),
         ("unknown_object_subject", ("subject",)),
@@ -1059,6 +1073,8 @@ def test_sbom_verify_oci_rejects_incomplete_tampered_or_ambiguous_sboms(
         bundle_kwargs["subject_mode"] = {"linux/amd64": "whole-image-purl", "linux/arm64": "missing"}
     elif scenario == "empty_subject":
         bundle_kwargs["subject_mode"] = {"linux/amd64": "whole-image-purl", "linux/arm64": "empty"}
+    elif scenario == "null_subject":
+        bundle_kwargs["subject_mode"] = {"linux/amd64": "whole-image-purl", "linux/arm64": "null"}
     elif scenario == "wrong_whole_image_digest":
         bundle_kwargs["subject_mode"] = {"linux/amd64": "whole-image-purl", "linux/arm64": "wrong-whole-image-digest"}
     elif scenario == "wrong_whole_image_platform":

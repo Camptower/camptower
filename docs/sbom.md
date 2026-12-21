@@ -69,6 +69,7 @@ docker buildx build \
   --sbom=true \
   --provenance=false \
   --platform linux/amd64 \
+  --tag ghcr.io/camptower/camptower:sbom-probe \
   --output type=oci,dest=/tmp/app.oci.tar \
   --build-arg "APP_VERSION=$APP_VERSION" \
   --build-arg "APP_REVISION=$APP_REVISION" \
@@ -82,6 +83,7 @@ docker buildx build \
   --sbom=true \
   --provenance=false \
   --platform linux/amd64 \
+  --tag ghcr.io/camptower/camptower-updater:sbom-probe \
   --output type=oci,dest=/tmp/updater.oci.tar \
   --build-arg "APP_REVISION=$APP_REVISION" \
   --build-arg "APP_BUILD_DATE=$APP_BUILD_DATE" \
