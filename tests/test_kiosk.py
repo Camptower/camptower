@@ -21,6 +21,7 @@ from billing.kiosk_access import (
 from billing.models import (
     CampFeatureOverride,
     Charge,
+    ConsentProfile,
     Expense,
     KioskActionAuditLog,
     MealBookingOverride,
@@ -4721,6 +4722,45 @@ def test_admin_rejects_self_registration(kiosk_client):
     )
     assert response.status_code == 302
     assert not Participant.objects.filter(pk=p.pk).exists()
+
+
+@pytest.mark.django_db
+def test_stale_registration_rejection_preserves_concurrent_approval(kiosk_client, monkeypatch):
+    from billing import consent_retention
+
+    admin_user = UserFactory(is_staff=True, is_superuser=True)
+    kiosk_client.force_login(admin_user)
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp, status=Participant.Status.PENDING_APPROVAL)
+    consent_profile = ConsentProfile.objects.create(participant=participant)
+    original_delete = consent_retention.delete_participant_with_consent_data
+
+    def approve_before_locked_delete(participant, *, camp_id, require_pending_registration=False):
+        Participant.objects.filter(pk=participant.pk).update(status=Participant.Status.REGISTERED)
+        delete_kwargs = {"camp_id": camp_id}
+        if require_pending_registration:
+            delete_kwargs["require_pending_registration"] = True
+        return original_delete(participant, **delete_kwargs)
+
+    monkeypatch.setattr(
+        consent_retention,
+        "delete_participant_with_consent_data",
+        approve_before_locked_delete,
+    )
+
+    response = kiosk_client.post(
+        reverse(
+            "participant-reject-registration",
+            kwargs={"camp_id": camp.pk, "participant_id": participant.pk},
+        ),
+        follow=True,
+    )
+
+    participant.refresh_from_db()
+    assert participant.status == Participant.Status.REGISTERED
+    assert ConsentProfile.objects.filter(pk=consent_profile.pk).exists()
+    assert "zwischenzeitlich bearbeitet" in response.content.decode("utf-8")
+    assert "abgelehnt und entfernt" not in response.content.decode("utf-8")
 
 
 @pytest.mark.django_db

@@ -1,6 +1,7 @@
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -49,6 +50,34 @@ _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
 ZERO = Decimal("0.00")
 
 _SHIFT_IDENTITY_TOKEN = re.compile(r"^(participant|family)-([1-9][0-9]*)$")
+
+
+class ParticipantRegistrationConflict(Exception):
+    """Report that another request completed a pending registration transition."""
+
+
+@contextmanager
+def locked_pending_participant_registration(*, camp_id: int, participant_id: int) -> Iterator[Participant]:
+    """Lock a camp and one still-pending registration for a terminal transition.
+
+    Raises:
+        ParticipantRegistrationConflict: If the registration is no longer pending and unarchived.
+    """
+    with transaction.atomic():
+        Camp.objects.select_for_update().get(pk=camp_id)
+        participant = (
+            Participant.objects.select_for_update()
+            .filter(
+                pk=participant_id,
+                camp_id=camp_id,
+                status=Participant.Status.PENDING_APPROVAL,
+                archived_at__isnull=True,
+            )
+            .first()
+        )
+        if participant is None:
+            raise ParticipantRegistrationConflict
+        yield participant
 
 
 def _lock_shift_assignment_identity(

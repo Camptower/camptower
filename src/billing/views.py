@@ -184,6 +184,7 @@ from .roles import (
 )
 from .services import (
     ExpenseReceiptStorageError,
+    ParticipantRegistrationConflict,
     add_shift_assignment,
     admin_interface_contacts,
     calculate_camp_settlements,
@@ -204,6 +205,7 @@ from .services import (
     kiosk_charge_audit_snapshot,
     kiosk_meal_signup_audit_snapshot,
     lock_camp_price_rules_for_update,
+    locked_pending_participant_registration,
     meal_booking_state,
     meal_change_lock_message,
     meal_order_for_date,
@@ -1428,43 +1430,50 @@ def camp_registrations(request, camp_id):
 @require_POST
 def approve_participant_registration(request, camp_id, participant_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    participant = get_object_or_404(
-        Participant.objects.select_related("pin"),
+    get_object_or_404(
+        Participant,
         pk=participant_id,
         camp=camp,
         status=Participant.Status.PENDING_APPROVAL,
         archived_at__isnull=True,
     )
-    pin_record = getattr(participant, "pin", None)
-    if pin_record is None or pin_record.must_set_pin or not pin_record.pin_hash:
+    try:
+        with locked_pending_participant_registration(camp_id=camp.pk, participant_id=participant_id) as participant:
+            pin_record = getattr(participant, "pin", None)
+            if pin_record is None or pin_record.must_set_pin or not pin_record.pin_hash:
+                messages.error(
+                    request,
+                    "Vor der Freigabe muss für den Teilnehmer eine PIN gesetzt sein.",
+                )
+                return redirect("camp-registrations", camp_id=camp.pk)
+
+            form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
+            if not form.is_valid():
+                messages.error(
+                    request,
+                    "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
+                )
+                return redirect("camp-registrations", camp_id=camp.pk)
+
+            participant = form.save(commit=False)
+            participant.status = Participant.Status.REGISTERED
+            participant.save(
+                update_fields=[
+                    "is_child",
+                    "is_youth_group",
+                    "is_companion",
+                    "hilfssatz",
+                    "berufssatz",
+                    "status",
+                    "updated_at",
+                ]
+            )
+    except ParticipantRegistrationConflict:
         messages.error(
             request,
-            "Vor der Freigabe muss für den Teilnehmer eine PIN gesetzt sein.",
+            "Die Registrierungsanfrage wurde zwischenzeitlich bearbeitet. Bitte lade die Seite neu.",
         )
         return redirect("camp-registrations", camp_id=camp.pk)
-
-    form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
-    if not form.is_valid():
-        messages.error(
-            request,
-            "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
-        )
-        return redirect("camp-registrations", camp_id=camp.pk)
-
-    with transaction.atomic():
-        participant = form.save(commit=False)
-        participant.status = Participant.Status.REGISTERED
-        participant.save(
-            update_fields=[
-                "is_child",
-                "is_youth_group",
-                "is_companion",
-                "hilfssatz",
-                "berufssatz",
-                "status",
-                "updated_at",
-            ]
-        )
     messages.success(
         request,
         f"Die Registrierung von {participant.full_name} wurde erfolgreich freigegeben. "
@@ -1487,7 +1496,18 @@ def reject_participant_registration(request, camp_id, participant_id):
     name = participant.full_name
     from .consent_retention import delete_participant_with_consent_data
 
-    delete_participant_with_consent_data(participant, camp_id=camp.pk)
+    try:
+        delete_participant_with_consent_data(
+            participant,
+            camp_id=camp.pk,
+            require_pending_registration=True,
+        )
+    except ParticipantRegistrationConflict:
+        messages.error(
+            request,
+            "Die Registrierungsanfrage wurde zwischenzeitlich bearbeitet. Bitte lade die Seite neu.",
+        )
+        return redirect("camp-registrations", camp_id=camp.pk)
     messages.info(request, f"Die Registrierungsanfrage von {name} wurde abgelehnt und entfernt.")
     return redirect("camp-registrations", camp_id=camp.pk)
 
