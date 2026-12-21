@@ -938,3 +938,35 @@ Aus den beiden mobilen HTML/CSS-Exporten wurden die Reihenfolge der Gruppen und 
 Chromium erfasste bei 390 × 808 im laufenden Lager 32 private und 30 zentrale Ansichten und Dialogzustände. Enthalten waren Zugang, Anmeldung, Registrierung, PIN-Wiederherstellung, Startseite, Menü, Profil, Kind, Partner, Regeln, Leseeinstellungen, Rechtstexte, Hilfe, Dienste, Auslagen, PIN-Wechsel, Kontakt, Schnellbuchung, Familie, Getränke, Mahlzeiten, Check-in und Saldo. Benachrichtigungen und Installation wurden nur privat geprüft. Zusätzliche Prüfungen deckten die Rückwege aus Tagesdialog, Dienstdetails und Hilfe sowie die Aktionen der PDF-Vorschau ab. Bei 320 × 640 und 740 × 390 wurden je 13 private und 12 zentrale Zustände geprüft. In den gemessenen Ansichten trat kein horizontaler Seitenüberlauf auf.
 
 Die Umsetzung war zwischen `mobile_saldo` (Startseite), `mobile_subpages` (Unterseiten) und der Integration (gemeinsame Navigation, Hilfe, Rechtstexte und Sperre) aufgeteilt. Die unabhängige Sichtprüfung durch `mobile_review` fand den doppelten Namen über den Regeln. Die korrigierte Ansicht ist oben abgebildet. 192 gezielte Django-Tests, neun Chromium- und drei WebKit-Fälle bestanden. Nach der Ergänzung der direkten Links bei gesperrtem Menü bestanden die drei betroffenen Fälle erneut in beiden Browsern. Native Tastatur, Screenreader, Geräteinstallation, Push-Zustellung und native PDF-Darstellung wurden damit nicht geprüft.
+
+## Prüfzähler in der Verwaltungsnavigation
+
+Am 21.12.2026 verglichen wir die Lagerübersicht `/camps/1/` als Admin mit synthetischen Testdaten auf `b8cb729` und `862d61d2bdc1`. Die Übersichtsseite behält ihre Kennzahlen. Im Menü erscheinen nur Aufgaben, die die jeweilige Rolle im ausgewählten Lager bearbeiten darf. Bei null Aufgaben entfällt der Zähler.
+
+- **Lagerregeln und Unterlagen** zeigt eingeklappt drei Prüfaufgaben. Geöffnet stehen zwei aktuelle Einreichungen bei „Einreichungen kontrollieren“ und ein ungeprüfter Kontakt bei „Elternkontakte zuordnen“. Fehlende Unterlagen, frühere Fassungen und bereits entschiedene Einreichungen zählen nicht mit.
+- **Finanzen** zeigt eingeklappt eine ausstehende Gemeinschaftsausgabe. Geöffnet steht die Eins am vorhandenen Eintrag „Auslagen“. Die Summe verschwindet beim Aufklappen auch aus dem zugänglichen Namen der Gruppe.
+
+Vorlage im Stitch-Projekt `10047472687122415544` war `node_1770521657517191061` aus `html/CT28Pruefzaehler.html`. Aus dem Export stammen die Anordnung der Gruppensummen vor dem Klappsymbol, rechtsbündige Einzelwerte und mindestens 24 Pixel große Zahlenmarken. Die App verwendet dafür die vorhandenen Warnfarben und behält ihre Symbole, weiteren Finanzlinks und nativen Klappgruppen.
+
+<details>
+<summary>Stitch-Vorlage und App im Vergleich · Desktop und Mobil</summary>
+
+![Stitch mit eingeklappten Gruppen links und Einzelzählern rechts](nav-pruefzaehler/stitch.png)
+
+| Chromium, Ausschnitt | Vorher | Nachher |
+| --- | --- | --- |
+| 1280 × 900, zu | ![Desktop vorher zu](nav-pruefzaehler/before-1280-closed.png) | ![Desktop mit Summen](nav-pruefzaehler/after-1280-closed.png) |
+| 1280 × 900, offen | ![Desktop vorher offen](nav-pruefzaehler/before-1280-open.png) | ![Desktop mit Einzelwerten](nav-pruefzaehler/after-1280-open.png) |
+| 390 × 844, zu | ![Mobil vorher zu](nav-pruefzaehler/before-390-closed.png) | ![Mobil mit Summen](nav-pruefzaehler/after-390-closed.png) |
+| 390 × 844, offen | ![Mobil vorher offen](nav-pruefzaehler/before-390-open.png) | ![Mobil mit Einzelwerten](nav-pruefzaehler/after-390-open.png) |
+
+| Weitere Ansichten | Eingeklappt | Ausgeklappt |
+| --- | --- | --- |
+| 320 × 640 | ![Schmal mit Summen](nav-pruefzaehler/after-320-closed.png) | ![Schmal mit Einzelwerten](nav-pruefzaehler/after-320-open.png) |
+| 390 × 844, dunkel | ![Dunkel mit Summen](nav-pruefzaehler/after-390-dark-closed.png) | ![Dunkel mit Einzelwerten](nav-pruefzaehler/after-390-dark-open.png) |
+
+</details>
+
+`badge_counts` implementierte die Zählung und die Django-Tests, `badge_browser` den Browserfall. `badge_review` prüfte unabhängig die Zählregeln, Rollen und Darstellung. Die Integration umfasst das gemeinsame Menü, die schmalere Gruppenbeschriftung und die Wiederherstellung der Scrollposition, falls WebKit sie vor dem Laden der Schriften begrenzt.
+
+47 gezielte Django-Tests und 12 Browserfälle in Chromium, Firefox und WebKit prüften unter anderem Lager- und Rollengrenzen, Tastaturbedienung, Menüwechsel und Neuladen. Die abgebildeten Zeilen sind mindestens 44 CSS-Pixel hoch. Auch bei 320 Pixeln Breite musste das Menü nicht horizontal scrollen. Die Prüfung der zugänglichen Beschriftungen erfolgte im Browser ohne praktischen Test mit einem Screenreader.
