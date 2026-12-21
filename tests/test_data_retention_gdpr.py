@@ -919,6 +919,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         email="erika.musterfrau@example.test",
         phone="+49 170 1112233",
         birth_date=date(1995, 5, 20),
+        postal_code="12345",
+        gender="w",
         notes="Allergie-Hinweis",
         arrival_date=date(2025, 7, 1),
         departure_date=date(2025, 7, 6),
@@ -936,6 +938,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         email="bernd.begleiter@example.test",
         phone="+49 170 4445566",
         birth_date=date(1992, 3, 15),
+        postal_code="23456",
+        gender="m",
         role=ParticipantFamilyMember.Role.COMPANION,
         is_active=True,
     )
@@ -949,6 +953,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         email="lina.kind@example.test",
         phone="+49 170 7778899",
         birth_date=date(2016, 4, 10),
+        postal_code="34567",
+        gender="d",
         role=ParticipantFamilyMember.Role.CHILD,
         is_active=True,
     )
@@ -1003,6 +1009,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         last_name="Aktiv",
         email="anna.aktiv@example.test",
         phone="+49 173 4445566",
+        postal_code="45678",
+        gender="w",
     )
     other_camp_old = ParticipantFactory(
         camp=camp_b,
@@ -1169,6 +1177,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         assert anonymized_participant.email == ""
         assert anonymized_participant.phone == ""
         assert anonymized_participant.birth_date is None
+        assert anonymized_participant.postal_code == ""
+        assert anonymized_participant.gender == ""
         assert anonymized_participant.notes == ""
 
     assert old_1.pin.pin_hash == ""
@@ -1184,6 +1194,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
         assert member.email == ""
         assert member.phone == ""
         assert member.birth_date is None
+        assert member.postal_code == ""
+        assert member.gender == ""
         assert member.is_active is True
 
     assert companion_1.pin.pin_hash == ""
@@ -1221,6 +1233,8 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
     assert recent_archived.email == "rainer.rezent@example.test"
     assert active_participant.first_name == "Anna"
     assert active_participant.email == "anna.aktiv@example.test"
+    assert active_participant.postal_code == "45678"
+    assert active_participant.gender == "w"
     assert other_camp_old.first_name == "Franziska"
     assert other_camp_old.email == "franziska.fremd@example.test"
     assert PushSubscription.objects.filter(pk=active_sub.pk).exists()
@@ -1255,6 +1269,51 @@ def test_anonymize_archived_participants_cli_dry_run_apply_camp_filter_and_idemp
     other_camp_old.refresh_from_db()
     assert other_camp_old.first_name == "Anonymisiert"
     assert other_camp_old.last_name == f"Teilnehmer #{other_camp_old.pk}"
+
+
+@pytest.mark.django_db
+def test_anonymize_archived_participants_repairs_residual_postal_code_and_gender():
+    now = timezone.now()
+    participant = ParticipantFactory(
+        archived_at=now - timedelta(days=366),
+        postal_code="56789",
+        gender="d",
+    )
+    participant.first_name = "Anonymisiert"
+    participant.last_name = f"Teilnehmer #{participant.pk}"
+    participant.email = ""
+    participant.phone = ""
+    participant.birth_date = None
+    participant.notes = ""
+    participant.save(update_fields=["first_name", "last_name", "email", "phone", "birth_date", "notes", "updated_at"])
+    member = ParticipantFamilyMemberFactory(
+        guardian=participant,
+        postal_code="67890",
+        gender="m",
+    )
+    member.first_name = "Anonymisiert"
+    member.last_name = f"Familienmitglied #{member.pk}"
+    member.email = ""
+    member.phone = ""
+    member.birth_date = None
+    member.save(update_fields=["first_name", "last_name", "email", "phone", "birth_date", "updated_at"])
+
+    result = anonymize_archived_participants(now=now, dry_run=False)
+
+    assert result.eligible == 1
+    assert result.anonymized == 1
+    assert result.family_members_anonymized == 1
+    participant.refresh_from_db()
+    member.refresh_from_db()
+    assert participant.postal_code == ""
+    assert participant.gender == ""
+    assert member.postal_code == ""
+    assert member.gender == ""
+
+    rerun_result = anonymize_archived_participants(now=now, dry_run=False)
+
+    assert rerun_result.eligible == 0
+    assert rerun_result.already_anonymized == 1
 
 
 @pytest.mark.django_db

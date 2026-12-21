@@ -325,6 +325,8 @@ def _participant_fields_dirty(participant: Participant) -> bool:
         or participant.email != ""
         or participant.phone != ""
         or participant.birth_date is not None
+        or participant.postal_code != ""
+        or participant.gender != ""
         or participant.notes != ""
     )
 
@@ -336,6 +338,8 @@ def _family_member_fields_dirty(member: ParticipantFamilyMember) -> bool:
         or member.email != ""
         or member.phone != ""
         or member.birth_date is not None
+        or member.postal_code != ""
+        or member.gender != ""
     )
 
 
@@ -463,6 +467,8 @@ def anonymize_archived_participants(
                 locked_participant.email = ""
                 locked_participant.phone = ""
                 locked_participant.birth_date = None
+                locked_participant.postal_code = ""
+                locked_participant.gender = ""
                 locked_participant.notes = ""
                 locked_participant.save(
                     update_fields=[
@@ -471,6 +477,8 @@ def anonymize_archived_participants(
                         "email",
                         "phone",
                         "birth_date",
+                        "postal_code",
+                        "gender",
                         "notes",
                         "updated_at",
                     ]
@@ -511,6 +519,8 @@ def anonymize_archived_participants(
                     member.email = ""
                     member.phone = ""
                     member.birth_date = None
+                    member.postal_code = ""
+                    member.gender = ""
                     member.save(
                         update_fields=[
                             "first_name",
@@ -518,6 +528,8 @@ def anonymize_archived_participants(
                             "email",
                             "phone",
                             "birth_date",
+                            "postal_code",
+                            "gender",
                             "updated_at",
                         ]
                     )
