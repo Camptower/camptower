@@ -3142,31 +3142,39 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
-test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }) => {
+test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "PIN Unlock Camp");
+  const campName = await createCamp(page, "PIN Unlock Camp");
   await createParticipant(page, "Lockout", "Test", "", "432187");
   const participantUrl = page.url();
   await logout(page);
 
+  // Model earlier account failures separately from this kiosk's per-source limit.
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from billing.models import ParticipantPin
+
+pin = ParticipantPin.objects.get(participant__camp__name=os.environ["E2E_CAMP_NAME"])
+pin.failed_attempts = pin.MAX_FAILED_ATTEMPTS - 2
+pin.save(update_fields=["failed_attempts"])
+`, { E2E_CAMP_NAME: campName });
+
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
+  const pinField = page.getByLabel("PIN:", { exact: true });
+  const signIn = page.getByRole("button", { name: "Anmelden", exact: true });
 
-  // Fail PIN 5 times
-  for (let i = 0; i < 5; i++) {
-    await page.getByLabel("PIN:", { exact: true }).fill("9999");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-    await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
-    await expect(page.getByLabel("PIN:", { exact: true })).toBeFocused();
-    await expect(page.getByLabel("PIN:", { exact: true })).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
-  }
+  await pinField.fill("9999");
+  await signIn.click();
+  await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
+  await expect(pinField).toBeFocused();
+  await expect(pinField).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
 
-  // 6th attempt shows locked message
-  await page.getByLabel("PIN:", { exact: true }).fill("9999");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  // The account lock takes effect on the attempt that reaches the threshold.
+  await pinField.fill("9999");
+  await signIn.click();
   await expect(page.getByText("Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.")).toBeVisible();
-
-  await expect(page.getByLabel("PIN:", { exact: true })).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
+  await expect(pinField).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
 
   // Admin logs in and unlocks participant
   await loginAsAdmin(page);
@@ -3180,9 +3188,10 @@ test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ pa
   // Kiosk PIN login succeeds with correct PIN now
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
-  await page.getByLabel("PIN:", { exact: true }).fill("432187");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/.*\/kiosk\//);
+  await pinField.fill("432187");
+  await signIn.click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  await expect(page.getByRole("button", { name: "Abmelden", exact: true })).toBeVisible();
 });
 
 test("Mobile Kiosk: summary invoice dialog and archived settlements do not overflow viewport and are scrollable", async ({ page }) => {
