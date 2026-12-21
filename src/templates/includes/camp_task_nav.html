@@ -17,7 +17,7 @@
 </nav>
 <details class="camp-task-nav" id="admin-sidebar" open>
   <summary><span>Lageraufgaben</span><span class="camp-task-nav__context">{{ active_camp.name }}</span></summary>
-  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Lageraufgaben" data-camp-nav-user="{{ user.pk }}">
+  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Lageraufgaben" data-nav-camp="{{ active_camp.pk }}">
     <section>
       {% include "includes/camp_directory_link.html" with current_route=request.resolver_match.url_name %}
       {% if user|can_manage_users %}{% include "includes/user_directory_link.html" with current_route=request.resolver_match.url_name %}{% endif %}

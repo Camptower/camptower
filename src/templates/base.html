@@ -43,7 +43,7 @@
       <nav aria-label="Kopfzeile">
         {% with route=request.resolver_match.url_name %}
         {% if user.is_authenticated and route != 'legal-page' and route != 'user-guide' and route != 'login' and route != 'pwa-offline' %}
-          <details class="admin-global-menu" data-admin-mobile-trigger>
+          <details class="admin-global-menu" data-admin-mobile-trigger data-camp-nav-user="{{ user.pk }}">
             <summary>
               <svg class="admin-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
               <svg class="admin-settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2m10-10 2-2"/><circle cx="12" cy="12" r="7"/></svg>

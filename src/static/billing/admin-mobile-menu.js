@@ -20,7 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  const navUser = sidebarItems?.dataset.campNavUser;
+  const navUser = sidebarItems && globalNavigation.dataset.campNavUser;
   if (navUser) {
     const keyFor = (group) => `camptower:camp-navigation:${navUser}:${group.dataset.campNavGroup}`;
     const savedStates = new WeakMap();
@@ -47,17 +47,55 @@ document.addEventListener("DOMContentLoaded", () => {
   const desktopSidebar = window.matchMedia("(min-width: 1101px)");
   const desktopHeader = window.matchMedia("(min-width: 901px)");
   const mobileMenu = () => !desktopHeader.matches;
+  // Desktop and the combined menu scroll independently. Keep the last visible
+  // position in memory and only write it to this tab's storage on navigation.
+  const trackScroll = (panel, isVisible) => {
+    if (!navUser) return () => {};
+    const scope = sidebarItems.dataset.navCamp || "global";
+    const key = `camptower:nav-scroll:${navUser}:${scope}:${panel.id}`;
+    let position = 0;
+    try {
+      position = Number(sessionStorage.getItem(key)) || 0;
+    } catch (_) {
+      // The menu still remembers its position until the page changes.
+    }
+    const remember = () => {
+      if (isVisible()) position = panel.scrollTop;
+    };
+    panel.addEventListener("scroll", remember);
+    window.addEventListener("pagehide", () => {
+      remember();
+      try {
+        if (position > 0) sessionStorage.setItem(key, String(position));
+        else sessionStorage.removeItem(key);
+      } catch (_) {
+        // Storage is optional.
+      }
+    });
+    return () => {
+      if (isVisible()) panel.scrollTop = position;
+    };
+  };
+  const restoreSidebar = trackScroll(campNavigation, () => desktopSidebar.matches);
+  const restoreMenu = trackScroll(headerItems, () => mobileMenu() && globalNavigation.open);
   let focusReturn = menuToggle;
 
   menuToggle.addEventListener("click", () => { focusReturn = menuToggle; });
   bottomMenu?.addEventListener("click", () => {
     focusReturn = bottomMenu;
     globalNavigation.open = !globalNavigation.open;
-    if (globalNavigation.open) headerItems.querySelector("a")?.focus();
+    if (globalNavigation.open) {
+      restoreMenu();
+      const target = headerItems.scrollTop ? headerItems : headerItems.querySelector("a");
+      target?.focus({ preventScroll: true });
+    }
   });
   globalNavigation.addEventListener("toggle", () => {
     bottomMenu?.setAttribute("aria-expanded", String(globalNavigation.open && mobileMenu()));
-    if (globalNavigation.open) profileMenu.open = false;
+    if (globalNavigation.open) {
+      profileMenu.open = false;
+      restoreMenu();
+    }
   });
   profileMenu.addEventListener("toggle", () => {
     if (profileMenu.open) globalNavigation.open = false;
@@ -86,6 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
       delete document.documentElement.dataset.adminMobileMenu;
       menuToggle.removeAttribute("aria-controls");
       headerItems.removeAttribute("tabindex");
+      restoreSidebar();
     }
   };
   document.addEventListener("keydown", (event) => {

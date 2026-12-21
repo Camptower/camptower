@@ -305,6 +305,41 @@ test("administrators can reach camp rules from the desktop and mobile settings m
   }
 });
 
+for (const mobile of [false, true]) {
+  test(`camp navigation remembers its scroll position on ${mobile ? "mobile" : "desktop"}`, { tag: "@cross-browser" }, async ({ page }) => {
+    await page.setViewportSize(mobile ? { width: 390, height: 700 } : { width: 1280, height: 520 });
+    await setupAdminWithCamp(page);
+    const panel = page.locator(mobile ? "#admin-header-menu" : "#admin-sidebar");
+    const trigger = page.locator(".admin-global-menu > summary");
+    const link = page.locator("#admin-sidebar-items").getByRole("link", { name: "Lager-PIN verwalten" });
+    await openCampGroup(page, "participants");
+    await openCampGroup(page, "settings");
+    await link.evaluate(item => item.scrollIntoView({ block: "center" }));
+    await expect(link).toBeInViewport();
+    const position = await panel.evaluate(element => element.scrollTop);
+    expect(position).toBeGreaterThan(0);
+
+    const destination = await link.getAttribute("href");
+    await link.click();
+    await expect(page).toHaveURL(destination);
+    if (mobile) await trigger.press("Enter");
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(panel).toHaveJSProperty("scrollTop", position);
+    await expect(link).toBeInViewport();
+    await page.reload();
+    if (mobile) {
+      await expect(panel).toBeHidden();
+      await page.locator("[data-admin-bottom-more]").press("Enter");
+    }
+    await expect(panel).toHaveJSProperty("scrollTop", position);
+    await expect(link).toBeInViewport();
+    await panel.evaluate(element => { element.scrollTop = 0; });
+    await page.reload();
+    if (mobile) await trigger.press("Enter");
+    await expect(panel).toHaveJSProperty("scrollTop", 0);
+  });
+}
+
 test("camp task menu follows desktop scrolling and is replaced by the header control on mobile", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const { campUrl } = await setupAdminWithCamp(page);
