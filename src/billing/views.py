@@ -2806,8 +2806,12 @@ def shared_expense_reject(request, expense_id):
     rejection_reason = request.POST.get("rejection_reason", "").strip()
     from .services import reject_shared_expense
 
-    reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
-    messages.success(request, f"Antrag abgelehnt: {expense.description}")
+    try:
+        reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
+    except (ValidationError, Expense.DoesNotExist):
+        messages.error(request, "Die Ausgabe wurde zwischenzeitlich bearbeitet. Bitte prüfe den aktuellen Stand.")
+    else:
+        messages.success(request, f"Antrag abgelehnt: {expense.description}")
     return redirect("camp-expenses", camp_id=expense.camp.pk)
 
 

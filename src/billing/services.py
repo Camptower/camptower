@@ -2699,14 +2699,29 @@ def approve_shared_expense(
 
 @transaction.atomic
 def reject_shared_expense(expense: Expense, rejected_by: Any, rejection_reason: str = "") -> None:
-    if expense.status != Expense.Status.PENDING:
+    """Reject a pending shared expense after locking its current database state.
+
+    Args:
+        expense: Expense requested for rejection.
+        rejected_by: User rejecting the expense.
+        rejection_reason: Explanation shown to the participant.
+
+    Raises:
+        ValidationError: If the expense is no longer pending.
+    """
+    locked_expense = Expense.objects.select_for_update().get(pk=expense.pk)
+    if locked_expense.status != Expense.Status.PENDING:
         raise ValidationError("Nur ausstehende Ausgaben können abgelehnt werden.")
-    expense.status = Expense.Status.REJECTED
-    expense.approved_by = rejected_by
-    expense.approved_at = timezone.now()
-    expense.rejection_reason = rejection_reason
-    expense.save(update_fields=["status", "approved_by", "approved_at", "rejection_reason"])
-    transaction.on_commit(partial(_notify_expense_status_by_id, expense.pk))
+    locked_expense.status = Expense.Status.REJECTED
+    locked_expense.approved_by = rejected_by
+    locked_expense.approved_at = timezone.now()
+    locked_expense.rejection_reason = rejection_reason
+    locked_expense.save(update_fields=["status", "approved_by", "approved_at", "rejection_reason"])
+    expense.status = locked_expense.status
+    expense.approved_by = locked_expense.approved_by
+    expense.approved_at = locked_expense.approved_at
+    expense.rejection_reason = locked_expense.rejection_reason
+    transaction.on_commit(partial(_notify_expense_status_by_id, locked_expense.pk))
 
 
 def _notify_expense_status_by_id(expense_id: int) -> None:

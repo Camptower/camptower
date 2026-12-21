@@ -3,6 +3,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from billing.models import Charge, Expense, ExpenseAllocation, PriceRule
@@ -15,6 +16,7 @@ from tests.factories import (
     ParticipantFactory,
     PaymentFactory,
     PriceRuleFactory,
+    UserFactory,
 )
 
 
@@ -414,6 +416,94 @@ def test_approve_shared_expense_locks_current_expense_row():
     locked.assert_called_once_with()
     expense.refresh_from_db()
     assert expense.status == Expense.Status.APPROVED
+
+
+@pytest.mark.django_db
+def test_reject_shared_expense_locks_pending_expense_and_updates_caller():
+    from billing.services import reject_shared_expense
+
+    expense = ExpenseFactory(status=Expense.Status.PENDING)
+    rejected_by = UserFactory()
+
+    with (
+        patch("billing.services.Expense.objects.select_for_update", wraps=Expense.objects.select_for_update) as locked,
+        patch("billing.services.transaction.on_commit") as queue_notification,
+    ):
+        reject_shared_expense(expense, rejected_by=rejected_by, rejection_reason="Beleg unleserlich")
+
+    locked.assert_called_once_with()
+    queue_notification.assert_called_once()
+    assert expense.status == Expense.Status.REJECTED
+    assert expense.approved_by == rejected_by
+    assert expense.approved_at is not None
+    assert expense.rejection_reason == "Beleg unleserlich"
+    expense.refresh_from_db()
+    assert expense.status == Expense.Status.REJECTED
+    assert expense.approved_by == rejected_by
+    assert expense.rejection_reason == "Beleg unleserlich"
+
+
+@pytest.mark.django_db
+def test_reject_shared_expense_rechecks_stale_status_after_approval():
+    from billing.services import approve_shared_expense, reject_shared_expense
+
+    participant = ParticipantFactory()
+    stale_expense = ExpenseFactory(
+        camp=participant.camp,
+        participant=participant,
+        amount=Decimal("12.00"),
+        allocation_method=Expense.AllocationMethod.ALL_ACTIVE,
+        status=Expense.Status.PENDING,
+    )
+    approval_expense = Expense.objects.get(pk=stale_expense.pk)
+    approve_shared_expense(approval_expense, approved_by=None)
+
+    assert stale_expense.status == Expense.Status.PENDING
+    assert ExpenseAllocation.objects.filter(expense=stale_expense, participant=participant).count() == 1
+
+    with (
+        patch("billing.services.Expense.objects.select_for_update", wraps=Expense.objects.select_for_update) as locked,
+        patch("billing.services.transaction.on_commit") as queue_notification,
+        pytest.raises(ValidationError, match="Nur ausstehende Ausgaben können abgelehnt werden"),
+    ):
+        reject_shared_expense(stale_expense, rejected_by=UserFactory(), rejection_reason="Zu spät")
+
+    locked.assert_called_once_with()
+    queue_notification.assert_not_called()
+    stale_expense.refresh_from_db()
+    assert stale_expense.status == Expense.Status.APPROVED
+    assert ExpenseAllocation.objects.filter(expense=stale_expense, participant=participant).count() == 1
+
+
+@pytest.mark.django_db
+def test_approve_shared_expense_rechecks_stale_status_after_rejection():
+    from billing.services import approve_shared_expense, reject_shared_expense
+
+    participant = ParticipantFactory()
+    stale_expense = ExpenseFactory(
+        camp=participant.camp,
+        participant=participant,
+        amount=Decimal("12.00"),
+        allocation_method=Expense.AllocationMethod.ALL_ACTIVE,
+        status=Expense.Status.PENDING,
+    )
+    rejection_expense = Expense.objects.get(pk=stale_expense.pk)
+    reject_shared_expense(rejection_expense, rejected_by=UserFactory(), rejection_reason="Nicht umlagefähig")
+
+    assert stale_expense.status == Expense.Status.PENDING
+
+    with (
+        patch("billing.services.Expense.objects.select_for_update", wraps=Expense.objects.select_for_update) as locked,
+        patch("billing.services.transaction.on_commit") as queue_notification,
+        pytest.raises(ValidationError, match="Nur ausstehende Ausgaben können genehmigt werden"),
+    ):
+        approve_shared_expense(stale_expense, approved_by=UserFactory())
+
+    locked.assert_called_once_with()
+    queue_notification.assert_not_called()
+    stale_expense.refresh_from_db()
+    assert stale_expense.status == Expense.Status.REJECTED
+    assert not ExpenseAllocation.objects.filter(expense=stale_expense).exists()
 
 
 @pytest.mark.django_db
