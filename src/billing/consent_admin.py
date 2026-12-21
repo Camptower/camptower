@@ -285,7 +285,12 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         and "edit" not in request.GET
         and ({"status", "page", "history", "history_page"} & request.GET.keys())
     ):
-        return redirect(f"{reverse('consent-submissions', args=[camp_id])}?{request.GET.urlencode()}")
+        submission_state = {
+            key: request.GET[key]
+            for key in ("status", "page", "history", "history_page", "position", "reviewed")
+            if key in request.GET
+        }
+        return redirect(reverse("consent-submissions", args=[camp.pk], query=submission_state))
 
     selected_version = request.POST.get("version") if request.method == "POST" else request.GET.get("edit")
     editing = None
@@ -336,7 +341,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                 editing.form_schema = fields
                 editing.save(update_fields=["form_schema", "updated_at"])
                 messages.success(request, "Reihenfolge der Formularfelder gespeichert.")
-                return redirect(f"{request.path}?edit={editing.pk}")
+                return redirect(reverse("consent-rules-manage", args=[camp.pk], query={"edit": editing.pk}))
             if request.POST.get("action") == "publish":
                 value = request.POST.get("version", "")
                 if not value.isascii() or not value.isdigit() or len(value) > 18:
