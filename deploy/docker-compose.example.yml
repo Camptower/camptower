@@ -239,7 +239,7 @@ services:
     networks: [backend]
 
   consent-publication-notice-worker:
-    image: ${APP_IMAGE:-ghcr.io/lsf-wesel-rheinhausen/lsf-fliegerlager-webapp:prod}
+    image: ${APP_IMAGE:-ghcr.io/camptower/camptower:prod}
     profiles: [consent-notices]
     restart: unless-stopped
     environment:
