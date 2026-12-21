@@ -119,6 +119,7 @@ from .kiosk_security import (
     clear_login_rate_limit,
     consume_kiosk_registration_attempt,
     is_login_locked_out,
+    kiosk_client_key,
     kiosk_pin_fingerprint,
 )
 from .models import (
@@ -3086,7 +3087,7 @@ def kiosk_login(request, kiosk_mode="private"):
         request.session.pop(KIOSK_PARTICIPANT_SESSION_KEY, None)
         request.session.pop(KIOSK_FAMILY_MEMBER_SESSION_KEY, None)
 
-    form = KioskLoginForm(request.POST or None)
+    form = KioskLoginForm(request.POST or None, kiosk_client_key=kiosk_client_key(request))
     if request.method == "POST" and form.is_valid():
         request.session.cycle_key()
         request.session[KIOSK_PARTICIPANT_SESSION_KEY] = form.cleaned_data["participant"].pk

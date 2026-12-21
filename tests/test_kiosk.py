@@ -708,12 +708,69 @@ def test_kiosk_login_rejects_invalid_pin_for_existing_pin(kiosk_client):
 
 
 @pytest.mark.django_db
-def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client):
+@pytest.mark.parametrize("companion", [False, True])
+def test_pin_budget_is_separate_for_each_source(kiosk_client, settings, companion):
+    from django.test import RequestFactory
+
+    from billing.kiosk_security import kiosk_client_key, reserve_kiosk_personal_pin_attempt
+
+    participant = ParticipantFactory()
+    person = participant
+    if companion:
+        person = ParticipantFamilyMember.objects.create(
+            guardian=participant,
+            first_name="Test",
+            last_name="Gast",
+            role=ParticipantFamilyMember.Role.COMPANION,
+        )
+    person.pin.set_pin("2468")
+    person.pin.save()
+    target = f"family-{person.pk}" if companion else f"participant-{person.pk}"
+    key = kiosk_client_key(RequestFactory().get("/"))
+    assert settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS < person.pin.MAX_FAILED_ATTEMPTS
+    for _ in range(settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS):
+        assert reserve_kiosk_personal_pin_attempt(key, target) is not None
+    data = {"participant": target, "pin": "2468"}
+    blocked = kiosk_client.post(reverse("kiosk-login"), data)
+    assert blocked.status_code == 200
+    assert b"Zu viele Fehlversuche" in blocked.content
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
+    person.pin.refresh_from_db()
+    assert person.pin.failed_attempts == 0
+    assert not person.pin.is_locked
+    allowed = kiosk_client.post(reverse("kiosk-login"), data, REMOTE_ADDR="192.0.2.21")
+    assert allowed.status_code == 302
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participant.pk
+    if companion:
+        assert kiosk_client.session[KIOSK_FAMILY_MEMBER_SESSION_KEY] == person.pk
+
+
+@pytest.mark.django_db
+def test_pin_source_budget_is_shared_and_expires(settings, monkeypatch):
+    from billing.kiosk_security import release_kiosk_personal_pin_attempt, reserve_kiosk_personal_pin_attempt
+
+    settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS = 1
+    marker = reserve_kiosk_personal_pin_attempt("source-a", "participant-1")
+    assert marker is not None
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is None
+    release_kiosk_personal_pin_attempt("source-a", "participant-1", marker)
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is not None
+    later = timezone.now() + timedelta(seconds=settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW + 1)
+    monkeypatch.setattr("billing.kiosk_security.timezone.now", lambda: later)
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is not None
+
+
+@pytest.mark.django_db
+def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client, settings):
     participant = ParticipantFactory(first_name="Grace", last_name="Hopper")
     participant.pin.set_pin("1234")
     participant.pin.save()
 
-    for _ in range(participant.pin.MAX_FAILED_ATTEMPTS):
+    # Prior failures count towards the global limit even when a client has capacity.
+    remaining = settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS
+    participant.pin.failed_attempts = participant.pin.MAX_FAILED_ATTEMPTS - remaining
+    participant.pin.save()
+    for _ in range(remaining):
         kiosk_client.post(reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"})
 
     participant.pin.refresh_from_db()
