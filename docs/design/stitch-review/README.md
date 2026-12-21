@@ -531,3 +531,114 @@ Die sechs HTML-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/10047
 ![Nachlager-Mobil nach dem Scrollen](dashboard-2112/Nachlager-Mobil-Details.png)
 
 </details>
+
+## Personenübersicht, Lageroptionen und lokale Testzugänge · 21.12.2026
+
+Der App-Vergleich führt von `dd51c42` zu `5ff687acd203`. Die vorherigen Aufnahmen im Abschnitt „Verwaltung und Lagerzugang“ zeigen den damaligen Stand. Alle Aufnahmen nutzen synthetische Daten. Die Screens aus [Stitch](https://stitch.withgoogle.com/projects/10047472687122415544) sind lokal gerenderte HTML-Exporte. Die Django-Seiten verwenden CampTower-Komponenten, lokale Schriften und den vorhandenen Rahmen. Die Desktopfenster messen 1440 × 900, bei langen Ansichten zeigt der Screenshot auch den Bereich unterhalb des Fensters. Mobil wurde mit 390 × 844, 320 × 844 in Dunkel und 844 × 390 geprüft.
+
+| Einstieg als Verwaltung | Referenz | Umsetzung und Abgrenzung |
+| --- | --- | --- |
+| Teilnehmende → Teilnehmerliste → Name, `/participants/1/` | `node_1255013651202069044` | Kennzahlen und Bereichskarten führen zu eigenen Unterseiten. Guthaben und offene Beträge werden unterschieden. Zahlungsprotokoll und Zahlungseingänge bleiben getrennt erreichbar. |
+| Name → Stammdaten, `?section=profile` | `node_12010117055182903422`, mobil `node_12123744653334236292` | Kontakt, Person und Aufenthalt mit eigenständigen Karten. Bearbeitende ohne entsprechenden Zugriff sehen weder Stammdaten noch Anwesenheit. Die Seite erhält die bestehende CampTower-Navigation mit langen Namen und mobiler Leiste. |
+| Name → Buchungen bzw. Zahlungen und Aktionen, `?section=bookings` und `?section=payments` | Navigation aus `node_1255013651202069044`, bestehende Buchungsdialoge | Die Aktionen bleiben auch im Personenmenü erreichbar. Die Bestätigung für die PIN-Sperre bleibt bestehen. Abbrechen führt zur auslösenden Aktion, nach dem Speichern zum sichtbaren Menüknopf oder zur sichtbaren Aktion. |
+| Lager → Nutzerfunktionen, `/camps/1/features/` | `node_965090830148441409` | Vier Gruppen mit 5, 5, 2 und 1 Schaltern. Der gemeinsame Status meldet die bestätigte Einzeländerung. Der im Export gezeigte globale Speicherknopf entfällt wegen Sofortspeicherung. |
+| Lager → Vorbestellungen, `/camps/1/preorders/` | `node_446608673468846472` | Die beiden Schalter speichern getrennt für das gewählte Lager. Den Zeitraum bestimmen die Lagerdaten. Eigenständige Zeitfenster aus dem Export unterstützt die App nicht. |
+| Lager → Lagerdaten & Einstellungen, `/camps/1/edit/` | Bestehende Lagerdatenansicht, nur reduzierte Seitenkarte | Beide Verweise stehen nur in der Navigation. Die redundante Erläuterung zur Kiosk-Abrechnung entfällt. Stammdaten behalten den eigenen Speicherknopf. |
+
+**Prüfung.** Zwei getrennte Umsetzungspakete für Lageroptionen und Personenansichten, anschließend unabhängige Sicht- und Codeprüfung. Die Integration ergänzt unter anderem die erlaubten Rückwege. Django prüft Rollen, Feldzugriff, Bestätigungen, Rücksprünge und Datumsformat. Playwright prüft Speicherung, Fehler und Tastaturbedienung. Die Browseransichten zeigten keinen horizontalen Seitenüberlauf. Native Eingabefelder folgen Browser und Betriebssystem. Die deutsche Textanzeige nutzt Tag.Monat.Jahr und 24 Stunden.
+
+**Lokale Anmeldung.** [Testzugänge](../../README.md#lokale-testkonten) wurden am echten Startskript auf Loopback in Chromium bei 320, 390 und 1440 Pixeln geprüft. Die Anmeldungen führten zur Verwaltung sowie zum privaten und zentralen Kiosk. Kopieren und die manuelle Alternative wurden mit synthetischen Konten geprüft. Kein Screenshot von Anmeldewerten ist Teil der Abnahme.
+
+<details>
+<summary>Personenübersicht · Desktop und Mobil</summary>
+
+![Personenübersicht vorher am Desktop](personen-lager-2112/before-overview-1440.png)
+
+![Personenübersicht im Stitch-Export](personen-lager-2112/node_1255013651202069044.png)
+
+![Personenübersicht am Desktop](personen-lager-2112/overview-1440.png)
+
+![Personenübersicht vorher auf dem Smartphone](personen-lager-2112/before-overview-390.png)
+
+![Personenübersicht auf dem Smartphone](personen-lager-2112/overview-390.png)
+
+</details>
+
+<details>
+<summary>Stammdaten · Desktop und Mobil</summary>
+
+![Stammdaten vorher am Desktop](personen-lager-2112/before-profile-1440.png)
+
+![Stammdaten im Stitch-Export](personen-lager-2112/node_12010117055182903422.png)
+
+![Stammdaten am Desktop](personen-lager-2112/profile-1440.png)
+
+![Stammdaten vorher auf dem Smartphone](personen-lager-2112/before-profile-390.png)
+
+![Mobiler Stitch-Export](personen-lager-2112/node_12123744653334236292.png)
+
+![Stammdaten auf dem Smartphone](personen-lager-2112/profile-390.png)
+
+![Stammdaten bei 320 px im dunklen Modus](personen-lager-2112/profile-320.png)
+
+![Stammdaten im Querformat](personen-lager-2112/profile-844.png)
+
+</details>
+
+<details>
+<summary>Nutzerfunktionen · Desktop und Mobil</summary>
+
+![Nutzerfunktionen vorher am Desktop](personen-lager-2112/before-features-1440.png)
+
+![Nutzerfunktionen im Stitch-Export](personen-lager-2112/node_965090830148441409.png)
+
+![Nutzerfunktionen am Desktop](personen-lager-2112/features-1440.png)
+
+![Nutzerfunktionen vorher auf dem Smartphone](personen-lager-2112/before-features-390.png)
+
+![Nutzerfunktionen auf dem Smartphone](personen-lager-2112/features-390.png)
+
+</details>
+
+<details>
+<summary>Vorbestellungen · Desktop und Mobil</summary>
+
+![Vorbestellungen vorher am Desktop](personen-lager-2112/before-preorders-1440.png)
+
+![Vorbestellungen im Stitch-Export](personen-lager-2112/node_446608673468846472.png)
+
+![Vorbestellungen am Desktop](personen-lager-2112/preorders-1440.png)
+
+![Vorbestellungen vorher auf dem Smartphone](personen-lager-2112/before-preorders-390.png)
+
+![Vorbestellungen auf dem Smartphone](personen-lager-2112/preorders-390.png)
+
+</details>
+
+<details>
+<summary>Lagerdaten · Desktop und Mobil</summary>
+
+![Lagerdaten vorher am Desktop](personen-lager-2112/before-settings-1440.png)
+
+![Lagerdaten am Desktop](personen-lager-2112/settings-1440.png)
+
+![Lagerdaten vorher auf dem Smartphone](personen-lager-2112/before-settings-390.png)
+
+![Lagerdaten auf dem Smartphone](personen-lager-2112/settings-390.png)
+
+</details>
+
+<details>
+<summary>Unterseiten und Personenmenü</summary>
+
+![Untermenü der ausgewählten Person](personen-lager-2112/menu-390.png)
+
+![Aktionen der ausgewählten Person](personen-lager-2112/actions-390.png)
+
+![Aktionen bei 320 px im dunklen Modus](personen-lager-2112/actions-320.png)
+
+![Buchungen auf der Unterseite](personen-lager-2112/bookings-1440.png)
+
+![Buchungen mit mobiler Sortierung](personen-lager-2112/bookings-390.png)
+
+</details>
