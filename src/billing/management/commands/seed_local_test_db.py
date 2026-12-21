@@ -594,13 +594,20 @@ class Command(BaseCommand):
             )
 
     @staticmethod
+    def _mark_demo_kiosk_sale(charge: Charge) -> None:
+        """Backfill the actor only on owned demo sales, preserving existing attributions."""
+        if charge.kind in {Charge.Kind.DRINK, Charge.Kind.FOOD} and charge.kiosk_booked_by_id is None:
+            charge.kiosk_booked_by_id = charge.participant_id
+            charge.save(update_fields=["kiosk_booked_by"])
+
+    @staticmethod
     def _seed_visual_bookings(participant: Participant, meal_day: date, index: int) -> None:
         for kind, description, unit_price, quantity in (
             (Charge.Kind.DRINK, "Apfelschorle", "1.50", 1 + index % 3),
             (Charge.Kind.DRINK, "Wasser 0,5 l", "1.00", 1),
             (Charge.Kind.FOOD, "Abendessen · warmes Buffet", "8.50", 1),
         ):
-            _owned_row(
+            charge, _created = _owned_row(
                 Charge,
                 participant=participant,
                 kind=kind,
@@ -608,6 +615,7 @@ class Command(BaseCommand):
                 update=False,
                 defaults={"quantity": Decimal(quantity), "unit_price": Decimal(unit_price), "occurred_on": meal_day},
             )
+            Command._mark_demo_kiosk_sale(charge)
         for meal in (MealSignup.Meal.BREAKFAST, MealSignup.Meal.DINNER):
             _owned_row(
                 MealSignup,
@@ -1347,7 +1355,7 @@ class Command(BaseCommand):
         ):
             if offset == 2 and index % 2:
                 continue
-            _owned_row(
+            charge, _created = _owned_row(
                 Charge,
                 participant=person,
                 family_member=None,
@@ -1359,6 +1367,7 @@ class Command(BaseCommand):
                     "occurred_on": self._day(-offset),
                 },
             )
+            Command._mark_demo_kiosk_sale(charge)
         if index % 4 != 3:
             _owned_row(
                 Payment,

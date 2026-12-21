@@ -193,7 +193,11 @@
   [data-dashboard] .chart-days b, .chart-days > span, .chart-columns > div { font-size: .76rem; }
 }
 @container overview (max-width: 22rem) {
-  [data-dashboard] .chart-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: .5rem; }
+  [data-dashboard] .chart-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.75rem), 1fr));
+    row-gap: .5rem;
+  }
 }
 @container overview (max-width: 17rem) {
   [data-dashboard] .camp-work-items { grid-template-columns: minmax(0, 1fr); }

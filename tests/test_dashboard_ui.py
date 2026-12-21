@@ -109,6 +109,19 @@ def test_meal_quantity_matches_the_order_overview_for_active_bookings(client):
     assert response.context["dashboard"]["meals"]["series"][0]["breakfast_count"] == expected
 
 
+def test_manual_drinks_do_not_count_as_kiosk_sales(client):
+    from billing.models import Charge
+
+    client.force_login(SuperUserFactory())
+    today = timezone.localdate()
+    camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=3))
+    ChargeFactory(participant=ParticipantFactory(camp=camp), kind=Charge.Kind.DRINK, occurred_on=today)
+
+    html = overview(client, camp)
+    assert "Keine Buchungen am Kiosk in diesem Zeitraum." in html
+    assert 'class="revenue-plot"' not in html
+
+
 def test_seven_day_chart_excludes_other_camps_reversals_and_manual_entries(client):
     from billing.models import Charge
 

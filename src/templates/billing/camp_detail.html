@@ -101,7 +101,7 @@
             </svg>
           </div>
           <div class="chart-days">{% for point in points %}<span>{{ point.date|date:"d.m." }}<b>{{ point.amount|chart_money }}</b></span>{% endfor %}</div>
-        {% else %}<p class="chart-empty">Keine Buchungen in diesem Zeitraum.</p>{% endif %}
+        {% else %}<p class="chart-empty">Keine Buchungen am Kiosk in diesem Zeitraum.</p>{% endif %}
         <span class="chart-foot">{{ sales.count }} Buchung{{ sales.count|pluralize:"en" }} <b>{{ sales.amount|chart_money }}</b></span>
       </a>
     {% endif %}

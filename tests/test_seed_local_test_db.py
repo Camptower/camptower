@@ -851,3 +851,42 @@ def test_local_launcher_seed_modes_work_together_across_a_year_boundary(fast_see
     assert set(visual.participants.values_list("pk", flat=True)) == visual_ids
     assert visual.notes == "Synthetische lokale Änderung"
     assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
+def test_launcher_populates_kiosk_chart_and_repairs_owned_demo_bookings(client, fast_seed_hashing, settings):
+    settings.DEBUG = True
+    args = ("seed_local_test_db", "--consent-demo", "--visual-demo", "--realistic-demo", "--active-today")
+    call_command(*args, verbosity=0)
+    active = Camp.objects.get(is_active=True)
+    report = Camp.objects.get(name=seed_module.VISUAL_DEMO_CAMP)
+    client.force_login(User.objects.get(username="local-admin"))
+
+    def check_chart(camp, count, amount):
+        response = client.get(reverse("camp-detail", args=[camp.pk]))
+        assert response.status_code == 200
+        sales = response.context["dashboard"]["kiosk_sales"]
+        assert sales["count"] == count
+        assert sales["amount"] == Decimal(amount)
+        assert '<div class="revenue-plot">' in response.content.decode()
+
+    check_chart(active, 40, "240.50")
+    check_chart(report, 54, "225.00")
+    assert not Charge.objects.filter(kind=Charge.Kind.OTHER, kiosk_booked_by__isnull=False).exists()
+    # Simulate a database from before the demo sales recorded a kiosk actor.
+    bookings = Charge.objects.filter(kiosk_booked_by__isnull=False)
+    ids = set(bookings.values_list("pk", flat=True))
+    bookings.update(kiosk_booked_by=None)
+    manual = Charge.objects.create(
+        participant=active.participants.get(first_name="Mara"),
+        kind=Charge.Kind.DRINK,
+        description="Manuelle Buchung",
+        unit_price=Decimal("3.00"),
+        occurred_on=timezone.localdate(),
+    )
+    call_command(*args, verbosity=0)
+    manual.refresh_from_db()
+    assert manual.kiosk_booked_by_id is None
+    assert set(bookings.values_list("pk", flat=True)) == ids
+    check_chart(active, 40, "240.50")
+    check_chart(report, 54, "225.00")
