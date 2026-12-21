@@ -7,3 +7,7 @@
 - **Öffentlicher Bereich bleibt getrennt.** Öffentliche Rechtsseiten und zentrale Kiosk-Rechtsseiten zeigen kein Einstellungsmenü. Der Verwaltungslink für Rechtliches steht im Einstellungsbereich; Impressum und Datenschutz bleiben im Footer. [Regressionschecks](../../tests/test_global_settings_navigation.py#L58-L91).
 
 Geht es um die Frage, wer den Wartungsmodus ändern darf, beginne mit dem direkt verlinkten Handler in [Einwilligungen und Kiosk](consent-kiosk.md).
+
+### Lagerübersicht im Redesign-Draft
+
+Die [Übersicht](../../src/templates/billing/camp_detail.html) unter `/camps/<id>/` wechselt nach dem lokalen Datum vor, während und nach dem Lager. Ein fehlender Zeitraum bleibt als „Zeitraum offen“ erkennbar. Für dieselben Rechte und Funktionen bleibt die [Seitennavigation](../../src/templates/includes/camp_task_nav.html) identisch. „Dienste“ enthält Dienstpläne und Teilnehmer-Ranking. Die Teilnehmerliste bietet den Filter „Archiviert“. Die Wiederherstellung bleibt auf Admins beschränkt. [Browserprüfung](../../tests/e2e/dashboard.spec.js) und [Bildvergleiche](../../docs/design/stitch-review/README.md#lagerübersicht-nach-lagerphase).

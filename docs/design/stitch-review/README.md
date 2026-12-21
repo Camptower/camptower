@@ -7,7 +7,7 @@ Quelle ist [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/p
 | Ansicht | Stitch-Screen | Prüfung in der App |
 | --- | --- | --- |
 | Lagerübersicht | `node_16575472322395816165`, mobil `node_4320142381498204411` | Kontext im Header, Seitenleiste am Rand, Konto am unteren Rand, vier Kennzahlen, Auswahl und Suche über der Tabelle. Zusätzliche Abrechnungswerte bleiben aufklappbar. |
-| Lagerliste | `node_18099243520767366769`, mobil `node_11850300215730521480` | Kartenraster ohne Desktop-Sidebar, Suche und Sortierung über den Karten, bestehende Ziele für die jeweiligen Rollen. |
+| Lagerliste | `node_18099243520767366769`, mobil `node_11850300215730521480` | Kartenraster mit der gemeinsamen Verwaltungsseitenleiste am Desktop, Suche und Sortierung über den Karten, bestehende Ziele für die jeweiligen Rollen. |
 | Verwaltungsnavigation | `node_2258941356605568230`, mobil `node_7644217041665680256` | Neue Vorlagen im selben Projekt. Lagerregeln und Unterlagen nach Teilnehmenden, KJFP unter Berichte und Downloads. Die mobile Leiste bleibt am unteren Bildschirmrand. |
 | KJFP-Export und Vorab-Prüfung | `node_2540349706232290438`, mobil `node_13674150878564804684` | Neue Vorlagen im selben Projekt. Download-Leiste, Kennzahlen, kompakte Statuszeilen und geteilte Kostenansicht. Die App behält die vollständigen Beleg- und Teilnahmelisten sowie die tatsächliche Zuschussberechnung. |
 | Teilnehmerverwaltung | `node_16361899190574285263`, mobil `node_4899659998631502666` | Person und Status in einer Zelle, Aufenthalt und PIN-Status nur mit Verwaltungsberechtigung, klarer Verwalten-Zugang. |
@@ -96,7 +96,7 @@ Die geprüften Checkboxen für Einwilligung, Bestätigung, Mehrfachauswahl, Vorb
 | Privater und zentraler Kiosk, PIN und laufendes Lager | PIN `node_10537470429176962305`, privat `node_13242958034343578708`, zentral `node_8474225942062131429` und `node_4886366754149304610` | Kompakter gemeinsamer Identitätskopf, vorhandene Restzeit zentral, Getränke, Saldo, Essen und Dienste. Die definierten Zusatzaktionen wie Spenden und Check-in bleiben erreichbar. Sichtprüfung bei 1280/390 px sowie zentral am 768-px-Tablet. [PIN privat](private-pin-mobile.png) · [PIN zentral](central-pin-mobile.png) · [Privat Desktop](private-booking-desktop.png) · [Privat Mobil](private-booking-mobile.png) · [Zentral Desktop](central-booking-desktop.png) · [Zentral Mobil](central-booking-mobile.png) · [Zentral Tablet](central-booking-tablet.png) |
 | Privater und zentraler Kiosk, Essen und Dienste | `node_4150132850943969003` und `node_5725111169200797267` | Kalender und Dienstplan aus der echten Buchungsansicht geöffnet, jeweils mit synthetischen Einträgen auf Desktop und Mobil. [Essen privat](private-meal-calendar-mobile.png) · [Essen zentral](central-meal-calendar-mobile.png) · [Dienste privat](private-shifts-desktop.png) · [Dienste zentral](central-shifts-desktop.png) |
 | Kiosk-Pflichtregel, PDF und Wartung auf beiden Modi | Regeln `node_1254069492453958641`, Statusmuster `node_17051829235404915629`; keine exakte Wartungsvorlage bestätigt | Pflichtregel führt vor der Buchungsseite auf die Unterlagen. Autorisierter PDF-Abruf liefert echte PDF-Bytes, ohne eine Erklärung abzugeben. Wartung liefert 503 und eine sichtbare Meldung. [Sperre privat](private-consent-blocked-mobile.png) · [Sperre zentral](central-consent-blocked-mobile.png) · [Wartung privat](private-maintenance-mobile.png) · [Wartung zentral](central-maintenance-mobile.png) |
-| Browser-Tab, Apple-Icon und Manifest in öffentlicher Anmeldung, Verwaltung und beiden Kiosken | Freigegebenes CampTower-SVG sowie die in #362 gesetzte Vereinsgrafik im privaten Kiosk | Die alten Verwaltungs- und Zentral-PNGs zeigten noch V bzw. K. Aktuelle Tabs nutzen SVG, Apple- und Manifest-Icons die daraus erzeugten PNGs. Im privaten Kiosk liefern alle drei Wege das Club-Icon. Im frischen Chromium-Kontext wurden tatsächliche URLs, Inhaltstyp, Bildgrößen und HTTP-Status geprüft. |
+| Browser-Tab, Apple-Icon und Manifest in öffentlicher Anmeldung, Verwaltung und beiden Kiosken | CampTower im Standardprodukt | Das frühere Vereinsicon im privaten Kiosk ist überholt. Für beide Kioskvarianten gilt der neuere [native Browsernachweis](#native-symbole) mit dem CampTower-Logo. |
 
 Echte Installationen und externe Zustellungen lagen außerhalb der Browserabnahme.
 
@@ -143,6 +143,8 @@ Die Browserstichproben verwenden synthetische Konten und Lager. Als Ausgangspunk
 | Darstellungsschalter vor der Nacharbeit | Grün für den damaligen Stand. Verwaltung → Kopfzeile → „Dunkles Farbschema“ bzw. „Hoher Kontrast“ ist bei 1280 px und 390 px bedienbar. Die unabhängige Prüfung hat beide Zustände umgeschaltet und wiederhergestellt. „E-Mail-Versand aktivieren“ bleibt eine Checkbox, deren Änderung erst beim Speichern übernommen wird. Die Einstiegspfade der beiden Kioske stehen oben. |
 | Kiosk privat und zentral | Grün für beide Modi. Unabhängig nachgeprüft sind PIN-Einstieg, Navigationswege, Regel-PDF und Einwilligungssperre sowie Wartungsanzeige und Freigabe. Der private Kiosk wurde zusätzlich bis zur synthetischen Essenbuchung geprüft. Die zuvor verifizierten Tablet-, Zentralbuchungs- und Dienstplanbelege gelten für denselben Ausgangscommit. [Kiosk-Belege und Stitch-Zuordnung](#nachprüfung-von-kopfzeile-navigation-system-und-kiosk) |
 | Kiosk-Nutzerdetail | Grün, unabhängig im privaten und zentralen Kiosk bei 1280 px und 390 px. „Zur Übersicht“ führte zur jeweiligen Kiosk-Übersicht. URL-Kontext und Scrollposition wurden wiederhergestellt. Der isolierte Direkteinstieg führte auf die normale Kiosk-Startseite. Ein Suchfeld ist in diesem Übersichtszustand nicht vorhanden. [Desktop](followup-kiosk-return-desktop.png) · [Mobil](followup-kiosk-return-mobile.png) |
+
+<a id="native-symbole"></a>
 
 <details id="native-favicons-im-kiosk">
 <summary>Native Favicons im Kiosk · 18.12.2026</summary>
@@ -193,7 +195,7 @@ Die [historische Aufnahme der vier Tabs](final-native-tabs.png) dokumentiert öf
 
 - **Rückwege.** PIN-Wiederherstellung und Rückmeldung „Anfrage erhalten“ nutzen denselben Kiosk-Rahmen und führen zur passenden privaten oder zentralen Anmeldung zurück. Der zentrale ungültige Bestätigungslink bietet die passende PIN-Wiederherstellung an. Ein gültiger privater PIN-Link bleibt unter seinem bisherigen gemeinsamen Pfad erreichbar. Ein abgelaufener Link an diesem gemeinsam genutzten Pfad führt weiterhin zur neutralen allgemeinen Fehlerseite, da sein Kiosk-Kontext nicht mehr feststeht. Zurück führt zu einem festen Ziel im passenden Modus. Die neutrale Rückmeldung, Zugangssperren und Rollen bleiben erhalten.
 - **Gemeinsame Fußzeile.** Kurze Seiten füllen das sichtbare Fenster aus. Bei langen Inhalten folgt die Fußzeile im Dokumentfluss. Die normale untere Navigation des privaten Kiosks behält ihren Platz. Die vorhandene Kiosk-Start-/PIN-Gestaltung (`node_74564697081696184`, `node_10537470429176962305`) liefert das Muster für den Kiosk-Rahmen. Für die konkrete neutrale PIN-Rückmeldung ist keine eigene Vorlage dokumentiert.
-- **Tab-Symbole.** Ein frischer sichtbarer Chromium-Kontext meldete für Anmeldung, PIN-Wiederherstellung, Rückmeldung und Wartungsansicht jeweils das tatsächlich verwendete Tab-Symbol. Privat ist es das bereits konfigurierte Vereinsicon, zentral das CampTower-Logo. Private und zentrale Manifest-Pfade sowie die jeweiligen Apple-Touch-Icon-Dateien wurden separat geprüft. Die Registrierung verwendet den Tab der PIN-Anmeldung.
+- **Tab-Symbole im früheren Prüfstand.** Die private Variante verwendete damals noch ein Vereinsicon. Die heutige Standardkonfiguration verwendet in beiden Kiosken das CampTower-Logo. Siehe [aktuelle Tab-Aufnahmen](#native-symbole).
 - **Synthetische App-Nachweise.** [Privat Desktop](kiosk-sent-private-desktop.png) · [Privat Mobil](kiosk-sent-private-mobile.png) · [Zentral Desktop](kiosk-sent-central-desktop.png) · [Zentral Mobil](kiosk-sent-central-mobile.png) · [Langer Wartungstext im Querformat](kiosk-footer-maintenance-landscape.png)
 
 ### Timeline · Bedienung und Sprache
@@ -278,3 +280,254 @@ Die [Auslagenabnahme](admin-expenses.md) zeigt die eigenständige campbezogene V
 - [x] Fünf ergänzte Zustände aus dem bestehenden Stitch-Projekt `10047472687122415544` wurden per HTML-Export abgeglichen. Die [Vergleichsbilder und Prüfrouten](kiosk-stammdaten.md) zeigen Desktop, Mobil und Tablet quer.
 
 Der gezielte Gesamtlauf für die vier Pakete umfasste 123 Django- und 20 Chromium-Tests. Die native Smartphone-Tastatur und ein physischer Passkey bleiben gesonderte Geräteabnahmen.
+
+## Nachprüfung des Designchecks vom 20.12.2026
+
+Ausgangspunkt ist `56e457d`. Die Nachher-Bilder stammen aus der lokalen Korrektur auf dieser Basis, jeweils mit synthetischen Konten. Maßgeblich sind die HTML-Exporte aus Projekt `10047472687122415544`. Die App verwendet ihre eigenen Schriftdateien, Formulare und Design-Tokens. Es wurden keine externen Skripte oder Beispieldaten aus den Exporten eingebunden.
+
+| Einstieg und Zustand | Vorlage | Ergebnis |
+| --- | --- | --- |
+| Verwaltung → Teilnehmerliste → Person → Zahlung, Position oder PIN | `node_14915605020221833707` | Lager und Person stehen vor dem Titel. Betrag und Datum der Zahlung stehen am Desktop nebeneinander. Abbrechen führt zur Person zurück. Die beispielhafte Rechnungsnummer und der offene Betrag aus Stitch sind in diesen Formularen keine verlässlichen Kontextdaten. |
+| Verwaltung → Lagerdaten & Einstellungen | `node_17130183001438189400` | Zwölf Funktionsschalter stehen am Desktop neben den Stammdaten. Mobil folgen sie im Dokumentfluss. Die zwei weiteren Schalter, Bestätigungen und Rückmeldungen bleiben erhalten. |
+| Seitenleiste und Finanztabellen | `node_2258941356605568230`, `node_7644217041665680256`, `node_15944085785313958254`, `node_3003394547426649178` | Sichtbare Symbole, 44 px hohe Gruppen und Links, mindestens 44 px hohe Sortierziele. Beträge in Spline Sans Mono. Die langen deutschen Titel können an Wortgrenzen umbrechen. |
+| Finanzen → Preisregeln → Standardpreise | `node_13046573533898840049` | Bei 320 px bleibt das Dokument in Chromium, Firefox und WebKit 320 px breit. Der Scrollbereich umfasst die Tabelle einschließlich der unsichtbaren Feldbeschriftungen. |
+| Anmeldung → Impressum oder Datenschutz ohne gültigen Zugang | `node_7366926205350320806` | Die 403-Seite bietet Anmeldung und Lager-PIN an. Vor der Lager-PIN erklärt der Footer den Zugang in beiden Kioskmodi. Er enthält keine Links, die zurück auf dieselbe Sperre führen. |
+| Privat und zentral → Profil → Kind | `node_5634303803992371958`, `node_11264921325780023954`, `node_1355466874726232260`, `node_13560003857261036030` | Angemeldete Person, Kind und aktives Profil sind erkennbar. Eigener Datensatz, Begleitperson, Kind und Lesemodus wurden in beiden Varianten geprüft. |
+| Profil, Partner, private Benachrichtigungen und Auslagen | Kopf aus `node_14652323892800581734`, Auslagen `node_10821369593454351215`, Benachrichtigungen `node_4961697243320231168` | Gemeinsamer Rückweg, Name, Lager, Abmeldung und zentraler Timer. Installation im privaten Footer bei Browserunterstützung. Die Auslagenliste bleibt im vorhandenen Dialog. Das Formular gruppiert Auslage und Beleg. Für die Benachrichtigungen war Push nur lokal mit Testschlüsseln aktiviert, ohne Zustellung. |
+| Erster Tastaturfokus im Dunkelmodus | Designsystem `node_7408607041820979299` | Sprunglink auf Login, Elterncode, Lagerübersicht, Teilnehmerabrechnungen und beiden Lagerzugängen mit 7,69∶1 statt 1,71∶1. Schnelles Schließen des Profil-Dialogs per Escape bei 320 px gab den Fokus in allen drei Browsern zurück. |
+
+Die unabhängige Sichtprüfung betraf den integrierten Diff und ausgewählte App-Bilder. Die spätere Ausrichtung der Formularaktionen und der Gruppenhöhe wurde separat im Browser nachgemessen. Native Tastaturen, physische Passkeys, Screenreader und Betriebssystem-Installation bleiben Geräteprüfungen.
+
+<details>
+<summary>Verwaltung · Zahlung · 1280 × 900</summary>
+
+`/participants/50/payments/new/`
+
+![Verwaltung · Zahlung vorher](design-check-2012/zahlung-desktop-vorher.jpg)
+
+![Verwaltung · Zahlung nachher](design-check-2012/zahlung-desktop-nachher.jpg)
+
+</details>
+
+<details>
+<summary>Verwaltung · Zahlung · 320 × 844</summary>
+
+`/participants/50/payments/new/`
+
+![Verwaltung · Zahlung vorher](design-check-2012/zahlung-mobil-vorher.jpg)
+
+![Verwaltung · Zahlung nachher](design-check-2012/zahlung-mobil-nachher.jpg)
+
+</details>
+
+<details>
+<summary>Verwaltung · Einstellungen · 1280 × 900</summary>
+
+`/camps/1/edit/`
+
+![Verwaltung · Einstellungen vorher](design-check-2012/einstellungen-vorher.jpg)
+
+![Verwaltung · Einstellungen nachher](design-check-2012/einstellungen-nachher.png)
+
+</details>
+
+<details>
+<summary>Verwaltung · Abrechnung · 390 × 844</summary>
+
+`/camps/1/participant-settlements/`
+
+![Verwaltung · Abrechnung vorher](design-check-2012/abrechnung-vorher.jpg)
+
+![Verwaltung · Abrechnung nachher](design-check-2012/abrechnung-nachher.png)
+
+</details>
+
+<details>
+<summary>Öffentlich · gesperrtes Impressum · 390 × 844</summary>
+
+`/legal/impressum/`
+
+![Öffentlich · gesperrtes Impressum vorher](design-check-2012/rechtstexte-vorher.jpg)
+
+![Öffentlich · gesperrtes Impressum nachher](design-check-2012/rechtstexte-nachher.png)
+
+</details>
+
+<details>
+<summary>Privater Kiosk · Auslage · 390 × 844</summary>
+
+`/kiosk/shared-expenses/request/`
+
+![Privater Kiosk · Auslage vorher](design-check-2012/auslage-privat-vorher.jpg)
+
+![Privater Kiosk · Auslage nachher](design-check-2012/auslage-privat-nachher.png)
+
+</details>
+
+<details>
+<summary>Zentraler Kiosk · Auslage · 320 × 700</summary>
+
+`/central/kiosk/shared-expenses/request/`
+
+![Zentraler Kiosk · Auslage vorher](design-check-2012/auslage-zentral-vorher.jpg)
+
+![Zentraler Kiosk · Auslage nachher](design-check-2012/auslage-zentral-nachher.png)
+
+</details>
+
+<details>
+<summary>Verwaltung · Dunkelmodus · 1280 × 720</summary>
+
+`/camps/1/`
+
+![Verwaltung · Dunkelmodus vorher](design-check-2012/sprunglink-vorher.jpg)
+
+![Verwaltung · Dunkelmodus nachher](design-check-2012/sprunglink-nachher.jpg)
+
+</details>
+
+<details>
+<summary>Zentraler Kiosk · Familienprofil · 1280 × 900</summary>
+
+`/central/kiosk/family-members/<id>/profile/`
+
+![Angemeldete Person und aktives Kinderprofil](design-check-2012/familienprofil.png)
+
+</details>
+
+## Verwaltung und Lagerzugang · 21.12.2026
+
+Lokaler Arbeitsstand auf `56e457d`, einschließlich der lokalen Design- und Bedienkorrekturen. Alle Aufnahmen zeigen synthetische Daten in Chromium. „Vorher“ bezeichnet den lokalen Stand vor dieser Nacharbeit. Die [Testkonten](../../README.md#lokale-testkonten) gehören ausschließlich zur lokalen Testinstanz.
+
+Die sechs ergänzten HTML-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/10047472687122415544) wurden mit der Projektkonfiguration lokal gerendert. Stitch lehnte den direkten Render-Aufruf mit „Request contains an invalid argument“ ab. Der Vergleich deckt Aufbau und Elementzuordnung ab. Externe Schrift- und Symbolressourcen waren im lokalen Vorlagenrender ausgeschaltet. Die App verwendet ihre eigenen Komponenten und Icons.
+
+| Einstieg und Zustand | Vorlage | Ergebnis und Grenze |
+| --- | --- | --- |
+| Verwaltung · `/camps/<id>/` | `node_3755117026499098273` | Zähler öffnen die Anfragen und Auslagen des Lagers. Freie Plätze zählen ab heute, morgen ist eine Teilmenge. Das Ranking bleibt verlinkt. Abrechnungsläufe und Kostenstellen bleiben erhalten. |
+| Teilnehmende → Registrierungsanfragen · `/camps/<id>/registrations/` | `node_2846327692212087558`, mobil `node_245073765750714470` | Prüfen öffnet die konkrete Anfrage mit Preiswahl und Aktionen. Ohne PIN bleibt die Freigabe gesperrt. |
+| Person geöffnet · `/participants/<id>/` | `node_7326177765683021776` | Namensgruppe nur in der Person, Sprungziele gemäß Rolle. Breite Fachtabellen stehen untereinander und scrollen bei Bedarf im eigenen Bereich. Zahlung, Position, PIN und Archivierung nutzen Dialoge mit den bestehenden Serverprüfungen. |
+| Verwaltung · `/camps/<id>/features/` | `node_4697264494472083955`, Schalter `node_7132402113345803466` | Regeln und Unterlagen zeigen die Auswirkung vor der Aktivierung. KJFP aus blendet Rollen und Export aus und sperrt die zugehörigen Downloadrouten. Gespeicherte Rollen bleiben erhalten. |
+| Verwaltung · `/camps/<id>/preorders/` | `node_8066688549601872484` | Gemeinsames Speichern der beiden zusammengehörigen Vorbestelloptionen im ausgewählten Lager. Der alte globale Einstieg schreibt keine Daten mehr. |
+| Gast · `/kiosk/access/` und `/central/kiosk/access/` | `node_11729589853751715883` | Neutraler Kopf vor der Lagerfreigabe. Gemeinsamer Ziffernblock zusätzlich zur Tastatur, kein eigener Schalter dafür. Beide Darstellungsschalter sind rechts ausgerichtet. |
+| Gast · `/login/`, Verwaltung · `/account/profile/` im Dialog | `node_3765208795769440323`, `node_15435849071504712742`, `node_14480041288672197821` | CampTower im Titel und auf der Karte. Installation bleibt nach Anmeldung im Profil erreichbar. Abstand der Profilgruppen bei 320, 390 und 1440 px geprüft. |
+| Verwaltung · `/users/`, `/settings/email/` | Nutzerverwaltung `node_18128573611485072060`, bestehendes Versandmuster `node_2714347168125697303` | Nutzerkonten bleiben von Teilnehmenden getrennt. SMTP nach Verbindung, Anmeldung und Absender gruppiert. Lange Betreffe umbrechen, bei wenig Platz scrollt nur die Tabelle. Kein echter Versand. |
+
+<details>
+<summary>Lagerübersicht und Registrierungsprüfung · 1440 × 940 und 390 × 844</summary>
+
+![Übersicht vorher](verwaltung-2112/registration-before.png)
+![Übersicht mit Aufgaben und Dienstplätzen](verwaltung-2112/registration-1440.png)
+![Eigene Liste der offenen Anfragen](verwaltung-2112/inbox-1440.png)
+![Anfrage am Desktop prüfen](verwaltung-2112/review-1440.png)
+![Anfrage mobil prüfen](verwaltung-2112/review-390.png)
+
+</details>
+
+<details>
+<summary>Person und Nutzerkonten · 1440 × 940 und 390 × 844</summary>
+
+![Person vorher](verwaltung-2112/detail-before.png)
+![Person mit Menü](verwaltung-2112/detail-1440.png)
+![Person mobil](verwaltung-2112/detail-390.png)
+![Zahlung erfassen](verwaltung-2112/Zahlung-1440.png)
+![Position buchen](verwaltung-2112/Position-390.png)
+![PIN setzen](verwaltung-2112/PIN-390.png)
+![Nutzerkonten und Rollen](verwaltung-2112/user-1440.png)
+
+</details>
+
+<details>
+<summary>Lagereinstellungen und E-Mail · 1440 × 940 und Versandaufträge bei 1128 × 844</summary>
+
+![Nutzerfunktionen](verwaltung-2112/features-1440.png)
+![Aktivierung von Regeln und Unterlagen](verwaltung-2112/activation-1440.png)
+![Vorbestellungen eines Lagers](verwaltung-2112/preorders-1440.png)
+![SMTP-Einstellungen](verwaltung-2112/smtp-1440.png)
+![Versandaufträge mit langen Betreffen](verwaltung-2112/mail-1128.png)
+
+</details>
+
+<details>
+<summary>Anmeldung, Darstellung und Profil · 1440 × 844 und 390 × 844</summary>
+
+![Verwaltungsanmeldung](verwaltung-2112/login-1440.png)
+![Privater Lagerzugang und Darstellung](verwaltung-2112/access-private-1440.png)
+![Zentraler Lagerzugang und Darstellung](verwaltung-2112/access-central-390.png)
+![Profileinstellungen im Dialog](verwaltung-2112/profile-390.png)
+
+</details>
+
+Die Messungen im Desktop- und Mobilbrowser sind keine Abnahme mit einer nativen Smartphone-Tastatur oder einem physischen Passkey.
+
+## Lagerübersicht nach Lagerphase
+
+Stand 21.12.2026 · lokaler Entwurf auf `56e457d` mit den bereits lokal vorliegenden Verwaltungsänderungen. Alle drei Varianten öffnen über „Alle Lager → Lagername → Übersicht“ auf `/camps/<id>/`. Die Beispiele verwenden synthetische Lager und Personen.
+
+Die sechs HTML-Exporte aus [Stitch](https://stitch.withgoogle.com/projects/10047472687122415544) liefern Aufbau, Reihenfolge, Kennzahlen und Diagrammtypen. Django rendert die Karten mit den CampTower-Tokens, SVG und nativen Fortschrittsbalken. Die Werte stehen als Text zur Verfügung. Die mobilen Aufnahmen zeigen Einstieg und nach unten gescrollte Ansicht mit der echten unteren Navigation.
+
+| Phase und Beispielroute | Desktop · 1440 × 900 | Mobil · 390 × 844 | Inhalt |
+| --- | --- | --- | --- |
+| Vorlager · `/camps/8/` | `node_17227346987135727242` | `node_8270454498468971089` | Anmeldungen der letzten sieben Tage, Pflichtnachweise für Admins, Zahlungen und Portionen an den ersten bis zu drei Lagertagen |
+| Laufend · `/camps/9/` | `node_14069420889207144739` | `node_6475822740903585688` | Umsatz, freie und besetzte Dienstplätze, Verpflegung für morgen und Finanzstatus |
+| Nachlager · `/camps/10/` | `node_13294155050480469110` | `node_2383835262703444294` | Offene Beträge und Guthaben, letzte gespeicherte Version, Kioskumsatz und noch zu prüfende Auslagen |
+
+### Entscheidungen und Messwerte
+
+- Das Lagerdatum bestimmt die Phase einschließlich Anfangs- und Endtag. „Zeitraum offen“ vermeidet eine erfundene Phase bei fehlenden Daten. Am letzten Tag zeigt die Übersicht heutige Dienste und lässt die Vorhersage für morgen weg.
+- Der doppelte Hinweis „Handlungsbedarf“ entfällt. Größere Diagramme mit Zahlen und Einheiten führen direkt zur jeweiligen Detailansicht. Die Seitenleiste bleibt bei identischen Rechten und Funktionen stabil. Der Dienstplan und das Ranking stehen unter „Dienste“, das Archiv in der Teilnehmerliste und gespeicherte Läufe unter „Finanzen → Abrechnungsläufe & Kostenstellen“.
+- „Voll besetzt“ und „Keine Dienste“ bleiben unterscheidbar. Die Gesamtzahl freier Plätze zählt ab heute bis Lagerende. Die Grafik zeigt bis zu vier Tage. Vorbestellungen zählen die aktiven Buchungen der Essensübersicht.
+- Der Umsatz umfasst höchstens sieben Lagertage bis heute oder bis zum Lagerende. Es zählen aktive Kioskpositionen der freigeschalteten Bereiche Getränke und Verpflegung. Stornierte, manuelle und Spendenpositionen zählen nicht. Für Bearbeitende führt die Karte zur Finanzübersicht, die Positionsauswertung bleibt Admins vorbehalten.
+- Die Übersicht zählt offene Konten und zeigt offene Beträge und Guthaben getrennt. Der Deckungsgrad erreicht 100 % erst bei vollständig gedecktem Soll. Die Detailseite benennt den bisherigen Nettowert als „Saldo nach Guthaben“.
+- Gemessen in Chromium bei 320 × 700, 390 × 844, 844 × 390, 1024 × 768, 1280 × 900 und 1440 × 900. In allen 18 Fällen kein horizontaler Seitenüberlauf, keine abgeschnittenen Kartentexte, alle Karten mindestens 44 × 44 CSS-Pixel und keine laufenden Animationen bei reduzierter Bewegung. Sechs gezielte axe-Prüfungen im Dashboard für Kontrast, Linknamen, Überschriftenfolge, ARIA-Werte und verschachtelte Bedienelemente ohne Befund.
+- HTTP 200 für 20 Admin- und 18 Bearbeiter-Ziele, je Phase nach URL zusammengefasst. Bearbeitende sehen weder Pflichtnachweisdaten noch „Abrechnungslauf erstellen“. Chromium, Firefox und WebKit wurden mit Tastatureinstieg, vergrößertem Text und dem Weg zu den Abrechnungsläufen ohne JavaScript geprüft. Die isolierte WebKit-Nachprüfung bestand nach einem Timeout beim Start des Testservers. Eine native Geräte- oder Screenreader-Abnahme steht damit nicht fest.
+
+<details>
+<summary>Vorlager · Desktop · Stitch und App</summary>
+
+![Vorlager-Desktop in Stitch](dashboard-2112/Vorlager-Desktop-Stitch.png)
+![Vorlager-Desktop in CampTower](dashboard-2112/Vorlager-Desktop.png)
+
+</details>
+
+<details>
+<summary>Vorlager · Mobil · Stitch und App</summary>
+
+![Vorlager-Mobil in Stitch](dashboard-2112/Vorlager-Mobil-Stitch.png)
+![Vorlager-Mobil in CampTower](dashboard-2112/Vorlager-Mobil.png)
+![Vorlager-Mobil nach dem Scrollen](dashboard-2112/Vorlager-Mobil-Details.png)
+
+</details>
+
+<details>
+<summary>Laufend · Desktop · Stitch und App</summary>
+
+![Laufend-Desktop in Stitch](dashboard-2112/Laufend-Desktop-Stitch.png)
+![Laufend-Desktop in CampTower](dashboard-2112/Laufend-Desktop.png)
+
+</details>
+
+<details>
+<summary>Laufend · Mobil · Stitch und App</summary>
+
+![Laufend-Mobil in Stitch](dashboard-2112/Laufend-Mobil-Stitch.png)
+![Laufend-Mobil in CampTower](dashboard-2112/Laufend-Mobil.png)
+![Laufend-Mobil nach dem Scrollen](dashboard-2112/Laufend-Mobil-Details.png)
+
+</details>
+
+<details>
+<summary>Nachlager · Desktop · Stitch und App</summary>
+
+![Nachlager-Desktop in Stitch](dashboard-2112/Nachlager-Desktop-Stitch.png)
+![Nachlager-Desktop in CampTower](dashboard-2112/Nachlager-Desktop.png)
+
+</details>
+
+<details>
+<summary>Nachlager · Mobil · Stitch und App</summary>
+
+![Nachlager-Mobil in Stitch](dashboard-2112/Nachlager-Mobil-Stitch.png)
+![Nachlager-Mobil in CampTower](dashboard-2112/Nachlager-Mobil.png)
+![Nachlager-Mobil nach dem Scrollen](dashboard-2112/Nachlager-Mobil-Details.png)
+
+</details>
