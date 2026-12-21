@@ -2927,6 +2927,7 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await page.getByRole("link", { name: "Zurück zum Lager" }).click();
 
   await createParticipant(page, "Batch", "Tester");
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Buchungen/ }).click();
 
   // Add 2 manual charges
   const manualChargeDialog = page.getByRole("dialog", { name: "Manuelle Buchung" });
@@ -2962,8 +2963,12 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await batchDeleteBtn.click();
 
   await expect(page.getByText("2 Buchung(en) wurden gelöscht")).toBeVisible();
+  await expect(chargeCell1).toHaveCount(0);
+  await expect(chargeCell2).toHaveCount(0);
 
   // Select all audit logs via header checkbox and batch restore
+  await openCampGroup(page, "participants");
+  await page.locator("[data-person-navigation]").getByRole("link", { name: "Änderungsprotokoll" }).click();
   const selectAllAudit = page.locator("#select-all-audit-logs");
   await selectAllAudit.check();
 
@@ -2975,6 +2980,7 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await batchRestoreBtn.click();
 
   await expect(page.getByText("2 Buchung(en) wurden wiederhergestellt")).toBeVisible();
+  await page.locator("[data-person-navigation]").getByRole("link", { name: /^Buchungen/ }).click();
   await expect(chargeCell1).toBeVisible();
   await expect(chargeCell2).toBeVisible();
 });

@@ -7,7 +7,7 @@ function dateInputValue(date) {
   return `${year}-${month}-${day}`;
 }
 
-async function setupAdminCampParticipantAndShift(page) {
+async function setupAdminCampParticipantAndShift(page, campName) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
     await page.locator("#id_username").fill("admin");
@@ -26,11 +26,12 @@ async function setupAdminCampParticipantAndShift(page) {
   tomorrow.setDate(tomorrow.getDate() + 1);
   const endDate = new Date(tomorrow);
   endDate.setDate(endDate.getDate() + 2);
-  await page.getByLabel("Name").fill("Dienstbesetzung E2E");
+  await page.getByLabel("Name").fill(campName);
   await page.getByLabel("Jahr").fill(String(tomorrow.getFullYear()));
   await page.getByLabel("Beginn").fill(dateInputValue(tomorrow));
   await page.getByLabel(/^Ende:?$/).fill(dateInputValue(endDate));
   await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
 
   await page.locator('[data-kpi="people"]').click();
@@ -38,6 +39,8 @@ async function setupAdminCampParticipantAndShift(page) {
   await page.getByLabel("Vorname").fill("Ada");
   await page.getByLabel("Nachname").fill("Dienstperson");
   await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Dienstperson" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Teilnehmer wurde gespeichert.");
 
   await page.goto(`/camps/${campId}/shifts/new/`);
   await page.getByLabel("Name des Dienstes").fill("Küchendienst");
@@ -52,7 +55,7 @@ test.describe("Admin-Dienstbesetzung ohne JavaScript", () => {
 
   test("bleibt mobil, per Tastatur und mit nativen Formularen bedienbar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await setupAdminCampParticipantAndShift(page);
+    await setupAdminCampParticipantAndShift(page, "Dienstbesetzung ohne JavaScript");
 
     await expect(page.getByRole("heading", { name: "Ausführende Personen" })).toBeVisible();
     const search = page.getByLabel("Teilnehmende oder Begleitpersonen suchen");
@@ -84,7 +87,7 @@ test.describe("Admin-Dienstbesetzung ohne JavaScript", () => {
 });
 
 test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
-  await setupAdminCampParticipantAndShift(page);
+  await setupAdminCampParticipantAndShift(page, "Dienstbesetzung Checkbox-Hilfe");
   await expect(page.getByRole("heading", { name: "Dienst bearbeiten" })).toBeVisible();
 
   for (const colorScheme of ["light", "dark"]) {
