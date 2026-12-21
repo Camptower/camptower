@@ -3655,6 +3655,42 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await context.close();
 });
 
+test("Kiosk announcements share a desktop row without squeezing the only drink", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const campName = await setupKioskScenario(page, "Kiosk mit Hinweisen");
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+import os
+from billing.models import Camp, CampAnnouncement
+camp = Camp.objects.get(name=os.environ["E2E_CAMP_NAME"], is_active=True)
+CampAnnouncement.objects.create(camp=camp, title="Morgenrunde", body="Wir treffen uns vor dem Lagerhaus.")
+CampAnnouncement.objects.create(camp=camp, title="Trinkwasser", body="Bitte die Flaschen auffüllen.")
+CampAnnouncement.objects.create(camp=camp, title="Zurückgezogen", body="Alter Hinweis", is_active=False)
+`], {
+    env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex), E2E_CAMP_NAME: campName },
+  });
+  await page.reload();
+  const notices = page.locator(".kiosk-announcements article");
+  await expect(notices).toHaveCount(2);
+  await expect(notices.first()).toContainText("Bitte die Flaschen auffüllen.");
+  await expect(notices.last()).toContainText("Wir treffen uns vor dem Lagerhaus.");
+  const first = await notices.first().boundingBox();
+  const second = await notices.last().boundingBox();
+  expect(first.y).toBe(second.y);
+  expect(first.x + first.width).toBeLessThan(second.x);
+  const drinks = page.getByRole("group", { name: "Getränke auswählen" });
+  const drink = drinks.getByRole("button", { name: /Apfelsaft/ });
+  const tile = await drink.boundingBox();
+  expect(tile.width).toBe((await drinks.boundingBox()).width);
+  expect(tile.y + tile.height).toBeLessThan(page.viewportSize().height / 2);
+  expectMinimumTouchSize(tile, "Einzelnes Getränk");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const top = await notices.first().boundingBox();
+  expect(top.y + top.height).toBeLessThan((await notices.last().boundingBox()).y);
+  await assertNoUnexpectedOverflow(page);
+});
+
 test("Desktop Kiosk: top navigation is present and bottom navigation is hidden", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await setupFirstAdmin(page);

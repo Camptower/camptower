@@ -1,3 +1,74 @@
+/* Stitch CT26 · node_7988925493297571105 */
+.kiosk-page:has(> .kiosk-live-home) {
+  margin-block-start: 16px;
+  row-gap: 8px;
+}
+
+.kiosk-page:has(> .kiosk-live-home) > .message {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: .875rem;
+  border-radius: 12px;
+}
+
+.kiosk-page:has(> .kiosk-live-home) > .message.success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.kiosk-page:has(> .kiosk-live-home) > .message.success::before {
+  content: "✓" / "";
+  flex: none;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: .7rem;
+  line-height: 1;
+  padding: 1px;
+}
+
+.kiosk-page > :is(.message, .kiosk-announcements) ~ .kiosk-live-home {
+  margin-block-start: 8px;
+}
+
+.kiosk-announcements {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .kiosk-page:has(> .kiosk-live-home) > .kiosk-announcements {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  }
+}
+
+.kiosk-announcements article {
+  display: grid;
+  gap: 4px;
+  height: auto;
+  align-content: start;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.kiosk-announcements time {
+  font: 500 .8125rem/1.35 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-announcements h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
 .kiosk-live-home.kiosk-masonry {
   grid-template-columns: minmax(0, 1fr);
   gap: 20px 24px;
@@ -110,6 +181,12 @@
   text-align: start;
 }
 
+@media (min-width: 980px) {
+  .kiosk-live-home .drink-card:only-child {
+    padding: 16px;
+  }
+}
+
 .kiosk-live-home .drink-card:hover {
   border-color: var(--accent);
   background: var(--panel-soft);
@@ -180,6 +257,7 @@
   overflow-wrap: anywhere;
 }
 
+.kiosk-live-home .drink-card-grid > :only-child,
 .kiosk-live-home [data-kiosk-card="food"] .drink-card:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -561,7 +639,7 @@
 .kiosk-hero__copy h1 { overflow-wrap: anywhere; min-width: 0; }
 
 @media (max-width: 780px) {
-  .kiosk-page:has(:is(.kiosk-live-home--private, .kiosk-stitch-shifts)) { margin-block-start: 24px; }
+  .kiosk-page:has(.kiosk-stitch-shifts) { margin-block-start: 24px; }
 }
 
 .kiosk-meal-today > .button {

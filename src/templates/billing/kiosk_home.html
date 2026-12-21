@@ -61,10 +61,10 @@
     </section>
   {% else %}
     {% if announcements %}
-      <section class="kiosk-announcements stack">
+      <section class="kiosk-announcements" aria-label="Aktive Ankündigungen">
         {% for announcement in announcements %}
-          <article class="panel kiosk-card--accent" role="status">
-            <span class="kiosk-hero__eyebrow">📢 Ankündigung · {{ announcement.created_at|date:"d.m.Y H:i" }}</span>
+          <article role="status">
+            <time datetime="{{ announcement.created_at|date:'c' }}">{{ announcement.created_at|date:"d.m.Y" }} · {{ announcement.created_at|date:"H:i" }} Uhr</time>
             <h2>{{ announcement.title }}</h2>
             <p>{{ announcement.body }}</p>
           </article>
