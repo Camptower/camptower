@@ -985,6 +985,8 @@ class Command(BaseCommand):
                 departure_date=self._day(4 if age < 18 else 7),
                 attendance_tracking_enabled=status == Participant.Status.ACTIVE,
             )
+            if status == Participant.Status.ACTIVE:
+                self._seed_demo_account(people[first_name], index)
         for name, person, slots, offset, start_hour in (
             ("Küchendienst", people["Mara"], 1, 0, 17),
             ("Abenddienst", adult, 2, 1, 19),
@@ -1028,6 +1030,39 @@ class Command(BaseCommand):
                 "rejection_reason": "Der Einkauf war nicht für die Gemeinschaft.",
             },
         )
+
+    def _seed_demo_account(self, person: Participant, index: int) -> None:
+        """Show varied transactions on the rolling demo date, using stable, owned keys."""
+        for offset, kind, description, price in (
+            (0, Charge.Kind.DRINK, "Apfelschorle (0,5 l)", "3.00"),
+            (1, Charge.Kind.OTHER, "Material für den Workshop", "5.00"),
+            (2, Charge.Kind.FOOD, "Grillabend", "6.50"),
+        ):
+            if offset == 2 and index % 2:
+                continue
+            _owned_row(
+                Charge,
+                participant=person,
+                family_member=None,
+                kind=kind,
+                description=description,
+                defaults={
+                    "quantity": Decimal(1 + index % 3 if kind == Charge.Kind.DRINK else 1),
+                    "unit_price": Decimal(price),
+                    "occurred_on": self._day(-offset),
+                },
+            )
+        if index % 4 != 3:
+            _owned_row(
+                Payment,
+                participant=person,
+                note="Anzahlung zum Lagerbeginn",
+                defaults={
+                    "amount": Decimal(("40.00", "100.00", "175.00")[index % 4]),
+                    "paid_on": self._day(-2),
+                    "method": "Bar" if index % 2 else "Überweisung",
+                },
+            )
 
     def _charge(
         self,
