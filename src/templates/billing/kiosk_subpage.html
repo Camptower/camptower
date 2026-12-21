@@ -4,9 +4,12 @@
 {% block site_header %}
   <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }} kiosk-shifts-header">
     <div class="kiosk-live-header__brand">
-      <a class="button button-secondary kiosk-shifts-header__back" href="{{ kiosk_urls.home }}" data-kiosk-overview-return aria-label="Zurück zum Kiosk">
+      {% block kiosk_back %}
+      <a class="button button-secondary kiosk-shifts-header__back{% if request.kiosk_consent_pending %} kiosk-consent-nav-link{% endif %}"
+         {% if request.kiosk_consent_pending %}href="{{ kiosk_urls.consent }}" aria-label="Zurück zu Lagerregeln und Unterlagen"{% else %}href="{{ kiosk_urls.home }}" data-kiosk-overview-return aria-label="Zurück zum Kiosk"{% endif %}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
       </a>
+      {% endblock %}
       <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
       <div class="kiosk-live-header__identity">
         <strong>{% block kiosk_identity %}{{ kiosk_actor.full_name|default:participant.full_name }}{% endblock %}</strong>
@@ -15,9 +18,11 @@
     </div>
     <nav class="kiosk-nav" aria-label="Kiosk">
       {% include "includes/kiosk_countdown.html" %}
+      {% if not consent_blocks_home %}
       <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
       </a>
+      {% endif %}
     </nav>
   </header>
 {% endblock %}
@@ -28,7 +33,9 @@
         <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
       {% endif %}
     {% endblock %}
-    {% if kiosk_features.consent %}<a class="kiosk-consent-nav-link" href="{{ kiosk_urls.consent }}">Lagerregeln und Unterlagen</a>{% endif %}
+    {% block kiosk_rules_link %}
+    {% if kiosk_features.consent and not request.kiosk_consent_pending %}<a class="kiosk-consent-nav-link" href="{{ kiosk_urls.consent }}">Lagerregeln und Unterlagen</a>{% endif %}
+    {% endblock %}
     {% include "includes/theme_toggle.html" %}
   </nav>
 {% endblock %}

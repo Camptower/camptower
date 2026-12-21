@@ -39,17 +39,11 @@
   gap: 0.6rem;
 }
 
-.kiosk-consent-eyebrow,
 .kiosk-consent-version,
 .kiosk-consent-note,
 .kiosk-consent-intro {
   margin: 0;
   color: var(--muted);
-}
-
-.kiosk-consent-eyebrow {
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 .kiosk-consent-intro {

@@ -28,7 +28,7 @@
   padding: 1px;
 }
 
-.kiosk-page > :is(.message, .kiosk-announcements) ~ .kiosk-live-home {
+.kiosk-page > .message ~ .kiosk-live-home {
   margin-block-start: 8px;
 }
 
@@ -39,7 +39,7 @@
 }
 
 @media (min-width: 768px) {
-  .kiosk-page:has(> .kiosk-live-home) > .kiosk-announcements {
+  .kiosk-live-home > .kiosk-announcements {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   }
 }
@@ -79,6 +79,33 @@
   display: grid;
   min-width: 0;
   gap: 16px;
+}
+
+/* Stitch CT26 · node_9942821016988884108 / node_17396671385462785341 */
+@media (max-width: 979px) {
+  .kiosk-live-home {
+    reading-flow: grid-rows;
+  }
+
+  .kiosk-live-home > .kiosk-overview-stack {
+    display: contents;
+  }
+
+  .kiosk-live-home > .kiosk-overview-stack > .kiosk-summary-card {
+    order: -3;
+  }
+
+  .kiosk-live-home > :is(.kiosk-announcements, .kiosk-home-invitations) {
+    order: -2;
+  }
+
+  .kiosk-live-home > .kiosk-masonry__contents {
+    order: -1;
+  }
+
+  .kiosk-live-home > .kiosk-overview-stack > :not(.kiosk-summary-card) {
+    order: 0;
+  }
 }
 
 .kiosk-shell:has(.kiosk-live-home) { background: var(--bg); }
@@ -124,6 +151,26 @@
 }
 
 .kiosk-live-home__actions > .button { min-height: 44px; }
+
+@media (min-width: 360px) and (max-width: 979px) {
+  .kiosk-live-home .kiosk-summary-card:has(.kiosk-live-home__actions) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+  }
+
+  .kiosk-live-home__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 9rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .kiosk-live-home__actions > .button {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
 
 .kiosk-live-home__progress {
   display: grid;
@@ -224,6 +271,8 @@
 
 .kiosk-live-home :is([data-kiosk-card="shifts"], [data-kiosk-card="check-in"]) :is(.button, .kiosk-all-shifts) { min-height: 44px; }
 
+.kiosk-shifts-empty { display: none; }
+
 .kiosk-all-shifts {
   display: inline-flex;
   align-items: center;
@@ -293,6 +342,10 @@
 @media (min-width: 980px) {
   .kiosk-live-home.kiosk-masonry:has(> .kiosk-masonry__contents) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  }
+
+  .kiosk-live-home > :is(.kiosk-announcements, .kiosk-home-invitations) {
+    grid-column: 1 / -1;
   }
 
   .kiosk-live-home--private > .kiosk-masonry__contents:has([data-kiosk-card="drinks"]):has([data-kiosk-card="food"]) {
@@ -651,9 +704,12 @@
 @media (max-width: 780px) {
   .kiosk-live-header--private .kiosk-nav [data-open-kiosk-menu] { display: none; }
 
-  /* Mehr carries the footer links. Keep the header logout on every live page. */
-  .kiosk-live-header--private ~ .kiosk-site-footer--mobile-nav:not(.kiosk-site-footer--restricted),
-  .kiosk-live-header--private ~ .kiosk-mobile-bottom-nav .kiosk-mobile-bottom-nav__logout {
+  .kiosk-live-home--private .kiosk-shifts-empty { display: block; color: var(--muted); }
+
+  /* Mehr and Dienste already link to these destinations. Keep individual shift links. */
+  .kiosk-site-footer--mobile-nav,
+  .kiosk-live-home--private .kiosk-all-shifts,
+  .kiosk-live-home--private [data-kiosk-card="shifts"] .kiosk-card__action {
     display: none;
   }
 }

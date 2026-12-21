@@ -1,8 +1,11 @@
 {% extends base_template %}
 {% load billing_format static %}
-{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block site_header %}
+  {% if kiosk_mode and participant %}
+    {{ block.super }}
+  {% else %}
   <header class="topbar legal-layout__header">
     {% if kiosk_mode %}
       <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}" aria-label="CampTower · Kiosk-Anmeldung">
@@ -25,6 +28,7 @@
       {% endif %}
     </nav>
   </header>
+  {% endif %}
 {% endblock %}
 {% block content %}
 <div class="legal-layout">

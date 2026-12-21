@@ -753,6 +753,7 @@ test("Pre-camp kiosk stays compact and exposes preparation areas with check-in",
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.locator("[data-pre-camp-overview]")).toBeVisible();
+  await expect(page.locator(".kiosk-live-header").getByRole("link", { name: "Abmelden" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
   await expect(page.locator('[data-kiosk-card="check-in"]')).toBeVisible();
   await expect(page.locator("[data-kiosk-card]")).toHaveCount(1);
@@ -2347,6 +2348,12 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.waitForLoadState("networkidle");
   browserErrors.length = 0;
   failedRequests.length = 0;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const privateBalance = await page.locator(".kiosk-summary-card").boundingBox();
+  const privateDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const privateFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(privateBalance.y).toBeLessThan(privateDrinks.y);
+  expect(privateBalance.y).toBeLessThan(privateFood.y);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   const dashboard = page.locator("[data-kiosk-masonry]");
@@ -2438,8 +2445,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   const mobileLayout = await dashboard.locator("[data-kiosk-card]").evaluateAll(cards =>
     cards.map(card => card.getBoundingClientRect().toJSON())
   );
-  expect(mobileLayout[1].bottom).toBeLessThan(mobileBalance.y);
-  expect(mobileBalance.y + mobileBalance.height).toBeLessThan(mobileLayout[2].top);
+  expect(mobileBalance.y + mobileBalance.height).toBeLessThan(mobileLayout[0].top);
   expect(new Set(mobileLayout.map(card => Math.round(card.left))).size).toBe(1);
   for (let index = 1; index < mobileLayout.length; index += 1) {
     expect(mobileLayout[index - 1].bottom).toBeLessThan(mobileLayout[index].top);
@@ -3396,6 +3402,7 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Abmelden" })).toHaveCount(0);
+  await expect(page.locator('a[href="/kiosk/shifts/"]:visible')).toHaveCount(1);
 
   // Test toggling the "Mehr" menu
   const mehrButton = bottomNav.getByRole("link", { name: "Mehr" });
@@ -3559,13 +3566,19 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await privateProfileLink.click();
   await expect(page).toHaveURL(/\/kiosk\/profile\/\d+\/$/);
 
-  const themeToggle = await openAppearanceSwitch(page, "Dunkles Farbschema");
-  if (await themeToggle.isChecked()) await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await assertKioskProfileLayout(page, 390);
-  await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await assertKioskProfileLayout(page, 390);
+  // The mobile profile shares its appearance controls with the More menu.
+  for (const scheme of ["light", "dark"]) {
+    await expect(page.locator(".kiosk-site-footer")).toBeHidden();
+    await openKioskMenu.click();
+    const themeToggle = kioskMenu.getByRole("switch", { name: "Dunkles Farbschema" });
+    await expect(themeToggle).toBeVisible();
+    if (await themeToggle.isChecked() !== (scheme === "dark")) await themeToggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await privateProfileLink.click();
+    await expect(page).toHaveURL(/\/kiosk\/profile\/\d+\/$/);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await assertKioskProfileLayout(page, 390);
+  }
   const profileFields = ["first_name", "last_name", "email", "phone", "birth_date", "postal_code", "gender"];
   for (const fieldName of profileFields) {
     await expect(page.locator(`#id_${fieldName}`)).not.toHaveAttribute("aria-invalid", "true");
@@ -3647,6 +3660,13 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.getByLabel("PIN:", { exact: true }).fill("864297");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const centralBalance = await page.locator(".kiosk-summary-card").boundingBox();
+  const centralDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const centralFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(centralBalance.y).toBeLessThan(centralDrinks.y);
+  expect(centralBalance.y).toBeLessThan(centralFood.y);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).click();
   await expect(page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: "Mein Profil" })).toHaveAttribute(
     "href",
@@ -3686,6 +3706,13 @@ CampAnnouncement.objects.create(camp=camp, title="Zurückgezogen", body="Alter H
   expectMinimumTouchSize(tile, "Einzelnes Getränk");
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const balance = await page.locator(".kiosk-summary-card").boundingBox();
+  const announcement = await notices.first().boundingBox();
+  const mobileDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const mobileFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(balance.y).toBeLessThan(announcement.y);
+  expect(announcement.y).toBeLessThan(mobileDrinks.y);
+  expect(mobileDrinks.y).toBeLessThan(mobileFood.y);
   const top = await notices.first().boundingBox();
   expect(top.y + top.height).toBeLessThan((await notices.last().boundingBox()).y);
   await assertNoUnexpectedOverflow(page);
@@ -3733,7 +3760,14 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-
+  await expect(page.getByRole("link", { name: "Abmelden" })).toHaveCount(1);
+  await bottomNav.getByRole("link", { name: "Mehr" }).click();
+  const menu = page.getByRole("dialog", { name: "Weitere Bereiche" });
+  await expect(menu.getByRole("switch", { name: /Dunkles Farbschema/ })).toHaveCount(1);
+  await expect(menu.getByRole("switch", { name: /Hoher Kontrast/ })).toHaveCount(1);
+  await menu.getByRole("link", { name: /Mein Profil/ }).click();
+  await expect(page.locator(".kiosk-profile-form")).toBeVisible();
+  await expect(bottomNav.getByRole("link", { name: /Dienste|Essen/ })).toHaveCount(0);
 });
 
 test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {

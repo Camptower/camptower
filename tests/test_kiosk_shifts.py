@@ -588,6 +588,15 @@ def test_empty_shift_plan_omits_bulk_signup_and_installation(logged_in_kiosk_cli
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("route", ["kiosk-shifts", "central-kiosk-shifts"])
+def test_filtered_empty_shift_plan_offers_one_reset_action(logged_in_kiosk_client, route):
+    response = logged_in_kiosk_client.get(reverse(route), {"name": "Keine passende Aufgabe"})
+
+    assert response.status_code == 200
+    assert response.content.decode().count("Filter zurücksetzen") == 1
+
+
+@pytest.mark.django_db
 def test_kiosk_full_shift_with_exchange_offer_stays_available_for_takeover(logged_in_kiosk_client, active_camp):
     shift = Shift.objects.create(
         camp=active_camp,

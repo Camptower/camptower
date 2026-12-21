@@ -315,8 +315,7 @@ def test_kiosk_profile_groups_fields_and_preserves_mode_and_editability(mode, ro
         assert family_member.full_name in content.split("</header>", 1)[0]
     assert "<legend>Persönliche Angaben</legend>" in content
     assert "<legend>Kontakt und Anschrift</legend>" in content
-    assert 'class="button-row kiosk-profile-form__actions"' in content
-    actions = content.split('class="button-row kiosk-profile-form__actions"', 1)[1]
-    assert f'href="{home}" data-kiosk-overview-return' in actions
+    assert ('class="button-row kiosk-profile-form__actions"' in content) == (role != "readonly")
+    assert content.count(f'href="{home}" data-kiosk-overview-return') == (1 if role == "readonly" else 2)
     assert ('type="submit">Speichern' in content) == (role != "readonly")
     assert ('aria-labelledby="profile-readonly-title"' in content) == (role == "readonly")

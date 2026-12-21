@@ -231,6 +231,13 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await expect(page.locator(".kiosk-mobile-bottom-nav")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("central-navigation-tablet.png") });
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
+  await page.locator("#kiosk-menu-dialog").getByRole("link", { name: /^Hilfe/ }).click();
+  const helpBack = page.getByRole("link", { name: "Zurück zum Kiosk" });
+  await expect(helpBack).toHaveAttribute("href", "/central/kiosk/");
+  await expect(page.getByRole("link", { name: "Abmelden" })).toHaveCount(1);
+  await helpBack.click();
+  await expect(page).toHaveURL(/\/central\/kiosk\/$/);
+  await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
   const centralMenu = page.locator("dialog#kiosk-menu-dialog");
   await expectAlignedKioskSwitches(centralMenu);
   await expect(centralMenu.getByRole("link", { name: "Impressum", exact: true })).toHaveAttribute(

@@ -1,8 +1,10 @@
-{% extends "billing/kiosk_base.html" %}
+{% extends "billing/kiosk_subpage.html" %}
 {% load static %}
 
 {% block title %}Lagerregeln und Unterlagen · Kiosk{% endblock %}
 
+{% block kiosk_back %}{% endblock %}
+{% block kiosk_rules_link %}{% endblock %}
 {% block content %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
   <div class="kiosk-consent-page{% if large_text %} kiosk-consent-page--large{% endif %}{% if compact %} kiosk-consent-page--compact{% endif %}">
@@ -11,11 +13,10 @@
     </a>
     <header class="kiosk-consent-heading">
       <div>
-        <p class="kiosk-consent-eyebrow">{{ subject }}</p>
         <h1>Lagerregeln und Unterlagen</h1>
       </div>
-      <a class="button button-secondary kiosk-consent-settings-link" href="{{ kiosk_urls.consent_settings }}" aria-label="Darstellungseinstellungen öffnen">
-        <span aria-hidden="true">⚙</span><span>Einstellungen</span>
+      <a class="button button-secondary kiosk-consent-settings-link" href="{{ kiosk_urls.consent_settings }}" aria-label="Leseeinstellungen öffnen">
+        <span aria-hidden="true">⚙</span><span>Leseeinstellungen</span>
       </a>
     </header>
 

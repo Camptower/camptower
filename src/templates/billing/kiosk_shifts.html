@@ -188,7 +188,7 @@
           {% empty %}
             <div class="kiosk-empty">
               <strong>Es stehen aktuell keine offenen Dienste zur Verfügung.</strong>
-              <p>{% if shift_date_filter or shift_name_filter %}<a href="{{ kiosk_urls.shifts }}">Filter zurücksetzen</a>{% else %}Schau später noch einmal vorbei.{% endif %}</p>
+              <p>{% if shift_date_filter or shift_name_filter %}Ändere die Filter oben oder setze sie dort zurück.{% else %}Schau später noch einmal vorbei.{% endif %}</p>
             </div>
           {% endfor %}
         </section>

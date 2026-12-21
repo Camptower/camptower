@@ -51,10 +51,12 @@
           </div>
         </fieldset>
       </div>
-      <div class="button-row kiosk-profile-form__actions">
-        <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>{% if profile_editable %}Abbrechen{% else %}Zur Übersicht{% endif %}</a>
-        {% if profile_editable %}<button class="button button-primary" type="submit">Speichern</button>{% endif %}
-      </div>
+      {% if profile_editable %}
+        <div class="button-row kiosk-profile-form__actions">
+          <a class="button button-secondary" {% if request.kiosk_consent_pending %}href="{{ kiosk_urls.consent }}"{% else %}href="{{ kiosk_urls.home }}" data-kiosk-overview-return{% endif %}>Abbrechen</a>
+          <button class="button button-primary" type="submit">Speichern</button>
+        </div>
+      {% endif %}
     </form>
   </section>
   {% if subsidy_profile or managed_family_members and form.instance.role != "companion" %}

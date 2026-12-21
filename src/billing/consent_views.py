@@ -334,6 +334,7 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
         **_kiosk_context(kiosk_mode, camp=camp),
         "participant": participant,
         "subject": subject,
+        "kiosk_actor": subject,
         "consent_blocks_home": not settings_page and participant_consent_is_pending(subject),
         "compact": bool(profile and profile.compact),
         "large_text": bool(profile and profile.large_text),

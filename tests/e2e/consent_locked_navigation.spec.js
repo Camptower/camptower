@@ -47,6 +47,14 @@ print(f"{participant.pk} {rule.pk}")
       await expect(consentLink).toBeVisible();
       await consentLink.click();
       await expect(page).toHaveURL(new RegExp(`${prefix}/consent/$`));
+      await expect(page.getByRole("navigation", { name: "Mobile Navigation" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Abmelden und zur Anmeldung" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Impressum", exact: true })).toBeVisible();
+      await expect(page.getByLabel("Darstellungseinstellungen", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Datenschutz", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Datenschutz", exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Zurück zu Lagerregeln und Unterlagen" }).click();
+      await expect(page).toHaveURL(new RegExp(`${prefix}/consent/$`));
       const pdfLink = page.getByRole("link", { name: /Lagerregeln als PDF lesen/ });
       await expect(pdfLink).toHaveAttribute("href", `${prefix}/consent/rules/${ruleId}/pdf/`);
       const pdf = await page.request.get(await pdfLink.getAttribute("href"));

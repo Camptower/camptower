@@ -33,7 +33,7 @@ from .attendance import (
     target_attendance_records,
     target_stay_for,
 )
-from .consent_access_gate import consent_gate_transaction
+from .consent_access_gate import consent_gate_transaction, participant_consent_is_pending
 from .daily_settlement_backups import update_daily_backup_settings
 from .deployment_updates import (
     UpdateAgentError,
@@ -696,6 +696,8 @@ def _kiosk_context(kiosk_mode: str, *, camp: Camp | None = None) -> dict[str, An
     return {
         "kiosk_mode": kiosk_mode,
         "kiosk_features": feature_states(camp) if camp is not None else {},
+        "is_pre_camp": camp is not None and camp.is_pre_camp(),
+        "is_post_camp": camp is not None and camp.is_post_camp(),
         "kiosk_autologout": central,
         "kiosk_urls": {
             "home": reverse(_kiosk_route(kiosk_mode, "home")),
@@ -6405,9 +6407,29 @@ def kiosk_shifts(request, kiosk_mode="private"):
     )
 
 
+def kiosk_information_context(request: HttpRequest, kiosk_mode: str) -> dict[str, Any]:
+    """Use the signed-in navigation only for the current kiosk and camp."""
+    access = getattr(request, "kiosk_access", None)
+    if access is not None and request.session.get(KIOSK_MODE_SESSION_KEY) == kiosk_mode:
+        participant = _kiosk_participant(request)
+        if participant is not None and participant.camp_id == access.camp_id:
+            actor = _kiosk_family_member(request, participant) or participant
+            # The shared help route is outside the kiosk URL namespace and its gate.
+            if request.resolver_match and request.resolver_match.url_name == "user-guide":
+                request.kiosk_consent_pending = participant_consent_is_pending(actor)  # type: ignore[attr-defined]
+            return {
+                **_kiosk_context(kiosk_mode, camp=participant.camp),
+                "base_template": "billing/kiosk_subpage.html",
+                "participant": participant,
+                "kiosk_actor": actor,
+            }
+    return {**_kiosk_context(kiosk_mode), "base_template": "billing/kiosk_base.html"}
+
+
 def user_guide(request: HttpRequest) -> HttpResponse:
     """Render the built-in kiosk user documentation."""
-    return render(request, "billing/user_guide.html")
+    mode = "central" if request.session.get(KIOSK_MODE_SESSION_KEY) == "central" else "private"
+    return render(request, "billing/user_guide.html", kiosk_information_context(request, mode))
 
 
 @login_required

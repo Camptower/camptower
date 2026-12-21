@@ -32,17 +32,6 @@
             {% else %}
               <span class="kiosk-brand__label">Kiosk</span>
             {% endif %}
-            {% if participant %}
-              <span class="kiosk-brand__context">
-                <span id="kiosk-greeting">Hallo</span> <strong>{% block kiosk_greeting_name %}{{ participant.first_name }}{% endblock %}</strong>
-                <script nonce="{{ request.csp_nonce }}">
-                  (function() {
-                    const greetings = ["Hallo", "Moin", "Servus", "Willkommen", "Hey", "Gude", "Grüß dich"];
-                    document.getElementById("kiosk-greeting").innerText = greetings[Math.floor(Math.random() * greetings.length)];
-                  })();
-                </script>
-              </span>
-            {% endif %}
           </span>
         </a>
         {% include "includes/theme_toggle.html" %}
@@ -54,9 +43,6 @@
         {% endif %}
         {% endblock %}
         {% include "includes/kiosk_countdown.html" %}
-        {% if participant and kiosk_features.consent and not kiosk_access_prompt %}
-          <a href="{{ kiosk_urls.consent }}" class="button button-secondary kiosk-consent-nav-link">Lagerregeln und Unterlagen</a>
-        {% endif %}
         <nav class="kiosk-nav">
           {% block kiosk_nav %}{% endblock %}
         </nav>
@@ -75,7 +61,7 @@
       {% endfor %}
       {% block content %}{% endblock %}
     </main>
-    <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' %} kiosk-site-footer--mobile-nav{% endif %}{% if request.kiosk_consent_pending %} kiosk-site-footer--restricted{% endif %}">
+    <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
       <span>Built with love by Jan Sellerbeck 🦫</span>
       {% block kiosk_legal_footer %}
         <nav aria-label="Rechtliches">
@@ -90,7 +76,7 @@
       {% endblock %}
       {% block kiosk_footer_options %}{% endblock %}
     </footer>
-    {% if participant and kiosk_mode == "private" %}
+    {% if participant and kiosk_mode == "private" and not request.kiosk_consent_pending %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">
         <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
           <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 8 6-5 6 5v6H9v-4H7v4H2z"/></svg>
@@ -112,10 +98,6 @@
           <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Mehr</span>
         </a>
-        {% if request.resolver_match.url_name != "kiosk-home" or is_pre_camp or is_post_camp %}<a href="{{ kiosk_urls.logout }}" class="kiosk-mobile-bottom-nav__item kiosk-mobile-bottom-nav__logout">
-          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 2H2v12h5m0-6h7m-3-3 3 3-3 3"/></svg>
-          <span class="kiosk-mobile-bottom-nav__label">Abmelden</span>
-        </a>{% endif %}
       </nav>
     {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
