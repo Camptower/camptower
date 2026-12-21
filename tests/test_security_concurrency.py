@@ -21,6 +21,8 @@ from billing.models import (
     Camp,
     Charge,
     CreditPayout,
+    Expense,
+    ExpenseAllocation,
     FirstAdminBootstrapLock,
     MealBookingOverride,
     MealOrder,
@@ -32,6 +34,7 @@ from billing.models import (
     PriceRule,
 )
 from billing.services import (
+    approve_shared_expense,
     calculate_participant_settlement,
     create_credit_payout,
     create_manual_charge,
@@ -41,6 +44,7 @@ from billing.services import (
 from tests.factories import (
     CampFactory,
     ChargeFactory,
+    ExpenseFactory,
     ParticipantFactory,
     PaymentFactory,
     PriceRuleFactory,
@@ -68,6 +72,68 @@ def _postgresql_credit_payout(amount: Decimal, *, camp=None):
         idempotency_key=uuid4(),
     )
     return participant, payout
+
+
+def test_expense_approval_waits_for_camp_settlement_lock(monkeypatch):
+    _require_postgresql()
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    expense = ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        amount=Decimal("100.00"),
+        allocation_method=Expense.AllocationMethod.ALL_ACTIVE,
+        status=Expense.Status.PENDING,
+    )
+    approval_lock_attempted = Event()
+    approval_finished = Event()
+    approval_thread = local()
+    observed_lock_models = []
+    observed_lock_models_guard = Lock()
+    real_select_for_update = QuerySet.select_for_update
+
+    def observe_approval_lock_order(queryset, *args, **kwargs):
+        if getattr(approval_thread, "active", False):
+            with observed_lock_models_guard:
+                observed_lock_models.append(queryset.model)
+            approval_lock_attempted.set()
+        return real_select_for_update(queryset, *args, **kwargs)
+
+    monkeypatch.setattr(QuerySet, "select_for_update", observe_approval_lock_order)
+
+    def approve_expense():
+        close_old_connections()
+        try:
+            stale_expense = Expense.objects.get(pk=expense.pk)
+            approval_thread.active = True
+            approve_shared_expense(stale_expense, approved_by=None)
+        finally:
+            approval_finished.set()
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            Camp.objects.select_for_update().get(pk=camp.pk)
+            approval_future = executor.submit(approve_expense)
+            assert approval_lock_attempted.wait(timeout=10)
+            with observed_lock_models_guard:
+                assert observed_lock_models == [Camp]
+            assert not approval_finished.is_set()
+            snapshot = billing_services.create_settlement_run(camp, None).settlements.get()
+            assert snapshot.total_due == snapshot.total_advanced == Decimal("0.00")
+
+        approval_future.result(timeout=10)
+
+    expense.refresh_from_db()
+    snapshot.refresh_from_db()
+    assert snapshot.total_due == snapshot.total_advanced == Decimal("0.00")
+    current = billing_services.create_settlement_run(camp, None).settlements.get()
+    assert current.total_due == current.total_advanced == Decimal("100.00")
+    assert observed_lock_models == [Camp, Expense]
+    assert expense.status == Expense.Status.APPROVED
+    assert list(ExpenseAllocation.objects.filter(expense=expense).values_list("participant_id", "amount")) == [
+        (participant.pk, Decimal("100.00")),
+    ]
 
 
 def test_credit_payout_postgresql_normalizes_three_decimal_cents_and_keeps_settlement_consistent():

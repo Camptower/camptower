@@ -2639,6 +2639,10 @@ def approve_shared_expense(
     Raises:
         ValidationError: If the expense is no longer pending or its allocation has no participants.
     """
+    # Settlement creation holds this lock while reading every component of its
+    # immutable snapshot. Keep the same Camp-first order so approval cannot
+    # commit allocations and reimbursement state between those reads.
+    Camp.objects.select_for_update().get(pk=expense.camp_id)
     locked_expense = Expense.objects.select_for_update().get(pk=expense.pk)
     if locked_expense.status != Expense.Status.PENDING:
         raise ValidationError("Nur ausstehende Ausgaben können genehmigt werden.")
