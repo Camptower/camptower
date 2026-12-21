@@ -714,6 +714,33 @@ def test_realistic_demo_upgrades_existing_seed_and_preserves_known_kiosk_login(
 
 
 @pytest.mark.django_db
+def test_realistic_demo_populates_active_accounts_without_duplicate_or_foreign_bookings(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    args = ("seed_local_test_db", "--realistic-demo", "--active-on")
+    call_command(*args, "2026-12-31", verbosity=0)
+    mara = Participant.objects.get(first_name="Mara")
+    charges = Charge.objects.filter(participant=mara)
+    payments = Payment.objects.filter(participant=mara)
+    assert set(charges.values_list("kind", flat=True)) >= {Charge.Kind.DRINK, Charge.Kind.OTHER}
+    assert payments.filter(amount__gt=0).exists()
+    assert not Charge.objects.filter(participant__first_name__in=["Tessa", "Viola", "Samir"]).exists()
+    assert Charge.objects.filter(participant__camp=mara.camp).values("participant").distinct().count() > 20
+    ids = set(charges.values_list("pk", flat=True)), set(payments.values_list("pk", flat=True))
+    foreign = Charge.objects.create(
+        participant=mara, kind=Charge.Kind.OTHER, description="Eigenes Beispiel", unit_price=Decimal("3.30")
+    )
+    for day in ("2026-12-31", "2027-01-01"):
+        call_command(*args, day, verbosity=0)
+        assert ids == (
+            set(charges.exclude(pk=foreign.pk).values_list("pk", flat=True)),
+            set(payments.values_list("pk", flat=True)),
+        )
+        assert charges.filter(occurred_on=date.fromisoformat(day)).exists()
+        assert charges.get(pk=foreign.pk).occurred_on is None
+        assert not EmailDelivery.objects.exists()
+
+
+@pytest.mark.django_db
 def test_realistic_demo_rejects_non_debug_database(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError, match="lokale SQLite-Testinstanzen"):
