@@ -1,0 +1,109 @@
+/* Stitch KJFP desktop and mobile, project 10047472687122415544. */
+.admin-shell .kjfp-layout {
+  gap: 32px;
+}
+
+.admin-shell .kjfp-layout__heading {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  margin: 0;
+}
+
+.kjfp-layout__heading :is(h1, p) {
+  margin: 0;
+}
+
+.kjfp-layout__heading p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.kjfp-layout__download > a {
+  min-height: 44px;
+  align-content: center;
+}
+
+.kjfp-layout__metrics .metric {
+  display: grid;
+  align-content: space-between;
+  min-height: 112px;
+  gap: 8px;
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.kjfp-layout__metrics .metric strong {
+  font: 700 clamp(1.05rem, 2vw, 1.5rem)/1.2 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kjfp-layout__metrics .metric:last-child dd { color: var(--accent); }
+
+.kjfp-layout__checks {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.kjfp-layout__check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  padding: 16px;
+}
+
+.kjfp-layout__check + .kjfp-layout__check { border-top: 1px solid var(--line); }
+.kjfp-layout__check-detail { grid-column: 1 / -1; color: var(--muted); }
+
+.kjfp-layout__costs {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+}
+
+.kjfp-layout__costs > section { min-width: 0; }
+.kjfp-layout__costs h3 { margin: 0; }
+
+@media (min-width: 1101px) {
+  .admin-shell .kjfp-layout__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kjfp-layout__metrics strong { overflow-wrap: anywhere; }
+
+  .kjfp-layout__check {
+    padding: 16px 24px;
+    column-gap: 16px;
+  }
+
+  .kjfp-layout__check .status-badge {
+    grid-row: span 2;
+    justify-content: center;
+    min-width: 72px;
+  }
+
+  .kjfp-layout__check-detail { grid-column: 2; }
+
+  .kjfp-layout__costs {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-shell .kjfp-layout { gap: 24px; }
+
+  .kjfp-layout__heading .kjfp-layout__download {
+    display: grid;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .kjfp-layout__download > a.button:not(.button-secondary) { order: -1; }
+
+  .admin-shell .kjfp-layout__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kjfp-layout__metrics .metric { min-height: 82px; }
+}

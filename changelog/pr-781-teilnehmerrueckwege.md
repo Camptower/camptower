@@ -1,0 +1,1 @@
+Nach einer Aktion in der Teilnehmerverwaltung erzeugt Django den Rückweg vollständig aus der Personen-ID und dem für die jeweilige Rolle freigegebenen Abschnitt. Bei einem unbekannten oder nicht erlaubten Rücksprungziel öffnet sich weiterhin die Übersicht derselben Person.

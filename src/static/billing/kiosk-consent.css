@@ -1,10 +1,22 @@
 /* Based on Stitch screens node_1254069492453958641 and node_4322434294431513833. */
+/* Short confirmations must not absorb the space above the sticky footer. */
+.kiosk-page:has(> .kiosk-consent-page) {
+  --consent-padding: clamp(1rem, 3vw, 1.75rem);
+  align-content: start;
+  gap: 0;
+}
+
+.kiosk-page:has(> .kiosk-consent-page) > .message {
+  width: calc(min(100%, 48rem) - 2 * var(--consent-padding));
+  margin: 0 auto;
+}
+
 .kiosk-consent-page {
   display: grid;
   width: min(100%, 48rem);
   gap: 1.25rem;
   margin-inline: auto;
-  padding: clamp(1rem, 3vw, 1.75rem);
+  padding: var(--consent-padding);
   color: var(--text);
 }
 
@@ -27,17 +39,11 @@
   gap: 0.6rem;
 }
 
-.kiosk-consent-eyebrow,
 .kiosk-consent-version,
 .kiosk-consent-note,
 .kiosk-consent-intro {
   margin: 0;
   color: var(--muted);
-}
-
-.kiosk-consent-eyebrow {
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 .kiosk-consent-intro {

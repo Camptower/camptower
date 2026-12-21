@@ -110,6 +110,10 @@ def test_email_code_opens_same_scoped_portal_without_secret_in_redirect():
     client = Client()
     code_form = client.get("/guardian/access/code/")
     assert code_form["Referrer-Policy"] == "strict-origin"
+    widget = code_form.context["form"]["code"]
+    assert widget.field.widget.input_type == "text"
+    assert widget.field.widget.attrs["autocomplete"] == "one-time-code"
+    assert widget.field.widget.attrs["inputmode"] == "numeric"
     response = client.post(
         "/guardian/access/code/",
         {"ticket_id": str(issued.ticket_id), "code": issued.email_code},

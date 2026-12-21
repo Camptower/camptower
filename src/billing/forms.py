@@ -12,7 +12,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.formats import number_format
 
-from .feature_controls import FEATURE_LABELS, feature_states, suppress_queued_feature_messages
+from .feature_controls import CAMP_CONSENT_HELP, FEATURE_LABELS, feature_states, suppress_disabled_camp_features
 from .models import (
     Camp,
     CampFeatureOverride,
@@ -426,25 +426,24 @@ class UserPasswordResetForm(SetPasswordForm):
 
 
 class CampForm(forms.ModelForm):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, exclude_quick_features: bool = False, **kwargs: Any) -> None:
         """Initialize the optional meal reminder time with the project default."""
         super().__init__(*args, **kwargs)
         self.fields["meal_booking_cutoff_time"].required = False
         self.fields["meal_booking_cutoff_time"].initial = time(12, 0)
+        self.feature_ids = () if exclude_quick_features else tuple(FEATURE_LABELS)
+        if exclude_quick_features:
+            del self.fields["is_active"], self.fields["show_kiosk_invoices"]
         states = feature_states(self.instance if self.instance.pk else None)
-        for feature_id, label in FEATURE_LABELS.items():
+        for feature_id in self.feature_ids:
             field_name = f"feature_{feature_id}"
             self.fields[field_name] = forms.BooleanField(
-                label=label,
+                label=FEATURE_LABELS[feature_id],
                 required=False,
                 initial=states[feature_id],
             )
             if feature_id == "consent":
-                self.fields[field_name].help_text = (
-                    "Bei Aktivierung ist der Kiosk für Personen mit fehlenden, ungeklärten, eingereichten oder "
-                    "zur Korrektur zurückgegebenen Pflicht-Erklärungen gesperrt, bis alle aktuellen Fassungen "
-                    "freigegeben sind. Der Teilnehmerstatus und bestehende Buchungen bleiben unverändert."
-                )
+                self.fields[field_name].help_text = CAMP_CONSENT_HELP
             self.fields[f"feature_present_{feature_id}"] = forms.CharField(
                 required=False,
                 initial="1",
@@ -499,14 +498,14 @@ class CampForm(forms.ModelForm):
         """Preserve defaults for older clients that do not submit feature fields."""
         cleaned_data = super().clean()
         current_states = feature_states(self.instance if self.instance.pk else None)
-        for feature_id in FEATURE_LABELS:
+        for feature_id in self.feature_ids:
             if cleaned_data.get(f"feature_present_{feature_id}") != "1":
                 cleaned_data[f"feature_{feature_id}"] = current_states[feature_id]
         return cleaned_data
 
     def save(self, commit: bool = True):
         """Save camp settings and the complete known feature state together."""
-        self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in FEATURE_LABELS}
+        self._pending_feature_values = {key: self.cleaned_data[f"feature_{key}"] for key in self.feature_ids}
         self._previous_feature_values = feature_states(self.instance if self.instance.pk else None)
         if commit:
             with transaction.atomic():
@@ -532,22 +531,7 @@ class CampForm(forms.ModelForm):
                 for feature_id, enabled in feature_values.items()
                 if self._previous_feature_values[feature_id] and not enabled
             }
-            if "notifications" in turned_off:
-                suppress_queued_feature_messages(
-                    self.instance, {"shifts", "partners", "meals", "expenses", "notifications"}
-                )
-            else:
-                suppress_queued_feature_messages(self.instance, turned_off)
-
-
-class MealPreorderSettingsForm(forms.ModelForm):
-    class Meta:
-        model = Camp
-        fields = ["allow_breakfast_prebooking_before_camp", "allow_dinner_prebooking_before_camp"]
-        labels = {
-            "allow_breakfast_prebooking_before_camp": "Frühstück vor Lagerbeginn freigeben",
-            "allow_dinner_prebooking_before_camp": "Abendessen vor Lagerbeginn freigeben",
-        }
+            suppress_disabled_camp_features(self.instance, turned_off)
 
 
 class MealCutoffForm(forms.ModelForm):
@@ -664,6 +648,23 @@ class ParticipantForm(forms.ModelForm):
         if arrival_date and departure_date and departure_date <= arrival_date:
             self.add_error("departure_date", "Die Abreise muss nach der Anreise liegen.")
         return cleaned_data
+
+
+class ParticipantProfileForm(ParticipantForm):
+    """Edit only the profile fields displayed in the participant detail view."""
+
+    class Meta(ParticipantForm.Meta):
+        help_texts = {"kjfp_role": ""}  # The select displays the full role names.
+        fields = [
+            "email",
+            "phone",
+            "postal_code",
+            "birth_date",
+            "gender",
+            "kjfp_role",
+            "arrival_date",
+            "departure_date",
+        ]
 
 
 class ParticipantFamilyMemberForm(forms.ModelForm):
@@ -1096,7 +1097,7 @@ class ExpenseForm(forms.ModelForm):
 
     class Meta:
         model = Expense
-        fields = ["participant", "category", "description", "amount", "receipt", "paid_on", "reimbursable"]
+        fields = ["participant", "category", "description", "amount", "paid_on", "receipt", "reimbursable"]
         labels = {
             "participant": "Teilnehmer",
             "category": "Kategorie",
@@ -1127,6 +1128,7 @@ class SharedExpenseRequestForm(forms.ModelForm):
     class Meta:
         model = Expense
         fields = ["category", "description", "amount", "receipt", "paid_on"]
+        help_texts = {"receipt": "PDF, JPG, PNG oder HEIC, maximal 5 MB."}
         labels = {
             "category": "Kategorie",
             "description": "Beschreibung",
@@ -1217,6 +1219,7 @@ class KioskCampAccessForm(forms.Form):
 
     pin = forms.CharField(
         label="Lager-PIN",
+        help_text="Den gemeinsamen Zugangscode mit 6 bis 12 Ziffern erhältst du von der Lagerleitung.",
         strip=True,
         validators=[validate_kiosk_camp_pin],
         widget=forms.PasswordInput(

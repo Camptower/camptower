@@ -434,7 +434,7 @@ def test_editor_can_view_family_billing_but_only_admin_can_edit_family_member(cl
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
-    detail = client.get(reverse("participant-detail", args=[guardian.pk]))
+    detail = client.get(reverse("participant-detail", args=[guardian.pk]), {"section": "family"})
     edit = client.get(reverse("participant-family-member-edit", args=[guardian.pk, member.pk]))
 
     assert detail.status_code == 200
@@ -883,7 +883,7 @@ def test_participant_detail_renders_immutable_family_audit_target_name(client):
     member.save(update_fields=["first_name", "updated_at"])
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("participant-detail", args=[guardian.pk]))
+    response = client.get(reverse("participant-detail", args=[guardian.pk]), {"section": "family"})
 
     content = response.content.decode()
     assert response.status_code == 200

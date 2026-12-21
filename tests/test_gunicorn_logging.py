@@ -18,7 +18,7 @@ from config.gunicorn_logging import RecoverySafeLogger, RecoverySecretFilter, re
 
 @pytest.mark.parametrize(
     "recovery_route",
-    ("/account/recovery/confirm/", "/central/kiosk/pin/recovery/confirm/"),
+    ("/account/recovery/confirm/", "/kiosk/pin/recovery/confirm/", "/central/kiosk/pin/recovery/confirm/"),
 )
 def test_recovery_secret_is_redacted_from_request_targets_and_referrers(recovery_route: str) -> None:
     raw_token = "secret-token_123"

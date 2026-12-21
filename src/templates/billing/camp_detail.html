@@ -1,553 +1,174 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format dashboard_charts static %}
+{% block title %}Übersicht · {{ camp.name }} · CampTower{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/dashboard.css' %}">{% endblock %}
 {% block content %}
-  <div class="camp-overview">
-  <header class="toolbar camp-detail-heading">
+{% with phase=dashboard.phase.key people=dashboard.participants shifts=dashboard.shifts meals=dashboard.meals consent=dashboard.consent sales=dashboard.kiosk_sales expenses=dashboard.expenses %}
+{% url 'camp-detail' camp.pk as home %}
+{% url 'camp-finance-details' camp.pk as finance_url %}
+<div class="camp-overview" data-dashboard="{{ phase }}">
+  <header class="camp-detail-heading">
     <div>
-      <h1>Übersicht</h1>
-      {% if user|can_manage_users %}<a href="{% url 'consent-rules-manage' camp.pk %}">Lagerregeln und Unterlagen</a>{% endif %}
-      {% if camp.notes %}<p>{{ camp.notes }}</p>{% endif %}
+      <div class="dashboard-title">
+        <h1>Übersicht</h1>
+        <span class="dashboard-phase">
+          {% if phase == "pre" %}Vorlager · Noch {{ dashboard.phase.days_until }} Tag{{ dashboard.phase.days_until|pluralize:"e" }}
+          {% elif phase == "live" %}Laufend · Tag {{ dashboard.phase.day_number }} von {{ dashboard.phase.total_days }}
+          {% elif phase == "post" %}Lager beendet
+          {% else %}Zeitraum offen{% endif %}
+        </span>
+      </div>
+      <p>{{ camp.name }}{% if camp.starts_on and camp.ends_on %} · {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% endif %}</p>
     </div>
-    <a class="button camp-primary-action" href="{% url 'participant-create' camp.pk %}">Teilnehmer anlegen</a>
   </header>
 
-  <section class="overview-summary" aria-label="Finanzübersicht">
-    <div class="overview-summary__group">
-      <h2>Abrechnung</h2>
-      <dl class="metrics metrics--three">
-        <div class="metric"><dt>Brutto</dt><dd><strong>{{ totals.gross }} <span>EUR</span></strong></dd></div>
-        <div class="metric"><dt>Förderung</dt><dd><strong>{{ totals.subsidy }} <span>EUR</span></strong></dd></div>
-        <div class="metric"><dt>Soll</dt><dd><strong>{{ totals.due }} <span>EUR</span></strong></dd></div>
-      </dl>
-    </div>
-    <div class="overview-summary__group">
-      <h2>Zahlungsstand</h2>
-      <dl class="metrics metrics--three">
-        <div class="metric"><dt>Gezahlt</dt><dd><strong>{{ totals.paid }} <span>EUR</span></strong></dd></div>
-        <div class="metric"><dt>Vorgestreckt</dt><dd><strong>{{ totals.advanced }} <span>EUR</span></strong></dd></div>
-        <div class="metric"><dt>Offen</dt><dd><strong>{{ totals.balance }} <span>EUR</span></strong></dd></div>
-      </dl>
-    </div>
-  </section>
-
-  <nav class="exportbar" aria-label="Lagerberichte und Exporte">
-    <a class="button button-secondary" href="{% url 'camp-downloads' camp.pk %}">Downloads öffnen</a>
-    <a class="button button-secondary" href="{% url 'camp-meal-overview' camp.pk %}">Essensübersicht öffnen</a>
-    {% if user|can_manage_users %}<a class="button button-secondary" href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export öffnen</a>{% endif %}
-  </nav>
-
-  <section class="panel stack">
-    <div class="toolbar compact-toolbar">
-      <div>
-        <h2>Gespeicherte Abrechnungsläufe</h2>
-        <p>Jede Version ist ein unveränderlicher Stand der Abrechnung.</p>
-      </div>
-      {% if user|can_manage_users %}
-        <form method="post" action="{% url 'settlement-run-create' camp.pk %}" onsubmit="return confirm('Neuen Abrechnungslauf aus den aktuellen Daten erstellen?');">
-          {% csrf_token %}
-          <button type="submit">Abrechnungslauf erstellen</button>
-        </form>
-      {% endif %}
-    </div>
-    <div class="info-callout info-callout--compact">
-      <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
-    </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table data-sortable>
-      <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th data-sort-type="number">Offen</th></tr></thead>
-      <tbody>
-        {% for run in settlement_runs %}
-          <tr>
-            <td><a href="{% url 'settlement-run-detail' run.pk %}">V{{ run.version }}</a></td>
-            <td>{{ run.get_run_type_display }}</td>
-            <td data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
-            <td>
-              {% if run.calculated_by %}
-                {{ run.calculated_by.email|default:run.calculated_by.username }}
-              {% else %}
-                System
-              {% endif %}
-            </td>
-            <td>{{ run.participant_count }}</td>
-            <td>{{ run.balance|money_eur }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6">Noch keine Abrechnungsläufe gespeichert.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-
-  {% if pending_registration_rows %}
-    <section id="pending-registrations" class="panel stack pending-registrations">
-      <h2>Offene Registrierungsanfragen <span class="section-count">{{ pending_registration_rows|length }}</span></h2>
-      <p class="section-intro">Prüfe vor der Freigabe die PIN-Einrichtung und alle preisrelevanten Merkmale.</p>
-      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Offene Registrierungsanfragen"><table class="responsive-record-table pending-registration-table" role="table" data-sortable data-filterable>
-        <thead role="rowgroup">
-          <tr role="row">
-            <th scope="col" role="columnheader">Name</th>
-            {% if can_view_profile_pii %}
-              <th scope="col" role="columnheader">E-Mail</th>
-              <th scope="col" role="columnheader">Telefon</th>
-            {% endif %}
-            <th scope="col" role="columnheader" data-sort-type="date">Anreise / Abreise</th>
-            <th scope="col" role="columnheader" data-sort-type="date">Eingereicht am</th>
-            <th scope="col" role="columnheader" data-sort="none">Prüfung und Aktionen</th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {% for row in pending_registration_rows %}
-            {% with p=row.participant approval_form=row.approval_form %}
-            <tr role="row">
-              <td role="cell" data-label="Name"><span class="responsive-record-table__label" aria-hidden="true">Name</span><strong>{{ p.full_name }}</strong></td>
-              {% if can_view_profile_pii %}
-                <td role="cell" data-label="E-Mail"><span class="responsive-record-table__label" aria-hidden="true">E-Mail</span>{{ p.email|default:"-" }}</td>
-                <td role="cell" data-label="Telefon"><span class="responsive-record-table__label" aria-hidden="true">Telefon</span>{{ p.phone|default:"-" }}</td>
-              {% endif %}
-              <td role="cell" data-label="Anreise / Abreise">
-                <span class="responsive-record-table__label" aria-hidden="true">Anreise / Abreise</span>
-                {% if p.arrival_date %}{{ p.arrival_date|date:"d.m.Y" }}{% else %}-{% endif %}
-                bis
-                {% if p.departure_date %}{{ p.departure_date|date:"d.m.Y" }}{% else %}-{% endif %}
-              </td>
-              <td role="cell" data-label="Eingereicht am"><span class="responsive-record-table__label" aria-hidden="true">Eingereicht am</span>{{ p.created_at|date:"d.m.Y H:i" }}</td>
-              <td role="cell" data-label="Aktionen" class="responsive-record-table__actions">
-                <span class="responsive-record-table__label" aria-hidden="true">Prüfung und Aktionen</span>
-                <div class="stack">
-                <form method="post" action="{% url 'participant-approve-registration' camp.pk p.pk %}">
-                  {% csrf_token %}
-                  {% if approval_form.errors %}
-                    <div class="form-errors" role="alert">
-                      <strong>Bitte korrigiere die Angaben zur Freigabe.</strong>
-                      {{ approval_form.non_field_errors }}
-                      {% for field in approval_form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}
-                    </div>
-                  {% endif %}
-                  <fieldset>
-                    <legend>Preismerkmale</legend>
-                    <label for="approval-{{ p.pk }}-is-child">
-                      <input id="approval-{{ p.pk }}-is-child" type="checkbox" name="is_child" class="mobile-touch-target"{% if approval_form.is_child.value %} checked{% endif %}>
-                      Kind
-                    </label>
-                    <label for="approval-{{ p.pk }}-is-youth-group">
-                      <input
-                        id="approval-{{ p.pk }}-is-youth-group"
-                        type="checkbox"
-                        name="is_youth_group" class="mobile-touch-target"
-                        data-youth-group-toggle="approval-{{ p.pk }}-rates"
-                        aria-controls="approval-{{ p.pk }}-rates"
-                        {% if approval_form.is_youth_group.value %}checked{% endif %}
-                      >
-                      Jugendgruppe
-                    </label>
-                    <label for="approval-{{ p.pk }}-is-companion">
-                      <input id="approval-{{ p.pk }}-is-companion" type="checkbox" name="is_companion" class="mobile-touch-target"{% if approval_form.is_companion.value %} checked{% endif %}>
-                      Begleitperson
-                    </label>
-                  </fieldset>
-                  <fieldset
-                    id="approval-{{ p.pk }}-rates"
-                    class="stack"
-                    data-youth-group-rates
-                    {% if not approval_form.is_youth_group.value %}hidden{% endif %}
-                  >
-                    <legend>Fördersätze</legend>
-                    <label for="{{ approval_form.hilfssatz.id_for_label }}">
-                      {{ approval_form.hilfssatz.label }}
-                      {{ approval_form.hilfssatz }}
-                    </label>
-                    <label for="{{ approval_form.berufssatz.id_for_label }}">
-                      {{ approval_form.berufssatz.label }}
-                      {{ approval_form.berufssatz }}
-                    </label>
-                    <p class="hint">Werte von 0 bis 1. Nur bei Jugendgruppe erforderlich.</p>
-                  </fieldset>
-                  <p>
-                    {% if p.pin.pin_hash and not p.pin.must_set_pin %}
-                      <strong>PIN eingerichtet</strong>
-                    {% else %}
-                      <strong>PIN fehlt – Freigabe ist gesperrt</strong>
-                    {% endif %}
-                    · <a href="{% url 'participant-detail' p.pk %}">Profil und PIN öffnen</a>
-                  </p>
-                  <label for="approval-{{ p.pk }}-confirmed">
-                    <input id="approval-{{ p.pk }}-confirmed" type="checkbox" name="price_attributes_confirmed" class="mobile-touch-target" required>
-                    Preisrelevante Angaben geprüft
-                  </label>
-                  <div class="inline-actions overview-actions">
-                    <button type="submit" class="button button-small button-success">Freigeben</button>
-                  </div>
-                </form>
-                <form method="post" action="{% url 'participant-reject-registration' camp.pk p.pk %}">
-                  {% csrf_token %}
-                  <button type="submit" class="button button-small button-danger" onclick="return confirm('Möchtest du diese Registrierungsanfrage wirklich ablehnen und löschen?');">Ablehnen</button>
-                </form>
-                </div>
-              </td>
-            </tr>
-            {% endwith %}
-          {% endfor %}
-        </tbody>
-      </table></div>
-    </section>
-  {% endif %}
-
-  {% if pending_expenses %}
-  <section class="panel stack">
-    <h2>Ausstehende Gemeinschaftsausgaben</h2>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table" role="table" data-sortable data-filterable>
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
-      <tbody role="rowgroup">
-        {% for expense in pending_expenses %}
-          <tr role="row">
-            <td role="cell" data-label="Datum"><span class="responsive-record-table__label" aria-hidden="true">Datum</span>{{ expense.paid_on|default:expense.created_at|date:"d.m.Y" }}</td>
-            <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{{ expense.participant.first_name }} {{ expense.participant.last_name }}</td>
-            <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description }}</td>
-            <td role="cell" data-label="Betrag"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount }} €</td>
-            <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
-              {% if expense.receipt %}
-                <a
-                  href="{% url 'expense-receipt' expense.pk %}"
-                  target="_blank"
-                  rel="noopener"
-                  class="button button-small button-secondary"
-                  {% if expense.receipt_preview_kind == "pdf" %}data-pdf-preview="true"{% elif expense.receipt_preview_kind == "image" %}data-receipt-preview="image" data-receipt-alt="{{ expense.receipt_preview_alt }}" aria-haspopup="dialog"{% endif %}
-                >Beleg ansehen</a>
-              {% else %}
-                Kein Beleg vorhanden
-              {% endif %}
-            </td>
-            <td role="cell" data-label="Aktionen" class="responsive-record-table__actions"><span class="responsive-record-table__label" aria-hidden="true">Aktionen</span>
-              <div class="row-actions">
-                <a href="{% url 'shared-expense-approve' expense.pk %}" class="button button-small">Genehmigen &amp; Umlegen</a>
-                <button type="button" class="button button-small button-danger" data-open-reject-dialog data-expense-id="{{ expense.pk }}" data-expense-desc="{{ expense.description }}">Ablehnen</button>
-              </div>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-  {% endif %}
-
-  <section class="panel stack">
-    <h2>Genehmigte Gemeinschaftsausgaben</h2>
-    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table" role="table" data-sortable data-filterable>
-      <thead role="rowgroup">
-        <tr>
-          <th scope="col" role="columnheader" data-sort-type="date">Genehmigt am</th>
-          <th scope="col" role="columnheader">Person</th>
-          <th scope="col" role="columnheader">Beschreibung</th>
-          <th scope="col" role="columnheader">Kategorie</th>
-          <th scope="col" role="columnheader" data-sort-type="number">Betrag</th>
-          <th scope="col" role="columnheader">Umlage</th>
-          <th scope="col" role="columnheader">Genehmiger</th>
-          <th scope="col" role="columnheader" data-sort="none">Beleg</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {% for expense in approved_expenses %}
-          <tr role="row">
-            <td role="cell" data-label="Genehmigt am"><span class="responsive-record-table__label" aria-hidden="true">Genehmigt am</span>{% if expense.approved_at %}{{ expense.approved_at|date:"d.m.Y H:i" }}{% else %}Nicht angegeben{% endif %}</td>
-            <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{% if expense.participant %}{{ expense.participant.first_name }} {{ expense.participant.last_name }}{% else %}Keine Person angegeben{% endif %}</td>
-            <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description|default:"Keine Beschreibung angegeben" }}</td>
-            <td role="cell" data-label="Kategorie" class="expense-category"><span class="responsive-record-table__label" aria-hidden="true">Kategorie</span>{{ expense.category|default:"Keine Kategorie angegeben" }}</td>
-            <td role="cell" data-label="Betrag"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount }} €</td>
-            <td role="cell" data-label="Umlage"><span class="responsive-record-table__label" aria-hidden="true">Umlage</span>{{ expense.get_allocation_method_display }}</td>
-            <td role="cell" data-label="Genehmiger"><span class="responsive-record-table__label" aria-hidden="true">Genehmiger</span>{% if expense.approved_by %}{{ expense.approved_by.get_full_name|default:expense.approved_by.username }}{% else %}Kein Genehmiger angegeben{% endif %}</td>
-            <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
-              {% if expense.receipt and expense.receipt_storage_available %}
-                <a
-                  href="{% url 'expense-receipt' expense.pk %}"
-                  target="_blank"
-                  rel="noopener"
-                  class="button button-small button-secondary"
-                  {% if expense.receipt_preview_kind == "pdf" %}data-pdf-preview="true"{% elif expense.receipt_preview_kind == "image" %}data-receipt-preview="image" data-receipt-alt="{{ expense.receipt_preview_alt }}" aria-haspopup="dialog"{% endif %}
-                >Beleg ansehen</a>
-              {% elif expense.receipt %}
-                Beleg nicht verfügbar
-              {% else %}
-                Kein Beleg vorhanden
-              {% endif %}
-            </td>
-          </tr>
-        {% empty %}
-          <tr role="row"><td role="cell" colspan="8">Keine genehmigten Gemeinschaftsausgaben vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-
-  <section class="panel stack">
-    <h2>Kostenstellenauswertung</h2>
-    {% if cost_centers %}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table data-sortable>
-        <thead>
-          <tr>
-            <th>Kostenstelle</th>
-            <th class="number" data-sort-type="number">Einnahmen</th>
-            <th class="number" data-sort-type="number">Ausgaben</th>
-            <th class="number" data-sort-type="number">Ergebnis</th>
-            <th class="number" data-sort="none">Details</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for code, data in cost_centers.items %}
-            <tr>
-              <td>{{ data.label }}</td>
-              <td class="number">{{ data.income|floatformat:2 }} €</td>
-              <td class="number">{{ data.expense_total|floatformat:2 }} €</td>
-              <td class="number">
-                <span class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
-                  {% if data.balance > 0 %}+{% endif %}{{ data.balance|floatformat:2 }} €
-                </span>
-              </td>
-              <td class="number">
-                <button type="button" class="button button-small button-secondary" data-dialog-open="cost-center-dialog-{{ forloop.counter }}">Details</button>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
-      {% for code, data in cost_centers.items %}
-        <dialog id="cost-center-dialog-{{ forloop.counter }}" closedby="any" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="cost-center-dialog-title-{{ forloop.counter }}">
-          <form method="dialog" class="dialog-heading">
-            <h2 id="cost-center-dialog-title-{{ forloop.counter }}">{{ data.label }}</h2>
-            <button type="submit" class="button button-secondary">Schließen</button>
-          </form>
-          <p>
-            Ergebnis:
-            <strong class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
-              {% if data.balance > 0 %}+{% endif %}{{ data.balance|floatformat:2 }} €
-            </strong>
-          </p>
-
-          <section class="stack">
-            <h3>Einnahmen</h3>
-            {% if data.income_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table data-sortable>
-                <thead>
-                  <tr>
-                    <th data-sort-type="date">Datum</th>
-                    <th>Teilnehmer</th>
-                    <th>Beschreibung</th>
-                    <th class="number" data-sort-type="number">Betrag</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for item in data.income_details %}
-                    <tr>
-                      {% if code == 'camp_flat' or code == 'subsidies' %}
-                        <td>{{ item.date|date:"d.m.Y"|default:"-" }}</td>
-                        <td>{{ item.participant.full_name }}</td>
-                        <td>{{ item.description }}</td>
-                        <td class="number">{{ item.total|floatformat:2 }} €</td>
-                      {% else %}
-                        <td>{{ item.meal_date|date:"d.m.Y" }}</td>
-                        <td>
-                          {{ item.participant.full_name }}
-                          {% if item.family_member %}für {{ item.family_member.full_name }}{% endif %}
-                        </td>
-                        <td>{{ item.get_meal_display }}</td>
-                        <td class="number">{{ item.charge.total|floatformat:2 }} €</td>
-                      {% endif %}
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table></div>
-            {% else %}
-              <p class="hint">Keine Einnahmen erfasst.</p>
-            {% endif %}
-          </section>
-
-          <section class="stack">
-            <h3>Ausgaben</h3>
-            {% if data.expense_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table data-sortable>
-                <thead>
-                  <tr>
-                    <th data-sort-type="date">Datum</th>
-                    <th>Antragsteller</th>
-                    <th>Beschreibung</th>
-                    <th class="number" data-sort-type="number">Betrag</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for expense in data.expense_details %}
-                    <tr>
-                      <td>{% if expense.paid_on %}{{ expense.paid_on|date:"d.m.Y" }}{% else %}{{ expense.created_at|date:"d.m.Y" }}{% endif %}</td>
-                      <td>{% if expense.participant %}{{ expense.participant.full_name }}{% else %}Unbekannt{% endif %}</td>
-                      <td>{{ expense.description }}</td>
-                      <td class="number">{{ expense.amount|floatformat:2 }} €</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table></div>
-            {% else %}
-              <p class="hint">Keine Ausgaben erfasst.</p>
-            {% endif %}
-          </section>
-        </dialog>
-      {% endfor %}
-    {% else %}
-      <p class="hint">Bisher gibt es keine Einnahmen oder freigegebenen Ausgaben auf Kostenstellen.</p>
+  <section class="camp-work-items" aria-label="Kennzahlen">
+    <a data-kpi="people" href="{{ home }}?bereich=teilnehmende"><span>Teilnehmende</span><strong>{{ people.count }}</strong></a>
+    {% if phase != "post" and dashboard.features.self_registration %}
+      <a data-kpi="requests" id="pending-registrations" href="{% url 'camp-registrations' camp.pk %}">
+        <span>Offene Registrierungsanfragen</span><strong{% if pending_registration_count %} class="warn"{% endif %}>{{ pending_registration_count }}</strong>
+      </a>
+    {% endif %}
+    {% if phase == "pre" and consent.required_count %}
+      <a data-kpi="consent" href="{% url 'consent-submissions' camp.pk %}"><span>Nachweise offen</span><strong{% if consent.missing_count %} class="warn"{% endif %}>{{ consent.missing_count }}</strong></a>
+    {% endif %}
+    {% if phase != "live" or not shifts %}
+      <a data-kpi="open" href="{{ home }}?bereich=teilnehmende&amp;status=offen"><span>Noch offen</span><strong{% if finances.open %} class="debt"{% endif %}>{{ finances.open|chart_money }}</strong></a>
+    {% endif %}
+    {% if phase == "post" %}
+      <a data-kpi="credit" href="{% url 'camp-participant-settlements' camp.pk %}"><span>Guthaben</span><strong>{{ finances.credit|chart_money }}</strong></a>
+    {% endif %}
+    {% if expenses and phase != "pre" or expenses and not consent.required_count %}
+      <a data-kpi="expenses" href="{% url 'camp-expenses' camp.pk %}"><span>Offene Auslagen</span><strong{% if expenses.pending_count %} class="warn"{% endif %}>{{ expenses.pending_count }}{% if expenses.pending_count %} <small>({{ expenses.pending_amount|chart_money }})</small>{% endif %}</strong></a>
+    {% endif %}
+    {% if phase == "live" and shifts %}
+      <a data-kpi="shifts" href="{% url 'shift-manage' camp.pk %}">
+        {% if camp.ends_on == dashboard.phase.date %}<span>Dienste heute</span>{% else %}<span>Dienste morgen</span>{% endif %}
+        {% if shift_focus.open %}<strong class="warn">{{ shift_focus.open }} frei</strong>
+        {% elif shift_focus.staffed %}<strong class="good">Voll besetzt</strong>
+        {% else %}<strong>Keine Dienste</strong>{% endif %}
+      </a>
     {% endif %}
   </section>
 
-  <section class="panel">
-    <h2>Dienste & Aufgaben</h2>
-    <p>Hier kannst du Lagerdienste (wie Spülen, Kochen, Putzen) anlegen und Teilnehmern zuweisen.</p>
-    <div class="actions overview-actions">
-      <a href="{% url 'shift-manage' camp.pk %}" class="button">Liste aller Dienste & Belegungen</a>
-      <a href="{% url 'shift-report' camp.pk %}" class="button button-secondary">Teilnehmer-Ranking (Auswertung)</a>
-      <a href="{% url 'shift-templates-manage' camp.pk %}" class="button button-secondary">Tägliche Vorlagen verwalten</a>
-    </div>
-  </section>
-
-  <section class="panel stack">
-    <div class="toolbar compact-toolbar">
-      <div>
-        <h2>Preisregeln</h2>
-        <p>Lagerpauschalen werden automatisch nach 1/2 Wochen und Teilnehmer/Begleitperson ausgewählt.</p>
-      </div>
-      <a class="button" href="{% url 'price-rules-manage' camp.pk %}">Preise verwalten</a>
-    </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Preisregeln"><table data-sortable>
-      <thead>
-        <tr>
-          <th>Art</th><th>Name</th><th data-sort-type="number">Preis</th><th>Lagerpauschale</th><th data-sort-type="number">Fördersatz</th><th>Standard</th><th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for rule in price_rules %}
-          <tr>
-            <td>{{ rule.get_kind_display }}</td>
-            <td>{{ rule.name }}</td>
-            <td>{{ rule.unit_price }} EUR</td>
-            <td>
-              {% if rule.kind == "camp_flat" %}
-                {{ rule.get_camp_flat_duration_display }} · {{ rule.get_camp_flat_role_display }}
-              {% else %}
-                -
-              {% endif %}
-            </td>
-            <td>{{ rule.foerdersatz|percent }}</td>
-            <td>{% if rule.is_default %}Ja{% else %}Nein{% endif %}</td>
-            <td><a href="{% url 'price-rule-edit' rule.pk %}">Bearbeiten</a></td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="7">Noch keine Preisregeln vorhanden.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-
-  <section id="participant-settlements" class="panel stack participant-settlements">
-    <h2>Teilnehmerabrechnungen</h2>
-    <p id="participant-settlements-scroll-hint" class="table-scroll-hint" data-scroll-hint>Bei schmalem Bildschirm kannst du die Tabelle seitlich scrollen.</p>
-    <div class="admin-table-scroll comparison-table-viewport" role="region" tabindex="0" aria-label="Teilnehmerabrechnungen" aria-describedby="participant-settlements-scroll-hint" data-scroll-viewport data-scroll-hint-id="participant-settlements-scroll-hint"><table class="comparison-table" data-sortable data-filterable>
-        <thead>
-          <tr>
-            <th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Nächte</th><th data-sort-type="number">Soll</th><th data-sort-type="number">Gezahlt</th><th data-sort-type="number">Vorgestreckt</th><th data-sort-type="number">Offen</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for result in settlements %}
-            <tr>
-              <td><a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a></td>
-              <td>{{ result.participant.get_status_display }}</td>
-              <td>{{ result.participant.actual_nights }}</td>
-              <td>{{ result.total_due }}</td>
-              <td>{{ result.total_paid }}</td>
-              <td>{{ result.total_advanced }}</td>
-              <td class="{% if result.balance > 0 %}negative{% else %}positive{% endif %}">{{ result.balance }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="7">Noch keine Teilnehmer vorhanden.</td></tr>
+  <section class="dashboard-charts" aria-label="Lagerstatus">
+    {% if phase == "pre" %}
+      <a class="dashboard-card" data-chart="registrations" href="{{ home }}?bereich=teilnehmende">
+        <h2>Anmeldungen</h2>
+        <p>{{ people.registrations_7d }} neu erfasst in den letzten 7 Tagen</p>
+        {% plot people.registration_series "count" as days %}
+        <div class="chart-columns">
+          {% for day in days %}
+            <div><b>{{ day.count }}</b><svg viewBox="0 0 32 100" preserveAspectRatio="none" aria-hidden="true"><rect width="32" height="{{ day.height }}" y="{{ day.y }}" rx="2"/></svg><span>{{ day.date|date:"d.m." }}</span></div>
           {% endfor %}
-        </tbody>
-    </table></div>
+        </div>
+        <span class="chart-foot">Zur Teilnehmerliste</span>
+      </a>
+      {% if consent.required_count %}
+        <a class="dashboard-card" data-chart="consent" href="{% url 'consent-submissions' camp.pk %}">
+          <h2>Pflichtunterlagen</h2>
+          <p>Vollständige Nachweise</p>
+          <div class="chart-breakdown"><strong>{{ consent.complete_count }} von {{ consent.required_count }}</strong><b>{{ consent.percent }} %</b></div>
+          <progress aria-label="Vollständige Nachweise" value="{{ consent.complete_count }}" max="{{ consent.required_count }}"></progress>
+          <span class="chart-foot">{% if consent.missing_count %}{{ consent.missing_count }} noch offen{% else %}Alle vollständig{% endif %}</span>
+        </a>
+      {% endif %}
+    {% endif %}
+
+    {% if phase == "post" %}
+      {% include "includes/dashboard_finance.html" %}
+      <a class="dashboard-card" data-chart="runs" href="{{ finance_url }}#settlement-runs">
+        <h2>Abrechnungsläufe</h2>
+        {% if latest_run %}
+          <p>Zuletzt gespeichert am {{ latest_run.created_at|date:"d.m.Y, H:i" }} Uhr</p>
+          <div class="chart-callout"><strong>Version {{ latest_run.version }}</strong><span>{{ latest_run.participant_count }} Teilnehmende · Soll {{ latest_run.total_due|chart_money }}</span></div>
+        {% else %}<p class="chart-empty">Noch kein Abrechnungslauf gespeichert.</p>{% endif %}
+        <span class="chart-foot">Alle Läufe ansehen</span>
+      </a>
+    {% endif %}
+
+    {% if sales %}
+      <a class="dashboard-card" data-chart="sales" href="{% if user|can_manage_users %}{% url 'camp-position-report' camp.pk %}{% else %}{{ finance_url }}{% endif %}">
+        <h2>Kioskumsatz</h2>
+        <p>{{ sales.period_start|date:"d.m." }}{% if sales.period_start != sales.period_end %} – {{ sales.period_end|date:"d.m." }}{% endif %} · {% if dashboard.features.drinks %}Getränke{% if dashboard.features.meals %} und {% endif %}{% endif %}{% if dashboard.features.meals %}Verpflegung{% endif %}</p>
+        {% if sales.count %}
+          {% plot sales.series "amount" as points %}
+          <div class="revenue-plot">
+            <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="{{ points.0.x }},100 {% for point in points %}{{ point.x }},{{ point.y }} {% endfor %}{% with end=points|last %}{{ end.x }},100{% endwith %}"/>
+              <polyline points="{% for point in points %}{{ point.x }},{{ point.y }} {% endfor %}"/>
+              {% for point in points %}<line x1="{{ point.x }}" x2="{{ point.x }}" y1="{{ point.y }}" y2="{{ point.y }}" />{% endfor %}
+            </svg>
+          </div>
+          <div class="chart-days">{% for point in points %}<span>{{ point.date|date:"d.m." }}<b>{{ point.amount|chart_money }}</b></span>{% endfor %}</div>
+        {% else %}<p class="chart-empty">Keine Buchungen am Kiosk in diesem Zeitraum.</p>{% endif %}
+        <span class="chart-foot">{{ sales.count }} Buchung{{ sales.count|pluralize:"en" }} <b>{{ sales.amount|chart_money }}</b></span>
+      </a>
+    {% endif %}
+
+    {% if shifts and phase == "live" or shifts and phase == "unknown" %}
+      <a class="dashboard-card" data-chart="shifts" href="{% url 'shift-manage' camp.pk %}">
+        <h2>Dienstbesetzung</h2>
+        <p>{% if shifts.totals.open %}{{ shifts.totals.open }} {% if shifts.totals.open == 1 %}freier Platz{% else %}freie Plätze{% endif %} ab heute{% elif shifts.totals.staffed %}Voll besetzt{% else %}Keine Dienste geplant{% endif %}</p>
+        {% if shifts.totals.staffed or shifts.totals.open %}
+          <div class="chart-columns shift-chart">
+            {% for day in shifts.series|slice:":4" %}
+              <div>
+                <b{% if day.open %} class="warn"{% endif %}>{% if day.open %}{{ day.open }} frei{% elif day.staffed %}Voll besetzt{% else %}Kein Dienst{% endif %}</b>
+                <svg viewBox="0 0 32 100" preserveAspectRatio="none" aria-hidden="true">
+                  {% if day.open or day.staffed %}<rect class="unfilled" width="32" height="100" rx="2"/><rect width="32" height="{{ day.staffed_percent }}" rx="2"/>{% endif %}
+                </svg>
+                <span>{{ day.date|date:"d.m." }}</span>{% if day.staffed or day.open %}<span>{{ day.staffed }} besetzt</span>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <span class="chart-foot">Zum Dienstplan</span>
+      </a>
+    {% endif %}
+
+    {% if phase == "pre" %}{% include "includes/dashboard_finance.html" %}{% endif %}
+    {% if meals.series %}
+      <a class="dashboard-card" data-chart="meals" href="{% url 'camp-meal-overview' camp.pk %}">
+        <h2>{% if phase == "pre" %}Essensvorbestellungen{% else %}Verpflegung morgen{% endif %}</h2>
+        {% if phase == "pre" %}
+          <p>Bestellte Portionen zu Lagerbeginn</p>
+          {% plot meals.series "breakfast_count" "dinner_count" as days %}
+          <div class="chart-columns meal-chart">
+            {% for day in days %}
+              <div>
+                <b><span class="sr-only">Frühstück </span>{{ day.breakfast_count }} · <span class="sr-only">Abendessen </span>{{ day.dinner_count }}</b>
+                <svg viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true"><rect width="32" height="{{ day.height }}" rx="2"/><rect class="unfilled" x="36" width="32" height="{{ day.other_height }}" rx="2"/></svg>
+                <span>{{ day.date|date:"d.m." }}</span>
+              </div>
+            {% endfor %}
+          </div>
+          <span class="chart-foot"><span>Frühstück</span><span>Abendessen</span></span>
+        {% else %}
+          {% with meal=meals.series.0 %}
+            <p>Bestellte Portionen für {{ meal.date|date:"l, d.m." }}</p>
+            <div class="chart-breakdown">Frühstück <b>{{ meal.breakfast_count }}</b></div>
+            <progress aria-label="Frühstück" value="{{ meal.breakfast_count }}" max="{{ meal_scale }}"></progress>
+            <div class="chart-breakdown">Abendessen <b>{{ meal.dinner_count }}</b></div>
+            <progress aria-label="Abendessen" value="{{ meal.dinner_count }}" max="{{ meal_scale }}"></progress>
+          {% endwith %}
+          <span class="chart-foot">Zur Essensübersicht</span>
+        {% endif %}
+      </a>
+    {% endif %}
+    {% if phase == "live" or phase == "unknown" %}{% include "includes/dashboard_finance.html" %}{% endif %}
+    {% if phase == "post" and expenses %}
+      <a class="dashboard-card" data-chart="expenses" href="{% url 'camp-expenses' camp.pk %}">
+        <h2>Auslagen prüfen</h2>
+        <p>Eingereichte Gemeinschaftsausgaben</p>
+        <div class="chart-callout"><strong>{{ expenses.pending_amount|chart_money }}</strong>
+          <span>{% if expenses.pending_count %}{{ expenses.pending_count }} noch zu prüfen{% else %}Keine offenen Auslagen{% endif %}</span>
+        </div>
+        <span class="chart-foot">Zur Auslagenprüfung</span>
+      </a>
+    {% endif %}
   </section>
-
-  {% if archived_participants %}
-    <section class="panel stack">
-      <h2>Archivierte Teilnehmer</h2>
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Archivierte Teilnehmer"><table data-sortable>
-        <thead><tr><th>Teilnehmer</th><th data-sort-type="date">Archiviert am</th><th></th></tr></thead>
-        <tbody>
-          {% for participant in archived_participants %}
-            <tr>
-              <td><a href="{% url 'participant-detail' participant.pk %}">{{ participant.full_name }}</a></td>
-              <td data-sort-value="{{ participant.archived_at|date:'YmdHis' }}">{{ participant.archived_at }}</td>
-              <td>
-                {% if user|can_manage_users %}
-                  <form method="post" action="{% url 'participant-restore' participant.pk %}">
-                    {% csrf_token %}
-                    <button type="submit" class="button-link">Wiederherstellen</button>
-                  </form>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
-    </section>
-  {% endif %}
-
-  <dialog id="reject-dialog" closedby="any" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="reject-dialog-title">
-    <form method="dialog" class="dialog-heading">
-      <h2 id="reject-dialog-title">Antrag ablehnen</h2>
-      <button class="button button-secondary">Abbrechen</button>
-    </form>
-    <form method="post" id="reject-form" class="form-grid">
-      {% csrf_token %}
-      <p class="hint" id="reject-expense-desc"></p>
-      <p class="dialog-field">
-        <label for="rejection-reason">Begründung (Pflichtfeld)</label>
-        <textarea id="rejection-reason" name="rejection_reason" required rows="3" placeholder="Warum wird dieser Antrag abgelehnt?"></textarea>
-      </p>
-      <div class="form-actions">
-        <button type="submit" class="button-danger">Antrag endgültig ablehnen</button>
-      </div>
-    </form>
-  </dialog>
-<script nonce="{{ request.csp_nonce }}">
-  (() => {
-    document.querySelectorAll("[data-dialog-open]").forEach((button) => {
-      button.addEventListener("click", () => {
-        document.getElementById(button.dataset.dialogOpen)?.showModal();
-      });
-    });
-
-    document.querySelectorAll("[data-youth-group-toggle]").forEach((checkbox) => {
-      const rates = document.getElementById(checkbox.dataset.youthGroupToggle);
-      if (!rates) return;
-      const inputs = rates.querySelectorAll("input");
-      const syncYouthGroupRates = () => {
-        rates.hidden = !checkbox.checked;
-        checkbox.setAttribute("aria-expanded", String(checkbox.checked));
-        inputs.forEach((input) => {
-          input.required = checkbox.checked;
-        });
-      };
-      checkbox.addEventListener("change", syncYouthGroupRates);
-      syncYouthGroupRates();
-    });
-
-    const dialog = document.getElementById("reject-dialog");
-    const form = document.getElementById("reject-form");
-    const descEl = document.getElementById("reject-expense-desc");
-
-    document.querySelectorAll("[data-open-reject-dialog]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const expenseId = button.dataset.expenseId;
-        const expenseDesc = button.dataset.expenseDesc;
-        descEl.textContent = "Ausgabe: " + expenseDesc;
-        // The URL needs to be constructed. Assuming the standard pattern:
-        form.action = `/expenses/${expenseId}/reject/`;
-        dialog.showModal();
-      });
-    });
-  })();
-</script>
-  </div>
+  {% if camp.notes %}<details class="dashboard-notes"><summary>Lagernotizen</summary>{{ camp.notes|linebreaksbr }}</details>{% endif %}
+</div>
+{% endwith %}
 {% endblock %}

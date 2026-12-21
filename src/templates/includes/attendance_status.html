@@ -1,0 +1,2 @@
+<span class="attendance-symbol" aria-hidden="true">{% if day.disabled %}–{% elif day.is_present %}✓{% else %}×{% endif %}</span>
+<span class="sr-only">{% if day.disabled %}Außerhalb des Aufenthalts{% elif day.is_present %}Anwesend{% else %}Abwesend{% endif %}</span>

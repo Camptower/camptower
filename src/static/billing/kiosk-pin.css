@@ -1,0 +1,256 @@
+.kiosk-pin-layout .kiosk-login-card {
+  width: min(100%, 30rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "form" "tips";
+  gap: 20px;
+}
+
+.kiosk-pin-layout .kiosk-login-card__hero {
+  justify-items: center;
+  text-align: center;
+}
+
+.kiosk-pin-layout input[name="pin"] {
+  text-align: center;
+  font: 700 1.4rem/1.2 "Spline Sans Mono", ui-monospace, monospace;
+  letter-spacing: .35em;
+  min-height: 48px;
+}
+
+.kiosk-pin-pad[hidden] { display: none; }
+
+.kiosk-pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.kiosk-pin-pad > .button {
+  min-height: 56px;
+  font: 700 1.375rem/1 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.kiosk-pin-pad > .kiosk-pin-pad__utility {
+  background: var(--panel-soft);
+  font: 700 .9rem/1 Lato, system-ui, sans-serif;
+}
+
+.kiosk-pin-layout .form-actions > button[type="submit"] {
+  width: 100%;
+  min-height: 44px;
+}
+
+.kiosk-pin-layout .kiosk-login-card__hero .kiosk-hero__copy {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.kiosk-pin-layout .kiosk-login-card__hero :is(h1, p) { margin: 0; }
+
+.kiosk-pin-layout .kiosk-login-card__form > .kiosk-pin-form {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+
+.kiosk-pin-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.kiosk-pin-field label { margin: 0; }
+.kiosk-pin-field select { min-height: 44px; }
+
+.kiosk-pin-field__heading,
+.kiosk-pin-options__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.kiosk-pin-field__heading { justify-content: space-between; }
+
+.kiosk-pin-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: .875rem;
+}
+
+.kiosk-pin-options {
+  display: block;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+}
+
+.kiosk-pin-options > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 44px;
+  padding: 12px 0;
+}
+
+.kiosk-pin-options > p { margin: 0 0 8px; }
+.kiosk-pin-options__actions > .button { min-height: 44px; }
+
+@media (max-width: 600px) {
+  .kiosk-pin-layout .kiosk-login-card {
+    gap: 16px;
+  }
+
+  .kiosk-pin-layout input[name="pin"] {
+    min-height: 44px;
+  }
+
+  .kiosk-pin-pad > .button {
+    border-radius: 12px;
+  }
+}
+
+
+.kiosk-pin-registration {
+  display: grid;
+  justify-items: start;
+  font-size: .875rem;
+}
+
+.kiosk-pin-registration > button {
+  min-height: 44px;
+}
+
+.kiosk-pin-registration > p { margin: 0; }
+
+.kiosk-page-layout__form-error { margin-bottom: 1rem; }
+.kiosk-page-layout__notes-group { margin-top: 0.75rem; }
+
+@media (min-width: 700px) and (orientation: landscape) {
+  .kiosk-pin-layout .kiosk-login-card { width: min(100%, 46rem); }
+
+  .kiosk-pin-layout .kiosk-login-card__form > .kiosk-pin-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 24px;
+  }
+
+  .kiosk-pin-form__errors,
+  .kiosk-pin-form > .form-actions { grid-column: 1 / -1; }
+
+  .kiosk-pin-field--participant > label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.kiosk-page-layout__registration-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.kiosk-page-layout__registration-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.kiosk-page-layout__arrival-notice {
+  margin-top: 0.75rem;
+  border-left: 4px solid var(--accent, #1f5d42);
+}
+
+.kiosk-page-layout__arrival-copy {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.kiosk-pin-footer-options .appearance-popover > summary {
+  padding-inline: .4rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.kiosk-pin-footer-options .appearance-popover[open] .appearance-popover__panel {
+  top: auto;
+  bottom: calc(100% + .35rem);
+}
+
+@media (max-width: 640px) {
+  .kiosk-pin-footer-options .appearance-popover[open] .appearance-popover__panel {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+.wizard-topline {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 20px;
+}
+
+.wizard-topline .wizard-context {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wizard-topline .wizard-back {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.wizard-dialog .wizard-title:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.wizard-dialog .wizard-progress {
+  margin-block-start: 12px;
+}
+
+.wizard-dialog .wizard-header {
+  padding-block-end: 0;
+}
+
+.wizard-panel {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.wizard-panel .wizard-step:not([hidden]) {
+  padding: clamp(12px, 4vw, 24px);
+  border: 0;
+  background: transparent;
+}
+
+.wizard-panel .wizard-footer {
+  bottom: 0;
+  margin: 0;
+  padding: 8px clamp(12px, 4vw, 24px) max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--panel);
+}
+
+.wizard-panel .wizard-footer__nav {
+  flex: 1;
+}
+
+.wizard-panel :is(.button-step-next, .button-step-submit) {
+  flex: 1;
+}
+
+@media (max-width: 600px) {
+  .wizard-dialog { padding-block-end: max(16px, env(safe-area-inset-bottom)); }
+}

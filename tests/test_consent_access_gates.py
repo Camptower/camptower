@@ -44,6 +44,50 @@ def test_participant_with_missing_current_consent_cannot_open_booking_home(kiosk
     assert response["Location"] == reverse(f"{prefix}-consent")
 
 
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+@pytest.mark.parametrize("required", [None, False, True], ids=["empty", "optional", "required"])
+def test_consent_return_link_uses_safe_same_mode_destination(kiosk_client, prefix, required):
+    participant = MakeParticipant()
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    if required is not None:
+        CampConsentDefinitionVersion.objects.create(
+            camp=participant.camp,
+            kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+            key="rules",
+            version=1,
+            title="Regeln",
+            text="Beispiel",
+            required=required,
+        ).publish()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = "central" if prefix == "central-kiosk" else "private"
+    session.save()
+
+    consent = reverse(f"{prefix}-consent")
+    destination = reverse(f"{prefix}-{'logout' if required else 'home'}")
+    response = kiosk_client.get(consent)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert f'class="kiosk-consent-back" href="{destination}"' in content
+    assert content.count("Abmelden und zur Anmeldung" if required else "Zurück zum Kiosk") == 1
+    assert "kiosk-consent-nav-link" not in content
+    assert 'class="topbar kiosk-topbar kiosk-live-header ' in content
+    header_nav = content.split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
+    assert (reverse(f"{prefix}-logout") in header_nav) is (not required)
+    if prefix == "kiosk" and required:
+        assert 'class="kiosk-mobile-bottom-nav"' not in content
+    follows_link = kiosk_client.get(destination, follow=True)
+    assert follows_link.status_code == 200
+    assert all(url != consent for url, _ in follows_link.redirect_chain)
+    if required:
+        assert follows_link.redirect_chain == [(reverse(f"{prefix}-login"), 302)]
+        assert kiosk_client.get(consent)["Location"] == reverse(f"{prefix}-login")
+    else:
+        assert follows_link.redirect_chain == []
+    assert ConsentSubmission.objects.count() == 0
+
+
 @pytest.mark.parametrize("status", ["submitted", "rejected"])
 def test_unapproved_or_returned_submission_still_blocks_booking_write(kiosk_client, status):
     participant = MakeParticipant()
@@ -156,16 +200,21 @@ def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_c
 
     blocked_page = kiosk_client.get(consent_url)
     assert blocked_page.status_code == 200
-    assert f'href="{consent_url}" class="button button-secondary kiosk-consent-nav-link"' in (
-        blocked_page.content.decode()
-    )
+    assert "kiosk-consent-nav-link" not in blocked_page.content.decode()
     assert "Verbindliche Lagerregel" in blocked_page.content.decode()
     download = kiosk_client.get(reverse(f"{prefix}-consent-pdf", args=[rule.pk]))
     assert download.status_code == 200
     assert download.content == bytes(rule.pdf_data)
     profile = kiosk_client.get(reverse(f"{prefix}-profile", args=[participant.pk]))
     assert profile.status_code == 200
-    assert "kiosk-consent-nav-link" in profile.content.decode()
+    profile_html = profile.content.decode()
+    assert profile_html.split("</header>", 1)[0].count(f'href="{consent_url}"') == 1
+    assert f'href="{consent_url}">Abbrechen</a>' in profile_html
+    assert profile_html.count("kiosk-consent-nav-link") == 1
+    assert 'aria-label="Mobile Navigation"' not in profile_html
+    assert 'aria-label="Zurück zum Kiosk"' not in profile.content.decode()
+    profile_header_nav = profile.content.decode().split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
+    assert reverse(f"{prefix}-logout") in profile_header_nav
 
     kiosk_response = kiosk_client.post(
         consent_url,
@@ -197,6 +246,27 @@ def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_c
     overview = client.get(reverse("consent-overview", args=[participant.camp_id]))
     assert overview.status_code == 200
     assert "Verbindliche Lagerregel aktualisiert" in overview.content.decode()
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_consent_settings_has_one_contextual_return_and_keeps_logout(kiosk_client, prefix):
+    participant = MakeParticipant()
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = "central" if prefix == "central-kiosk" else "private"
+    session.save()
+
+    response = kiosk_client.get(reverse(f"{prefix}-consent-settings"))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    consent_url = reverse(f"{prefix}-consent")
+    assert content.count(f'href="{consent_url}"') == 1
+    assert "kiosk-consent-nav-link" not in content
+    assert 'class="topbar kiosk-topbar kiosk-live-header ' in content
+    header_nav = content.split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
+    assert reverse(f"{prefix}-logout") in header_nav
 
 
 def test_disabled_consent_feature_does_not_change_existing_kiosk_access(kiosk_client):
@@ -248,10 +318,12 @@ def test_admin_activation_and_publication_warn_and_link_to_affected_person_overv
     participant = MakeParticipant()
     admin = SuperUserFactory()
     client.force_login(admin)
-    edit_page = client.get(reverse("camp-edit", args=[participant.camp_id]))
+    edit_page = client.get(reverse("camp-features", args=[participant.camp_id]))
     assert edit_page.status_code == 200
-    assert "Auswirkungen der Aktivierung" in edit_page.content.decode()
-    assert reverse("consent-overview", args=[participant.camp_id]) in edit_page.content.decode()
+    before, dialog = edit_page.content.decode().split('<dialog id="camp-switch-confirm-dialog"', 1)
+    assert "Auswirkungen der Aktivierung" not in before
+    assert "Auswirkungen der Aktivierung" in dialog
+    assert reverse("consent-overview", args=[participant.camp_id]) in dialog
 
     published = CampConsentDefinitionVersion.objects.create(
         camp=participant.camp,

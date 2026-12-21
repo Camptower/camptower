@@ -12,6 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BASE_DIR.parent
 
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
+LOCAL_TEST_INSTANCE = DEBUG and os.getenv("CAMPTOWER_LOCAL_TEST_INSTANCE") == "1"
+LOCAL_TEST_LIVE_UI = LOCAL_TEST_INSTANCE and os.getenv("CAMPTOWER_LOCAL_TEST_LIVE_UI") == "1"
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-change-me")
 if not DEBUG and (SECRET_KEY == "dev-only-change-me" or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must contain at least 50 characters when DJANGO_DEBUG=0.")
@@ -147,6 +149,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if LOCAL_TEST_LIVE_UI:
+    MIDDLEWARE.insert(0, "config.middleware.LocalTestNoStoreMiddleware")
 
 LOGGING = {
     "version": 1,
@@ -226,6 +230,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 LANGUAGE_CODE = "de-de"
+FORMAT_MODULE_PATH = "config.formats"
 TIME_ZONE = "Europe/Berlin"
 USE_I18N = True
 USE_TZ = True
@@ -243,6 +248,8 @@ STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else 
 # wildcard CORS header for CDN use, which is unnecessary here and weakens the
 # same-origin policy enforced by SecurityHeadersMiddleware.
 WHITENOISE_ALLOW_ALL_ORIGINS = False
+if LOCAL_TEST_LIVE_UI:
+    WHITENOISE_USE_FINDERS = True
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {

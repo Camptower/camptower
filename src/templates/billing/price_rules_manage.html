@@ -1,23 +1,27 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/price-rules-layout.css' %}">{% endblock %}
 {% block content %}
+{% with can_manage=user|can_manage_users %}
+<div class="price-rules-layout">
   <div class="toolbar">
     <div>
-      <h1>Preise verwalten</h1>
+      <h1>Preisregeln</h1>
       <p>Preise für Übernachtungen, Verpflegung und Getränke.</p>
     </div>
     <div class="actions">
       <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zurück zum Lager</a>
-      <button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>
+      {% if can_manage %}<button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>{% endif %}
     </div>
   </div>
 
-  <div class="info-callout info-callout--compact">
-    <strong>Kurzhilfe zur Preislogik:</strong> Die Abrechnung prüft Preise in folgender Reihenfolge:
+  {% if can_manage %}
+  <details class="info-callout info-callout--compact">
+    <summary>Kurzhilfe zur Preislogik</summary> Die Abrechnung prüft Preise in folgender Reihenfolge:
     1. Gibt es einen speziellen Tagespreis (z.B. Grillfest am 15.08.)? Wenn ja, gilt dieser.
     2. Wenn nein, gilt der Standardpreis für das Essen (Frühstück/Abendessen).
     Die Lagerpauschale wird immer automatisch pro 1/2 Woche gebucht.
-  </div>
+  </details>
 
   <section class="panel stack">
     <div>
@@ -28,13 +32,13 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="camp_flat">
       {{ form.non_field_errors }}
-      <table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lagerpauschalen"><table class="settings-table finance-table">
         <thead>
           <tr>
             <th>Personengruppe</th>
             <th>Dauer</th>
-            <th>Preis</th>
-            <th>Fördersatz</th>
+            <th class="finance-amount">Preis</th>
+            <th class="finance-amount">Fördersatz</th>
           </tr>
         </thead>
         <tbody>
@@ -42,14 +46,17 @@
             <tr>
               <td>{{ row.role }}</td>
               <td>{{ row.duration }}</td>
-              <td>
-                {{ row.price }}
+              <td class="finance-amount">
+                <label for="{{ row.price.id_for_label }}" class="price-rule-inline-field">
+                  <span class="sr-only">Preis – {{ row.role }}, {{ row.duration }}</span>
+                  {{ row.price }} €
+                </label>
                 {% for error in row.price.errors %}
                   <span class="helptext error">{{ error }}</span>
                 {% endfor %}
               </td>
-              <td>
-                <label for="{{ row.foerdersatz.id_for_label }}" style="display: flex; align-items: center; gap: 0.25rem;">
+              <td class="finance-amount">
+                <label for="{{ row.foerdersatz.id_for_label }}" class="price-rule-inline-field">
                   {{ row.foerdersatz }} %
                 </label>
                 {% for error in row.foerdersatz.errors %}
@@ -59,7 +66,7 @@
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
       <div class="form-actions">
         <button type="submit">Lagerpauschalen speichern</button>
       </div>
@@ -74,7 +81,7 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('drink', 'Getränk')">Getränk anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.drinks empty_text="Noch keine Getränkepreise vorhanden." hide_default=True %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.drinks region_name="Getränke" empty_text="Noch keine Getränkepreise vorhanden." hide_default=True %}
   </section>
 
   <section class="panel stack">
@@ -88,50 +95,68 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="meal_standard">
       {{ meal_form.non_field_errors }}
-      <table class="settings-table">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Standardpreise für Mahlzeiten"><table class="settings-table finance-table">
         <thead>
           <tr>
             <th>Mahlzeit</th>
-            <th>Erwachsene</th>
-            <th>Kinder</th>
+            <th class="finance-amount">Erwachsene</th>
+            <th class="finance-amount">Kinder</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>Frühstück</td>
-            <td>
-              {{ meal_form.breakfast_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.breakfast_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Frühstück, Erwachsene</span>
+                {{ meal_form.breakfast_adult_price }} €
+              </label>
               <label for="{{ meal_form.breakfast_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.breakfast_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.breakfast_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.breakfast_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Frühstück, Kinder</span>
+                {{ meal_form.breakfast_child_price }} €
+              </label>
               <label for="{{ meal_form.breakfast_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.breakfast_child_foerdersatz }} %</label>
             </td>
           </tr>
           <tr>
             <td>Mittagssnack</td>
-            <td>
-              {{ meal_form.snack_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.snack_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Mittagssnack, Erwachsene</span>
+                {{ meal_form.snack_adult_price }} €
+              </label>
               <label for="{{ meal_form.snack_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.snack_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.snack_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.snack_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Mittagssnack, Kinder</span>
+                {{ meal_form.snack_child_price }} €
+              </label>
               <label for="{{ meal_form.snack_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.snack_child_foerdersatz }} %</label>
             </td>
           </tr>
           <tr>
             <td>Abendessen</td>
-            <td>
-              {{ meal_form.dinner_adult_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.dinner_adult_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Abendessen, Erwachsene</span>
+                {{ meal_form.dinner_adult_price }} €
+              </label>
               <label for="{{ meal_form.dinner_adult_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.dinner_adult_foerdersatz }} %</label>
             </td>
-            <td>
-              {{ meal_form.dinner_child_price }}
+            <td class="finance-amount">
+              <label for="{{ meal_form.dinner_child_price.id_for_label }}" class="price-rule-inline-field">
+                <span class="sr-only">Preis – Abendessen, Kinder</span>
+                {{ meal_form.dinner_child_price }} €
+              </label>
               <label for="{{ meal_form.dinner_child_foerdersatz.id_for_label }}">Fördersatz {{ meal_form.dinner_child_foerdersatz }} %</label>
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="form-actions">
         <button type="submit">Standardpreise speichern</button>
       </div>
@@ -146,7 +171,7 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('meal', 'Tagespreis')">Tagespreis anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.meals empty_text="Keine abweichenden Tagespreise vorhanden." %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.meals region_name="Abweichende Tagespreise" empty_text="Keine abweichenden Tagespreise vorhanden." %}
   </section>
 
   <section class="panel stack">
@@ -157,14 +182,14 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Preis anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.other empty_text="Noch keine weiteren Preisregeln vorhanden." %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.other region_name="Weitere Standardpreise" empty_text="Noch keine weiteren Preisregeln vorhanden." %}
   </section>
 
-  <dialog id="price-rule-dialog" closedby="any">
-    <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
-      <h2 id="dialog-title" style="margin: 0;">Preisregel anlegen</h2>
+  <dialog id="price-rule-dialog" class="price-rule-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-heading price-rule-dialog__header">
+      <h2 id="dialog-title">Preisregel anlegen</h2>
       <form method="dialog">
-        <button class="button button-secondary" style="min-height: 32px; padding: 6px 10px;">Schließen</button>
+        <button class="button button-secondary dialog-close" type="submit" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
     </div>
     <form id="dialog-form" method="post" class="form-grid">
@@ -177,14 +202,14 @@
       </p>
 
       <p id="meal-fields" style="display: none;">
-        <label for="id_meal_type" style="display: block; margin-bottom: 4px;">Mahlzeit</label>
-        <select name="meal_type" id="id_meal_type" style="width: 100%; margin-bottom: 14px;">
+        <label for="id_meal_type" class="price-rule-meal-label">Mahlzeit</label>
+        <select name="meal_type" id="id_meal_type" class="price-rule-meal-input">
           <option value="breakfast">Frühstück</option>
           <option value="dinner">Abendessen</option>
         </select>
 
-        <label for="id_meal_date" style="display: block; margin-bottom: 4px;">Datum (für Tagespreis)</label>
-        <input type="date" name="meal_date" id="id_meal_date" style="width: 100%; margin-bottom: 14px;">
+        <label for="id_meal_date" class="price-rule-meal-label">Datum (für Tagespreis)</label>
+        <input type="date" name="meal_date" id="id_meal_date" class="price-rule-meal-input">
       </p>
 
       <p>
@@ -192,44 +217,49 @@
         <input type="number" name="unit_price" id="id_unit_price" step="0.01" min="0" required>
       </p>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; margin-top: 10px;">
+      <div class="price-rule-number-fields">
         <label for="id_foerdersatz">
           Fördersatz
-          <div style="display: flex; align-items: center; gap: 0.25rem;">
+          <div class="price-rule-inline-field">
             <input type="number" name="foerdersatz" id="id_foerdersatz" step="0.01" min="0" max="100" value="0" required> %
           </div>
         </label>
-        <label for="id_is_default" id="label-is-default" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_is_default" id="label-is-default" class="price-rule-check-label">
           <input type="checkbox" name="is_default" id="id_is_default">
           <span>Standardregel</span>
         </label>
       </div>
 
-      <div id="participant-type-checkboxes" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
-        <label for="id_applies_to_children" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+      <div id="participant-type-checkboxes">
+        <label for="id_applies_to_children" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_children" id="id_applies_to_children" checked>
           <span>Für Kinder</span>
         </label>
-        <label for="id_applies_to_adults" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_applies_to_adults" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_adults" id="id_applies_to_adults" checked>
           <span>Für Erwachsene</span>
         </label>
-        <label for="id_applies_to_companions" style="display: inline-flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <label for="id_applies_to_companions" class="price-rule-check-label">
           <input type="checkbox" name="applies_to_companions" id="id_applies_to_companions" checked>
           <span>Für Begleitpersonen</span>
         </label>
       </div>
 
-      <div class="form-actions" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
+      <div class="form-actions price-rule-dialog__actions">
         <button type="submit" class="button">Speichern</button>
         <button type="submit" id="delete-btn" form="delete-form" class="button button--danger" style="display: none;" onclick="return confirm('Möchtest du diese Preisregel wirklich löschen?');">Löschen</button>
       </div>
     </form>
-    <form id="delete-form" method="post" style="display: none;">
+    <form id="delete-form" method="post" hidden>
       {% csrf_token %}
     </form>
   </dialog>
+{% else %}
+  {% include "billing/includes/price_rules_readonly.html" %}
+{% endif %}
+</div>
 
+{% if can_manage %}
   <script nonce="{{ request.csp_nonce }}">
     function openCreateDialog(kind, kindLabel) {
       const dialog = document.getElementById('price-rule-dialog');
@@ -318,4 +348,6 @@
       dialog.showModal();
     }
   </script>
+{% endif %}
+{% endwith %}
 {% endblock %}

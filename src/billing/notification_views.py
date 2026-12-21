@@ -126,7 +126,12 @@ def _settings_response(request: HttpRequest, owner: Any, *, participant_owner: b
     return render(
         request,
         "billing/kiosk_notification_settings.html",
-        {**context, **_kiosk_context("private", camp=participant.camp), "participant": participant},
+        {
+            **context,
+            **_kiosk_context("private", camp=participant.camp),
+            "participant": participant,
+            "kiosk_actor": owner,
+        },
     )
 
 

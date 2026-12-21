@@ -1,5 +1,5 @@
 const { test: base, expect } = require('@playwright/test');
-const { spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -8,6 +8,43 @@ const path = require('path');
 function e2eDatabaseUrl(workerIndex, basePort = Number(process.env.PLAYWRIGHT_PORT || 3101)) {
   const dbPath = path.join(os.tmpdir(), `e2e_${basePort}_${workerIndex}.sqlite3`);
   return `sqlite:////${dbPath.replace(/^\//, "")}`;
+}
+
+// Keep the server and its data setup on the same isolated worker database.
+function djangoEnv(workerIndex, variables) {
+  return {
+    ...process.env,
+    ...variables,
+    DATABASE_URL: e2eDatabaseUrl(workerIndex),
+    DJANGO_DEBUG: '1',
+    DJANGO_SECRET_KEY: 'test_sk_playwright_local_only',
+  };
+}
+
+function runDjangoShell(workerIndex, source, variables = {}) {
+  const python = fs.existsSync('.venv/bin/python') ? '.venv/bin/python' : 'python';
+  return execFileSync(python, ['src/manage.py', 'shell', '-v', '0', '-c', source], {
+    encoding: 'utf8',
+    env: djangoEnv(workerIndex, variables),
+  });
+}
+
+async function openAdmin(page) {
+  await page.goto("/setup/");
+  if (new URL(page.url()).pathname === "/setup/") {
+    await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_email").fill("admin@example.test");
+    await page.locator("#id_password1").fill("strong-test-pass-123");
+    await page.locator("#id_password2").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Admin anlegen" }).click();
+  } else {
+    await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
+    await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
+    await page.getByLabel("Passwort:").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/camps\/$/);
 }
 
 function waitForHttpServer(baseURL, serverProcess) {
@@ -56,8 +93,8 @@ const test = base.extend({
   djangoServer: [async ({}, use, workerInfo) => {
     const basePort = Number(process.env.PLAYWRIGHT_PORT || 3101);
     const port = basePort + workerInfo.workerIndex;
-    const dbUrl = e2eDatabaseUrl(workerInfo.workerIndex, basePort);
-    const dbPath = dbUrl.slice("sqlite:///".length);
+    const workerEnv = djangoEnv(workerInfo.workerIndex);
+    const dbPath = workerEnv.DATABASE_URL.slice("sqlite:///".length);
     const baseURL = `http://localhost:${port}`;
 
     if (fs.existsSync(dbPath)) {
@@ -65,12 +102,9 @@ const test = base.extend({
     }
 
     const env = {
-      ...process.env,
+      ...workerEnv,
       PLAYWRIGHT_PORT: String(port),
-      DATABASE_URL: dbUrl,
       DJANGO_ALLOWED_HOSTS: 'localhost',
-      DJANGO_DEBUG: '1',
-      DJANGO_SECRET_KEY: 'test_sk_playwright_local_only',
       PASSKEY_ENABLED: '1',
       PASSKEY_RP_ID: 'localhost',
       PASSKEY_RP_NAME: 'Fliegerlager E2E',
@@ -99,4 +133,5 @@ const test = base.extend({
 
 exports.test = test;
 exports.expect = expect;
-exports.e2eDatabaseUrl = e2eDatabaseUrl;
+exports.runDjangoShell = runDjangoShell;
+exports.openAdmin = openAdmin;

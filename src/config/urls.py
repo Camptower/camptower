@@ -12,7 +12,7 @@ urlpatterns = [
     path("healthz/", healthcheck, name="healthcheck"),
     path("apple-touch-icon.png", platform_icon, name="apple-touch-icon"),
     path("apple-touch-icon-precomposed.png", platform_icon, name="apple-touch-icon-precomposed"),
-    path("favicon.ico", platform_icon, name="favicon"),
+    path("favicon.ico", platform_icon, {"tab_icon": True}, name="favicon"),
     path("admin/", admin.site.urls),
     path(
         "login/",

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% load billing_format static %}
+{% block title %}Registrierungsanfragen · {{ camp.name }}{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-overview.css' %}">{% endblock %}
+{% block content %}
+  <div class="camp-overview">
+    <section id="pending-registrations" class="panel stack pending-registrations">
+      <h1>Registrierungsanfragen <span class="section-count">{{ pending_registration_rows|length }}</span></h1>
+      <p class="section-intro">Prüfe vor der Freigabe die PIN-Einrichtung und alle preisrelevanten Merkmale.</p>
+      <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Offene Registrierungsanfragen"><table class="responsive-record-table pending-registration-table" role="table" data-sortable data-filterable>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Name</th>
+            {% if can_view_profile_pii %}
+              <th scope="col" role="columnheader">E-Mail</th>
+              <th scope="col" role="columnheader">Telefon</th>
+            {% endif %}
+            <th scope="col" role="columnheader" data-sort-type="date">Anreise / Abreise</th>
+            <th scope="col" role="columnheader" data-sort-type="date">Eingereicht am</th>
+            <th scope="col" role="columnheader" data-sort="none">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for row in pending_registration_rows %}
+            {% with p=row.participant %}
+            <tr role="row">
+              <td role="cell" data-label="Name"><span class="responsive-record-table__label" aria-hidden="true">Name</span><strong>{{ p.full_name }}</strong></td>
+              {% if can_view_profile_pii %}
+                <td role="cell" data-label="E-Mail"><span class="responsive-record-table__label" aria-hidden="true">E-Mail</span>{{ p.email|default:"-" }}</td>
+                <td role="cell" data-label="Telefon"><span class="responsive-record-table__label" aria-hidden="true">Telefon</span>{{ p.phone|default:"-" }}</td>
+              {% endif %}
+              <td role="cell" data-label="Anreise / Abreise">
+                <span class="responsive-record-table__label" aria-hidden="true">Anreise / Abreise</span>
+                {% if p.arrival_date %}{{ p.arrival_date|date:"d.m.Y" }}{% else %}-{% endif %}
+                bis
+                {% if p.departure_date %}{{ p.departure_date|date:"d.m.Y" }}{% else %}-{% endif %}
+              </td>
+              <td role="cell" data-label="Eingereicht am"><span class="responsive-record-table__label" aria-hidden="true">Eingereicht am</span>{{ p.created_at|date:"d.m.Y H:i" }}</td>
+              <td role="cell" data-label="Aktionen" class="responsive-record-table__actions">
+                <span class="responsive-record-table__label" aria-hidden="true">Aktionen</span>
+                <a class="button button-secondary" href="?review={{ p.pk }}#review-{{ p.pk }}" data-open-modal="review-{{ p.pk }}" aria-haspopup="dialog" aria-label="Prüfen · {{ p.full_name }}">Prüfen</a>
+              </td>
+            </tr>
+            {% endwith %}
+          {% empty %}
+            <tr><td colspan="{{ can_view_profile_pii|yesno:'6,4' }}">Keine offenen Registrierungsanfragen.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+  {% for row in pending_registration_rows %}
+    {% with p=row.participant approval_form=row.approval_form %}
+    {% if request.GET.review == p.pk|stringformat:"s" %}
+    <section id="review-{{ p.pk }}" class="panel registration-review">
+    {% else %}
+    <dialog class="contextual-dialog registration-review" data-review-dialog id="review-{{ p.pk }}" aria-labelledby="review-title-{{ p.pk }}">
+    {% endif %}
+      <div class="dialog-heading">
+        <h2 id="review-title-{{ p.pk }}">Anfrage prüfen <span>{{ p.full_name }}</span></h2>
+        {% if request.GET.review != p.pk|stringformat:"s" %}<button type="button" class="button button-secondary dialog-close" data-dismiss-modal aria-label="Schließen">{% include "includes/dialog_close_icon.html" %}</button>{% endif %}
+      </div>
+      <div class="contextual-dialog__content">
+          <p class="registration-pin">
+            {% if p.pin.pin_hash and not p.pin.must_set_pin %}
+              <strong>PIN eingerichtet</strong>
+            {% else %}
+              <strong>PIN fehlt – Freigabe ist gesperrt</strong>
+            {% endif %}
+            <a href="{% url 'participant-detail' p.pk %}">Profil und PIN öffnen</a>
+          </p>
+        <form id="approve-{{ p.pk }}" method="post" action="{% url 'participant-approve-registration' camp.pk p.pk %}">
+          {% csrf_token %}
+          {% if approval_form.errors %}
+            <div class="form-errors" role="alert">
+              <strong>Bitte korrigiere die Angaben zur Freigabe.</strong>
+              {{ approval_form.non_field_errors }}
+              {% for field in approval_form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}
+            </div>
+          {% endif %}
+          <fieldset class="registration-choices">
+            <legend>Preismerkmale</legend>
+            <label for="approval-{{ p.pk }}-is-child">
+              <input id="approval-{{ p.pk }}-is-child" type="checkbox" name="is_child" class="review-check"{% if approval_form.is_child.value %} checked{% endif %}>
+              Kind
+            </label>
+            <label for="approval-{{ p.pk }}-is-youth-group">
+              <input
+                id="approval-{{ p.pk }}-is-youth-group"
+                type="checkbox"
+                name="is_youth_group" class="review-check"
+                data-youth-group-toggle="approval-{{ p.pk }}-rates"
+                aria-controls="approval-{{ p.pk }}-rates"
+                {% if approval_form.is_youth_group.value %}checked{% endif %}
+              >
+              Jugendgruppe
+            </label>
+            <label for="approval-{{ p.pk }}-is-companion">
+              <input id="approval-{{ p.pk }}-is-companion" type="checkbox" name="is_companion" class="review-check"{% if approval_form.is_companion.value %} checked{% endif %}>
+              Begleitperson
+            </label>
+          </fieldset>
+          <fieldset
+            id="approval-{{ p.pk }}-rates"
+            class="stack"
+            data-youth-group-rates
+          >
+            <legend>Fördersätze</legend>
+            <label for="{{ approval_form.hilfssatz.id_for_label }}">
+              {{ approval_form.hilfssatz.label }}
+              {{ approval_form.hilfssatz }}
+            </label>
+            <label for="{{ approval_form.berufssatz.id_for_label }}">
+              {{ approval_form.berufssatz.label }}
+              {{ approval_form.berufssatz }}
+            </label>
+            <p class="hint">Werte von 0 bis 1. Nur bei Jugendgruppe erforderlich.</p>
+          </fieldset>
+          <label for="approval-{{ p.pk }}-confirmed">
+            <input id="approval-{{ p.pk }}-confirmed" type="checkbox" name="price_attributes_confirmed" class="review-check" required>
+            Preisrelevante Angaben geprüft
+          </label>
+        </form>
+      </div>
+      <div class="dialog-actions">
+        {% if request.GET.review == p.pk|stringformat:"s" %}<a href="{% url 'camp-registrations' camp.pk %}">Abbrechen</a>
+        {% else %}<button type="button" class="button button-secondary" data-dismiss-modal>Abbrechen</button>{% endif %}
+        <form method="post" data-reject-registration action="{% url 'participant-reject-registration' camp.pk p.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="button button-secondary review-reject">Ablehnen</button>
+        </form>
+        <button type="submit" form="approve-{{ p.pk }}"{% if not p.pin.pin_hash or p.pin.must_set_pin %} disabled{% endif %}>Freigeben</button>
+      </div>
+    {% if request.GET.review == p.pk|stringformat:"s" %}</section>{% else %}</dialog>{% endif %}
+    {% endwith %}
+  {% endfor %}
+  <script nonce="{{ request.csp_nonce }}">
+    document.querySelectorAll("[data-reject-registration]").forEach(form => {
+      form.addEventListener("submit", event => {
+        if (!window.confirm("Diese Registrierungsanfrage ablehnen und entfernen?")) event.preventDefault();
+      });
+    });
+    document.querySelectorAll("[data-youth-group-toggle]").forEach((checkbox) => {
+      const rates = document.getElementById(checkbox.dataset.youthGroupToggle);
+      if (!rates) return;
+      const inputs = rates.querySelectorAll("input");
+      const syncYouthGroupRates = () => {
+        rates.hidden = !checkbox.checked;
+        checkbox.setAttribute("aria-expanded", String(checkbox.checked));
+        inputs.forEach((input) => {
+          input.required = checkbox.checked;
+        });
+      };
+      checkbox.addEventListener("change", syncYouthGroupRates);
+      syncYouthGroupRates();
+    });
+
+  </script>
+{% endblock %}

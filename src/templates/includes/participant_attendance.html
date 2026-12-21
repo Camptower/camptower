@@ -1,0 +1,55 @@
+<section class="attendance-view" aria-labelledby="attendance-title">
+  <header class="attendance-heading">
+    <div>
+      <h1 id="attendance-title">Tägliche Anwesenheit</h1>
+      <p>{{ participant.full_name }}{% if participant.arrival_date and participant.departure_date %} · {{ participant.arrival_date|date:"d.m.Y" }} – {{ participant.departure_date|date:"d.m.Y" }}{% endif %} · {{ participant.get_status_display }}</p>
+    </div>
+    {% if attendance_people.0.calendar %}
+      <div class="attendance-search" hidden>
+        <label><span class="sr-only">Person, Status oder Kommentar suchen</span>
+          <input type="search" placeholder="Person suchen …" aria-controls="attendance-cards">
+        </label>
+        <span role="status"></span>
+      </div>
+    {% endif %}
+  </header>
+  {% if attendance_people.0.calendar %}
+    {% include "includes/attendance_legend.html" %}
+    <div class="attendance-cards" id="attendance-cards">
+      {% for person in attendance_people %}
+        <article class="attendance-person-card" aria-labelledby="person-title-{{ forloop.counter }}">
+          <header>
+            <h2 id="person-title-{{ forloop.counter }}"><span class="attendance-icon" data-nav-icon="people" aria-hidden="true"></span>{{ person.name }}</h2>
+            <div class="attendance-counts">
+              <span data-status="present">{{ person.present_count }} anwesend</span>
+              <span data-status="absent">{{ person.absent_count }} abwesend</span>
+            </div>
+          </header>
+          <ol class="attendance-nights" aria-label="Übernachtungen">
+            {% for day in person.calendar %}
+              <li class="attendance-night" data-status="{{ day.status }}">
+                <time datetime="{{ day.date|date:'Y-m-d' }}">
+                  <span aria-hidden="true">{{ day.date|date:"D" }}<br>{{ day.date|date:"d.m" }}</span>
+                  <span class="sr-only">{{ day.date|date:"l, d.m.Y" }}</span>
+                </time>
+                {% include "includes/attendance_status.html" %}
+              </li>
+            {% endfor %}
+          </ol>
+          <h3>Kommentare</h3>
+          {% if person.comments %}
+            <ul class="attendance-notes">
+              {% for day in person.comments %}
+                <li><time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"d.m.Y" }}</time> {{ day.comment }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="attendance-empty">Keine Kommentare vorhanden.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="notice notice-warning" role="status">Lagerzeitraum fehlt oder ist ungültig. Es können keine Übernachtungen angezeigt werden.</p>
+  {% endif %}
+</section>

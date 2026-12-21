@@ -101,6 +101,7 @@ def test_draft_field_reorder_is_saved_for_owning_camp_and_invalid_indices_are_re
     moved = client.post(url, {"action": "reorder-field", "version": draft.pk, "index": "1", "direction": "up"})
 
     assert moved.status_code == 302
+    assert moved["Location"] == f"{url}?edit={draft.pk}"
     draft.refresh_from_db()
     assert [field["key"] for field in draft.form_schema] == ["second", "first", "third"]
     assert (
@@ -129,6 +130,35 @@ def test_draft_field_reorder_is_saved_for_owning_camp_and_invalid_indices_are_re
     assert [field["key"] for field in foreign.form_schema] == ["first", "second", "third"]
     published.refresh_from_db()
     assert [field["key"] for field in published.form_schema] == ["first", "second", "third"]
+
+
+@pytest.mark.django_db
+def test_rules_manage_redirects_only_supported_submission_state(client):
+    camp = CampFactory()
+    client.force_login(SuperUserFactory())
+    source = reverse("consent-rules-manage", args=[camp.pk])
+
+    response = client.get(
+        source,
+        {
+            "status": "submitted",
+            "page": "2",
+            "history": "17",
+            "history_page": "3",
+            "position": "4",
+            "reviewed": "29",
+            "next": "/camps/",
+            "unrelated": "demo",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == (
+        f"{reverse('consent-submissions', args=[camp.pk])}"
+        "?status=submitted&page=2&history=17&history_page=3&position=4&reviewed=29"
+    )
+    invalid_filter = client.get(source, {"status": "legacy-value", "unused": "demo"})
+    assert invalid_filter["Location"] == f"{reverse('consent-submissions', args=[camp.pk])}?status=legacy-value"
 
 
 @pytest.mark.django_db

@@ -1,37 +1,52 @@
 {% extends "base.html" %}
 {% load static %}
 {% block profile_styles %}
-  <link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">
+  <script src="{% static 'billing/own-profile.js' %}" defer></script>
 {% endblock %}
 {% block title %}Profileinstellungen | Fliegerlager{% endblock %}
 {% block content %}
-  <div class="toolbar">
+<div class="own-profile-content">
+  <div class="toolbar own-profile-toolbar">
     <div><h1>Profileinstellungen</h1></div>
     <a class="button button-secondary" href="{{ close_url }}">Schließen</a>
   </div>
-  <section class="card" aria-labelledby="own-contact-heading">
-    <h2 id="own-contact-heading">Meine Stammdaten</h2>
-    <p>E-Mail-Adresse für die Anmeldung: {{ user.email|default:"Nicht hinterlegt" }}</p>
-    <form method="post" class="form-grid own-profile-form">
+  <section class="panel" aria-labelledby="own-contact-heading">
+    <h2 id="own-contact-heading" class="own-profile-section-heading">Meine Stammdaten</h2>
+    <dl class="own-profile-account-email">
+      <dt>E-Mail-Adresse für die Anmeldung</dt>
+      <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+    </dl>
+    <p class="sr-only" role="status" data-profile-save-status></p>
+    <p class="sr-only" role="alert" data-profile-save-error></p>
+    <form method="post" class="form-grid own-profile-form" data-contextual-form data-profile-save>
       {% csrf_token %}
-      {{ form.as_p }}
+      <div class="own-profile-fields" data-profile-fields>
+        {{ form.as_p }}
+      </div>
       <div class="form-actions">
-        <button class="button button-primary" type="submit">Stammdaten speichern</button>
+        <button class="button button-primary own-profile-save" type="submit">
+          <span data-profile-save-ready>Stammdaten speichern</span>
+          <span data-profile-save-pending>Speichert …</span>
+        </button>
       </div>
     </form>
   </section>
   {% if web_push_enabled %}
-    {% include "billing/includes/notification_settings_content.html" with embedded_profile=True %}
+    <div class="panel">
+      {% include "billing/includes/notification_settings_content.html" with embedded_profile=True %}
+    </div>
   {% endif %}
   {% if passkey_enabled %}
-    <section class="card" aria-labelledby="own-security-heading">
+    <section class="panel" aria-labelledby="own-security-heading">
       <h2 id="own-security-heading">Sicherheit</h2>
       <a class="button button-secondary" href="{% url 'passkey-manage' %}">Passkeys verwalten</a>
     </section>
   {% endif %}
-  <section class="card" aria-labelledby="own-app-heading">
+  <section class="panel" aria-labelledby="own-app-heading" data-contextual-profile-install>
     <h2 id="own-app-heading">App</h2>
     <p class="hint" data-pwa-install-state aria-live="polite"></p>
     <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+    <noscript><p class="hint">Auf iPhone und iPad: Öffne diese Seite in Safari und wähle „Teilen“ und „Zum Home-Bildschirm“.</p></noscript>
   </section>
+</div>
 {% endblock %}

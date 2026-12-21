@@ -1,0 +1,4 @@
+- Überarbeitet die Selbstregistrierung nach der bestehenden Stitch-Kiosk-Vorlage mit ruhigen Flächen, kompakten Karten, gut bedienbaren Feldern und responsiven Schritten.
+- Erhält Identitäts-, Aufenthalts-, Tarif- und PIN-Felder, Tastaturfokus, Statusansagen sowie die Freigabe durch die Lagerleitung.
+- Im Kiosk-Assistenten wechseln die Schrittfarben bei reduzierter Bewegung ohne Übergang.
+- Erhöht die PWA-Cacheversion, damit installierte Kiosks die aktualisierten Styles laden.

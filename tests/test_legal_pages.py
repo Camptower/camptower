@@ -107,11 +107,14 @@ def test_legal_editor_rejects_unbounded_text(client):
 
     response = client.post(
         reverse("legal-page-settings"),
-        {"imprint_text": "x" * 100_001, "privacy_text": ""},
+        {"imprint_text": "x" * 100_001, "privacy_text": "Synthetischer Entwurf"},
     )
 
     assert response.status_code == 200
     assert "imprint_text" in response.context["form"].errors
+    assert b"data-legal-errors" in response.content
+    assert b'href="#id_imprint_text"' in response.content
+    assert b'data-legal-preview="privacy">Synthetischer Entwurf</pre>' in response.content
     assert LegalPageContent.objects.count() == 0
 
 
@@ -241,12 +244,14 @@ def test_legal_page_slug_is_restricted_and_content_cannot_be_changed_by_get(clie
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", ["email-settings", "user-list", "legal-page-settings"])
 def test_global_admin_settings_show_current_page_in_shared_sidebar(client, route):
+    CampFactory(name="Aktives Testlager", is_active=True)
+    CampFactory(name="Archiv Testlager", is_active=False)
     client.force_login(SuperUserFactory())
     response = client.get(reverse(route))
     assert response.status_code == 200
     html = response.content.decode()
-    assert 'aria-label="Einstellungen"' in html
-    sidebar = html.split('aria-label="Einstellungen"', 1)[1].split("</details>", 1)[0]
+    assert 'aria-label="Verwaltung"' in html
+    sidebar = html.split('aria-label="Verwaltung"', 1)[1].split("</details>", 1)[0]
     for destination in ("email-settings", "user-list", "legal-page-settings"):
         href = f'href="{reverse(destination)}"'
         assert href in sidebar

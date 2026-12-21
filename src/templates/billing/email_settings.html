@@ -2,39 +2,68 @@
 {% block content %}
   <div class="toolbar">
     <div>
-      <h1>E-Mail-Einstellungen</h1>
-      <p>Globale SMTP-Verbindung für manuell bestätigte Informations- und Rechnungs-E-Mails.</p>
+      <h1>E-Mail &amp; SMTP</h1>
+      <p>Postausgangsserver für Informations- und Rechnungs-E-Mails.</p>
     </div>
+    <button class="button" type="submit" form="smtp-settings" name="action" value="save">Einstellungen speichern</button>
   </div>
 
-  <section class="panel stack">
-    <form method="post" class="stack">
-      {% csrf_token %}
-      {{ form.as_p }}
-      <div class="actions">
-        <button type="submit" name="action" value="save">Einstellungen speichern</button>
-        <button class="button button-secondary" type="submit" name="action" value="test">
-          Speichern und Test-E-Mail senden
-        </button>
-      </div>
-    </form>
-    {% if configuration.last_tested_at %}
-      <p>Letzter erfolgreicher Test: {{ configuration.last_tested_at }}</p>
-    {% endif %}
-    {% if recent_test_logs %}
-      <h3>Letzte Verbindungstests</h3>
-      <ul>
-        {% for test_log in recent_test_logs %}
-          <li>{{ test_log.created_at }} · {{ test_log.recipient_email }} · {{ test_log.get_status_display }}</li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-  </section>
+  <form method="post" id="smtp-settings" class="smtp-settings">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <section class="panel stack" aria-labelledby="smtp-heading">
+      <h2 id="smtp-heading">SMTP-Server</h2>
+      <div class="smtp-settings__enabled">{{ form.enabled.as_field_group }}</div>
+      <fieldset class="smtp-settings__fields">
+        <legend>Verbindung</legend>
+        <div>{{ form.host.as_field_group }}</div>
+        <div>{{ form.port.as_field_group }}</div>
+        <div>{{ form.security.as_field_group }}</div>
+        <div>{{ form.timeout.as_field_group }}</div>
+      </fieldset>
+      <fieldset class="smtp-settings__fields">
+        <legend>Anmeldung</legend>
+        <div>{{ form.username.as_field_group }}</div>
+        <div>{{ form.password.errors }}{{ form.password.label_tag }}{{ form.password }}
+          <span class="helptext" id="{{ form.password.auto_id }}_helptext">{{ form.password.help_text }}</span>
+        </div>
+      </fieldset>
+      <fieldset class="smtp-settings__fields">
+        <legend>Absender</legend>
+        <div>{{ form.from_name.as_field_group }}</div>
+        <div>{{ form.from_email.as_field_group }}</div>
+        <div>{{ form.reply_to.as_field_group }}</div>
+      </fieldset>
+    </section>
+    <section class="panel stack" aria-labelledby="smtp-test-heading">
+      <h2 id="smtp-test-heading">Verbindungstest</h2>
+      {% if configuration.last_tested_at %}
+        <p>Letzter erfolgreicher Test: {{ configuration.last_tested_at }}</p>
+      {% else %}
+        <p>Für diese Konfiguration ist noch kein erfolgreicher Verbindungstest erfasst.</p>
+      {% endif %}
+      <div>{{ form.test_recipient.as_field_group }}</div>
+      <button class="button button-secondary" type="submit" name="action" value="test">
+        Speichern und Test-E-Mail senden
+      </button>
+      {% if recent_test_logs %}
+        <details>
+          <summary>Letzte Verbindungstests</summary>
+          <ul>
+            {% for test_log in recent_test_logs %}
+              <li>{{ test_log.created_at }} · {{ test_log.recipient_email }} · {{ test_log.get_status_display }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    </section>
+  </form>
 
-  <section class="panel stack">
-    <h2>Letzte manuelle Versandaufträge</h2>
+  <section class="panel stack email-batch-history" aria-labelledby="email-batch-history-heading">
+    <h2 id="email-batch-history-heading">Letzte manuelle Versandaufträge</h2>
+    <div class="admin-table-scroll email-batch-history__table-wrap" role="region" aria-label="Letzte manuelle Versandaufträge" tabindex="0">
     <table data-sortable>
-      <thead><tr><th data-sort-type="date">Zeitpunkt</th><th>Lager</th><th>Art</th><th>Betreff</th><th data-sort-type="number">Empfänger</th><th></th></tr></thead>
+      <thead><tr><th data-sort-type="date">Zeitpunkt</th><th>Lager</th><th>Art</th><th>Betreff</th><th data-sort-type="number">Empfänger</th><th data-sort="none">Aktion</th></tr></thead>
       <tbody>
         {% for batch in recent_batches %}
           <tr>
@@ -50,5 +79,6 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </section>
 {% endblock %}

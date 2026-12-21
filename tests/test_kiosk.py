@@ -449,7 +449,9 @@ def test_kiosk_pin_change_rejects_wrong_current_pin_and_counts_attempt(kiosk_cli
 
     assert response.status_code == 200
     assert "Die aktuelle PIN ist nicht korrekt." in response.content.decode("utf-8")
-    assert b'id="pin-change-dialog" data-auto-open-dialog' in response.content
+    dialog = re.search(rb'<dialog\b(?=[^>]*\sid="pin-change-dialog")[^>]*>', response.content)
+    assert dialog is not None
+    assert re.search(rb"\sdata-auto-open-dialog(?=[\s=>])", dialog.group())
     participant.pin.refresh_from_db()
     assert participant.pin.failed_attempts == 1
     assert participant.pin.check_pin("2468") is True
@@ -743,6 +745,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
+    own_shift = Shift.objects.create(camp=camp, name="Eigener Dienst", date=date(2026, 7, 5), required_slots=2)
+    ShiftAssignment.objects.create(shift=own_shift, participant=participant)
+    open_shift = Shift.objects.create(camp=camp, name="Freier Dienst", date=date(2026, 7, 6))
     for _ in range(2):
         Charge.objects.create(
             participant=participant,
@@ -766,6 +771,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     response = kiosk_client.get(reverse("kiosk-home"))
 
     assert response.status_code == 200
+    assert response.context["next_open_shift"] == open_shift
+    assert response.context["today_dinner"]["date"] == date(2026, 7, 5)
+    assert f"?date=2026-07-06#shift-{open_shift.pk}".encode() in response.content
     assert b"admin@example.test" not in response.content
     assert b'action="/logout/"' not in response.content
     assert b'class="drink-card"' in response.content
@@ -882,7 +890,7 @@ def test_pre_camp_kiosk_login_uses_compact_layout(kiosk_client):
 
     assert response.status_code == 200
     content = response.content.decode("utf-8")
-    assert 'class="kiosk-login-shell kiosk-login-shell--pre-camp"' in content
+    assert "kiosk-login-shell--pre-camp" in content
     assert "data-pre-camp-countdown" in content
 
 
@@ -1511,8 +1519,9 @@ def test_kiosk_home_marks_image_receipts_for_internal_preview(kiosk_client):
 
 @pytest.mark.django_db
 def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_client, monkeypatch):
+    monkeypatch.setattr(Participant, "target_shifts", property(lambda participant: 2))
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
-    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14), show_kiosk_invoices=True)
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
     inviter = ParticipantFactory(camp=camp, first_name="Grace", last_name="Hopper")
     ParticipantBookingLink.objects.create(inviter=inviter, invitee=participant)
@@ -1533,19 +1542,18 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     ]
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
-    visible_section_positions = [
-        content.index(b'class="kiosk-hero"'),
-        content.index(b"Aktuelle Abrechnung"),
-        content.index(b"<h2>Einladungen</h2>"),
-        *positions,
-    ]
-    assert visible_section_positions == sorted(visible_section_positions)
+    assert positions[1] < content.index(b'class="kiosk-summary-card__value') < positions[2]
+    assert content.count(b'id="kiosk-home-shift-progress"') == 1
+    summary_action = content.index(b"data-open-summary-dialog")
+    summary_dialog = content.index(b'id="summary-dialog"')
+    assert summary_action < summary_dialog
+    assert b"Aktuelle Abrechnung" in content[summary_dialog:]
     assert content.count(b"data-kiosk-card=") == 4
     food_card_end = content.index(b"</section>", positions[1])
     food_card = content[positions[1] : food_card_end]
     assert b'data-dialog-target="meal-calendar-dialog"' in food_card
     assert b'data-dialog-target="breakfast-meal-calendar"' not in food_card
-    assert "Buche hier Frühstück, Snacks und Abendessen.".encode() in food_card
+    assert b">Verpflegung buchen</h2>" in food_card
     for dialog_id in (
         b"kiosk-menu-dialog",
         b"meal-calendar-dialog",
@@ -4355,7 +4363,10 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
 
     response = kiosk_client.get(reverse("kiosk-home"))
     assert response.status_code == 200
-    assert "Meine Rechnungen" not in response.content.decode("utf-8")
+    disabled_content = response.content.decode("utf-8")
+    assert "Meine Rechnungen" not in disabled_content
+    assert "Aktuelle Abrechnung" not in disabled_content
+    assert "data-open-summary-dialog>Details öffnen</button>" not in disabled_content
 
     pdf_response = kiosk_client.get(reverse("kiosk-current-settlement-pdf"))
     assert pdf_response.status_code == 403
@@ -4367,6 +4378,8 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
     assert response_active.status_code == 200
     content = response_active.content.decode("utf-8")
     assert "Meine Rechnungen" in content
+    assert "data-open-summary-dialog" in content
+    assert 'id="summary-dialog"' in content
     assert 'data-pdf-preview="true"' in content
     assert 'id="global-pdf-dialog"' in content
 
@@ -4629,7 +4642,7 @@ def test_admin_approval_requires_pin_and_explicit_price_attribute_confirmation(k
         camp=camp, first_name="Clara", last_name="Müller", status=Participant.Status.PENDING_APPROVAL
     )
 
-    detail_response = kiosk_client.get(reverse("camp-detail", kwargs={"camp_id": camp.pk}))
+    detail_response = kiosk_client.get(reverse("camp-registrations", kwargs={"camp_id": camp.pk}))
     detail_content = detail_response.content.decode("utf-8")
     assert detail_response.status_code == 200
     assert f'id="approval-{p.pk}-confirmed"' in detail_content
@@ -4729,7 +4742,8 @@ def test_admin_cannot_reject_registered_participant_through_registration_action(
 
 
 @pytest.mark.django_db
-def test_kiosk_donation_creates_charge(kiosk_client):
+@pytest.mark.parametrize("route_name", ["kiosk-home", "central-kiosk-home"])
+def test_kiosk_donation_creates_charge(kiosk_client, route_name):
     from decimal import Decimal
 
     from django.urls import reverse
@@ -4745,7 +4759,7 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     session.save()
 
     response = kiosk_client.post(
-        reverse("kiosk-home"),
+        reverse(route_name),
         {
             "action": "donate",
             "donation_amount": "15,50",
@@ -4753,12 +4767,18 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("kiosk-home")
+    assert response.url == reverse(route_name)
 
     charge = Charge.objects.filter(participant=participant, kind=Charge.Kind.DONATION).last()
     assert charge is not None
     assert charge.unit_price == Decimal("15.50")
     assert charge.kiosk_booked_by == participant
+
+    confirmation = kiosk_client.get(response.url)
+    assert confirmation.status_code == 200
+    assert "Vielen Dank für deine Spende von 15,50 €!" in confirmation.content.decode()
+    assert "confetti.browser" not in confirmation.content.decode()
+    assert "show_party_animation" not in kiosk_client.session
 
 
 @pytest.mark.django_db

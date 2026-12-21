@@ -1,0 +1,1 @@
+Im laufenden Lager steht der Saldo auf mobilen Kiosk-Startseiten vor Hinweisen und Buchungen. Auf dem Smartphone bündelt „Mehr“ im privaten Kiosk die Anzeigeoptionen. Doppelte Aktionen in Profil, Dienstplan und Lagerregeln entfallen. Die Hilfe führt in den richtigen Kiosk zurück. Bei offenen Pflichtregeln bleiben die erlaubten Rückwege und die Abmeldung erreichbar.

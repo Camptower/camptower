@@ -1,0 +1,1 @@
+Die Verwaltung zeigt Übernachtungen pro Person in Wochenkarten mit Summen und datierten Kommentaren. In der Lagerübersicht bleiben beim Scrollen Namen und Datum sichtbar. Die Tagessummen sind einklappbar.

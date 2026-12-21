@@ -1,0 +1,14 @@
+.kiosk-shell {
+  display: flex;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  flex-direction: column;
+}
+
+.kiosk-shell > .kiosk-page {
+  flex: 1 0 auto;
+}
+
+.kiosk-shell > .kiosk-site-footer {
+  margin-block-start: auto;
+}

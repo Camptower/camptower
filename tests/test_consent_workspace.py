@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -22,7 +24,10 @@ def test_rules_show_operational_sidebar_only_when_enabled(client):
         url = reverse(route, args=[camp.pk])
         response = client.get(url)
         assert response.status_code == 200
-        assert f'href="{url}" aria-current="page"><strong>{label}</strong></a>'.encode() in response.content
+        # The active link can include an accessible review-count badge; in
+        # this fixture its rendered text is followed by template whitespace.
+        active_link = rf'href="{re.escape(url)}" aria-current="page">{re.escape(label)}\s*</a>'
+        assert re.search(active_link.encode(), response.content)
     assert not client.get(settings).context.get("submissions")
 
 

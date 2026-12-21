@@ -1,0 +1,33 @@
+{% load billing_format %}
+{% url 'participant-detail' participant.pk as participant_detail_url %}
+{% with current=participant_section %}
+<a data-nav-icon="overview" href="{{ participant_detail_url }}?section=overview"{% if current == 'overview' %} aria-current="page"{% endif %}>Übersicht</a>
+{% if can_view_profile_pii %}<a data-nav-icon="people" href="{{ participant_detail_url }}?section=profile"{% if current == 'profile' %} aria-current="page"{% endif %}>Stammdaten</a>{% endif %}
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=bookings"{% if current == 'bookings' %} aria-current="page"{% endif %}>Buchungen</a>
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=payments"{% if current == 'payments' %} aria-current="page"{% endif %}>Zahlungen</a>
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=payment-log"{% if current == 'payment-log' %} aria-current="page"{% endif %}>Zahlungsprotokoll</a>
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=automatic"{% if current == 'automatic' %} aria-current="page"{% endif %}>Automatische Positionen</a>
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=payouts"{% if current == 'payouts' %} aria-current="page"{% endif %}>Auszahlungen</a>
+<a data-nav-icon="people" href="{{ participant_detail_url }}?section=family"{% if current == 'family' %} aria-current="page"{% endif %}>Familie</a>
+{% if attendance_people %}<a data-nav-icon="calendar" href="{{ participant_detail_url }}?section=attendance"{% if current == 'attendance' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
+<a data-nav-icon="finance" href="{{ participant_detail_url }}?section=snapshots"{% if current == 'snapshots' %} aria-current="page"{% endif %}>Gespeicherte Abrechnungen</a>
+<a data-nav-icon="check" href="{{ participant_detail_url }}?section=audit"{% if current == 'audit' %} aria-current="page"{% endif %}>Änderungsprotokoll</a>
+<details class="person-links__action-menu"><summary>Aktionen</summary><div class="person-links__actions" aria-label="Aktionen für {{ participant.full_name }}">
+  <a data-nav-icon="people" href="{% url 'participant-edit' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}">Teilnehmer bearbeiten</a>
+  {% if not participant.is_archived %}
+    <a data-nav-icon="finance" href="{% url 'charge-create' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}" data-edit-dialog="Position buchen" aria-haspopup="dialog">Position buchen</a>
+    <a data-nav-icon="finance" href="{% url 'payment-create' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}" data-edit-dialog="Zahlung erfassen" aria-haspopup="dialog">Zahlung erfassen</a>
+  {% endif %}
+  {% if user|can_manage_users %}
+    {% if participant.is_archived %}
+      <form method="post" action="{% url 'participant-restore' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}">{% csrf_token %}<button type="submit" data-nav-icon="check">Teilnehmer wiederherstellen</button></form>
+    {% else %}
+      {% if participant.pin.is_locked %}<form method="post" action="{% url 'pin-unlock' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}">{% csrf_token %}<button type="submit" data-nav-icon="key">Timeout zurücksetzen</button></form>{% endif %}
+      <a data-nav-icon="key" href="{% url 'pin-set' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}" data-edit-dialog="PIN setzen" aria-haspopup="dialog">PIN setzen</a>
+      <button type="button" data-nav-icon="key" data-open-modal="pin-reset" aria-haspopup="dialog">PIN sperren</button>
+      <button type="button" data-nav-icon="archive" data-open-modal="participant-archive" aria-haspopup="dialog">Teilnehmer archivieren</button>
+    {% endif %}
+  {% endif %}
+  <a data-nav-icon="download" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
+</div></details>
+{% endwith %}

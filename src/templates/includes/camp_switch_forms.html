@@ -1,0 +1,7 @@
+    <div class="camp-settings__switch-forms" hidden aria-hidden="true">
+      {% for key, switch in camp_switches.items %}
+        <form id="camp-switch-form-{{ key }}" method="post" action="{% url 'camp-quick-feature' camp.pk key %}" data-camp-switch-form data-switch-key="{{ key }}" data-enabled="{{ switch.enabled|yesno:'true,false' }}">
+          {% csrf_token %}
+        </form>
+      {% endfor %}
+    </div>

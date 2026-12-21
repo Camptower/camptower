@@ -1,10 +1,42 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Sicherer Zugang · Unterlagen{% endblock %}
+{% block profile_styles %}
+  <link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">
+{% endblock %}
+{% block site_header %}
+  {% if kind == "code" %}
+    {% include "includes/guardian_portal_header.html" %}
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
 {% block content %}
-<main class="panel stack">
-  <h1>Sicherer Zugang zu Unterlagen</h1>
-  <p>Bestätige die Einladung, um den geschützten Bereich zu öffnen. Es werden hier noch keine Angaben zum Kind oder zu Unterlagen angezeigt.</p>
-  {% if kind == "link" %}<form method="post" class="stack">{% csrf_token %}<button class="button" type="submit">Zugang fortsetzen</button></form>
-  {% else %}<form method="post" class="stack">{% csrf_token %}{{ form.as_p }}<button class="button" type="submit">Einmalcode prüfen</button></form>{% endif %}
-</main>
+  {% if kind == "link" %}
+    <section class="panel stack guardian-code guardian-link-confirm" aria-labelledby="guardian-access-heading">
+      <p class="page-kicker">Vertretungs-Link</p>
+      <h1 id="guardian-access-heading">Sicherer Zugang zu Unterlagen</h1>
+      <p>Es werden hier noch keine Angaben zum Kind oder zu Unterlagen angezeigt.</p>
+      <p class="info-callout" role="note">Bestätige die Einladung, um den geschützten Bereich zu öffnen.</p>
+      <form method="post" class="form-actions">
+        {% csrf_token %}
+        <a class="button button-secondary" href="{% url 'consent-guardian-code' %}">Zum Einmalcode</a>
+        <button class="button button-primary" type="submit">Zugang fortsetzen</button>
+      </form>
+    </section>
+  {% else %}
+    <div class="guardian-code stack">
+      <header class="panel" aria-labelledby="guardian-access-heading">
+        <h1 id="guardian-access-heading">Einmalcode eingeben</h1>
+        <p>Gib die Einladungs-ID und den Einmalcode aus deiner Einladung ein, um den geschützten Bereich zu öffnen.</p>
+      </header>
+      <section aria-label="Einmalcode-Prüfung">
+        <form method="post" class="panel stack guardian-code__form">
+          {% csrf_token %}
+          {{ form.as_p }}
+          <button class="button" type="submit">Einmalcode prüfen</button>
+        </form>
+      </section>
+      <p class="info-callout">Der Code gilt für diese Einladung und wird erst beim Absenden geprüft.</p>
+      {% if not user.is_authenticated %}<button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>{% endif %}
+    </div>
+  {% endif %}
 {% endblock %}

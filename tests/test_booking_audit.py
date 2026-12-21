@@ -287,7 +287,7 @@ def test_manual_charge_price_rule_label_uses_localized_grouping(client):
     PriceRuleFactory(camp=participant.camp, name="Großpreis", unit_price=Decimal("1234.50"))
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "bookings"})
 
     assert response.status_code == 200
     assert "Großpreis (1.234,50 €)" in response.content.decode()
@@ -301,7 +301,7 @@ def test_manual_charge_form_exposes_camp_bounded_service_date(client):
     PriceRuleFactory(camp=camp)
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "bookings"})
     content = response.content.decode()
 
     assert "Leistungsdatum" in content
@@ -742,7 +742,7 @@ def test_deleted_booking_is_hidden_from_participant_detail_and_settlement(client
     charge.save(update_fields=["deleted_at", "deleted_by"])
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "bookings"})
     settlement = calculate_participant_settlement(participant)
 
     assert response.status_code == 200
@@ -795,19 +795,23 @@ def test_participant_detail_renders_booking_audit_history_for_admin(client):
     )
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "bookings"})
 
     assert response.status_code == 200
     assert b"Buchungen" in response.content
     assert b"\xc3\x84nderungsprotokoll" in response.content
     assert charge.booking_reference.encode() in response.content
-    assert b"Abendessen korrigiert" in response.content
+    assert b"Abendessen" in response.content
     assert reverse("charge-edit", args=[charge.pk]).encode() in response.content
     assert reverse("charge-delete", args=[charge.pk]).encode() in response.content
-    assert response.content.count(b'class="responsive-record-table"') >= 2
+    assert b'class="responsive-record-table"' in response.content
     assert b'data-label="Beschreibung"' in response.content
-    assert b'data-label="Vorher"' in response.content
-    assert b'data-label="Nachher"' in response.content
+    history = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "audit"})
+    assert history.status_code == 200
+    assert b"Abendessen korrigiert" in history.content
+    assert b'class="responsive-record-table"' in history.content
+    assert b'data-label="Vorher"' in history.content
+    assert b'data-label="Nachher"' in history.content
 
 
 @pytest.mark.django_db
@@ -835,7 +839,7 @@ def test_participant_detail_renders_deleted_booking_audit_history(client):
     )
     client.force_login(admin)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "audit"})
 
     assert response.status_code == 200
     assert b"Doppelte Buchung" in response.content
@@ -884,8 +888,9 @@ def test_admin_can_restore_deleted_booking_from_audit_log(client):
     restored_log = BookingAuditLog.objects.exclude(pk=deleted_log.pk).get()
     assert response.status_code == 200
     assert response.redirect_chain == [(reverse("participant-detail", args=[participant.pk]), 302)]
-    assert b"Fr\xc3\xbchst\xc3\xbcck" in response.content
-    assert b"Wiederhergestellt" in response.content
+    url = reverse("participant-detail", args=[participant.pk])
+    assert b"Fr\xc3\xbchst\xc3\xbcck" in client.get(url, {"section": "bookings"}).content
+    assert b"Wiederhergestellt" in client.get(url, {"section": "audit"}).content
     assert restored_charge.pk == deleted_charge.pk
     assert restored_charge.booking_reference == deleted_charge.booking_reference
     assert restored_charge.deleted_at is None

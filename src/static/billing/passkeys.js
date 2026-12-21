@@ -121,8 +121,9 @@
     }
   });
 
-  const registrationForm = document.querySelector("[data-passkey-register]");
-  registrationForm?.addEventListener("submit", async (event) => {
+  document.addEventListener("submit", async (event) => {
+    const registrationForm = event.target;
+    if (!registrationForm.matches("[data-passkey-register]")) return;
     event.preventDefault();
     setStatus(registrationForm, "");
     if (!supported()) {
@@ -138,16 +139,42 @@
         credential: credentialToJSON(credential),
         name: registrationForm.elements.passkey_name.value,
       });
-      window.location.reload();
+      if (registrationForm.closest("#contextual-dialog")) {
+        registrationForm.dispatchEvent(new Event("passkey:changed", { bubbles: true }));
+      } else if (registrationForm.isConnected) {
+        window.location.reload();
+      }
     } catch (error) {
       setStatus(registrationForm, error.message || "Passkey konnte nicht registriert werden.");
       submitButton.disabled = false;
     }
   });
 
-  document.querySelectorAll("form[data-confirm]").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-    });
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (!form.matches("form[data-passkey-remove]")) return;
+    if (!window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+      return;
+    }
+    if (!form.closest("#contextual-dialog")) return;
+    event.preventDefault();
+    const button = form.querySelector("button");
+    const management = form.closest("[data-contextual-passkeys]");
+    const status = management.querySelector("[data-passkey-remove-status]");
+    const managementUrl = new URL(management.dataset.contextualPasskeys, location.origin);
+    status.hidden = true;
+    button.disabled = true;
+    try {
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      if (!response.ok || !response.redirected || new URL(response.url).href !== managementUrl.href) {
+        throw new Error("Removal unavailable");
+      }
+      form.dispatchEvent(new Event("passkey:changed", { bubbles: true }));
+    } catch (_) {
+      status.textContent = "Das Entfernen konnte nicht bestätigt werden. Öffne die Verwaltung erneut, um den Stand zu prüfen.";
+      status.hidden = false;
+      button.disabled = false;
+    }
   });
 })();

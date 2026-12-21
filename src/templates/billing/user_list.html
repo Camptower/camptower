@@ -1,20 +1,20 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}">{% endblock %}
 {% block title %}Nutzerverwaltung{% endblock %}
 {% block content %}
-  <div class="toolbar">
+  <div class="toolbar user-directory-heading" data-admin-directory-heading>
     <div>
-      <h1>Nutzerverwaltung</h1>
+      <h1>Nutzerverwaltung &amp; Rollen</h1>
       <p>Konten, Rollen und Zugänge für die Abrechnung.</p>
     </div>
     <a class="button" href="{% url 'user-create' %}">Nutzer anlegen</a>
   </div>
-  <table data-sortable data-filterable>
+  <div class="admin-table-scroll user-directory-table" role="region" tabindex="0" aria-label="Nutzerkonten">
+  <table data-sortable data-filterable data-filter-placeholder="Name oder E-Mail …">
     <thead>
       <tr>
         <th>Benutzer</th>
-        <th>Name</th>
-        <th>E-Mail</th>
-        <th>Telefon</th>
         <th>Rolle</th>
         <th>Status</th>
         <th data-sort="none">Aktionen</th>
@@ -24,15 +24,13 @@
       {% for row in user_rows %}
         <tr>
           <td>
-            <strong>{{ row.user.username }}</strong>
-            {% if row.user.is_superuser %}
-              <span class="status-badge">Superuser</span>
-            {% endif %}
+            <strong>{{ row.user.get_full_name|default:row.user.username }}</strong>
+            <span class="user-directory-identity">{{ row.user.email|default:row.user.username }}</span>
+            {% if row.user.get_full_name and row.user.email %}<span class="user-directory-secondary">{{ row.user.username }}</span>{% endif %}
+            {% if row.phone %}<span class="user-directory-secondary">{{ row.phone }}</span>{% endif %}
+            {% if row.user.is_superuser %}<span class="status-badge">Superuser</span>{% endif %}
           </td>
-          <td>{{ row.user.get_full_name|default:"-" }}</td>
-          <td>{{ row.user.email|default:"-" }}</td>
-          <td>{{ row.phone|default:"-" }}</td>
-          <td>
+          <td><span class="status-badge">
             {% if row.role == "admin" %}
               Admin
             {% elif row.role == "huebers" %}
@@ -40,7 +38,7 @@
             {% else %}
               Bearbeiter
             {% endif %}
-          </td>
+          </span></td>
           <td>
             {% if row.user.is_active %}
               <span class="status-badge status-badge--ok">Aktiv</span>
@@ -59,14 +57,15 @@
                   <button type="submit" class="button button-secondary">Timeout zurücksetzen</button>
                 </form>
               {% endif %}
-              <a class="button button-secondary" href="{% url 'user-edit' row.user.pk %}">Bearbeiten</a>
-              <a class="button button-secondary" href="{% url 'user-password-reset' row.user.pk %}">Passwort</a>
+              <a href="{% url 'user-edit' row.user.pk %}">Bearbeiten</a>
+              <a href="{% url 'user-password-reset' row.user.pk %}">Passwort</a>
             </div>
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">Noch keine Nutzer vorhanden.</td></tr>
+        <tr><td colspan="4">Noch keine Nutzer vorhanden.</td></tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
 {% endblock %}

@@ -1,0 +1,3 @@
+Zahlungen, Kostenpositionen und PIN-Änderungen zeigen die ausgewählte Person und das Lager. Abbrechen führt direkt zum Teilnehmerdetail. Die Lagerverwaltung zeigt die Nutzerfunktionen auf breiten Geräten neben den Stammdaten. Größere Sortierflächen und Navigationsziele, lesbare Beträge und ein kontrastreicher Sprunglink erleichtern die Bedienung.
+
+Im Kiosk zeigen Familienprofile die verwaltende Person und das aktive Profil. Die Unterseiten teilen sich eine kompakte Kopfzeile. Auslagen gruppieren Betrag und Beleg. Vor dem Lagerzugang erklären die Rechtshinweise die Anmeldewege, ohne geschützte Inhalte freizugeben.

@@ -1,14 +1,15 @@
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 52
+PWA_CACHE_VERSION = 87
 PWA_SURFACE_CACHE_VERSIONS = {
-    "admin": PWA_CACHE_VERSION,
-    "kiosk": PWA_CACHE_VERSION + 1,
-    "central": PWA_CACHE_VERSION,
+    "admin": PWA_CACHE_VERSION + 4,
+    "kiosk": PWA_CACHE_VERSION + 2,
+    "central": PWA_CACHE_VERSION + 1,
 }
 
 PWA_SURFACES: dict[str, dict[str, str]] = {
@@ -17,21 +18,21 @@ PWA_SURFACES: dict[str, dict[str, str]] = {
         "short_name": "Verwaltung",
         "scope": "/",
         "start_url": "/camps/",
-        "icon": "admin-icon",
+        "icon": "camptower-icon",
     },
     "kiosk": {
         "name": "Fliegerlager",
         "short_name": "Fliegerlager",
         "scope": "/kiosk/",
         "start_url": "/kiosk/",
-        "icon": "kiosk-icon",
+        "icon": "camptower-icon",
     },
     "central": {
         "name": "Fliegerlager Kiosk",
         "short_name": "Kiosk",
         "scope": "/central/kiosk/",
         "start_url": "/central/kiosk/",
-        "icon": "central-icon",
+        "icon": "camptower-icon",
     },
 }
 
@@ -84,16 +85,35 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
         {
             "cache_name": f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}",
             "cache_prefix": f"fliegerlager-{surface}-",
+            "local_live_ui": settings.LOCAL_TEST_LIVE_UI,
             "offline_url": "/offline/",
+            "notification_icon_url": static(f"billing/icons/{config['icon']}-192.png"),
             "static_assets": [
                 "/offline/",
                 static("billing/app-v8.css"),
+                static("billing/kiosk-recovery.css"),
+                static("billing/kiosk-shell-layout.css"),
+                static("billing/kiosk-expense-request.css"),
+                static("billing/stitch-fonts.css"),
+                static("billing/fonts/archivo-400-800-latin.woff2"),
+                static("billing/fonts/archivo-400-800-latin-ext.woff2"),
+                static("billing/fonts/lato-400-latin.woff2"),
+                static("billing/fonts/lato-400-latin-ext.woff2"),
+                static("billing/fonts/lato-700-latin.woff2"),
+                static("billing/fonts/lato-700-latin-ext.woff2"),
+                static("billing/fonts/splinesansmono-400-700-latin.woff2"),
+                static("billing/fonts/splinesansmono-400-700-latin-ext.woff2"),
                 static("billing/admin-redesign.css"),
+                static("billing/admin-mobile-menu.css"),
+                static("billing/admin-mobile-menu.js"),
                 static("billing/theme.js"),
                 static("billing/pwa.js"),
                 static("billing/dialog-scroll-lock.js"),
+                static("billing/contextual-dialog.js"),
+                static("billing/own-profile.css"),
+                static("billing/passkeys.js"),
                 static("billing/table_tools.js"),
-                static("billing/logo.jpg"),
+                static("billing/camptower-logo.svg"),
                 static(f"billing/icons/{config['icon']}-192.png"),
                 static(f"billing/icons/{config['icon']}-512.png"),
             ],
@@ -101,7 +121,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
         content_type="application/javascript",
     )
     response["Service-Worker-Allowed"] = config["scope"]
-    response["Cache-Control"] = "no-cache"
+    response["Cache-Control"] = "no-store" if settings.LOCAL_TEST_LIVE_UI else "no-cache"
     return response
 
 
@@ -121,4 +141,5 @@ def pwa_template_context(surface: str) -> dict[str, Any]:
         "pwa_worker_url": reverse(f"pwa-worker-{suffix}"),
         "pwa_worker_scope": PWA_SURFACES[surface]["scope"],
         "pwa_icon_url": static(f"billing/icons/{PWA_SURFACES[surface]['icon']}-192.png"),
+        "pwa_local_live_ui": settings.LOCAL_TEST_LIVE_UI,
     }

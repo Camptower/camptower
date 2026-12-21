@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}">{% endblock %}
+{% block title %}Änderung bestätigen · {{ camp.name }}{% endblock %}
+{% block content %}
+  <section class="panel camp-settings__confirm-page" aria-labelledby="camp-switch-confirm-page-title">
+    <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
+    <h1 id="camp-switch-confirm-page-title">{{ switch.label }} {% if enabled_value == "1" %}aktivieren{% else %}deaktivieren{% endif %}?</h1>
+    <p>{{ confirmation }}</p>
+    {% if switch.key == "consent" and enabled_value == "1" %}
+      <a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>
+    {% endif %}
+    <form method="post" action="{% url 'camp-quick-feature' camp.pk switch.key %}" class="camp-settings__confirm-actions">
+      {% csrf_token %}
+      <input type="hidden" name="enabled" value="{{ enabled_value }}">
+      <input type="hidden" name="confirmed" value="1">
+      <a class="button button-secondary" href="{{ return_url }}">Abbrechen</a>
+      <button type="submit">Bestätigen</button>
+    </form>
+  </section>
+{% endblock %}

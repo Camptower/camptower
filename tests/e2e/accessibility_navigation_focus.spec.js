@@ -4,6 +4,27 @@ const { openKiosk } = require("./kioskAccess");
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
 
+test("Focused skip link stays readable in dark mode across surfaces", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("fliegerlager-theme", "dark"));
+  for (const path of ["/login/", "/guardian/access/code/", "/kiosk/access/", "/central/kiosk/access/"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const link = page.locator(".skip-link");
+    await link.focus();
+    await expect(link).toBeFocused();
+    const contrast = await link.evaluate((element) => {
+      const luminance = (color) => color.match(/[\d.]+/g).slice(0, 3)
+        .map((channel) => Number(channel) / 255)
+        .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+      const style = getComputedStyle(element);
+      const colors = [luminance(style.color), luminance(style.backgroundColor)];
+      return (Math.max(...colors) + 0.05) / (Math.min(...colors) + 0.05);
+    });
+    expect(contrast, path).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
   const skipLink = page.locator(".skip-link");
@@ -16,14 +37,21 @@ test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross
   await expect(mainContent).toBeFocused();
 });
 
-test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }) => {
+test("Kiosk self-registration wizard manages step focus and announcements", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await openKiosk(page, "/kiosk/login/");
-  const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
+  const registerButton = page.getByRole("button", { name: "Selbst registrieren", exact: true });
   await expect(registerButton).toBeVisible();
   await registerButton.click();
 
   const dialog = page.locator("#self-registration-dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Selbstregistrierung" })).toBeVisible();
+  await expect(dialog.locator(".wizard-step__title").first()).toHaveCSS("text-align", "start");
+  await expect(dialog.locator(".button-step-next")).toHaveCSS("min-height", "48px");
+  const stepIndicator = dialog.locator(".wizard-progress__num").first();
+  await expect(stepIndicator).toHaveCSS("transition-property", "background-color, border-color, color");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(stepIndicator).toHaveCSS("transition-duration", "0s");
 
   await expect.poll(() => dialog.evaluate((element) => ({
     isModal: element.matches(":modal"),
@@ -40,23 +68,28 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
   const nextButton = dialog.locator(".button-step-next");
   await nextButton.click();
 
-  const step2Title = dialog.getByRole("heading", { name: "📅 Anreise & Abreise" });
+  const step2Title = dialog.getByRole("heading", { name: "Anreise & Abreise" });
   await expect(step2Title).toBeFocused();
 
   const announcer = dialog.locator("#wizard-step-announcer");
   await expect(announcer).toHaveText(/Schritt 2 von 4/);
+  await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-desktop.png") });
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog).toHaveCSS("width", "390px");
+  await expect(dialog.locator(".wizard-footer")).toHaveCSS("position", "sticky");
   const prevButton = dialog.locator(".button-step-prev");
   await prevButton.click();
 
-  const step1Title = dialog.getByRole("heading", { name: "👤 Persönliche Angaben" });
+  const step1Title = dialog.getByRole("heading", { name: "Persönliche Angaben" });
   await expect(step1Title).toBeFocused();
   await expect(announcer).toHaveText(/Schritt 1 von 4/);
+  await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-mobile.png") });
 });
 
 test("Kiosk dialog sets initial focus and restores focus to trigger on close", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
-  const registerButton = page.getByRole("button", { name: /Für Fliegerlager registrieren/ });
+  const registerButton = page.getByRole("button", { name: "Selbst registrieren", exact: true });
   await expect(registerButton).toBeVisible();
   await registerButton.focus();
   await expect(registerButton).toBeFocused();

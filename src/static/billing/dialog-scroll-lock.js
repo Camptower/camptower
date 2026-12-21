@@ -5,9 +5,9 @@
 
   const hasOpenDialog = () => Boolean(document.querySelector("dialog[open]"));
 
-  const syncScrollLock = () => {
+  const syncScrollLock = (opening = false) => {
     if (transitionDepth > 0) return;
-    if (hasOpenDialog()) {
+    if (opening === true || hasOpenDialog()) {
       if (lockState || !document.body) return;
       const { scrollX, scrollY } = window;
       const body = document.body;
@@ -48,7 +48,18 @@
     html.classList.remove("dialog-scroll-lock");
     lockState = undefined;
     window.scrollTo(scrollX, scrollY);
+    requestAnimationFrame(() => {
+      if (!lockState) window.scrollTo(scrollX, scrollY);
+    });
   };
+
+  document.addEventListener("beforetoggle", (event) => {
+    if (event.target instanceof HTMLDialogElement && event.newState === "open") {
+      syncScrollLock(true);
+      // A different listener can cancel beforetoggle.
+      queueMicrotask(syncScrollLock);
+    }
+  }, true);
 
   const observer = new MutationObserver(syncScrollLock);
   observer.observe(html, { attributes: true, attributeFilter: ["open"], subtree: true, childList: true });
@@ -56,6 +67,9 @@
   document.addEventListener("DOMContentLoaded", syncScrollLock, { once: true });
   syncScrollLock();
   window.dialogScrollLock = {
+    position() {
+      return lockState ? { x: lockState.scrollX, y: lockState.scrollY } : { x: window.scrollX, y: window.scrollY };
+    },
     hold() {
       transitionDepth += 1;
       let active = true;

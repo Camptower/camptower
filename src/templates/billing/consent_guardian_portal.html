@@ -1,21 +1,44 @@
 {% extends "base.html" %}
+{% load static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">{% endblock %}
+{% block site_header %}{% include "includes/guardian_portal_header.html" %}{% endblock %}
 {% block title %}Unterlagen · {{ definition.title }}{% endblock %}
 {% block content %}
-<main class="panel stack">
+<div class="guardian-code stack">
+<header class="panel stack">
   <p>Geschützter Elternbereich · {{ subject }}</p>
   <h1>{{ definition.title }}</h1>
   <p>Version {{ definition.version }} · {{ definition.get_target_group_display }}</p>
-  <section aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div></section>
+  </header>
+  {% if form_errors and can_submit %}
+    <section class="message error" id="guardian-errors" tabindex="-1" aria-labelledby="guardian-errors-title">
+      <h2 id="guardian-errors-title">Bitte prüfe deine Angaben</h2>
+      <ul>
+        {% for item in form_fields %}{% for error in item.errors %}
+          <li><a href="#guardian-answer-{{ item.field.key }}">{{ item.field.label }}: {{ error }}</a></li>
+        {% endfor %}{% endfor %}
+        {% for error in form_errors.attachment %}<li><a href="#guardian-attachment">{{ error }}</a></li>{% endfor %}
+        {% for key, errors in form_errors.items %}{% if key == "__all__" %}{% for error in errors %}<li>{{ error }}</li>{% endfor %}{% endif %}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <section class="panel stack" aria-labelledby="declaration-text"><h2 id="declaration-text">Veröffentlichte Fassung lesen</h2><div>{{ definition.text|linebreaksbr }}</div>
   {% if definition.pdf_data %}
     <p>
       <a href="{% url 'consent-guardian-pdf' definition.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">PDF ansehen</a>
       · <a href="{% url 'consent-guardian-pdf-download' definition.pk %}">PDF herunterladen</a>
     </p>
   {% endif %}
+  </section>
   {% if submission %}
-    <section aria-labelledby="submission-status">
+    <section class="panel stack" aria-labelledby="submission-status">
       <h2 id="submission-status">Deine Einreichung</h2>
       <p>Status: {{ submission.get_status_display }}</p>
+      {% if submission.status == "submitted" %}
+        <p>Die Lagerleitung prüft deine Einreichung.</p>
+      {% elif submission.status == "rejected" and can_submit %}
+        <p>Du kannst die Erklärung unten korrigieren und erneut einreichen.</p>
+      {% endif %}
       {% if same_contact_submission and submission.status == "rejected" %}<p>{{ submission.rejection_reason }}</p>{% endif %}
       {% if submitted_fields %}
         <h3>Gespeicherte Angaben</h3>
@@ -25,38 +48,43 @@
     </section>
   {% endif %}
   {% if can_submit %}
-    <section aria-labelledby="submission-form-heading">
+    <section class="panel stack" aria-labelledby="submission-form-heading">
       <h2 id="submission-form-heading">Erklärung einreichen</h2>
       <p>Diese Einreichung wird von der Lagerleitung geprüft. Sie ist noch keine Freigabe.</p>
       <form method="post" action="{% url 'consent-guardian-submit' %}" enctype="multipart/form-data" class="stack">
         {% csrf_token %}
         <input type="hidden" name="version" value="{{ definition.pk }}">
         <input type="hidden" name="previous" value="{{ previous_submission }}">
+        {% if definition.input_mode == "either" %}<p>Reiche entweder deine Antworten oder eine Datei ein.</p>{% endif %}
         {% if definition.input_mode != "upload" %}
           {% for item in form_fields %}
             {% with field=item.field %}
               {% if field.type == "textarea" %}
                 <label for="guardian-answer-{{ field.key }}">{{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
-                <textarea id="guardian-answer-{{ field.key }}" name="answer_{{ field.key }}" maxlength="4000" {% if field.required and definition.input_mode == "online" %}required{% endif %}>{{ item.value }}</textarea>
+                <textarea id="guardian-answer-{{ field.key }}" name="answer_{{ field.key }}" maxlength="4000" {% if field.required and definition.input_mode == "online" %}required{% endif %}{% if item.errors %} aria-invalid="true" aria-describedby="guardian-answer-error-{{ field.key }}"{% endif %}>{{ item.value }}</textarea>
               {% elif field.type == "checkbox" %}
-                <label><input id="guardian-answer-{{ field.key }}" type="checkbox" name="answer_{{ field.key }}" value="yes" {% if item.value %}checked{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}> {{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
+                <label><input id="guardian-answer-{{ field.key }}" type="checkbox" name="answer_{{ field.key }}" value="yes" {% if item.value %}checked{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}{% if item.errors %} aria-invalid="true" aria-describedby="guardian-answer-error-{{ field.key }}"{% endif %}> {{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
               {% else %}
                 <label for="guardian-answer-{{ field.key }}">{{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
-                <input id="guardian-answer-{{ field.key }}" type="{% if field.type == 'date' %}date{% else %}text{% endif %}" name="answer_{{ field.key }}" value="{{ item.value }}" {% if field.type == "text" %}maxlength="500"{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}>
+                <input id="guardian-answer-{{ field.key }}" type="{% if field.type == 'date' %}date{% else %}text{% endif %}" name="answer_{{ field.key }}" value="{{ item.value }}" {% if field.type == "text" %}maxlength="500"{% endif %} {% if field.required and definition.input_mode == "online" %}required{% endif %}{% if item.errors %} aria-invalid="true" aria-describedby="guardian-answer-error-{{ field.key }}"{% endif %}>
               {% endif %}
+              {% if item.errors %}<ul class="errorlist" id="guardian-answer-error-{{ field.key }}">{% for error in item.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
             {% endwith %}
           {% endfor %}
         {% endif %}
         {% if definition.input_mode == "upload" or definition.input_mode == "either" %}
           <label for="guardian-attachment">Unterlage als PDF, JPEG oder PNG {% if definition.input_mode == "upload" %}· erforderlich{% endif %}</label>
-          <input id="guardian-attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" {% if definition.input_mode == "upload" %}required{% endif %}>
-          {% if definition.input_mode == "either" %}<p>Reiche entweder deine Antworten oder eine Datei ein.</p>{% endif %}
+          <input id="guardian-attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" {% if definition.input_mode == "upload" %}required{% endif %}{% if form_errors.attachment %} aria-invalid="true" aria-describedby="guardian-attachment-error"{% endif %}>
+          {% if form_errors.attachment %}<ul class="errorlist" id="guardian-attachment-error">{% for error in form_errors.attachment %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
         {% endif %}
-        <label><input type="checkbox" name="accept" value="yes" required> Ich habe die veröffentlichte Fassung gelesen und reiche diese Erklärung ein.</label>
-        <button class="button" type="submit">Einreichung senden</button>
+        <label><input type="checkbox" name="accept" value="yes" required{% if accepted %} checked{% endif %}> Ich habe die veröffentlichte Fassung gelesen und reiche diese Erklärung ein.</label>
+        <button class="button" type="submit">Erklärung einreichen</button>
       </form>
     </section>
   {% endif %}
   <p>Diese Sitzung ist nur für diese Fassung und diese Zuordnung gültig.</p>
-</main>
+</div>
+{% if form_errors %}
+  <script nonce="{{ request.csp_nonce }}">document.getElementById("guardian-errors")?.focus();</script>
+{% endif %}
 {% endblock %}

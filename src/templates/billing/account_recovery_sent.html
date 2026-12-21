@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% block site_header %}{% endblock %}
 {% block title %}Anfrage erhalten{% endblock %}
 {% block content %}
-  <section class="panel narrow">
-    <h1>Anfrage erhalten</h1>
+  <section class="login-card system-form-card">
+    {% include "includes/system_form_heading.html" with heading="Anfrage erhalten" only %}
     <p role="status">{{ message }}</p>
     <div class="form-actions">
       <a class="button button-secondary" href="{{ kiosk_login_url }}">Zum Kiosk</a>
       <a class="button" href="{% url 'login' %}">Zum Admin-Login</a>
     </div>
+    <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
   </section>
 {% endblock %}

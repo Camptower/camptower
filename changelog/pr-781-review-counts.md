@@ -1,0 +1,1 @@
+Die Lagerverwaltung zeigt offene Einreichungen, ungeprüfte Elternkontakte und ausstehende Auslagen direkt im Menü. Eingeklappte Gruppen zeigen die Summe, aufgeklappte Gruppen die Zahlen an den einzelnen Einträgen. Auch bei verzögert geladenen Schriften bleibt die Scrollposition in WebKit erhalten.
