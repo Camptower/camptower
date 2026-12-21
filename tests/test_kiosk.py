@@ -1358,6 +1358,197 @@ def test_kiosk_shared_expense_upload_storage_failure_is_a_form_error(kiosk_clien
 
 
 @pytest.mark.django_db
+def test_kiosk_receipt_upload_accepts_exact_remaining_quotas_and_records_size(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    other_camp = CampFactory(name="Archiv", is_active=False)
+    other_participant = ParticipantFactory(camp=other_camp)
+    receipt_content = _synthetic_receipt_pdf()
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    ExpenseFactory(
+        camp=other_camp,
+        participant=other_participant,
+        receipt="receipts/other-camp.pdf",
+        receipt_size=len(receipt_content) * 10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = len(receipt_content) + 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = len(receipt_content) + 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 2
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 1
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Schrauben",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", receipt_content, content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    expense = Expense.objects.get(participant=participant, description="Schrauben")
+    try:
+        assert expense.receipt_size == len(receipt_content)
+    finally:
+        expense.receipt.delete(save=False)
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_participant_byte_quota_without_side_effects(
+    kiosk_client, monkeypatch, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    notifications = []
+    monkeypatch.setattr("billing.views.notify_expense_submitted", notifications.append)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+    assert not any(item.is_file() for item in tmp_path.rglob("*"))
+    assert notifications == []
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_camp_byte_quota_across_participants(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    other_participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=other_participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert not Expense.objects.filter(participant=participant).exists()
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_participant_file_count_quota(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=1,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 1
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+
+
+@pytest.mark.django_db
+def test_kiosk_shared_expense_rejects_pending_request_limit_without_notification(kiosk_client, monkeypatch, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(camp=camp, participant=participant, status=Expense.Status.PENDING, receipt=None)
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 1
+    notifications = []
+    monkeypatch.setattr("billing.views.notify_expense_submitted", notifications.append)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Antrag",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"bereits zu viele offene Antr\xc3\xa4ge" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+    assert notifications == []
+
+
+@pytest.mark.django_db
 def test_shared_expense_rechecks_feature_under_camp_lock_before_save_or_notification(kiosk_client, monkeypatch):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)

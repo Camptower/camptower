@@ -184,6 +184,8 @@ from .roles import (
     user_role,
 )
 from .services import (
+    ExpensePendingRequestLimitExceeded,
+    ExpenseReceiptQuotaExceeded,
     ExpenseReceiptStorageError,
     ParticipantRegistrationConflict,
     add_shift_assignment,
@@ -6107,12 +6109,19 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
                 expense.camp = locked_camp
                 expense.participant = participant
                 expense.reimbursable = True
-                save_expense(expense)
+                save_expense(expense, enforce_kiosk_limits=True)
                 transaction.on_commit(
                     lambda expense_id=expense.pk: notify_expense_submitted(
                         Expense.objects.select_related("participant").get(pk=expense_id)
                     )
                 )
+        except ExpenseReceiptQuotaExceeded:
+            form.add_error(
+                "receipt",
+                "Das Speicherlimit für Rechnungsbelege ist erreicht. Bitte wende dich an die Lagerleitung.",
+            )
+        except ExpensePendingRequestLimitExceeded:
+            form.add_error(None, "Du hast bereits zu viele offene Anträge. Bitte warte auf die Bearbeitung.")
         except ExpenseReceiptStorageError:
             form.add_error("receipt", "Der Rechnungsbeleg konnte nicht gespeichert werden.")
         else:

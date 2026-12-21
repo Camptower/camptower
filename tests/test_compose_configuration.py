@@ -38,8 +38,12 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "DJANGO_SECRET_KEY",
         "DJANGO_SECRET_KEY_FALLBACKS",
         "DJANGO_TRUST_PROXY_SSL_HEADER",
+        "EXPENSE_RECEIPT_CAMP_QUOTA_BYTES",
+        "EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT",
+        "EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES",
         "FIRST_ADMIN_SETUP_TOKEN",
         "GUNICORN_CMD_ARGS",
+        "KIOSK_EXPENSE_PENDING_REQUEST_LIMIT",
         "KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES",
         "PASSKEY_ENABLED",
         "PASSKEY_ORIGIN",
@@ -252,3 +256,20 @@ def test_consent_attachment_quota_is_app_only(compose_path: str) -> None:
     for service_name in EXPECTED_SERVICE_ENVIRONMENT_KEYS:
         if service_name != "app":
             assert "CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES" not in services[service_name]["environment"]
+
+
+@pytest.mark.parametrize("compose_path", ["docker-compose.yml", "deploy/docker-compose.example.yml"])
+def test_expense_receipt_quotas_are_app_only(compose_path: str) -> None:
+    configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
+    services = configuration["services"]
+    quota_settings = {
+        "EXPENSE_RECEIPT_CAMP_QUOTA_BYTES",
+        "EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT",
+        "EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES",
+        "KIOSK_EXPENSE_PENDING_REQUEST_LIMIT",
+    }
+
+    assert quota_settings <= set(services["app"]["environment"])
+    for service_name in EXPECTED_SERVICE_ENVIRONMENT_KEYS:
+        if service_name != "app":
+            assert quota_settings.isdisjoint(services[service_name]["environment"])

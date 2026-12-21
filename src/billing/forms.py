@@ -168,7 +168,8 @@ def validate_receipt_upload(
     if not upload:
         return upload
 
-    read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    data = read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    upload._validated_receipt_size = len(data)
     return upload
 
 
