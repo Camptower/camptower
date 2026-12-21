@@ -1254,6 +1254,7 @@ def create_kiosk_action_audit_log(
     )
 
 
+@transaction.atomic
 def restore_booking_from_audit_log(audit_log: BookingAuditLog, changed_by: Any) -> Charge:
     """Restore a deleted booking from its audit snapshot.
 
@@ -1267,16 +1268,24 @@ def restore_booking_from_audit_log(audit_log: BookingAuditLog, changed_by: Any) 
     Raises:
         ValidationError: If the audit row is not a restorable deletion snapshot.
     """
-    if audit_log.action != BookingAuditLog.Action.DELETED:
+    try:
+        locked_audit_log = (
+            BookingAuditLog.objects.select_for_update(of=("self",)).select_related("participant").get(pk=audit_log.pk)
+        )
+    except BookingAuditLog.DoesNotExist:
+        raise ValidationError("Dieses Buchungs-Audit ist nicht mehr verfügbar.") from None
+
+    if locked_audit_log.action != BookingAuditLog.Action.DELETED:
         raise ValidationError("Nur gelöschte Buchungen können wiederhergestellt werden.")
-    if audit_log.charge_id is None:
+    if locked_audit_log.charge_id is None:
         raise ValidationError("Diese Buchung kann ohne ursprüngliche Buchungs-ID nicht wiederhergestellt werden.")
-    restored_charge = audit_log.charge
-    if restored_charge is None:
-        raise ValidationError("Diese Buchung kann ohne ursprüngliche Buchung nicht wiederhergestellt werden.")
+    try:
+        restored_charge = Charge.objects.select_for_update(of=("self",)).get(pk=locked_audit_log.charge_id)
+    except Charge.DoesNotExist:
+        raise ValidationError("Diese Buchung kann ohne ursprüngliche Buchung nicht wiederhergestellt werden.") from None
     if restored_charge.deleted_at is None:
         raise ValidationError("Diese Buchung wurde bereits wiederhergestellt.")
-    if audit_log.participant_id is None:
+    if locked_audit_log.participant_id is None:
         raise ValidationError("Diese Buchung kann keinem Teilnehmer mehr zugeordnet werden.")
 
     before = charge_audit_snapshot(restored_charge)
@@ -1284,7 +1293,7 @@ def restore_booking_from_audit_log(audit_log: BookingAuditLog, changed_by: Any) 
     restored_charge.deleted_by = None
     restored_charge.save(update_fields=["deleted_at", "deleted_by"])
     BookingAuditLog.objects.create(
-        participant=audit_log.participant,
+        participant=locked_audit_log.participant,
         charge=restored_charge,
         changed_by=changed_by,
         action=BookingAuditLog.Action.RESTORED,

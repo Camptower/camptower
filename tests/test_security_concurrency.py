@@ -18,6 +18,7 @@ from billing import services as billing_services
 from billing import views as billing_views
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME
 from billing.models import (
+    BookingAuditLog,
     Camp,
     Charge,
     CreditPayout,
@@ -33,9 +34,11 @@ from billing.models import (
 )
 from billing.services import (
     calculate_participant_settlement,
+    charge_audit_snapshot,
     create_credit_payout,
     create_manual_charge,
     payment_audit_snapshot,
+    restore_booking_from_audit_log,
     restore_payment_from_audit_log,
 )
 from tests.factories import (
@@ -148,6 +151,46 @@ def test_payment_restore_has_one_winner_across_postgresql_connections():
     assert payment.note == "Original"
     assert PaymentAuditLog.objects.filter(action=PaymentAuditLog.Action.RESTORED).count() == 1
     assert calculate_participant_settlement(original_participant).total_paid == Decimal("42.50")
+
+
+def test_booking_restore_has_one_winner_across_postgresql_connections():
+    _require_postgresql()
+    admin = SuperUserFactory(username="booking-restore-race-admin")
+    charge = ChargeFactory(unit_price=Decimal("12.50"))
+    charge.deleted_at = timezone.now()
+    charge.deleted_by = admin
+    charge.save(update_fields=["deleted_at", "deleted_by"])
+    deletion_log = BookingAuditLog.objects.create(
+        participant=charge.participant,
+        charge=charge,
+        changed_by=admin,
+        action=BookingAuditLog.Action.DELETED,
+        before=charge_audit_snapshot(charge),
+        after={},
+    )
+    start_calls = Barrier(2)
+
+    def restore_once() -> str:
+        close_old_connections()
+        try:
+            stale_log = BookingAuditLog.objects.select_related("charge").get(pk=deletion_log.pk)
+            start_calls.wait(timeout=10)
+            try:
+                with transaction.atomic():
+                    restore_booking_from_audit_log(stale_log, admin)
+            except ValidationError:
+                return "validation_error"
+            return "restored"
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = sorted(executor.map(lambda _worker: restore_once(), (1, 2)))
+
+    charge.refresh_from_db()
+    assert results == ["restored", "validation_error"]
+    assert charge.deleted_at is None
+    assert BookingAuditLog.objects.filter(charge=charge, action=BookingAuditLog.Action.RESTORED).count() == 1
 
 
 def test_quick_booking_replay_is_idempotent_across_postgresql_connections(kiosk_client, monkeypatch):
