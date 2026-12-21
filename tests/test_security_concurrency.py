@@ -835,3 +835,49 @@ def test_marking_order_sent_waits_for_booking_camp_lock(kiosk_client, monkeypatc
 
     assert MealSignup.objects.filter(participant=participant, meal_date=meal_date).exists()
     assert MealOrder.objects.filter(camp=camp, meal_date=meal_date, is_sent=True).exists()
+
+
+@pytest.mark.parametrize("kind", ["charge", "payment"])
+def test_parallel_delete_creates_one_audit_entry_across_postgresql_connections(kind, monkeypatch):
+    _require_postgresql()
+    admin = SuperUserFactory(username=f"{kind}-delete-race-admin")
+    if kind == "charge":
+        record = ChargeFactory(unit_price=Decimal("12.50"))
+        route_name = "charge-delete"
+        audit_model = BookingAuditLog
+        snapshot_name = "charge_audit_snapshot"
+    else:
+        record = PaymentFactory(amount=Decimal("12.50"))
+        route_name = "payment-delete"
+        audit_model = PaymentAuditLog
+        snapshot_name = "payment_audit_snapshot"
+    before_snapshot = getattr(billing_views, snapshot_name)
+    stale_reads = Barrier(2)
+    ready = Barrier(2)
+
+    def synchronized_snapshot(value):
+        result = before_snapshot(value)
+        if not connection.in_atomic_block:
+            stale_reads.wait(timeout=10)
+        return result
+
+    monkeypatch.setattr(billing_views, snapshot_name, synchronized_snapshot)
+    clients = [Client(), Client()]
+    for client in clients:
+        client.force_login(admin)
+
+    def delete_once(client):
+        close_old_connections()
+        try:
+            ready.wait(timeout=10)
+            return client.post(reverse(route_name, args=[record.pk])).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        statuses = sorted(executor.map(delete_once, clients))
+
+    record.refresh_from_db()
+    assert statuses == [302, 404]
+    assert record.deleted_at is not None
+    assert audit_model.objects.filter(action=audit_model.Action.DELETED).count() == 1

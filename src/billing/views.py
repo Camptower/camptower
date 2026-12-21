@@ -1932,12 +1932,12 @@ def charge_edit(request, charge_id):
 @require_POST
 def charge_delete(request: HttpRequest, charge_id: int) -> HttpResponse:
     """Mark a booking charge as deleted and keep an audit snapshot for later review."""
-    charge = get_object_or_404(
-        Charge.objects.select_related("participant").filter(deleted_at__isnull=True), pk=charge_id
-    )
-    participant_id = charge.participant_id
-    before = charge_audit_snapshot(charge)
     with transaction.atomic():
+        charge = get_object_or_404(
+            Charge.objects.select_for_update(of=("self",)).filter(deleted_at__isnull=True), pk=charge_id
+        )
+        participant_id = charge.participant_id
+        before = charge_audit_snapshot(charge)
         create_booking_delete_audit_log(charge, before, request.user)
         charge.deleted_at = timezone.now()
         charge.deleted_by_id = request.user.pk
@@ -1963,13 +1963,16 @@ def charge_batch_delete(request: HttpRequest, participant_id: int) -> HttpRespon
         messages.warning(request, "Keine Buchungen zum Löschen ausgewählt.")
         return redirect(_participant_return_url(request, participant.pk))
 
-    charges = list(Charge.objects.filter(participant=participant, pk__in=selected_ids, deleted_at__isnull=True))
-    if not charges:
-        messages.warning(request, "Keine gültigen Buchungen zum Löschen gefunden.")
-        return redirect(_participant_return_url(request, participant.pk))
-
-    now = timezone.now()
     with transaction.atomic():
+        charges = list(
+            Charge.objects.select_for_update(of=("self",))
+            .filter(participant=participant, pk__in=selected_ids, deleted_at__isnull=True)
+            .order_by("pk")
+        )
+        if not charges:
+            messages.warning(request, "Keine gültigen Buchungen zum Löschen gefunden.")
+            return redirect(_participant_return_url(request, participant.pk))
+        now = timezone.now()
         for charge in charges:
             before = charge_audit_snapshot(charge)
             create_booking_delete_audit_log(charge, before, request.user)
@@ -2064,12 +2067,12 @@ def payment_create(request, participant_id):
 @require_POST
 def payment_delete(request: HttpRequest, payment_id: int) -> HttpResponse:
     """Mark a recorded payment as deleted and keep an audit snapshot for later review."""
-    payment = get_object_or_404(
-        Payment.objects.select_related("participant").filter(deleted_at__isnull=True), pk=payment_id
-    )
-    participant_id = payment.participant_id
-    before = payment_audit_snapshot(payment)
     with transaction.atomic():
+        payment = get_object_or_404(
+            Payment.objects.select_for_update(of=("self",)).filter(deleted_at__isnull=True), pk=payment_id
+        )
+        participant_id = payment.participant_id
+        before = payment_audit_snapshot(payment)
         create_payment_delete_audit_log(payment, before, request.user)
         payment.deleted_at = timezone.now()
         payment.deleted_by_id = request.user.pk
