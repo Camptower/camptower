@@ -73,7 +73,19 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     return () => {
-      if (isVisible()) panel.scrollTop = position;
+      if (!isVisible()) return;
+      const requested = position;
+      panel.scrollTop = requested;
+      const applied = panel.scrollTop;
+      // WebKit can clamp the scroll offset before open groups and fonts settle.
+      // Retry only if the user hasn't moved the panel in the meantime.
+      if (applied < requested) {
+        requestAnimationFrame(() => {
+          document.fonts.ready.then(() => {
+            if (isVisible() && panel.scrollTop === applied) panel.scrollTop = requested;
+          });
+        });
+      }
     };
   };
   const restoreSidebar = trackScroll(campNavigation, () => desktopSidebar.matches);

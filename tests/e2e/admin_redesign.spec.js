@@ -1,5 +1,7 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { expect, test } = require("./fixtures");
+const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { e2eDatabaseUrl, expect, test } = require("./fixtures");
 
 async function signInApplicationAdmin(page) {
   await page.goto("/setup/");
@@ -302,6 +304,116 @@ test("administrators can reach camp rules from the desktop and mobile settings m
     const link = ruleMenu.getByRole("link", { name: label, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", new RegExp(`/consent/${route}/$`));
+  }
+});
+
+async function setupAdminWithBadgeData(page, testInfo) {
+  const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
+  const { campUrl } = await setupAdminWithCamp(page);
+  const campId = new URL(campUrl).pathname.match(/\/camps\/(\d+)\//)[1];
+  execFileSync(python, ["src/manage.py", "shell", "-v", "0", "-c", `
+from billing.models import (
+    Camp, CampConsentDefinitionVersion, CampFeatureOverride, ConsentGuardianContact,
+    ConsentProfile, ConsentSubmission, Expense, Participant,
+)
+camp = Camp.objects.get(pk=${campId})
+CampFeatureOverride.objects.update_or_create(camp=camp, feature_id="consent", defaults={"enabled": True})
+definition = CampConsentDefinitionVersion.objects.create(
+    camp=camp, key="badge-rules", version=1, kind=CampConsentDefinitionVersion.Kind.RULE,
+    title="Synthetische Lagerregel", text="Regeltext für den Navigationstest.",
+)
+definition.publish()
+for index in range(2):
+    participant = Participant.objects.create(camp=camp, first_name="Person", last_name=f"Einreichung {index + 1}")
+    profile = ConsentProfile.objects.create(participant=participant)
+    ConsentSubmission.objects.create(profile=profile, definition=definition, revision=1)
+guardian_participant = Participant.objects.create(camp=camp, first_name="Alex", last_name="Familie")
+guardian_profile = ConsentProfile.objects.create(participant=guardian_participant)
+ConsentGuardianContact.objects.create(
+    profile=guardian_profile, name="Sam Beispiel", email="sam@example.test",
+)
+Expense.objects.create(
+    camp=camp, category="Material", description="Synthetische Auslage", amount="12.50",
+    status=Expense.Status.PENDING,
+)
+`], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex),
+      DJANGO_DEBUG: "1",
+      DJANGO_SECRET_KEY: "test_sk_playwright_local_only",
+    },
+  });
+  await page.reload();
+}
+
+async function badgeCount(container, expected) {
+  const badge = container.locator(":scope > .camp-nav-count");
+  if (expected === 0) {
+    await expect(badge).toHaveCount(0);
+    return;
+  }
+  await expect(badge).toHaveText(String(expected));
+  await expect(badge).toHaveAttribute("aria-hidden", "true");
+  await expect(badge).toBeVisible();
+  expect((await container.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const accessibleCount = container.locator(":scope > .sr-only");
+  await expect(accessibleCount).toContainText(String(expected));
+  await expect(accessibleCount).toBeVisible();
+}
+
+async function hiddenSummaryBadge(summary, expected) {
+  const badge = summary.locator(":scope > .camp-nav-count");
+  await expect(badge).toHaveText(String(expected));
+  await expect(badge).toHaveAttribute("aria-hidden", "true");
+  await expect(badge).toBeHidden();
+  await expect(summary.locator(":scope > .sr-only")).toContainText(String(expected));
+  await expect(summary.locator(":scope > .sr-only")).toBeHidden();
+}
+
+test("camp navigation badges summarize consent work and stay on matching links", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await setupAdminWithBadgeData(page, testInfo);
+  const sidebar = page.locator("#admin-sidebar-items");
+  const consent = sidebar.locator('[data-camp-nav-group="consent"]');
+  const finance = sidebar.locator('[data-camp-nav-group="finance"]');
+
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    if (viewport.width === 390) {
+      await page.locator(".admin-global-menu > summary").click();
+      await expect(sidebar).toBeVisible();
+    }
+
+    await expect(consent).toBeVisible();
+    await expect(finance).toBeVisible();
+    await expect(consent).not.toHaveAttribute("open", "");
+    await expect(finance).not.toHaveAttribute("open", "");
+    await sidebar.screenshot({ path: testInfo.outputPath(`nav-badges-collapsed-${viewport.width}.png`) });
+    await badgeCount(consent.locator(":scope > summary"), 3);
+    await badgeCount(finance.locator(":scope > summary"), 1);
+    await expect(sidebar.locator(".camp-nav-count:visible")).toHaveCount(2);
+
+    await consent.locator(":scope > summary").press("Enter");
+    await expect(consent).toHaveAttribute("open", "");
+    await finance.locator(":scope > summary").press("Enter");
+    await expect(finance).toHaveAttribute("open", "");
+    await sidebar.screenshot({ path: testInfo.outputPath(`nav-badges-expanded-${viewport.width}.png`) });
+    await hiddenSummaryBadge(consent.locator(":scope > summary"), 3);
+    await hiddenSummaryBadge(finance.locator(":scope > summary"), 1);
+    await badgeCount(consent.getByRole("link", { name: /^Einreichungen kontrollieren/ }), 2);
+    await badgeCount(consent.getByRole("link", { name: /^Elternkontakte zuordnen/ }), 1);
+    await badgeCount(consent.getByRole("link", { name: /^Regeln einstellen/ }), 0);
+    await badgeCount(finance.getByRole("link", { name: /^Auslagen/ }), 1);
+    await badgeCount(finance.getByRole("link", { name: /^Preise verwalten/ }), 0);
+    await expect(sidebar.locator(".camp-nav-count:visible")).toHaveCount(3);
+    const panel = page.locator(viewport.width === 390 ? "#admin-header-menu" : "#admin-sidebar");
+    expect(await panel.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", viewport.width);
+    await consent.locator(":scope > summary").press("Enter");
+    await finance.locator(":scope > summary").press("Enter");
+    await expect(consent).not.toHaveAttribute("open", "");
+    await expect(finance).not.toHaveAttribute("open", "");
   }
 });
 

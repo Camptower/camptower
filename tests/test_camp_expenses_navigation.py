@@ -38,6 +38,11 @@ def test_expenses_navigation_uses_selected_camp_and_pending_count(client, role):
     assert "Auslagen öffnen" not in overview
     assert overview.count(f'href="{url}"') == 2  # Dashboard card and Finance sidebar link.
     assert "2 ausstehende Gemeinschaftsausgaben" in overview
+    finance_menu = overview.split('data-camp-nav-group="finance"', 1)[1].split("</details>", 1)[0]
+    summary, links = finance_menu.split("</summary>", 1)
+    assert "2 ausstehende Gemeinschaftsausgaben" in summary
+    assert "2 ausstehende Gemeinschaftsausgaben" in links
+    assert "camp-nav-count" not in overview.split('data-camp-nav-group="finance"', 1)[0]
 
     page = client.get(url)
     assert page.status_code == 200

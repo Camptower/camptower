@@ -1,4 +1,6 @@
 {% load billing_format %}
+{% pending_camp_review_counts active_camp user as reviews %}
+{% pending_camp_expense_count active_camp user as pending_count %}
 <nav class="camp-context-nav" aria-label="Lagerbereich">
   <a href="{% url 'camp-list' %}?lager={{ active_camp.pk }}">Alle Lager</a>
   {% if request.resolver_match.url_name == 'user-list' %}
@@ -47,22 +49,27 @@
       <a data-nav-icon="report" href="{% url 'shift-report' active_camp.pk %}"{% if request.resolver_match.url_name == 'shift-report' %} aria-current="page"{% endif %}>Teilnehmer-Ranking</a>
     </details>
     {% if user|can_manage_users %}
-    {% with route=request.resolver_match.url_name rules_enabled=active_camp|consent_enabled %}
-    {% if rules_enabled %}<details data-camp-nav-group="consent"><summary data-nav-icon="rules">Lagerregeln und Unterlagen</summary>{% else %}<section><h2 data-nav-icon="rules">Lagerregeln und Unterlagen</h2>{% endif %}
+    {% with route=request.resolver_match.url_name %}
+    {% if reviews %}
+    <details data-camp-nav-group="consent">
+      <summary data-nav-icon="rules">Lagerregeln und Unterlagen{% include "includes/camp_nav_count.html" with count=reviews.total singular="offene Prüfaufgabe" plural="offene Prüfaufgaben" only %}</summary>
+    {% else %}
+    <section><h2 data-nav-icon="rules">Lagerregeln und Unterlagen</h2>
+    {% endif %}
       <a data-nav-icon="rules" href="{% url 'consent-rules-manage' active_camp.pk %}"{% if route == 'consent-rules-manage' %} aria-current="page"{% endif %}>Regeln einstellen</a>
-      {% if rules_enabled %}
-        <a data-nav-icon="check" href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>Einreichungen kontrollieren</a>
-        <a data-nav-icon="people" href="{% url 'consent-guardian-contacts' active_camp.pk %}"{% if route == 'consent-guardian-contacts' %} aria-current="page"{% endif %}>Elternkontakte zuordnen</a>
+      {% if reviews %}
+        <a data-nav-icon="check" href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>Einreichungen kontrollieren{% include "includes/camp_nav_count.html" with count=reviews.submissions singular="Einreichung in Prüfung" plural="Einreichungen in Prüfung" only %}</a>
+        <a data-nav-icon="people" href="{% url 'consent-guardian-contacts' active_camp.pk %}"{% if route == 'consent-guardian-contacts' %} aria-current="page"{% endif %}>Elternkontakte zuordnen{% include "includes/camp_nav_count.html" with count=reviews.contacts singular="ungeprüfter Elternkontakt" plural="ungeprüfte Elternkontakte" only %}</a>
       {% endif %}
-    {% if rules_enabled %}</details>{% else %}</section>{% endif %}
+    {% if reviews %}</details>{% else %}</section>{% endif %}
     {% endwith %}
     {% endif %}
-    <details data-camp-nav-group="finance"><summary data-nav-icon="finance">Finanzen</summary>
+    <details data-camp-nav-group="finance">
+      <summary data-nav-icon="finance">Finanzen{% include "includes/camp_nav_count.html" with count=pending_count singular="ausstehende Gemeinschaftsausgabe" plural="ausstehende Gemeinschaftsausgaben" only %}</summary>
       <a data-nav-icon="report" href="{% url 'camp-finance-details' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-finance-details' %} aria-current="page"{% endif %}>Abrechnungsläufe &amp; Kostenstellen</a>
       <a data-nav-icon="finance" href="{% url 'price-rules-manage' active_camp.pk %}"{% if request.resolver_match.url_name == 'price-rules-manage' %} aria-current="page"{% endif %}>{% if user|can_manage_users %}Preise verwalten{% else %}Preisregeln ansehen{% endif %}</a>
       {% if user|can_access_camp_downloads %}
-        {% pending_camp_expense_count active_camp user as pending_count %}
-        <a data-nav-icon="finance" href="{% url 'camp-expenses' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-expenses' %} aria-current="page"{% elif request.resolver_match.url_name == 'expense-create' or request.resolver_match.url_name == 'shared-expense-approve' %} aria-current="location"{% endif %}>Auslagen{% if pending_count %} <span class="status-badge status-badge--warning camp-expense-count" aria-hidden="true">{{ pending_count }}</span><span class="sr-only"> · {{ pending_count }} {% if pending_count == 1 %}ausstehende Gemeinschaftsausgabe{% else %}ausstehende Gemeinschaftsausgaben{% endif %}</span>{% endif %}</a>
+        <a data-nav-icon="finance" href="{% url 'camp-expenses' active_camp.pk %}"{% if request.resolver_match.url_name == 'camp-expenses' %} aria-current="page"{% elif request.resolver_match.url_name == 'expense-create' or request.resolver_match.url_name == 'shared-expense-approve' %} aria-current="location"{% endif %}>Auslagen{% include "includes/camp_nav_count.html" with count=pending_count singular="ausstehende Gemeinschaftsausgabe" plural="ausstehende Gemeinschaftsausgaben" expense=True only %}</a>
       {% endif %}
     </details>
     {% if user|can_access_camp_downloads %}
@@ -94,7 +101,7 @@
   <a href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if request.resolver_match.url_name == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% elif current_participant %} aria-current="location"{% endif %}>
     <span aria-hidden="true">♙</span>Teilnehmende
   </a>
-  {% if user|can_manage_users and active_camp|consent_enabled %}
+  {% if reviews %}
     <a href="{% url 'consent-submissions' active_camp.pk %}"{% if request.resolver_match.url_name == 'consent-submissions' %} aria-current="page"{% endif %}>
       <span aria-hidden="true">▤</span>Unterlagen
     </a>

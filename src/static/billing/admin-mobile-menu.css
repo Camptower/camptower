@@ -244,3 +244,30 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
 .camp-task-nav__groups > details > summary[data-nav-icon] { justify-content: flex-start; }
 .camp-task-nav__groups > details > summary[data-nav-icon]::after { margin-inline-start: auto; }
 .camp-task-nav__groups > details:not([open]) > a[data-nav-icon] { display: none; }
+
+/* CT28 · Show the total beside the disclosure or the counts beside its links. */
+.camp-task-nav__groups .camp-nav-count {
+  flex: 0 0 auto;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  color: var(--warning);
+  font-size: .75rem;
+  margin-inline-start: auto;
+  padding-inline: 6px;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-task-nav__groups > details:not([open]) > summary:has(.camp-nav-count) {
+  letter-spacing: .015em;
+  gap: 4px;
+}
+
+.camp-task-nav__groups > details:not([open]) > summary:has(.camp-nav-count)::after {
+  margin-inline-start: 0;
+}
+
+.camp-task-nav__groups > details[open] > summary > :is(.camp-nav-count, .camp-nav-count + .sr-only) {
+  display: none;
+}

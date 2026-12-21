@@ -2,8 +2,10 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from django import template
+from django.db.models import Q
 
-from billing.models import Expense
+from billing.feature_controls import feature_enabled
+from billing.models import ConsentGuardianContact, ConsentSubmission, Expense
 from billing.permissions import is_admin, is_editor, is_huebers, is_meal_manager
 
 register = template.Library()
@@ -69,16 +71,12 @@ def is_huebers_user(user: Any) -> bool:
 
 @register.filter
 def kjfp_enabled(camp):
-    from billing.feature_controls import feature_enabled
-
     return feature_enabled(camp, "kjfp")
 
 
 @register.filter
 def consent_enabled(camp):
     """Show operational rules links only for camps with consent enabled."""
-    from billing.feature_controls import feature_enabled
-
     return feature_enabled(camp, "consent")
 
 
@@ -87,3 +85,21 @@ def pending_camp_expense_count(camp, user):
     if not is_editor(user):
         return 0
     return camp.expenses.filter(status=Expense.Status.PENDING).count()
+
+
+@register.simple_tag
+def pending_camp_review_counts(camp, user):
+    """Return metadata-only counts for an enabled, admin-visible camp review."""
+    if camp is None or user is None or not is_admin(user) or not feature_enabled(camp, "consent"):
+        return None
+
+    from billing.consent_admin import camp_consent_review_submissions
+
+    submissions = (
+        camp_consent_review_submissions(camp).filter(is_current=True, status=ConsentSubmission.Status.SUBMITTED).count()
+    )
+    contacts = ConsentGuardianContact.objects.filter(
+        Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp),
+        status=ConsentGuardianContact.Status.PENDING,
+    ).count()
+    return {"submissions": submissions, "contacts": contacts, "total": submissions + contacts}
