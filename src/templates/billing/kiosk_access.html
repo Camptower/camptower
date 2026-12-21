@@ -1,11 +1,15 @@
 {% extends "billing/kiosk_base.html" %}
 {% load static %}
 {% block title %}Lagerzugang{% endblock %}
-{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/kiosk-pin.css' %}">
+  <script src="{% static 'billing/kiosk-pin.js' %}" defer></script>
+{% endblock %}
+{% block kiosk_legal_footer %}<span>Impressum und Datenschutz nach dem Lagerzugang</span>{% endblock %}
 {% block content %}
   <section class="kiosk-recovery-page kiosk-recovery-page--access">
     <header class="kiosk-recovery-page__heading">
-      <img src="{% static 'billing/camptower-logo.svg' %}" width="48" height="48" alt="CampTower">
       {% if access_unavailable %}
         <h1>Lagerzugang nicht verfügbar</h1>
         <p>Der Lagerzugang wurde von der Lagerleitung noch nicht eingerichtet.</p>
@@ -15,16 +19,17 @@
       {% endif %}
     </header>
     {% if not access_unavailable %}
-      <form method="post" class="kiosk-recovery-page__form">
+      <form method="post" class="kiosk-recovery-page__form" data-kiosk-pin-form>
         {% csrf_token %}
         {{ form.non_field_errors }}
         {% if form.pin.errors %}
           <div class="kiosk-recovery-page__notice kiosk-recovery-page__notice--error" role="alert">{{ form.pin.errors }}</div>
         {% endif %}
-        <div class="kiosk-access-pin">
+        <div class="kiosk-access-pin kiosk-access-pin__control">
           {{ form.pin.label_tag }}
           {{ form.pin }}
           <p id="{{ form.pin.auto_id }}_helptext" class="helptext">{{ form.pin.help_text }}</p>
+          {% include "includes/kiosk_pin_pad.html" %}
         </div>
         <div class="form-actions"><button class="button" type="submit">Weiter</button></div>
       </form>

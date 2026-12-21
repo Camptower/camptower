@@ -5,7 +5,7 @@
   <header class="page-heading camp-list-heading" data-admin-directory-heading>
     <div><h1>Alle Lager</h1><p>Aktive und archivierte Lager</p></div>
     {% if user|can_manage_users %}
-      <div class="actions"><a class="button" href="{% url 'camp-create' %}">Lager anlegen</a><a class="button button-secondary" href="{% url 'preorder-settings' %}">Vorbestellungen</a></div>
+      <div class="actions"><a class="button" href="{% url 'camp-create' %}">Lager anlegen</a></div>
     {% endif %}
   </header>
   <section class="panel camp-list-panel" aria-label="Lagerliste">

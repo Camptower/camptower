@@ -15,7 +15,7 @@ async function confirmConsentChange(page, control, key = "Enter") {
 test("camp consent switch follows compact design and keeps a large keyboard target", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
-    await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
     await page.locator("#id_username").fill("admin@example.test");
     await page.locator("#id_password").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -39,7 +39,7 @@ test("camp consent switch follows compact design and keeps a large keyboard targ
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
   const campId = page.url().match(/\/camps\/(\d+)\//)?.[1];
   expect(campId).toBeTruthy();
-  await page.goto(`/camps/${campId}/edit/`);
+  await page.goto(`/camps/${campId}/features/`);
 
   const control = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
   const row = page.locator('[data-camp-switch-row][data-switch-key="consent"]');

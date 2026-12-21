@@ -1,11 +1,7 @@
-{% extends "billing/kiosk_base.html" %}
+{% extends "billing/kiosk_subpage.html" %}
 {% load billing_format %}
 {% block title %}Stammdaten | Kiosk{% endblock %}
-{% block kiosk_greeting_name %}{% if is_family_profile and form.instance.role == "companion" %}{{ form.instance.first_name }}{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block kiosk_nav %}
-  <a class="button button-secondary" href="{{ kiosk_urls.home }}" data-kiosk-overview-return>Zur Übersicht</a>
-  <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
-{% endblock %}
+{% block kiosk_identity %}{% if is_family_profile and form.instance.role == "companion" %}{{ form.instance.full_name }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
   <div class="kiosk-profile-layout{% if is_family_profile and form.instance.role == 'companion' %} kiosk-profile-layout--companion{% endif %}">
   <section class="card kiosk-profile-layout__main" aria-labelledby="profile-title">
@@ -17,6 +13,9 @@
     {% endif %}
     {% if is_family_profile and form.instance.role == "companion" and profile_editable %}
       <p class="kiosk-profile-notice kiosk-profile-notice--info">Du kannst nur deinen eigenen Datensatz einsehen und bearbeiten.</p>
+    {% endif %}
+    {% if is_family_profile and form.instance.role != "companion" %}
+      <p class="kiosk-profile-notice kiosk-profile-notice--info">Angemeldet als {{ participant.full_name }} · du verwaltest hier die Stammdaten von {{ form.instance.full_name }}.</p>
     {% endif %}
     <header class="kiosk-profile-heading">
       <div>
@@ -103,7 +102,9 @@
       <ul>
         {% for member in managed_family_members %}
           <li class="kiosk-list-row">
-            {% if kiosk_mode == "central" %}
+            {% if is_family_profile and member.pk == form.instance.pk %}
+              <span class="kiosk-profile-family-link" aria-current="page">{{ member.full_name }} <span class="status-badge">Aktives Profil</span></span>
+            {% elif kiosk_mode == "central" %}
               <a class="kiosk-profile-family-link" href="{% url 'central-kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>
             {% else %}
               <a class="kiosk-profile-family-link" href="{% url 'kiosk-family-member-profile' member.pk %}">{{ member.full_name }}</a>

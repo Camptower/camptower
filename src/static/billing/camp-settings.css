@@ -22,7 +22,7 @@
 .camp-settings__form { display: grid; gap: 1rem; }
 .camp-settings__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, .9fr);
   align-items: start;
   gap: 1rem;
 }
@@ -149,4 +149,15 @@
 .camp-settings__switch .appearance-switch__track { justify-self: end; }
 @media (max-width: 450px) {
   .camp-settings__switch { grid-template-columns: minmax(0, 1fr) 2.2rem 2.25rem; gap: .35rem; }
+}
+
+.camp-feature-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+@media (max-width: 1000px) {
+  .camp-feature-columns { grid-template-columns: minmax(0, 1fr); }
 }

@@ -73,7 +73,10 @@ def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gate
     assert b'class="camp-task-nav"' in response.content
     assert b"Teilnehmende" in response.content
     assert b"Finanzen" in response.content
-    assert b"Teilnehmer anlegen" in response.content
+    assert b"Teilnehmer anlegen" not in response.content
+    participant_list_url = f"{reverse('camp-detail', args=[camp.pk])}?bereich=teilnehmende"
+    assert f'href="{participant_list_url}"'.encode() in response.content
+    assert b"Teilnehmer anlegen" in client.get(participant_list_url).content
     assert b"Lagerdaten &amp; Einstellungen" not in response.content
     assert b"Anwesenheitsmappe" not in response.content
     assert "Essensübersicht".encode() in response.content
@@ -113,7 +116,7 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
     assert response.status_code == 200
     sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
-    link = f'<a data-nav-icon="archive" href="{url}">KJFP-Export</a>'
+    link = f'<a data-kjfp-navigation data-nav-icon="archive" href="{url}">KJFP-Export</a>'
 
     if role == "editor":
         assert url not in sidebar

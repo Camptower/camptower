@@ -22,14 +22,14 @@ def test_admin_preorder_settings_show_camp_period_and_save_meals_independently(c
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 7), is_active=True)
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("preorder-settings"))
+    response = client.get(reverse("camp-preorders", args=[camp.pk]))
 
     assert response.status_code == 200
     assert "01.07.2026" in response.content.decode()
     assert "07.07.2026" in response.content.decode()
 
     response = client.post(
-        reverse("preorder-settings"),
+        reverse("camp-preorders", args=[camp.pk]),
         {"allow_breakfast_prebooking_before_camp": "on"},
     )
 
@@ -45,7 +45,7 @@ def test_preorder_settings_are_admin_only(client):
     user.groups.add(GroupFactory(name="Bearbeiter"))
     client.force_login(user)
 
-    response = client.get(reverse("preorder-settings"))
+    response = client.get(reverse("camp-preorders", args=[CampFactory().pk]))
 
     assert response.status_code == 302
     assert response.url.startswith(reverse("login"))
@@ -54,13 +54,19 @@ def test_preorder_settings_are_admin_only(client):
 @pytest.mark.django_db
 def test_admin_navigation_links_to_preorders_and_non_admin_does_not_see_it(client):
     client.force_login(SuperUserFactory())
-    admin_content = client.get(reverse("camp-list")).content.decode()
-    preorder_link = f'href="{reverse("preorder-settings")}"'
+    camp = CampFactory()
+    admin_content = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    preorder_link = f'href="{reverse("camp-preorders", args=[camp.pk])}"'
+    assert preorder_link not in client.get(reverse("camp-list")).content.decode()
+    assert client.get(reverse("preorder-settings")).url == reverse("camp-list")
     assert admin_content.count(preorder_link) == 1
     assert reverse("preorder-settings") not in client.get(reverse("admin-guide")).content.decode()
 
-    client.force_login(UserFactory())
-    non_admin_content = client.get(reverse("camp-list")).content.decode()
+    user = UserFactory()
+    user.groups.add(GroupFactory(name="Bearbeiter"))
+    client.force_login(user)
+    non_admin_content = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    assert preorder_link not in non_admin_content
 
     assert reverse("preorder-settings") not in non_admin_content
     assert "Vorbestellungen" not in non_admin_content

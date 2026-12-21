@@ -110,6 +110,32 @@
   gap: .5rem;
 }
 
+.kiosk-access-pin__control .kiosk-pin-pad {
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  margin-block-start: .5rem;
+}
+
+.kiosk-access-pin__control .kiosk-pin-pad > .button {
+  min-height: 48px;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) > .kiosk-topbar {
+  justify-content: space-between;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand__copy {
+  display: grid;
+  gap: .1rem;
+  justify-content: start;
+}
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand__context { font-size: .85rem; }
+
 .kiosk-recovery-page--access .kiosk-recovery-page__notice .errorlist {
   padding: 0;
   list-style: none;

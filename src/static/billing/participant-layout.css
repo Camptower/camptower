@@ -70,3 +70,25 @@
 .participant-booking-dialog__actions {
   margin-top: 14px;
 }
+
+.admin-shell .person-links { padding-inline-start: .625rem; border-inline-start: 2px solid var(--admin-accent); }
+.admin-shell .person-links > summary[data-nav-icon] { font-size: .9rem; color: var(--admin-accent); overflow-wrap: anywhere; }
+.admin-shell .person-links a[aria-current] { background: var(--admin-surface-muted); font-weight: 700; }
+.admin-shell :is(.booking-audit-form, .booking-records-form, .participant-heading > *) { min-width: 0; }
+.admin-shell .person-table > table { table-layout: auto; }
+.admin-shell .person-table :is(td, th) { vertical-align: middle; }
+.admin-shell .person-table th { white-space: nowrap; }
+.admin-shell .person-table td { overflow-wrap: break-word; }
+.admin-shell .person-table :is(td.number, [data-label="Betrag"], [data-label="Summe"], [data-label="Einzelpreis"]) { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-shell :is(section[id^="participant-"], #attendance-title) { scroll-margin-block-start: 5rem; }
+.contextual-dialog .form-context-person { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+  .contextual-dialog [data-contextual-form]:has([name="paid_on"]):not(:has([name="receipt"])),
+  .contextual-dialog [data-contextual-form]:has([name="unit_price"]) {
+    display: grid;
+    column-gap: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contextual-dialog [data-contextual-form] > p { min-width: 0; }
+  .contextual-dialog [data-contextual-form] > :is(.errorlist, p:has([name="method"], [name="note"], [name="description"])) { grid-column: 1 / -1; }
+}

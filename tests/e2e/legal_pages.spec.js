@@ -1,6 +1,5 @@
-const { openCampGroup } = require("./kioskAccess");
 const { expect, test } = require("./fixtures");
-const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
+const { configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
@@ -38,6 +37,7 @@ async function createCampAndParticipant(page) {
   await page.getByRole("button", { name: "Speichern" }).click();
   await configureCampKioskAccess(page);
 
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill("Rechtliches");
   await page.getByLabel("Nachname").fill("Testkonto");
@@ -46,6 +46,7 @@ async function createCampAndParticipant(page) {
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
   await page.getByLabel("Neue PIN").fill("246813");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
 }
 
 test.use({ serviceWorkers: "block" });
@@ -238,10 +239,11 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await page.goto("/settings/legal/");
 
   const settings = page.locator("#admin-sidebar-items");
+  await expect(page.getByRole("navigation", { name: "Verwaltung" })).toBeVisible();
   const legal = settings.getByRole("link", { name: "Rechtliches verwalten" });
   const email = settings.getByRole("link", { name: "E-Mail", exact: true });
   const users = settings.getByRole("link", { name: "Nutzer", exact: true });
-  await openCampGroup(page, "settings");
+  await expect(legal).toBeVisible();
   await expect(legal).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: testInfo.outputPath("settings-navigation-desktop.png") });
 
@@ -255,7 +257,8 @@ test("global settings sidebar keeps the selected section on desktop and mobile",
   await expect(settings).toBeHidden();
   await page.locator(".admin-global-menu > summary").press("Enter");
   await expect(settings).toBeVisible();
-  await openCampGroup(page, "settings");
+  await openCampNavigation(page);
+  await expect(legal).toBeVisible();
   await legal.press("Enter");
   await expect(page.getByRole("heading", { name: "Globale Rechtstexte" })).toBeVisible();
   await page.locator(".admin-global-menu > summary").press("Enter");

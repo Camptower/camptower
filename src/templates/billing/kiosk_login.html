@@ -55,12 +55,7 @@
             </div>
             {{ form.pin }}
             {{ form.pin.errors }}
-            <div class="kiosk-pin-pad" role="group" aria-label="PIN-Ziffernfeld" data-kiosk-pin-pad hidden>
-              {% for digit in '123456789' %}<button type="button" class="button button-secondary" data-pin-key="{{ digit }}">{{ digit }}</button>{% endfor %}
-              <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="clear">Leeren</button>
-              <button type="button" class="button button-secondary" data-pin-key="0">0</button>
-              <button type="button" class="button button-secondary kiosk-pin-pad__utility" data-pin-key="delete" aria-label="Letzte Ziffer löschen">⌫</button>
-            </div>
+            {% include "includes/kiosk_pin_pad.html" %}
           </div>
           <div class="form-actions">
             <button type="submit" class="button">Anmelden</button>

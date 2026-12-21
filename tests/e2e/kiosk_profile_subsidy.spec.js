@@ -59,6 +59,7 @@ test("youth profile shows its own effective subsidy, never guardian rates", asyn
   await setupFirstAdmin(page);
   await createCamp(page);
 
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill("Mira");
   await page.getByLabel("Nachname").fill("Jugendgruppe");
@@ -68,8 +69,10 @@ test("youth profile shows its own effective subsidy, never guardian rates", asyn
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-  await page.getByLabel("Neue PIN").fill("246813");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  const pinDialog = page.getByRole("dialog", { name: "PIN setzen" });
+  await pinDialog.getByLabel("Neue PIN").fill("246813");
+  await pinDialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
 
   await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();

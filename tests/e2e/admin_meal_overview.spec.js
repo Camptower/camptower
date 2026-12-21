@@ -221,6 +221,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
   const assertKioskPageClean = trackPageIssues(kioskPage);
 
   try {
+    await page.locator('[data-kpi="people"]').click();
     await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
     await page.getByLabel("Vorname").fill("Alexandra");
     await page.getByLabel("Nachname").fill(longName);

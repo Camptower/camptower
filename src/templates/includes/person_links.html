@@ -1,0 +1,11 @@
+<a data-nav-icon="overview" href="#participant-accounting" aria-current="location">Abrechnung</a>
+{% if can_view_profile_pii %}<a data-nav-icon="people" href="#participant-profile">Stammdaten und Aufenthalt</a>{% endif %}
+<a data-nav-icon="finance" href="#participant-bookings">Buchungen</a>
+<a data-nav-icon="finance" href="#participant-payments">Zahlungen</a>
+<a data-nav-icon="finance" href="#participant-payment-log">Zahlungsprotokoll</a>
+<a data-nav-icon="finance" href="#participant-automatic">Automatische Positionen</a>
+<a data-nav-icon="finance" href="#participant-payouts">Auszahlungen</a>
+<a data-nav-icon="people" href="#participant-family">Angehörige</a>
+{% if attendance_people %}<a data-nav-icon="calendar" href="#attendance-title">Anwesenheit</a>{% endif %}
+<a data-nav-icon="finance" href="#participant-snapshots">Gespeicherte Abrechnungen</a>
+<a data-nav-icon="check" href="#participant-audit">Änderungsprotokoll</a>

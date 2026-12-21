@@ -4,6 +4,27 @@ const { openKiosk } = require("./kioskAccess");
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
 
+test("Focused skip link stays readable in dark mode across surfaces", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("fliegerlager-theme", "dark"));
+  for (const path of ["/login/", "/guardian/access/code/", "/kiosk/access/", "/central/kiosk/access/"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const link = page.locator(".skip-link");
+    await link.focus();
+    await expect(link).toBeFocused();
+    const contrast = await link.evaluate((element) => {
+      const luminance = (color) => color.match(/[\d.]+/g).slice(0, 3)
+        .map((channel) => Number(channel) / 255)
+        .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+      const style = getComputedStyle(element);
+      const colors = [luminance(style.color), luminance(style.backgroundColor)];
+      return (Math.max(...colors) + 0.05) / (Math.min(...colors) + 0.05);
+    });
+    expect(contrast, path).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test("Skip-Link is keyboard accessible and focuses main content", { tag: "@cross-browser" }, async ({ page }) => {
   await openKiosk(page, "/kiosk/login/");
   const skipLink = page.locator(".skip-link");

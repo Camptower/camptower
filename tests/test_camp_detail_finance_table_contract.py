@@ -27,9 +27,14 @@ def test_camp_finance_tables_expose_labeled_heading_and_amount_hooks(client):
     assert settlement_response.status_code == 200
     settlement_html = settlement_response.content.decode()
     assert 'id="participant-settlements"' in settlement_html
-    assert 'id="settlement-runs"' in content
-    assert 'finance-table-section"' in content
-    assert 'finance-table-heading"' in content
+    finance_url = reverse("camp-finance-details", args=[camp.pk])
+    assert f'href="{finance_url}"' in content
+    finance_response = client.get(finance_url)
+    assert finance_response.status_code == 200
+    finance = finance_response.content.decode()
+    assert 'id="settlement-runs"' in finance
+    assert 'finance-table-section"' in finance
+    assert 'finance-table-heading"' in finance
     assert 'data-filter-label="Teilnehmerabrechnungen durchsuchen"' in settlement_html
     for attribute in (
         'data-filter-label="Ausstehende Ausgaben suchen"',
@@ -41,10 +46,14 @@ def test_camp_finance_tables_expose_labeled_heading_and_amount_hooks(client):
         assert attribute not in content
     assert expenses.count('finance-table"') == 2
     assert "data-sortable data-filterable" in expenses
-    assert content.count('finance-table"') + expenses.count('finance-table"') >= 3
-    assert "finance-amount" in content
-    assert "0,00 €" in content
+    assert finance.count('finance-table"') + expenses.count('finance-table"') >= 3
+    assert "finance-amount" in finance
+    assert "0,00 €" in finance
     assert "Läufe (" not in content
-    assert "Abrechnungslauf erstellen" in content
-    assert 'class="finance-heading-actions"' in content
-    assert "camp-finance-actions" in content
+    assert "Abrechnungslauf erstellen" in finance
+    assert 'class="finance-heading-actions"' in finance
+    for label in ("Soll gesamt", "Gezahlt", "Förderung", "Saldo nach Guthaben", "Brutto", "Vorgestreckt"):
+        assert label in finance
+    assert 'id="settlement-runs"' not in content
+    assert "Kostenstellenauswertung" not in content
+    assert "Archivierte Teilnehmer" not in content

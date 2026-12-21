@@ -60,7 +60,22 @@
     });
   }
 
-  for (const modal of document.querySelectorAll("[data-kiosk-edit-dialog]")) {
+  for (const trigger of document.querySelectorAll("[data-open-modal]")) {
+    const modal = document.getElementById(trigger.dataset.openModal);
+    if (!modal?.showModal) continue;
+    trigger.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      modal.dispatchEvent(new Event("dialog:opening"));
+      modal.showModal();
+      modal.addEventListener("close", () => trigger.focus({ preventScroll: true }), { once: true });
+    });
+  }
+  for (const button of document.querySelectorAll("[data-dismiss-modal]")) {
+    button.addEventListener("click", () => requestClose(button.closest("dialog")));
+  }
+
+  for (const modal of document.querySelectorAll("[data-kiosk-edit-dialog], [data-review-dialog]")) {
     let initial = [];
     const read = field => field.matches("input[type=checkbox], input[type=radio]") ? field.checked : field.value;
     const remember = () => {
@@ -69,6 +84,7 @@
     };
     if (modal.open) remember();
     modal.addEventListener("kiosk:dialog-opening", remember);
+    modal.addEventListener("dialog:opening", remember);
     modal.addEventListener("close", () => { initial = []; });
     modal.addEventListener("cancel", event => {
       const changed = initial.filter(([field, value]) => read(field) !== value);
@@ -219,11 +235,14 @@
         content.removeAttribute("data-profile-save");
         save.disabled = false;
       }
+      const person = page.querySelector(".form-context-person");
       const install = !passkeyMode && page.querySelector("[data-contextual-profile-install]");
       if (install) {
         scopeFieldIds(install);
         fields.replaceChildren(content, install);
         install.dispatchEvent(new Event("pwa:controls-added", { bubbles: true }));
+      } else if (person) {
+        fields.replaceChildren(person, content);
       } else {
         fields.replaceChildren(content);
       }

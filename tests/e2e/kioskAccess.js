@@ -3,8 +3,14 @@ const { expect } = require("@playwright/test");
 const KIOSK_ACCESS_PIN = "864208";
 
 async function openCampNavigation(page) {
-  const global = page.locator("html[data-admin-mobile-menu] .admin-global-menu");
-  if (await global.count()) {
+  await page.waitForLoadState("domcontentloaded");
+  await expect(page.locator("#admin-sidebar")).toBeAttached();
+  const isMobileMenu = await page.evaluate(() => window.matchMedia("(max-width: 900px)").matches);
+  if (isMobileMenu) {
+    await expect.poll(() => page.locator("html").getAttribute("data-admin-mobile-menu")).toBe("combined");
+  }
+  const global = page.locator(".admin-global-menu[data-admin-mobile-trigger]");
+  if (isMobileMenu && await global.count()) {
     if (!(await global.evaluate(menu => menu.open))) {
       await global.locator(":scope > summary").click();
     }
@@ -13,17 +19,22 @@ async function openCampNavigation(page) {
   }
   const navigation = page.locator(".camp-task-nav");
   if (await navigation.count() && !(await navigation.evaluate(menu => menu.open))) {
+    await expect(navigation.locator(":scope > summary")).toBeVisible();
     await navigation.locator(":scope > summary").click();
   }
+  if (await navigation.count()) await expect(navigation).toHaveAttribute("open", "");
 }
 
 async function openCampGroup(page, name) {
-  const group = page.locator(`#admin-sidebar-items details[data-camp-nav-group="${name}"]`);
-  if (!await group.count()) return;
+  const group = page.locator(`#admin-sidebar-items [data-camp-nav-group="${name}"]`);
+  await expect(group).toBeAttached();
   await openCampNavigation(page);
-  if (!(await group.evaluate(element => element.open))) {
+  await expect(group).toBeVisible();
+  const isDisclosure = await group.evaluate(element => element.tagName === "DETAILS");
+  if (isDisclosure && !(await group.evaluate(element => element.open))) {
     await group.locator(":scope > summary").click();
   }
+  if (isDisclosure) await expect(group).toHaveAttribute("open", "");
 }
 
 async function openAppearanceSwitch(page, name) {

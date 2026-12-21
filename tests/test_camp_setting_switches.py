@@ -18,6 +18,7 @@ FEATURES = (
     "expenses",
     "self_registration",
     "notifications",
+    "kjfp",
 )
 
 
@@ -28,7 +29,7 @@ def test_switch_is_independent_and_persists_in_both_directions(client, key):
     other = CampFactory(name="Anderes Lager", is_active=False)
     client.force_login(SuperUserFactory())
     url = reverse("camp-quick-feature", args=[camp.pk, key])
-    edit = reverse("camp-edit", args=[camp.pk])
+    edit = reverse("camp-edit" if key == "show_kiosk_invoices" else "camp-features", args=[camp.pk])
     assert url.encode() in client.get(edit).content
 
     def state(camp):

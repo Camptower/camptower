@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -62,7 +63,17 @@ def legal_page(request: HttpRequest, page_slug: str, kiosk_mode: str | None = No
         raise Http404
 
     if not is_admin(request.user) and kiosk_access_from_request(request) is None:
-        return _private_response(HttpResponse("Gültiger Lagerzugang erforderlich.", status=403))
+        response = render(
+            request,
+            "billing/legal_access_required.html",
+            {
+                "title": page[0],
+                "login_url": reverse("login"),
+                "kiosk_access_url": reverse("kiosk-access"),
+            },
+            status=403,
+        )
+        return _private_response(response)
 
     title, content_field = page
     content = LegalPageContent.objects.filter(pk=1).first()

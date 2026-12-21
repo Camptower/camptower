@@ -18,7 +18,7 @@ print(Camp.objects.get(name="E2E-Lagerzugang").pk)
   await page.getByLabel("Passwort:").fill("synthetic-demo-42");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/camps\/$/);
-  await page.goto(`/camps/${campId}/edit/`);
+  await page.goto(`/camps/${campId}/features/`);
   const consentSwitch = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
   await consentSwitch.press("Enter");
   const confirmation = page.locator("#camp-switch-confirm-dialog");

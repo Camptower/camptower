@@ -53,7 +53,26 @@ for (const [prefix, mode] of [["/kiosk", "private"], ["/central/kiosk", "central
       const response = await page.goto(`${prefix}/`);
       expect(response.status(), "the layout fixture serves the camp access form").toBe(200);
       await expect(page.getByRole("heading", { name: "Lager-PIN eingeben" })).toBeVisible();
-      await page.getByLabel("Lager-PIN").fill(KIOSK_ACCESS_PIN);
+      await expect(page.getByRole("button", { name: "Installieren" })).toHaveCount(0);
+      const accessAppearance = page.locator(".appearance-popover > summary");
+      await accessAppearance.press("Enter");
+      const tracks = page.locator(".appearance-popover[open] .appearance-switch__track");
+      await expect(tracks).toHaveCount(2);
+      const positions = await tracks.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
+      expect(Math.abs(positions[0] - positions[1])).toBeLessThanOrEqual(1);
+      expect(Math.max(...positions)).toBeLessThanOrEqual(width);
+      await accessAppearance.press("Enter");
+      const pad = page.getByRole("group", { name: "PIN-Ziffernfeld" });
+      await expect(pad.getByRole("button")).toHaveCount(12);
+      const field = page.getByLabel("Lager-PIN");
+      if (width === 1280 || width === 390) {
+        for (const digit of KIOSK_ACCESS_PIN) {
+          await pad.getByRole("button", { name: digit, exact: true }).click();
+        }
+        await expect(field).toHaveValue(KIOSK_ACCESS_PIN);
+      } else {
+        await field.fill(KIOSK_ACCESS_PIN);
+      }
       await page.getByRole("button", { name: "Weiter", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${prefix}/login/$`));
 

@@ -15,7 +15,7 @@
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
-    <script src="{% static 'billing/admin-mobile-menu.js' %}" defer></script>
+    <script src="{% static 'billing/admin-mobile-menu.js' %}"></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
     {% block passkey_scripts %}{% if passkey_enabled and user.is_authenticated %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}

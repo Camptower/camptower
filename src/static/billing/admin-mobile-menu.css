@@ -224,9 +224,6 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
   list-style: none;
   border-radius: var(--radius-sm);
 }
-@media (min-width: 1101px) {
-  .camp-task-nav__groups > details > summary { min-height: 32px; }
-}
 .camp-task-nav__groups > details > summary::-webkit-details-marker { display: none; }
 .camp-task-nav__groups > details > summary::after { content: "+"; }
 .camp-task-nav__groups > details[open] > summary::after { content: "−"; }

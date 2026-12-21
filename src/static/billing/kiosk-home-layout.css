@@ -288,9 +288,11 @@
 }
 
 .kiosk-stitch-shifts .shift-progress__header {
-  flex-flow: row wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
+  /* Keep the percentage beside the count while the web font loads. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 4px;
 }
 
 .kiosk-stitch-shifts .progress-track { height: 8px; box-shadow: none; }
@@ -715,5 +717,31 @@
 @media (max-width: 550px) {
   .kiosk-live-header--active .kiosk-live-header__mode {
     display: none;
+  }
+}
+
+/* Below 23rem the central timer would squeeze the identity between four controls. */
+@media (max-width: 23rem) {
+  .kiosk-shell .kiosk-live-header--central:not(.kiosk-shifts-header) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .kiosk-live-header--central .kiosk-nav { justify-content: flex-end; }
+
+  .kiosk-shell .kiosk-shifts-header.kiosk-live-header--central {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .kiosk-shifts-header.kiosk-live-header--central .kiosk-live-header__brand { display: contents; }
+  .kiosk-shifts-header.kiosk-live-header--central .kiosk-nav { grid-area: 1 / 3; }
+  .kiosk-shifts-header.kiosk-live-header--central .kiosk-live-header__identity {
+    grid-area: 2 / 1 / 3 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
   }
 }

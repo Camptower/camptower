@@ -548,6 +548,7 @@ def test_camp_expenses_approved_expenses_do_not_add_per_row_queries(client, edit
     [
         ("camp-list", lambda data: []),
         ("camp-detail", lambda data: [data["camp"].pk]),
+        ("camp-finance-details", lambda data: [data["camp"].pk]),
         ("camp-meal-overview", lambda data: [data["camp"].pk]),
         ("meal-cutoff-edit", lambda data: [data["camp"].pk]),
         ("participant-create", lambda data: [data["camp"].pk]),
@@ -575,6 +576,7 @@ def test_editor_views_reject_anonymous(client, permission_dataset, route_name, a
     [
         ("camp-list", lambda data: []),
         ("camp-detail", lambda data: [data["camp"].pk]),
+        ("camp-finance-details", lambda data: [data["camp"].pk]),
         ("camp-meal-overview", lambda data: [data["camp"].pk]),
         ("meal-cutoff-edit", lambda data: [data["camp"].pk]),
         ("participant-create", lambda data: [data["camp"].pk]),
@@ -627,6 +629,7 @@ def test_huebers_can_access_meal_management_views(client, huebers_user, permissi
     ("route_name", "arg_getter"),
     [
         ("camp-detail", lambda data: [data["camp"].pk]),
+        ("camp-finance-details", lambda data: [data["camp"].pk]),
         ("participant-create", lambda data: [data["camp"].pk]),
         ("participant-detail", lambda data: [data["participant"].pk]),
         ("price-rules-manage", lambda data: [data["camp"].pk]),
@@ -964,7 +967,7 @@ def test_camp_detail_pending_registrations_isolate_contact_pii_by_role(client, r
     )
     client.force_login(request.getfixturevalue(user_fixture_name))
 
-    response = client.get(reverse("camp-detail", args=[camp.pk]))
+    response = client.get(reverse("camp-registrations", args=[camp.pk]))
 
     assert response.status_code == 200
     content = response.content.decode()

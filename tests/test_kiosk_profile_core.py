@@ -307,6 +307,12 @@ def test_kiosk_profile_groups_fields_and_preserves_mode_and_editability(mode, ro
     )
     assert response.status_code == 200
     content = response.content.decode()
+    assert "kiosk-live-header__identity" in content
+    if role == "child":
+        assert f"Angemeldet als {participant.full_name}" in content
+        assert 'aria-current="page">' + family_member.full_name in content
+    if role == "companion":
+        assert family_member.full_name in content.split("</header>", 1)[0]
     assert "<legend>Persönliche Angaben</legend>" in content
     assert "<legend>Kontakt und Anschrift</legend>" in content
     assert 'class="button-row kiosk-profile-form__actions"' in content

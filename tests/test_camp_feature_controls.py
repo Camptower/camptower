@@ -100,7 +100,7 @@ def test_admin_camp_edit_keeps_independently_saved_feature_states(client):
 
     rendered = client.get(url)
     assert rendered.status_code == 200
-    assert b"Optionale Benachrichtigungen" in rendered.content
+    assert b"Optionale Benachrichtigungen" in client.get(reverse("camp-features", args=[camp.pk])).content
     switch_url = reverse("camp-quick-feature", args=[camp.pk, "meals"])
     assert client.post(switch_url, {"enabled": "0", "confirmed": "1"}).status_code == 302
     response = client.post(url, _camp_form_data(camp))
@@ -763,7 +763,7 @@ def test_camp_quick_feature_is_scoped_and_cannot_be_overwritten_by_main_form():
 
     assert client.post(edit_url, _camp_form_data(camp), **csrf).status_code == 302
     assert not feature_enabled(camp, "drinks")
-    assert client.post(switch_url, {"enabled": "1"}, **csrf).url == edit_url + "#camp-feature-controls-title"
+    assert client.post(switch_url, {"enabled": "1"}, **csrf).url == reverse("camp-features", args=[camp.pk])
     assert feature_enabled(camp, "drinks")
 
     client.force_login(UserFactory())

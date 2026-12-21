@@ -29,10 +29,14 @@ def test_expenses_navigation_uses_selected_camp_and_pending_count(client, role):
     overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
     assert "Ausstehende Gemeinschaftsausgaben" not in overview
     assert "Genehmigte Gemeinschaftsausgaben" not in overview
-    assert "Kostenstellenauswertung" in overview
+    assert "Kostenstellenauswertung" not in overview
+    finance_url = reverse("camp-finance-details", args=[camp.pk])
+    finance = client.get(finance_url)
+    assert finance.status_code == 200
+    assert "Kostenstellenauswertung" in finance.content.decode()
     assert 'id="camp-expenses"' not in overview
     assert "Auslagen öffnen" not in overview
-    assert overview.count(f'href="{url}"') == 1
+    assert overview.count(f'href="{url}"') == 2  # Dashboard card and Finance sidebar link.
     assert "2 ausstehende Gemeinschaftsausgaben" in overview
 
     page = client.get(url)

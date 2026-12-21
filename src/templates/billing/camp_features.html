@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}"><script src="{% static 'billing/camp-feature-switch.js' %}" defer></script>{% endblock %}
+{% block title %}Nutzerfunktionen{% endblock %}
+{% block content %}
+  <div class="camp-settings">
+    {% include "includes/camp_switch_forms.html" %}
+    <header class="camp-settings__heading">
+      <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
+      <h1>Nutzerfunktionen</h1>
+      <p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p>
+    </header>
+    <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
+    <div class="camp-feature-columns">
+      <section class="panel camp-settings__card" aria-label="Nutzerfunktionen">
+        <h2 id="camp-feature-controls-title">Kiosk &amp; Teilnehmende</h2>
+        <div class="camp-settings__features">
+          {% for switch in feature_switches %}{% include "includes/camp_switch_toggle.html" %}{% endfor %}
+        </div>
+      </section>
+      <section class="panel camp-settings__card" aria-labelledby="administration-features">
+        <h2 id="administration-features">Verwaltung</h2>
+        {% include "includes/camp_switch_toggle.html" with switch=kjfp_switch %}
+        <p class="hint">Schaltet die KJFP-Prüfung, Rollenfelder und Downloads für dieses Lager ein oder aus. Gespeicherte Angaben bleiben erhalten.</p>
+      </section>
+    </div>
+    {% include "includes/camp_switch_dialog.html" %}
+  </div>
+{% endblock %}

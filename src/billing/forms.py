@@ -1121,6 +1121,7 @@ class SharedExpenseRequestForm(forms.ModelForm):
     class Meta:
         model = Expense
         fields = ["category", "description", "amount", "receipt", "paid_on"]
+        help_texts = {"receipt": "PDF, JPG, PNG oder HEIC, maximal 5 MB."}
         labels = {
             "category": "Kategorie",
             "description": "Beschreibung",

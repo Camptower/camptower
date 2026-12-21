@@ -372,3 +372,19 @@ test("Profile settings keep their context and confirm discarding edits", { tag: 
     await expect(menu).toBeFocused();
   }
 });
+
+test("rapid profile dialog dismissal at 320px restores focus to the keyboard menu trigger", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openProfileTestAccount(page);
+  const trigger = page.locator(".admin-profile-menu > summary");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const link = page.getByRole("link", { name: /: Profileinstellungen$/ });
+  await expect(link).toBeVisible();
+  await link.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Profileinstellungen" });
+  await expect(dialog.getByLabel("Vorname")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

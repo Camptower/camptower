@@ -13,7 +13,7 @@ async function signInApplicationAdmin(page) {
     return;
   }
   await page.goto("/login/");
-  if (await page.getByRole("heading", { name: "Lager-Abrechnung" }).isVisible().catch(() => false)) {
+  if (await page.getByRole("heading", { name: "CampTower" }).isVisible().catch(() => false)) {
     await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
     await page.getByLabel("Passwort:").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -35,6 +35,7 @@ async function setupAdminWithCamp(page) {
 
 async function createParticipant(page, campUrl, firstName, lastName) {
   await page.goto(campUrl);
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill(firstName);
   await page.getByLabel("Nachname").fill(lastName);
@@ -82,7 +83,16 @@ test("camp sidebar keeps entries stable and remembers a closed active group", { 
   const participants = group.getByRole("link", { name: "Teilnehmerliste" });
   await expect(sidebar.locator("details[open]")).toHaveCount(1);
   await expect(sidebar.locator('[data-camp-nav-group="camp"]')).toHaveAttribute("open", "");
+  expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await summary.press("Enter");
+  expect((await participants.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const icon = await participants.evaluate(link => {
+    const style = getComputedStyle(link, "::before");
+    return { display: style.display, width: parseFloat(style.width), mask: style.maskImage };
+  });
+  expect(icon.display).not.toBe("inline");
+  expect(icon.width).toBeGreaterThan(0);
+  expect(icon.mask).not.toBe("none");
   await participants.click();
   await expect.poll(readEntries).toEqual(original);
   await expect(participants).toHaveAttribute("aria-current", "page");
@@ -190,7 +200,9 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/camps/");
   await page.getByRole("link", { name: /E2E-Lagerzugang/ }).click();
-  const heading = await page.getByRole("heading", { name: "Übersicht", exact: true }).boundingBox();
+  await page.locator('[data-kpi="people"]').click();
+  await expect(page.getByRole("heading", { name: "Teilnehmerverwaltung" })).toBeVisible();
+  const heading = await page.getByRole("heading", { name: "Teilnehmerverwaltung", exact: true }).boundingBox();
   const primaryAction = await page.getByRole("link", { name: "Teilnehmer anlegen", exact: true }).boundingBox();
   expect(primaryAction.y - heading.y - heading.height, "Die Hauptaktion folgt mobil unmittelbar auf den Titel").toBeLessThanOrEqual(100);
   const globalMenu = page.locator(".admin-global-menu");
@@ -265,11 +277,13 @@ test("administrators can reach camp rules from the desktop and mobile settings m
     await expect(rules).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(viewport.width === 390 ? "camp-rules-mobile.png" : "camp-rules-desktop.png") });
   }
-  await page.goto(`${campUrl}edit/`);
+  await page.goto(`${campUrl}features/`);
   const consentSwitch = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
   await consentSwitch.press("Enter");
   const consentDialog = page.locator("#camp-switch-confirm-dialog");
   await expect(consentDialog).toBeVisible();
+  await expect(consentDialog.getByText("Auswirkungen der Aktivierung")).toBeVisible();
+  await expect(consentDialog.getByRole("link", { name: /betroffene Personen prüfen/ })).toBeVisible();
   await expect(consentDialog.locator("[data-switch-confirmation-copy]")).toContainText("Pflicht-Erklärungen");
   await consentDialog.getByRole("button", { name: "Bestätigen", exact: true }).press("Enter");
   await expect(consentDialog).toBeHidden();
@@ -358,9 +372,15 @@ async function expectOverviewFinanceWidths(page, widths) {
 
   await page.setViewportSize({ width: widths[0], height: 900 });
   await page.goto(campUrl);
+  await expect(page.locator(".camp-overview")).toBeVisible();
+  await expect(page.locator("#settlement-runs")).toHaveCount(0);
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
+  const financeUrl = page.url();
   await page.evaluate(() => document.fonts.ready);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
+    await page.goto(financeUrl);
 
     await expect(page.locator(".camp-overview-finances__primary .metric")).toHaveCount(4);
     await expect(page.locator(".metric")).toHaveCount(6);
@@ -368,10 +388,6 @@ async function expectOverviewFinanceWidths(page, widths) {
     await additionalFigures.press("Enter");
     await expect(page.locator(".camp-overview-finances__details .metric").first()).toBeVisible();
     await additionalFigures.press("Enter");
-    const exports = page.getByText("Exportieren", { exact: true });
-    await exports.press("Enter");
-    await expect(page.getByRole("navigation", { name: "Lagerberichte und Exporte" }).getByRole("link").first()).toBeVisible();
-    await exports.press("Enter");
     const firstTableViewport = page.locator(".admin-table-scroll").first();
     await expect(firstTableViewport).toHaveAttribute("role", "region");
     const firstTableHasOverflow = await firstTableViewport.evaluate((element) => {
@@ -412,17 +428,16 @@ async function expectOverviewFinanceWidths(page, widths) {
       });
       const expandedLayout = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
-        overflowingElements: Array.from(document.querySelectorAll("#pending-registrations h2, #pending-registrations td"))
+        overflowingElements: Array.from(document.querySelectorAll(".camp-overview-finances__primary .metric, .camp-overview-finances__primary .metric strong"))
           .filter((element) => element.scrollWidth > element.clientWidth + 1)
           .map((element) => `${element.tagName}.${element.className}`),
       }));
       expect(expandedLayout.documentWidth, "320px viewport has no page overflow with expanded text and a long amount").toBeLessThanOrEqual(321);
-      expect(expandedLayout.overflowingElements, "expanded labels and values remain visible in registration cards").toEqual([]);
+      expect(expandedLayout.overflowingElements, "expanded finance labels and amounts remain visible").toEqual([]);
       await amount.evaluate((element, text) => { element.firstChild.textContent = text; }, originalAmount);
       await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
     }
     await expect(page.locator("#participant-settlements")).toHaveCount(0);
-    const overviewUrl = page.url();
     await openCampGroup(page, "participants");
     await page.getByRole("link", { name: "Teilnehmerabrechnungen", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Teilnehmerabrechnungen", exact: true })).toBeVisible();
@@ -452,7 +467,7 @@ async function expectOverviewFinanceWidths(page, widths) {
     if (width === 320) {
       await expect(page.locator(".participant-settlements tbody tr").first()).toContainText("Rheinhausen-Wesel-Fliegerlager-Teilnehmende");
     }
-    await page.goto(overviewUrl);
+    await page.goto(financeUrl);
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -487,14 +502,18 @@ test("expense filters keep their labeled touch targets at every admin width", as
   }
 });
 
-test("camp overview keeps actions close to the heading at phone, tablet, and desktop widths", async ({ page }, testInfo) => {
+test("finance details keep the return link close to the heading at phone, tablet, and desktop widths", async ({ page }, testInfo) => {
   const { campUrl } = await setupAdminWithCamp(page);
+  await page.goto(campUrl);
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
+  const financeUrl = page.url();
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(campUrl);
+    await page.goto(financeUrl);
     const heading = page.locator(".camp-detail-heading > div:first-child");
-    const actions = page.locator(".camp-overview-actions");
-    const headingBox = await heading.locator(":scope > :last-child").boundingBox();
+    const actions = page.getByRole("link", { name: "Zur Lagerübersicht" });
+    const headingBox = await heading.boundingBox();
     const actionsBox = await actions.boundingBox();
     expect(headingBox).not.toBeNull();
     expect(actionsBox).not.toBeNull();
@@ -503,7 +522,7 @@ test("camp overview keeps actions close to the heading at phone, tablet, and des
     } else {
       expect(actionsBox.y - (headingBox.y + headingBox.height), `Actions directly follow the heading at ${width}px`).toBeLessThanOrEqual(48);
     }
-    if (width === 768) await page.screenshot({ path: testInfo.outputPath("camp-overview-tablet-actions.png") });
+    if (width === 768) await page.screenshot({ path: testInfo.outputPath("camp-finance-tablet-return.png") });
   }
 });
 
@@ -600,13 +619,45 @@ test("pending registration review wraps long identity and date fields without hi
   await page.locator("#id_departure_date").fill("2026-07-09");
   await page.locator('input[name="_save"]').click();
 
+  await page.goto(campUrl);
+  await page.getByRole("link", { name: /Offene Registrierungsanfragen/ }).click();
+  await expect(page.getByRole("heading", { name: /Registrierungsanfragen/ })).toBeVisible();
   for (const width of [320, 390, 768, 1128, 1440]) {
     await page.setViewportSize({ width, height: 960 });
-    await page.goto(campUrl);
     const section = page.locator("#pending-registrations");
     const row = section.locator("tbody tr").filter({ hasText: "Alexandria-Maria-Winterlagerteilnehmerin" });
     await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: "Freigeben" })).toBeVisible();
+    const trigger = row.getByRole("link", { name: /^Prüfen/ });
+    await trigger.click();
+    const review = page.getByRole("dialog", { name: /^Anfrage prüfen/ });
+    await expect(review.getByRole("button", { name: "Freigeben" })).toBeVisible();
+    await expect(review.getByRole("button", { name: "Freigeben" })).toBeDisabled();
+    await expect(review.getByText("PIN fehlt – Freigabe ist gesperrt")).toBeVisible();
+    await expect(review.getByRole("checkbox")).toHaveCount(4);
+    for (const name of ["is_child", "is_youth_group", "is_companion", "price_attributes_confirmed"]) {
+      const input = review.locator(`input[type="checkbox"][name="${name}"]`);
+      const id = await input.getAttribute("id");
+      expect(id).toBeTruthy();
+      const label = review.locator(`label[for="${id}"]`);
+      await expect(label).toBeVisible();
+      // Read CSS dimensions directly. Firefox can lose precision subtracting screen coordinates.
+      const box = await label.evaluate(element => {
+        const { width, height } = element.getBoundingClientRect();
+        return { width, height };
+      });
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      if (width === 320) {
+        const original = await input.isChecked();
+        await label.click();
+        await expect(input).toBeChecked({ checked: !original });
+        await label.click();
+        await expect(input).toBeChecked({ checked: original });
+      }
+    }
+    expect(await review.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
 
     const layout = await row.evaluate((element) => {
       const cells = Array.from(element.cells).slice(0, 5);
@@ -631,6 +682,7 @@ test("pending registration review wraps long identity and date fields without hi
       await expect(section.locator(".table-tools__count")).toHaveText("1 von 1 Zeilen");
       await section.locator(".table-tools input[type=search]").fill("Name");
       await expect(section.locator(".table-tools__count")).toHaveText("0 von 1 Zeilen");
+      await section.locator(".table-tools input[type=search]").fill("");
     } else {
       expect(layout.ordered, `${width}px review columns stay separated`).toBe(true);
     }
@@ -654,6 +706,9 @@ test("camp navigation and tables remain available without JavaScript", { tag: "@
     await expect(noJsPage.locator(".admin-global-menu")).toHaveAttribute("open", "");
     await expect(noJsPage.locator(".admin-global-menu").getByRole("link", { name: "Hilfe" })).toBeVisible();
     await expect(noJsPage.locator(".camp-task-nav").getByRole("link", { name: "Lagerdaten & Einstellungen" })).toBeVisible();
+    await noJsPage.locator(".admin-global-menu > summary").click();
+    await noJsPage.locator('[data-chart="finance"]').click();
+    await expect(noJsPage.getByRole("heading", { name: "Abrechnungsläufe und Kostenstellen" })).toBeVisible();
     await expect(noJsPage.locator(".admin-table-scroll").first()).toBeVisible();
     expect(await noJsPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   } finally {
@@ -670,6 +725,9 @@ test("appearance switches keep their confirmed state when browser storage fails"
     await switchControl.press("Space");
     const latest = await switchControl.getAttribute("aria-checked");
     await switchControl.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(switchControl).toBeFocused();
     expect(await switchControl.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
     await page.evaluate(() => {
       Storage.prototype.setItem = () => { throw new Error("Storage unavailable"); };
@@ -703,4 +761,59 @@ test("appearance controls live in the settings menu and expose switch state", as
   await page.screenshot({ path: testInfo.outputPath("appearance-switches-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath("appearance-switches-mobile.png"), fullPage: true });
+});
+
+test("new camp explains consent only when selected and lets the user cancel", async ({ page }) => {
+  await signInApplicationAdmin(page);
+  await page.getByRole("link", { name: "Lager anlegen" }).click();
+  const choice = page.locator("#id_feature_consent");
+  const modal = page.getByRole("dialog", { name: "Lagerregeln aktivieren?" });
+  await expect(page.getByText("Auswirkungen der Aktivierung")).toBeHidden();
+  await choice.press("Space");
+  await expect(modal.getByText(/Pflicht-Erklärungen/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(choice).not.toBeChecked();
+  await expect(choice).toBeFocused();
+  await choice.press("Space");
+  await modal.getByRole("button", { name: "Aktivierung vormerken" }).click();
+  await expect(choice).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Lager anlegen" })).toBeVisible();
+});
+
+test("participant navigation is contextual and booking and lock actions stay on the selected person", async ({ page }) => {
+  const { campUrl } = await setupAdminWithCamp(page);
+  const links = page.locator("[data-person-navigation]");
+  await expect(links).toHaveCount(0);
+  await createParticipant(page, campUrl, "Anja", "Beispiel");
+  const personUrl = page.url();
+  await openCampGroup(page, "participants");
+  await links.locator("summary").filter({ hasText: "Anja Beispiel" }).press("Enter");
+  await links.getByRole("link", { name: "Buchungen", exact: true }).click();
+  await expect(page).toHaveURL(personUrl + "#participant-bookings");
+  await page.getByRole("link", { name: "Position buchen" }).click();
+  const booking = page.getByRole("dialog", { name: "Position buchen" });
+  await expect(booking.getByText("Für Anja Beispiel")).toBeVisible();
+  await booking.locator('[name="kind"]').selectOption("other");
+  await booking.getByLabel("Beschreibung").fill("Material für Bastelgruppe");
+  await booking.getByLabel("Menge").fill("2");
+  await booking.getByLabel("Einzelpreis").fill("3.50");
+  await booking.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Kostenposition wurde gespeichert.")).toBeVisible();
+  await expect(page.locator("#participant-bookings")).toContainText("Material für Bastelgruppe");
+  await expect(page).toHaveURL(personUrl + "#participant-bookings");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCampGroup(page, "participants");
+  await links.locator("summary").press("Enter");
+  await links.getByRole("link", { name: "Zahlungen", exact: true }).click();
+  await expect(page.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
+  await expect(page).toHaveURL(personUrl + "#participant-payments");
+  await page.locator(".participant-more-actions > summary").press("Enter");
+  const lock = page.getByRole("button", { name: "PIN sperren", exact: true });
+  await lock.press("Enter");
+  const confirm = page.getByRole("dialog", { name: "PIN sperren?" });
+  await expect(confirm.getByText("Anja Beispiel")).toBeVisible();
+  await confirm.getByRole("button", { name: "Abbrechen" }).press("Enter");
+  await expect(lock).toBeFocused();
+  await expect(page).toHaveURL(personUrl + "#participant-payments");
 });

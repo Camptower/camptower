@@ -4,6 +4,16 @@
   margin-inline: auto;
 }
 
+.own-profile-content,
+[data-contextual-fields]:has([data-contextual-profile-install]) {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.own-profile-content > .panel,
+[data-contextual-fields] > [data-contextual-profile-install] { margin: 0; }
+
 .own-profile-section-heading {
   padding-block-end: 8px;
   border-block-end: 1px solid var(--line);

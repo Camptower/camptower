@@ -459,7 +459,7 @@ button:hover,
 .appearance-switch {
   display: inline-flex;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 46px;
   align-items: center;
   justify-content: flex-start;
   gap: .55rem;
@@ -496,7 +496,7 @@ button:hover,
   height: .9rem;
   border-radius: 50%;
   background: currentColor;
-  transition: transform 140ms ease;
+  transition: transform 100ms ease-out;
 }
 .appearance-switch[aria-checked="true"] .appearance-switch__track { background: var(--accent, #174ea6); color: var(--button-text, #fff); }
 .appearance-switch[aria-checked="true"] .appearance-switch__track > span { transform: translateX(1rem); }
@@ -533,7 +533,18 @@ button:hover,
   background: var(--panel);
   box-shadow: 0 8px 24px rgb(24 34 48 / .16);
 }
+.appearance-popover__panel .appearance-switch {
+  width: 100%;
+  min-width: min(16rem, 76vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2rem auto;
+  border-radius: var(--radius-sm);
+}
+.appearance-popover__panel .appearance-switch__label { overflow-wrap: anywhere; }
+.appearance-popover__panel .appearance-switch__state { grid-area: 1 / 2; text-align: end; }
+.appearance-popover__panel .appearance-switch__track { grid-area: 1 / 3; }
 .appearance-popover:not([open]) .appearance-popover__panel { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .appearance-switch, .appearance-switch__track > span { transition: none; }
 }
@@ -1181,7 +1192,7 @@ textarea {
   min-width: 0;
 }
 
-.kiosk-profile-form__grid { gap: 12px; }
+.kiosk-profile-form__grid { gap: 16px; }
 .kiosk-profile-form__field { gap: 6px; margin: 0; }
 .kiosk-profile-form__field .helptext { margin-top: 0; }
 .kiosk-profile-form__field label { font-size: .8125rem; font-weight: 700; }
@@ -1195,6 +1206,8 @@ textarea {
 
 .kiosk-profile-form__field [aria-invalid="true"] { border-color: var(--danger); }
 
+/* WebKit focuses native date segments inside the control's shadow tree. */
+.kiosk-profile-form input[type="date"]:focus-within,
 .kiosk-profile-form :is(input, select, .button):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -1983,8 +1996,10 @@ html:has(.kiosk-shell--signed-in) {
   white-space: nowrap;
 }
 
-.kiosk-table__wrapper .data-table tbody tr {
-  transition: background-color 0.2s ease;
+@media (prefers-reduced-motion: no-preference) {
+  .kiosk-table__wrapper .data-table tbody tr {
+    transition: background-color 100ms ease-out;
+  }
 }
 
 .kiosk-table__wrapper .data-table tbody td {
@@ -2883,32 +2898,8 @@ input[placeholder="DD.MM.YYYY"] {
   border-radius: 9999px;
   background: linear-gradient(90deg, var(--ok), #10b981);
   position: relative;
-  transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: none;
   box-shadow: 0 0 16px color-mix(in srgb, var(--ok) 80%, transparent);
-}
-
-.progress-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.25) 25%,
-    transparent 25%,
-    transparent 50%,
-    rgba(255, 255, 255, 0.25) 50%,
-    rgba(255, 255, 255, 0.25) 75%,
-    transparent 75%,
-    transparent
-  );
-  background-size: 20px 20px;
-  animation: move-stripes 1.5s linear infinite;
-  border-radius: 9999px;
-}
-
-@keyframes move-stripes {
-  0% { background-position: 0 0; }
-  100% { background-position: 20px 0; }
 }
 
 .shift-columns {
@@ -3389,7 +3380,6 @@ input[placeholder="DD.MM.YYYY"] {
     font-weight: 600;
     padding: 4px 8px;
     border-radius: var(--radius);
-    transition: color 0.15s ease, background-color 0.15s ease;
     min-width: 54px;
     height: 44px;
     min-height: 44px;
@@ -4328,8 +4318,8 @@ dialog::backdrop {
   align-items: center;
   justify-content: center;
   transition-property: background-color, border-color, color;
-  transition-duration: 0.2s;
-  transition-timing-function: ease-in-out;
+  transition-duration: 100ms;
+  transition-timing-function: ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4606,25 +4596,36 @@ dialog::backdrop {
   }
 }
 
+.legal-access-required {
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.legal-access-required .actions > .button { min-height: 44px; }
+
 /* Accessibility & Skip Links */
 .skip-link {
   position: absolute;
-  top: -100px;
+  top: 0;
+  transform: translateY(-120%);
   left: 1rem;
   z-index: 10000;
   padding: 0.75rem 1.25rem;
-  background: var(--accent, #1f5d42);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   font-weight: 600;
   border-radius: 0 0 var(--radius, 8px) var(--radius, 8px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   text-decoration: none;
-  transition: top 0.15s ease-in-out;
+  transition: transform 100ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-link { transition: none; }
 }
 
 .skip-link:focus,
 .skip-link:focus-visible {
-  top: 0;
+  transform: none;
   outline: 3px solid var(--accent-light, #3d8c66);
   outline-offset: 2px;
 }
@@ -4668,7 +4669,8 @@ code {
   color: var(--text);
 }
 
-.meal-day-card--past { opacity: 0.7; }
+.meal-day-card--past { background: var(--panel-soft); }
+.meal-day-card--past .meal-day-card__state { color: var(--text); }
 .meal-day-card--closed { border-inline-start: 5px solid var(--muted); }
 .meal-day-card--open { border-inline-start: 5px solid var(--accent); }
 .meal-day-card__heading { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
@@ -4854,6 +4856,18 @@ code {
 
 /* Table tools: client-side sorting and filtering (table_tools.js) */
 
+table[data-sortable] th:has(> .table-sort-button) {
+  position: relative;
+  padding-block: 0;
+}
+
+/* Extend the hit area to the entire header, including wrapped rows. */
+.table-sort-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 .table-sort-button,
 .table-sort-button:hover {
   display: inline-flex;
@@ -4861,7 +4875,8 @@ code {
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 0;
+  min-height: 44px;
+  min-width: 44px;
   margin: 0;
   padding: 0;
   border: 0;

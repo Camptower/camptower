@@ -361,7 +361,7 @@ async function logout(page) {
 
 async function loginAsAdmin(page) {
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
   await page.locator("#id_username").fill("admin@example.test");
   await page.locator("#id_password").fill("strong-test-pass-123");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -387,6 +387,7 @@ async function createCamp(page, name = "Sommerlager", startOffsetDays = 2, durat
 }
 
 async function createParticipant(page, firstName, lastName, email = "", pin = null) {
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
   await page.getByLabel("Vorname").fill(firstName);
@@ -397,8 +398,10 @@ async function createParticipant(page, firstName, lastName, email = "", pin = nu
   if (pin) {
     await page.locator(".participant-more-actions > summary").click();
     await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-    await page.getByLabel("Neue PIN").fill(pin);
-    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    const pinDialog = page.getByRole("dialog", { name: "PIN setzen" });
+    await pinDialog.getByLabel("Neue PIN").fill(pin);
+    await pinDialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
     await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
   }
 }
@@ -413,7 +416,9 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await setupFirstAdmin(page);
   await createCamp(page);
 
+  await page.locator('[data-kpi="people"]').click();
   await expect(page.getByRole("link", { name: "Teilnehmer anlegen" })).toBeVisible();
+  await page.getByRole("link", { name: "Übersicht", exact: true }).click();
   await openCampGroup(page, "finance");
   await expect(page.getByRole("link", { name: "Preise verwalten" }).first()).toBeVisible();
   const campUrl = page.url();
@@ -422,9 +427,9 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
   await page.goto(campUrl);
   await openCampGroup(page, "participants");
   await expect(page.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
-  await page.getByText("Exportieren", { exact: true }).click();
-  await expect(page.getByRole("link", { name: "Downloads öffnen", exact: true })).toBeVisible();
-  await page.getByText("Exportieren", { exact: true }).click();
+  await openCampGroup(page, "reports");
+  await expect(page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true })).toBeVisible();
+  await openCampGroup(page, "participants");
   await expect(page.locator(".participant-settlements")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
   await page.getByRole("link", { name: "Teilnehmerabrechnungen", exact: true }).click();
@@ -452,8 +457,8 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
 test("Camp download links meet the mobile touch target contract", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Export-Touchziele", 0, 2);
-  await page.getByText("Exportieren", { exact: true }).click();
-  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
+  await openCampGroup(page, "reports");
+  await page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
 
   const exportNames = [
@@ -523,6 +528,7 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
 test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Vorbestellungen-Touch", 0, 2);
+  const preorderUrl = new URL("preorders/", page.url()).pathname;
 
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
@@ -531,7 +537,7 @@ test("Mobile form checkbox help text stays below its touch target", async ({ pag
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto("/settings/preorders/");
+      await page.goto(preorderUrl);
       await expect(page.getByRole("heading", { name: "Vorbestellungen" })).toBeVisible();
 
       const field = page.locator('form.form-grid > p:has(input[type="checkbox"])').first();
@@ -574,7 +580,12 @@ test("Mobile checkbox errors stay below the control row", async ({ page }, testI
   await page.getByLabel("Beschreibung").fill("Langer Testbeleg für die Umlageprüfung");
   await page.getByLabel("Betrag").fill("42.00");
   await page.getByLabel("Zahlungsdatum").fill(dateInputValue(new Date()));
-  await page.getByRole("button", { name: "Speichern" }).click();
+  // Finish editing the native date control before clicking the submit button.
+  await page.getByLabel("Zahlungsdatum").press("Tab");
+  const saveRequest = page.getByRole("button", { name: "Speichern" });
+  await saveRequest.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(saveRequest).toBeInViewport();
+  await saveRequest.click();
   await expect(page.getByText("Antrag auf Gemeinschaftsausgabe eingereicht.")).toBeVisible();
   await page.getByRole("link", { name: "Abmelden" }).first().click();
   await loginAsAdmin(page);
@@ -987,6 +998,7 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
     [{ width: 844, height: 390 }, { top: "12px", right: "34px", bottom: "12px", left: "34px" }],
   ]) {
     await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await previewDialog.evaluate((dialog, insets) => {
       for (const [side, value] of Object.entries(insets)) {
         dialog.style.setProperty(`--pdf-preview-safe-${side}`, value);
@@ -1191,15 +1203,19 @@ test("Admin archives a participant and creates a versioned settlement run", asyn
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Augusta Ada Lovelace" })).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("button", { name: "Teilnehmer archivieren" }).click();
-  await expect(page.getByRole("heading", { name: "Archivierte Teilnehmer" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Teilnehmer archivieren?" }).getByRole("button", { name: "Teilnehmer archivieren" }).click();
+  await expect(page.getByRole("heading", { name: "Teilnehmerverwaltung" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Archiviert \(1\)/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("table").getByRole("link", { name: "Augusta Ada Lovelace" })).toBeVisible();
   await page.getByRole("button", { name: "Wiederherstellen" }).click();
   await expect(page.getByRole("heading", { name: "Augusta Ada Lovelace" })).toBeVisible();
 
   await page.goto("/camps/");
   await page.getByRole("link", { name: campName }).click();
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Abrechnungslauf erstellen" }).click();
   await expect(page.getByRole("heading", { name: /Abrechnung .* V1/ })).toBeVisible();
@@ -1377,10 +1393,10 @@ test("Kiosk shift selectors provide native mobile touch targets without JavaScri
 
   const noJavaScriptContext = await browser.newContext({
     javaScriptEnabled: false,
-    storageState: await page.context().storageState(),
     viewport: { width: 390, height: 844 },
   });
   try {
+    await noJavaScriptContext.addCookies(await page.context().cookies());
     const noJavaScriptPage = await noJavaScriptContext.newPage();
     await noJavaScriptPage.goto(`${new URL(page.url()).origin}/kiosk/shifts/`);
     const noJavaScriptSelector = noJavaScriptPage.locator(".shift-selection").first();
@@ -1853,13 +1869,13 @@ test("Breakfast booking cards retain their responsive grid without JavaScript de
   await page.keyboard.press("Space");
   await expect(checkbox).toBeChecked({ checked: !wasChecked });
 
-  const storageState = await page.context().storageState();
+  const cookies = await page.context().cookies();
   const noJavaScriptContext = await browser.newContext({
     javaScriptEnabled: false,
-    storageState,
     viewport: { width: 390, height: 844 },
   });
   try {
+    await noJavaScriptContext.addCookies(cookies);
     const noJavaScriptPage = await noJavaScriptContext.newPage();
     await noJavaScriptPage.goto(`${new URL(page.url()).origin}/kiosk/`);
     const noJavaScriptCard = noJavaScriptPage.locator(".meal-booking-day").first();
@@ -2509,7 +2525,8 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
   const surfaces = [
     { path: "/help/admin/", selector: ".info-callout" },
     { path: "/help/", selector: ".info-callout" },
-    { path: `/camps/${campId}/`, selector: ".info-callout" },
+    { path: `/camps/${campId}/`, selector: '[data-chart="finance"]' },
+    { path: `/camps/${campId}/finance-details/`, selector: "#settlement-runs .info-callout" },
     { path: `/camps/${campId}/prices/`, selector: ".info-callout" },
     { path: `/camps/${campId}/import/`, selector: ".info-callout" },
     { path: `/camps/${campId}/shifts/report/`, selector: ".shift-stat-card" },
@@ -2525,7 +2542,7 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/help/", `/camps/${campId}/shifts/report/`]) {
+  for (const path of ["/help/", `/camps/${campId}/`, `/camps/${campId}/finance-details/`, `/camps/${campId}/shifts/report/`]) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     await assertNoUnexpectedOverflow(page);
@@ -2566,9 +2583,10 @@ test("Finance flow: payments and expenses", async ({ page }) => {
   await expect(primaryFigures).toHaveCount(3);
   await expect(primaryFigures.last()).toContainText("Offen");
   await page.getByRole("link", { name: "Zahlung erfassen", exact: true }).press("Enter");
-  await page.getByLabel("Betrag").fill("50.00");
-  await page.locator("#id_paid_on").fill("2026-07-01");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  const paymentDialog = page.getByRole("dialog", { name: "Zahlung erfassen" });
+  await paymentDialog.getByLabel("Betrag").fill("50.00");
+  await paymentDialog.locator('[name="paid_on"]').fill("2026-07-01");
+  await paymentDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Zahlung wurde gespeichert.")).toBeVisible();
 
   // Create an expense
@@ -2682,6 +2700,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await expect(page.getByText("Ausstehend", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "Zur Lagerübersicht" }).click();
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Abrechnungslauf erstellen" }).click();
   await expect(page.getByRole("heading", { name: /Abrechnung .* · V1/ })).toBeVisible();
@@ -2712,7 +2732,11 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   // Create a daily shift template via Frontend
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: "Sommerlager Dienste" }).click();
-  await page.getByRole("link", { name: "Tägliche Vorlagen verwalten" }).click();
+  await openCampGroup(page, "shifts");
+  await page.getByRole("link", { name: "Dienstpläne", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dienste & Essen heute" })).toBeVisible();
+  await page.getByRole("link", { name: "Vorlagen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Tägliche Dienstvorlagen" })).toBeVisible();
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(page.locator("dialog#template-dialog")).toBeVisible();
   await page.getByLabel("Name / Bezeichnung").fill("Spüldienst");
@@ -2812,6 +2836,7 @@ test("Layout has no unexpected overflow across all admin viewports", async ({ pa
       await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
       await assertNoUnexpectedOverflow(page);
 
+      await page.locator('[data-kpi="people"]').click();
       await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
       await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
       await assertNoUnexpectedOverflow(page);
@@ -3004,7 +3029,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   await logout(page);
 
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Lager-Abrechnung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
 
   // Submit 5 failed password attempts
   for (let i = 0; i < 5; i++) {
@@ -3345,8 +3370,8 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
 
-  await page.getByText("Exportieren", { exact: true }).click();
-  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
+  await openCampGroup(page, "reports");
+  await page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true }).click();
   const xlsxLink = page.getByRole("link", { name: "Anwesenheit als Arbeitsmappe herunterladen" });
   await expect(xlsxLink).toBeVisible();
   const xlsxResponsePromise = page.waitForResponse(
@@ -3548,7 +3573,7 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
 
 });
 
-test("Kiosk: Participant can open donate dialog, enter amount and see confetti", async ({ page }) => {
+test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
@@ -3560,28 +3585,26 @@ test("Kiosk: Participant can open donate dialog, enter amount and see confetti",
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
-  // Click the donate button
-  await page.getByRole("button", { name: "Spenden" }).click();
+  for (const [reducedMotion, amount, formattedAmount] of [
+    ["no-preference", "10.50", "10,50"],
+    ["reduce", "5.25", "5,25"],
+  ]) {
+    await page.emulateMedia({ reducedMotion });
+    await page.getByRole("button", { name: "Spenden" }).click();
 
-  // Dialog should be open
-  const dialog = page.locator("#donate-dialog");
-  await expect(dialog).toBeVisible();
+    const dialog = page.locator("#donate-dialog");
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((element) => ({
+      isModal: element.matches(":modal"),
+      containsFocus: element.contains(document.activeElement),
+    }))).toEqual({ isModal: true, containsFocus: true });
 
-  // Fill amount and submit
-  await expect.poll(() => dialog.evaluate((element) => ({
-    isModal: element.matches(":modal"),
-    containsFocus: element.contains(document.activeElement),
-  }))).toEqual({ isModal: true, containsFocus: true });
+    const donationAmount = dialog.getByLabel("Betrag in €");
+    await donationAmount.fill(amount);
+    await expect(donationAmount).toHaveValue(amount);
+    await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
 
-  const donationAmount = dialog.getByLabel("Betrag in €");
-  await donationAmount.fill("10.50");
-  await expect(donationAmount).toHaveValue("10.50");
-  await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
-
-  // Should show success message
-  await expect(page.locator(".message.success")).toContainText("Vielen Dank für deine Spende von 10.50 €!");
-
-  // Check if confetti canvas is present (indicates animation triggered)
-  const confettiCanvas = page.locator("canvas").first();
-  await expect(confettiCanvas).toBeAttached();
+    await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
+    await expect(page.locator("canvas")).toHaveCount(0);
+  }
 });

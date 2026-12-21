@@ -22,6 +22,7 @@ FEATURE_LABELS: Mapping[str, str] = {
     "expenses": "Auslagen einreichen",
     "self_registration": "Selbstregistrierung",
     "notifications": "Optionale Benachrichtigungen",
+    "kjfp": "KJFP-Export",
 }
 
 
@@ -69,7 +70,7 @@ def camp_switch_settings(camp: Camp) -> dict[str, dict]:
             "key": key,
             "label": label,
             "enabled": states[key],
-            "help": {"consent": CAMP_CONSENT_HELP, "show_kiosk_invoices": CAMP_INVOICE_HELP}.get(key, ""),
+            "help": {"show_kiosk_invoices": CAMP_INVOICE_HELP}.get(key, ""),
             "confirmation_on": CAMP_SWITCH_CONFIRM_ON.get(key, ""),
             "confirmation_off": CAMP_SWITCH_CONFIRM_OFF.get(key, ""),
         }

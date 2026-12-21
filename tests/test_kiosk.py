@@ -4642,7 +4642,7 @@ def test_admin_approval_requires_pin_and_explicit_price_attribute_confirmation(k
         camp=camp, first_name="Clara", last_name="Müller", status=Participant.Status.PENDING_APPROVAL
     )
 
-    detail_response = kiosk_client.get(reverse("camp-detail", kwargs={"camp_id": camp.pk}))
+    detail_response = kiosk_client.get(reverse("camp-registrations", kwargs={"camp_id": camp.pk}))
     detail_content = detail_response.content.decode("utf-8")
     assert detail_response.status_code == 200
     assert f'id="approval-{p.pk}-confirmed"' in detail_content
@@ -4742,7 +4742,8 @@ def test_admin_cannot_reject_registered_participant_through_registration_action(
 
 
 @pytest.mark.django_db
-def test_kiosk_donation_creates_charge(kiosk_client):
+@pytest.mark.parametrize("route_name", ["kiosk-home", "central-kiosk-home"])
+def test_kiosk_donation_creates_charge(kiosk_client, route_name):
     from decimal import Decimal
 
     from django.urls import reverse
@@ -4758,7 +4759,7 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     session.save()
 
     response = kiosk_client.post(
-        reverse("kiosk-home"),
+        reverse(route_name),
         {
             "action": "donate",
             "donation_amount": "15,50",
@@ -4766,12 +4767,18 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("kiosk-home")
+    assert response.url == reverse(route_name)
 
     charge = Charge.objects.filter(participant=participant, kind=Charge.Kind.DONATION).last()
     assert charge is not None
     assert charge.unit_price == Decimal("15.50")
     assert charge.kiosk_booked_by == participant
+
+    confirmation = kiosk_client.get(response.url)
+    assert confirmation.status_code == 200
+    assert "Vielen Dank für deine Spende von 15,50 €!" in confirmation.content.decode()
+    assert "confetti.browser" not in confirmation.content.decode()
+    assert "show_party_animation" not in kiosk_client.session
 
 
 @pytest.mark.django_db

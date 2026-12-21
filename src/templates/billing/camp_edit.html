@@ -4,13 +4,7 @@
 {% block title %}Lagerdaten &amp; Einstellungen{% endblock %}
 {% block content %}
   <div class="camp-settings">
-    <div class="camp-settings__switch-forms" hidden aria-hidden="true">
-      {% for key, switch in camp_switches.items %}
-        <form id="camp-switch-form-{{ key }}" method="post" action="{% url 'camp-quick-feature' camp.pk key %}" data-camp-switch-form data-switch-key="{{ key }}" data-enabled="{{ switch.enabled|yesno:'true,false' }}">
-          {% csrf_token %}
-        </form>
-      {% endfor %}
-    </div>
+    {% include "includes/camp_switch_forms.html" %}
     <header class="toolbar camp-settings__heading">
       <div>
         <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
@@ -72,38 +66,22 @@
             </div>
           </section>
 
-          <section class="panel camp-settings__card" aria-labelledby="camp-feature-controls-title" id="nutzerfunktionen">
-            <header class="camp-settings__card-heading">
-              <div><h2 id="camp-feature-controls-title">Nutzerfunktionen</h2><p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p></div>
-            </header>
-            <div class="camp-settings__features">
-              {% for switch in feature_switches %}
-                {% include "includes/camp_switch_toggle.html" with switch=switch camp=camp %}
-              {% endfor %}
-            </div>
-          </section>
         </div>
 
-        <aside class="camp-settings__side" aria-label="Betriebsstatus">
+        <aside class="camp-settings__side" aria-label="Betriebsstatus und Einstellungen">
           <section class="camp-settings__status panel" aria-labelledby="camp-settings-status-title">
             <h2 id="camp-settings-status-title">Betriebsstatus</h2>
             <p>Schalter speichern sofort. Stammdaten werden erst mit „Änderungen speichern“ übernommen.</p>
             <div class="camp-settings__status-line"><span>Lager</span><strong data-camp-active-status>{% if camp.is_active %}Aktiv{% else %}Inaktiv{% endif %}</strong></div>
           </section>
+          <nav class="panel stack" aria-label="Weitere Lagereinstellungen">
+            <a class="button button-secondary" href="{% url 'camp-features' camp.pk %}">Nutzerfunktionen</a>
+            <a class="button button-secondary" href="{% url 'camp-preorders' camp.pk %}">Vorbestellungen</a>
+          </nav>
         </aside>
       </div>
       <div class="camp-settings__actions"><button type="submit">Änderungen speichern</button></div>
     </form>
-    <dialog id="camp-switch-confirm-dialog" class="contextual-dialog camp-settings__confirm-dialog" aria-labelledby="camp-switch-confirm-title" aria-describedby="camp-switch-confirmation-copy">
-      <div class="dialog-heading">
-        <h2 id="camp-switch-confirm-title">Änderung bestätigen</h2>
-        <button type="button" class="button button-secondary dialog-close" data-switch-confirm-cancel aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
-      </div>
-      <div class="contextual-dialog__content"><p id="camp-switch-confirmation-copy" data-switch-confirmation-copy></p></div>
-      <div class="dialog-actions">
-        <button type="button" class="button button-secondary" data-switch-confirm-cancel>Abbrechen</button>
-        <button type="button" data-switch-confirm-accept>Bestätigen</button>
-      </div>
-    </dialog>
+    {% include "includes/camp_switch_dialog.html" %}
   </div>
 {% endblock %}

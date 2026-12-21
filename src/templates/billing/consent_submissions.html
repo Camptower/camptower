@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static billing_format %}
 {% block title %}Einreichungen kontrollieren · Leitung{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
@@ -10,7 +10,7 @@
     <p>{{ camp.name }}{% if camp.starts_on and camp.ends_on %} · {{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% endif %}</p>
   </div>
   <div class="actions">
-    <a class="button button-secondary" href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export</a>
+    {% if camp|kjfp_enabled %}<a class="button button-secondary" href="{% url 'camp-kjfp-export' camp.pk %}">KJFP-Export</a>{% endif %}
     <a class="button" href="{% url 'consent-rules-manage' camp.pk %}">Regeln einstellen</a>
   </div>
 </header>

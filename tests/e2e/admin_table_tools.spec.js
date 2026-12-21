@@ -66,6 +66,8 @@ async function setupAdminWithCamp(page) {
 async function createParticipant(page, campUrl, firstName, lastName) {
   await page.goto(campUrl);
   await waitForPageFonts(page);
+  await page.locator('[data-kpi="people"]').click();
+  await waitForPageFonts(page);
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
   await page.getByLabel("Vorname").fill(firstName);
@@ -91,14 +93,17 @@ test("sorting a column toggles order and aria-sort", async ({ page }) => {
   await createParticipant(page, campUrl, "Anton", "Alpha");
   await createParticipant(page, campUrl, "Berta", "Beta");
   await page.goto(campUrl);
-
+  await waitForPageFonts(page);
   await page.goto(new URL("participant-settlements/", campUrl).href);
   const table = settlementTable(page);
   const header = table.locator("th", { hasText: "Teilnehmer" });
   const sortButton = header.getByRole("button", { name: "Teilnehmer" });
   await expect(sortButton).toBeVisible();
 
-  await sortButton.click();
+  const target = await sortButton.boundingBox();
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  await sortButton.click({ position: { x: 8, y: 4 } });
   await expect(header).toHaveAttribute("aria-sort", "ascending");
   await expect(participantColumn(page).first()).toHaveText("Anton Alpha");
   await expect(participantColumn(page).last()).toHaveText("Zora Zulu");
@@ -124,7 +129,7 @@ test("filtering hides non-matching rows and shows a count", async ({ page }) => 
   await createParticipant(page, campUrl, "Anton", "Alpha");
   await createParticipant(page, campUrl, "Berta", "Beta");
   await page.goto(campUrl);
-
+  await waitForPageFonts(page);
   await page.goto(new URL("participant-settlements/", campUrl).href);
   const section = page.locator(".participant-settlements");
   const filterInput = section.locator(".table-tools input[type=search]");
@@ -149,6 +154,9 @@ test("empty table keeps its placeholder row under sort and filter", async ({ pag
   const { campUrl } = await setupAdminWithCamp(page);
   await page.goto(campUrl);
 
+  await waitForPageFonts(page);
+  await page.locator('[data-chart="finance"]').click();
+  await waitForPageFonts(page);
   const runsTable = page.locator("table", { hasText: "Noch keine Abrechnungsläufe gespeichert." }).first();
   await runsTable.locator("th", { hasText: "Version" }).getByRole("button").click();
   await expect(runsTable.getByText("Noch keine Abrechnungsläufe gespeichert.")).toBeVisible();
@@ -210,6 +218,9 @@ test("enhanced admin page keeps ARIA references intact and uses real buttons", a
   });
   expect(violations).toEqual([]);
 
+  await waitForPageFonts(page);
+  await page.locator('[data-chart="finance"]').click();
+  await waitForPageFonts(page);
   const sortControls = page.locator("table[data-sortable] th .table-sort-button");
   expect(await sortControls.count()).toBeGreaterThan(0);
   const nonButtonControls = await page.evaluate(

@@ -1,6 +1,13 @@
 const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { e2eDatabaseUrl, expect, test: base } = require("./fixtures");
+
+// The review history requires its own superuser. Keep first-run setup intact for other specs.
+const test = base.extend({
+  djangoServer: [async ({ djangoServer }, use) => {
+    await use(djangoServer);
+  }, { scope: "worker" }],
+});
 
 test("the guardian can correct an invalid resubmission without re-entering other values", async ({ page }, testInfo) => {
   const python = existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";

@@ -1,0 +1,3 @@
+Die Lagerübersicht und der Dienstplan bleiben beim Laden stabil. Preislisten lassen sich auf kleinen Bildschirmen mit der Tastatur scrollen. In der Verwaltung sind Auswahlfelder leichter zu treffen, Hinweise besser lesbar und Links im Text unterstrichen.
+
+Der zentrale Kiosk lässt schmalen Bildschirmen mehr Platz für den Namen und kündigt die automatische Abmeldung an zwei Warnschwellen an. Bei fehlerhaften Profil- oder Belegangaben springt der Fokus zum betroffenen Feld. Die zulässigen Belegformate stehen direkt beim Upload. Der Dienstfortschritt bleibt ruhig und die Spendenbestätigung zeigt den Betrag mit Dezimalkomma. Rein dekorative Animationen entfallen.

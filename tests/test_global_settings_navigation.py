@@ -27,7 +27,7 @@ def test_user_management_subpages_keep_settings_sidebar(client, role, route):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["camp-list", "camp-create", "admin-guide", "preorder-settings", "deployment-update"])
+@pytest.mark.parametrize("route", ["camp-list", "camp-create", "admin-guide", "deployment-update"])
 def test_global_admin_pages_keep_settings_sidebar(client, route):
     client.force_login(SuperUserFactory())
     response = client.get(reverse(route))

@@ -1,10 +1,6 @@
-{% extends "billing/kiosk_base.html" %}
+{% extends "billing/kiosk_subpage.html" %}
 {% load billing_format %}
 {% block title %}Partner &amp; Aktivitäten | Kiosk{% endblock %}
-{% block kiosk_nav %}
-  <a class="button button-secondary" href="{{ kiosk_urls.home }}">Zurück</a>
-  <a class="button button-secondary" href="{{ kiosk_urls.logout }}">Abmelden</a>
-{% endblock %}
 {% block content %}
   <section class="stack">
     <header class="toolbar">

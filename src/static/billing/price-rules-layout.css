@@ -1,3 +1,9 @@
+.price-rules-layout .admin-table-scroll {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .price-rules-layout > .info-callout > summary {
   cursor: pointer;
   font-weight: 700;
@@ -6,6 +12,29 @@
 .price-rules-layout .admin-table-scroll .settings-table {
   min-width: 32rem;
 }
+
+.price-rule-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-margin-block: 4.5rem;
+}
+.price-rule-table-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.price-rule-table-scroll .table-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  scroll-margin-block: 4.5rem;
+}
+.price-rule-dialog .price-rule-check-label {
+  display: flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  padding: .35rem .5rem;
+  gap: .6rem;
+}
+.price-rule-dialog .price-rule-check-label input { width: 22px; height: 22px; flex: 0 0 22px; }
 
 #price-rule-dialog {
   box-sizing: border-box;

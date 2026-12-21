@@ -286,10 +286,12 @@ def test_admin_activation_and_publication_warn_and_link_to_affected_person_overv
     participant = MakeParticipant()
     admin = SuperUserFactory()
     client.force_login(admin)
-    edit_page = client.get(reverse("camp-edit", args=[participant.camp_id]))
+    edit_page = client.get(reverse("camp-features", args=[participant.camp_id]))
     assert edit_page.status_code == 200
-    assert "Auswirkungen der Aktivierung" in edit_page.content.decode()
-    assert reverse("consent-overview", args=[participant.camp_id]) in edit_page.content.decode()
+    before, dialog = edit_page.content.decode().split('<dialog id="camp-switch-confirm-dialog"', 1)
+    assert "Auswirkungen der Aktivierung" not in before
+    assert "Auswirkungen der Aktivierung" in dialog
+    assert reverse("consent-overview", args=[participant.camp_id]) in dialog
 
     published = CampConsentDefinitionVersion.objects.create(
         camp=participant.camp,

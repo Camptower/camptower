@@ -22,10 +22,15 @@ def test_admin_camp_settings_uses_settings_layout_and_preserves_validation_error
     assert b"camp-settings" in rendered.content
     assert b"Lager-Stammdaten" in rendered.content
     assert b"Nutzerfunktionen" in rendered.content
-    assert b"camp-feature-controls-title" in rendered.content
+    features = client.get(reverse("camp-features", args=[camp.pk]))
+    assert b"camp-feature-controls-title" in features.content
+    assert b"camp-feature-controls-title" not in rendered.content
     assert b'name="feature_present_meals"' not in rendered.content
-    assert rendered.content.count(b"data-camp-switch-toggle") == len(FEATURE_LABELS) + 2
-    for key in [*FEATURE_LABELS, "is_active", "show_kiosk_invoices"]:
+    assert features.content.count(b"data-camp-switch-toggle") == len(FEATURE_LABELS)
+    assert rendered.content.count(b"data-camp-switch-toggle") == 2
+    for key in FEATURE_LABELS:
+        assert reverse("camp-quick-feature", args=[camp.pk, key]).encode() in features.content
+    for key in ["is_active", "show_kiosk_invoices"]:
         assert reverse("camp-quick-feature", args=[camp.pk, key]).encode() in rendered.content
 
     response = client.post(

@@ -223,6 +223,7 @@ urlpatterns = [
         views.camp_participant_settlements,
         name="camp-participant-settlements",
     ),
+    path("camps/<int:camp_id>/finance-details/", views.camp_finance_details, name="camp-finance-details"),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
     path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
@@ -235,6 +236,9 @@ urlpatterns = [
         attendance_views.attendance_workbook,
         name="attendance-workbook",
     ),
+    path("camps/<int:camp_id>/registrations/", views.camp_registrations, name="camp-registrations"),
+    path("camps/<int:camp_id>/features/", views.camp_features, name="camp-features"),
+    path("camps/<int:camp_id>/preorders/", views.camp_preorders, name="camp-preorders"),
     path("camps/<int:camp_id>/edit/", views.camp_edit, name="camp-edit"),
     path(
         "camps/<int:camp_id>/settings/features/<slug:feature_id>/",

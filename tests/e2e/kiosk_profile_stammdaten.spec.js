@@ -1,9 +1,9 @@
 const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { e2eDatabaseUrl, expect, test } = require("./fixtures");
-const { openKiosk } = require("./kioskAccess");
+const { KIOSK_ACCESS_PIN, openKiosk } = require("./kioskAccess");
 
-const accessPin = "786415";
+const accessPin = KIOSK_ACCESS_PIN;
 const personPin = "246810";
 
 function seedProfileScenario(testInfo, readOnly) {
@@ -92,6 +92,7 @@ for (const [mode, base] of [["private", "/kiosk/"], ["central", "/central/kiosk/
         await form.getByLabel("Geburtsdatum").fill("2999-01-01");
         await form.getByRole("button", { name: "Speichern" }).click();
         await expect(form.getByLabel("Geburtsdatum")).toHaveAttribute("aria-invalid", "true");
+        await expect(form.getByLabel("Geburtsdatum")).toBeFocused();
         await expect(form.getByLabel("Geburtsdatum")).toHaveValue("2999-01-01");
         await expect(form.getByRole("alert")).toContainText("markierten Angaben");
         await page.screenshot({ path: testInfo.outputPath(`${mode}-error-390.png`), fullPage: true });
@@ -113,3 +114,37 @@ for (const [mode, base] of [["private", "/kiosk/"], ["central", "/central/kiosk/
     });
   }
 }
+
+test("central kiosk announces only the two inactivity warnings and resets on keyboard input", async ({ page }, testInfo) => {
+  seedProfileScenario(testInfo, false);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const start = new Date();
+  await page.clock.install({ time: start });
+  await openKiosk(page, "/central/kiosk/login/", accessPin);
+  await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Muster" });
+  await page.getByLabel("PIN:", { exact: true }).fill(personPin);
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/central\/kiosk\/$/);
+  const warning = page.locator("[data-kiosk-countdown-announcer]");
+  const clock = page.locator("[data-kiosk-countdown]");
+  await expect(clock).toBeVisible();
+  await page.clock.pauseAt(new Date(start.getTime() + 60000));
+  await page.keyboard.press("Tab");
+  await expect(clock).toHaveText("02:00");
+  await page.clock.fastForward(89000);
+  await expect(warning).toBeEmpty();
+  // A background tab can resume a few seconds past either threshold.
+  await page.clock.fastForward(3000);
+  await expect(clock).toHaveText("00:28");
+  await expect(warning).toContainText("in 28 Sekunden");
+  await page.clock.fastForward(5000);
+  await expect(warning).toContainText("in 28 Sekunden");
+  await page.clock.fastForward(15000);
+  await expect(clock).toHaveText("00:08");
+  await expect(warning).toContainText("in 8 Sekunden");
+  await page.keyboard.press("Tab");
+  await expect(warning).toBeEmpty();
+  await expect(clock).toHaveText("02:00");
+  await page.clock.fastForward(121000);
+  await expect(page).toHaveURL(/\/central\/kiosk\/login\/$/);
+});

@@ -126,7 +126,7 @@ def test_camp_detail_labels_automatic_settlement_run_as_system(client):
     run = create_settlement_run(participant.camp, None, run_type=SettlementRun.RunType.DAILY_BACKUP)
     client.force_login(user)
 
-    overview_response = client.get(reverse("camp-detail", args=[participant.camp_id]))
+    overview_response = client.get(reverse("camp-finance-details", args=[participant.camp_id]))
     detail_response = client.get(reverse("settlement-run-detail", args=[run.pk]))
 
     assert overview_response.status_code == 200

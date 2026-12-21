@@ -1,0 +1,216 @@
+/* Phase overview. Shared shell, colours and fonts come from the administration theme. */
+[data-dashboard] {
+  container: overview / inline-size;
+  --dashboard-number: "Spline Sans Mono", ui-monospace, monospace;
+  --dashboard-gap: 1rem;
+}
+
+[data-dashboard] .dashboard-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  margin-bottom: .35rem;
+}
+.admin-shell .dashboard-title h1 { margin: 0; }
+[data-dashboard] .camp-detail-heading p { overflow-wrap: anywhere; }
+.dashboard-phase {
+  padding: .3rem .65rem;
+  border-radius: 2rem;
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+  font-weight: 700;
+  font-size: .875rem;
+}
+[data-dashboard="live"] .dashboard-phase { background: var(--ok-soft); color: var(--admin-success); }
+[data-dashboard="post"] .dashboard-phase { background: var(--admin-surface-muted); color: var(--admin-muted); }
+
+[data-dashboard] :is(.camp-work-items, .dashboard-charts) {
+  display: grid;
+  gap: var(--dashboard-gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+[data-dashboard] .camp-work-items { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20%), 1fr)); }
+[data-dashboard] :is(.camp-work-items a, .dashboard-card) {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .4rem;
+  padding: .85rem 1rem;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-line);
+  border-radius: .75rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background-color .15s, border-color .15s;
+}
+[data-dashboard] :is(.camp-work-items a, .dashboard-card)::after {
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  content: "→" / "";
+  font: bold 1.25rem/1 "Lato", sans-serif;
+  color: var(--admin-accent);
+}
+[data-dashboard] .camp-work-items a { justify-content: center; padding-inline-end: 2.4rem; }
+[data-dashboard] .camp-work-items a::after { top: calc(50% - .625rem); }
+[data-dashboard] :is(.camp-work-items a, .dashboard-card):is(:hover, :focus-visible) {
+  border-color: var(--admin-accent);
+  background-color: var(--admin-accent-soft);
+  text-decoration: none;
+}
+[data-dashboard] a:focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 2px; }
+[data-dashboard] .camp-work-items span { font-size: .91rem; font-weight: 700; color: var(--admin-muted); }
+[data-dashboard] strong { font: 600 clamp(1.05rem, 2cqi, 1.38rem)/1.3 var(--dashboard-number); }
+[data-dashboard] small { font-size: .86rem; color: var(--admin-muted); }
+[data-dashboard] .warn { color: var(--warning); }
+[data-dashboard] .good { color: var(--admin-success); }
+[data-dashboard] .debt { color: var(--admin-danger); }
+
+[data-dashboard] .dashboard-card { padding: 1.2rem; gap: .7rem; }
+[data-dashboard] .dashboard-card h2 {
+  margin: 0;
+  padding-inline-end: 1.5rem;
+  font-size: 1.18rem;
+  line-height: 1.25;
+}
+[data-dashboard] .dashboard-card p { margin: 0; font-size: .95rem; color: var(--admin-muted); }
+[data-dashboard] .dashboard-card .chart-empty { margin-block: auto; padding-block: 1rem; }
+[data-dashboard] .dashboard-card b { font: 600 .92rem/1.35 var(--dashboard-number); }
+.chart-foot, .chart-breakdown {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  font-size: .94rem;
+}
+.chart-foot {
+  border-top: 1px solid var(--admin-line);
+  padding-top: .75rem;
+  margin-top: auto;
+  font-size: .89rem;
+  font-weight: 700;
+  color: var(--admin-accent);
+}
+.chart-callout {
+  display: grid;
+  gap: .5rem;
+  margin-block: auto;
+  padding: 1rem;
+  background: var(--admin-surface-muted);
+  border-radius: .5rem;
+}
+.dashboard-card progress {
+  appearance: none;
+  width: 100%;
+  height: 1.3rem;
+  margin: 0 0 .45rem;
+  border: 0;
+  border-radius: .35rem;
+  background: var(--admin-surface-muted);
+  overflow: hidden;
+  --fill: var(--admin-accent);
+}
+[data-chart="finance"] progress { --fill: var(--admin-success); }
+.dashboard-card progress::-webkit-progress-bar { background-color: var(--admin-surface-muted); }
+.dashboard-card progress::-webkit-progress-value { background: var(--fill); }
+.dashboard-card progress::-moz-progress-bar { background: var(--fill); }
+.chart-columns, .chart-days {
+  display: flex;
+  margin-block: auto;
+  gap: .2rem;
+  align-items: stretch;
+}
+.chart-columns > div, .chart-days > span {
+  flex: 1 1 0;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .32rem;
+  font-size: .86rem;
+  text-align: center;
+  color: var(--admin-muted);
+}
+[data-dashboard] .chart-columns b { font-size: .86rem; }
+.chart-columns :is(b, span), .chart-days b { max-width: 100%; }
+.chart-columns b { margin-top: auto; }
+.chart-columns svg {
+  display: block;
+  width: min(80%, 3.5rem);
+  height: 7rem;
+  fill: var(--admin-accent);
+}
+.meal-chart svg { width: min(93%, 6.8rem); }
+:is(.shift-chart, .meal-chart) svg { transform: scaleY(-1); }
+.chart-columns .unfilled { fill: var(--warning-soft); stroke: var(--warning); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.meal-chart .unfilled { fill: var(--admin-accent-soft); stroke: var(--admin-accent); }
+[data-chart="meals"] .chart-foot span::before {
+  content: "";
+  display: inline-block;
+  margin-inline-end: .4rem;
+  width: .68rem;
+  height: .68rem;
+  background: currentColor;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+[data-chart="meals"] .chart-foot span + span::before { background: var(--admin-accent-soft); }
+.revenue-plot {
+  padding-top: .6rem;
+  margin-top: auto;
+  background: repeating-linear-gradient(to top, var(--admin-line) 0 1px, transparent 1px 33.333%);
+}
+.revenue-plot svg {
+  width: 100%;
+  height: 7.5rem;
+  display: block;
+  overflow: visible;
+  fill: none;
+}
+.revenue-plot polygon { fill: var(--admin-accent); fill-opacity: .1; }
+.revenue-plot :is(polyline, line) { stroke: var(--admin-accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.revenue-plot line { stroke-width: 9; stroke-linecap: round; }
+[data-dashboard] .chart-days { margin-block: 0; gap: 0; }
+[data-dashboard] .chart-days b { font: 700 .86rem "Lato", sans-serif; font-variant-numeric: tabular-nums; color: var(--admin-text); }
+.dashboard-notes summary { min-height: 44px; cursor: pointer; padding: .65rem 0; }
+@container overview (max-width: 52rem) {
+  [data-dashboard] .camp-work-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  [data-dashboard] .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@container overview (max-width: 28rem) {
+  [data-dashboard] .dashboard-card { padding: .9rem; }
+  [data-dashboard] .camp-work-items a { padding: .7rem; }
+  [data-dashboard] .camp-work-items a::after { top: auto; bottom: .8rem; right: .55rem; }
+  [data-dashboard] .camp-work-items strong { padding-right: 1rem; }
+  [data-dashboard] .camp-work-items span { font-size: .84rem; }
+  [data-dashboard] .dashboard-card h2 { font-size: 1.05rem; }
+  [data-dashboard] .chart-days b, .chart-days > span, .chart-columns > div { font-size: .76rem; }
+}
+@container overview (max-width: 22rem) {
+  [data-dashboard] .chart-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); gap: .5rem; }
+}
+@container overview (max-width: 17rem) {
+  [data-dashboard] .camp-work-items { grid-template-columns: minmax(0, 1fr); }
+  [data-dashboard] .chart-columns { flex-wrap: wrap; }
+  [data-dashboard] .chart-columns > div { flex-basis: 3.5rem; }
+  [data-dashboard] .dashboard-card { padding: .6rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-columns svg, .revenue-plot svg, .dashboard-card progress { animation: dashboard-reveal .18s ease-out; }
+  @keyframes dashboard-reveal { from { opacity: .35; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-dashboard] :is(.camp-work-items a, .dashboard-card) { transition: none; }
+}
+@media (forced-colors: active) {
+  .chart-columns rect { fill: CanvasText; }
+  .chart-columns .unfilled { fill: Canvas; stroke: CanvasText; }
+  .revenue-plot :is(polyline, line) { stroke: CanvasText; }
+  .dashboard-card progress { appearance: auto; }
+}

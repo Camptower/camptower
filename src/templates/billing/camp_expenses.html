@@ -7,7 +7,7 @@
     <header class="toolbar camp-expenses-page__heading">
       <div>
         <p class="camp-expenses-page__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
-        <h1>Gemeinschaftsausgaben</h1>
+        <h1>Gemeinschafts<wbr>ausgaben</h1>
         <p>Eingereichte Kassenbons prüfen und verwalten.</p>
       </div>
       <a class="button" href="{% url 'expense-create' camp.pk %}" data-edit-dialog="Auslage erfassen" aria-haspopup="dialog">Auslage erfassen</a>
@@ -18,7 +18,7 @@
     </nav>
     <div class="camp-expenses-page__tables">
   <section class="panel stack finance-table-section" id="pending-expenses">
-    <div class="finance-table-heading"><h2>Ausstehende Gemeinschaftsausgaben</h2></div>
+    <div class="finance-table-heading"><h2>Ausstehende Gemeinschafts<wbr>ausgaben</h2></div>
     <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Ausstehende Ausgaben suchen" data-filter-placeholder="Ausstehend suchen …">
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
       <tbody role="rowgroup">
@@ -55,7 +55,7 @@
     </table></div>
   </section>
   <section class="panel stack finance-table-section" id="approved-expenses">
-    <div class="finance-table-heading"><h2>Genehmigte Gemeinschaftsausgaben</h2></div>
+    <div class="finance-table-heading"><h2>Genehmigte Gemeinschafts<wbr>ausgaben</h2></div>
     <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Genehmigte Ausgaben suchen" data-filter-placeholder="Genehmigt suchen …">
       <thead role="rowgroup">
         <tr>

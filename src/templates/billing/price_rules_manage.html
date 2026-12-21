@@ -81,7 +81,7 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('drink', 'Getränk')">Getränk anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.drinks empty_text="Noch keine Getränkepreise vorhanden." hide_default=True %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.drinks region_name="Getränke" empty_text="Noch keine Getränkepreise vorhanden." hide_default=True %}
   </section>
 
   <section class="panel stack">
@@ -171,7 +171,7 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('meal', 'Tagespreis')">Tagespreis anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.meals empty_text="Keine abweichenden Tagespreise vorhanden." %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.meals region_name="Abweichende Tagespreise" empty_text="Keine abweichenden Tagespreise vorhanden." %}
   </section>
 
   <section class="panel stack">
@@ -182,7 +182,7 @@
       </div>
       <button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Preis anlegen</button>
     </div>
-    {% include "billing/price_rule_table.html" with rules=grouped_rules.other empty_text="Noch keine weiteren Preisregeln vorhanden." %}
+    {% include "billing/price_rule_table.html" with rules=grouped_rules.other region_name="Weitere Standardpreise" empty_text="Noch keine weiteren Preisregeln vorhanden." %}
   </section>
 
   <dialog id="price-rule-dialog" class="price-rule-dialog" closedby="any" aria-labelledby="dialog-title">

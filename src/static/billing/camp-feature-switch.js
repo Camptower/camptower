@@ -22,6 +22,10 @@
     control.value = value ? "0" : "1";
     const state = control.querySelector("[data-camp-switch-state]");
     if (state) state.textContent = value ? "An" : "Aus";
+    if (control.dataset.campSwitchKey === "kjfp") {
+      const link = document.querySelector("[data-kjfp-navigation]");
+      if (link) link.hidden = !value;
+    }
     if (control.dataset.campSwitchKey === "is_active" && activeStatus) {
       activeStatus.textContent = value ? "Aktiv" : "Inaktiv";
     }
@@ -113,6 +117,9 @@
         pendingConfirmation = { control, desired };
         returnFocusTo = control;
         confirmationCopy.textContent = confirmation;
+        for (const impact of dialog.querySelectorAll("[data-consent-impact]")) {
+          impact.hidden = control.dataset.campSwitchKey !== "consent" || !desired;
+        }
         dialog.returnValue = "";
         dialog.showModal();
         return;

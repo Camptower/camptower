@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Zugang erforderlich{% endblock %}
+{% block content %}
+  <section class="stack legal-access-required" aria-labelledby="legal-access-title">
+    <header class="stack">
+      <h1 id="legal-access-title">Rechtstexte</h1>
+      <p>Zugang erforderlich</p>
+    </header>
+    <section class="panel stack" aria-label="Hinweis zu gesperrten Rechtstexten">
+      <h2>{{ title }} erst nach dem Lagerzugang</h2>
+      <p>Melde dich zuerst an, wenn du die Verwaltung leitest. Für den Kiosk gibst du die Lager-PIN ein. Öffne anschließend „{{ title }}“ erneut.</p>
+      <div class="actions">
+        <a class="button" href="{{ login_url }}">Zur Anmeldung</a>
+        <a class="button button-secondary" href="{{ kiosk_access_url }}">Lager-PIN eingeben</a>
+      </div>
+    </section>
+  </section>
+{% endblock %}

@@ -79,3 +79,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.consent-review .card > p > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

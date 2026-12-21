@@ -16,7 +16,7 @@
     {% if pending_count %}
       <section class="panel toolbar compact-toolbar" aria-label="Registrierungsanfragen">
         <p>{{ pending_count }} Registrierungsanfragen warten auf Freigabe.</p>
-        <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}#pending-registrations">Anfragen prüfen</a>
+        <a class="button button-secondary" href="{% url 'camp-registrations' camp.pk %}">Anfragen prüfen</a>
       </section>
     {% endif %}
     <div class="camp-participants-list">
@@ -31,6 +31,7 @@
             <th scope="col" role="columnheader">Teilnehmende</th>
             {% if current_filter == 'archiv' %}
               <th scope="col" role="columnheader" data-sort-type="date">Archiviert am</th>
+              {% if user|can_manage_users %}<th scope="col" role="columnheader" data-sort="none">Aktion</th>{% endif %}
             {% else %}
               {% if can_view_pin_status %}
                 <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
@@ -46,8 +47,16 @@
                 <tr role="row">
                   <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' participant.pk %}">{{ participant.full_name }}</a></td>
                   <td role="cell" data-label="Archiviert am">{{ participant.archived_at|date:"d.m.Y" }}</td>
+                  {% if user|can_manage_users %}
+                    <td role="cell" data-label="Aktion" class="camp-participants-manage">
+                      <form method="post" action="{% url 'participant-restore' participant.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="button-link">Wiederherstellen</button>
+                      </form>
+                    </td>
+                  {% endif %}
                 </tr>
-              {% empty %}<tr role="row"><td role="cell" colspan="2">Keine archivierten Teilnehmenden.</td></tr>{% endfor %}
+              {% empty %}<tr role="row"><td role="cell" colspan="{% if user|can_manage_users %}3{% else %}2{% endif %}">Keine archivierten Teilnehmenden.</td></tr>{% endfor %}
             {% else %}
               {% for result in rows %}
                 <tr role="row">

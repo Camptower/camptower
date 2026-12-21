@@ -218,6 +218,7 @@ from .services import (
     sync_meal_signup_charges_for_camp,
     update_shift_capacity,
 )
+from .templatetags.billing_format import money_eur
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -280,14 +281,26 @@ def _pre_camp_meal_booking_allowed(camp: Camp, meal: str) -> bool:
 
 
 @admin_required
+@require_GET
 def preorder_settings(request: HttpRequest) -> HttpResponse:
-    """Allow administrators to release breakfast and dinner preorders for the active camp."""
-    camp = Camp.objects.filter(is_active=True).first()
-    form = MealPreorderSettingsForm(request.POST or None, instance=camp) if camp else None
-    if request.method == "POST" and form is not None and form.is_valid():
-        form.save()
+    """Old bookmarks lead to camp selection. Never infer a write target."""
+    return redirect("camp-list")
+
+
+@admin_required
+def camp_preorders(request: HttpRequest, camp_id: int) -> HttpResponse:
+    camp = get_object_or_404(Camp, pk=camp_id)
+    form = MealPreorderSettingsForm(request.POST if request.method == "POST" else None, instance=camp)
+    if request.method == "POST" and form.is_valid():
+        form.save(commit=False).save(
+            update_fields=[
+                "allow_breakfast_prebooking_before_camp",
+                "allow_dinner_prebooking_before_camp",
+                "updated_at",
+            ]
+        )
         messages.success(request, "Vorbestellungen wurden gespeichert.")
-        return redirect("preorder-settings")
+        return redirect("camp-preorders", camp_id=camp.pk)
     return render(request, "billing/preorder_settings.html", {"camp": camp, "form": form})
 
 
@@ -1159,10 +1172,26 @@ def camp_edit(request, camp_id):
         {
             "form": form,
             "camp": camp,
-            "camp_switches": switches,
+            "camp_switches": {key: switches[key] for key in ("is_active", "show_kiosk_invoices")},
             "active_switch": switches["is_active"],
             "invoice_switch": switches["show_kiosk_invoices"],
-            "feature_switches": [switches[key] for key in FEATURE_LABELS],
+        },
+    )
+
+
+@admin_required
+@require_GET
+def camp_features(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    switches = camp_switch_settings(camp)
+    return render(
+        request,
+        "billing/camp_features.html",
+        {
+            "camp": camp,
+            "camp_switches": {key: switches[key] for key in FEATURE_LABELS},
+            "feature_switches": [switches[key] for key in FEATURE_LABELS if key != "kjfp"],
+            "kjfp_switch": switches["kjfp"],
         },
     )
 
@@ -1173,7 +1202,7 @@ def camp_quick_feature(request, camp_id, feature_id):
     if feature_id not in CAMP_SWITCH_LABELS:
         raise Http404
     json_response = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
-    edit_url = reverse("camp-edit", args=[camp_id]) + "#camp-feature-controls-title"
+    edit_url = reverse("camp-features" if feature_id in FEATURE_LABELS else "camp-edit", args=[camp_id])
 
     def error(message, status=400):
         if json_response:
@@ -1200,7 +1229,13 @@ def camp_quick_feature(request, camp_id, feature_id):
                 return render(
                     request,
                     "billing/camp_switch_confirm.html",
-                    {"camp": camp, "switch": switch, "enabled_value": value, "confirmation": confirmation},
+                    {
+                        "camp": camp,
+                        "switch": switch,
+                        "enabled_value": value,
+                        "confirmation": confirmation,
+                        "return_url": edit_url,
+                    },
                 )
 
             if feature_id == "is_active":
@@ -1231,6 +1266,32 @@ def camp_participant_settlements(request, camp_id):
         request,
         "billing/camp_participant_settlements.html",
         {"camp": camp, "settlements": calculate_camp_settlements(camp)},
+    )
+
+
+@editor_required
+def camp_finance_details(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    settlements = calculate_camp_settlements(camp)
+    totals = {
+        "gross": sum(result.total_gross for result in settlements),
+        "subsidy": sum(result.total_subsidy for result in settlements),
+        "due": sum(result.total_due for result in settlements),
+        "paid": sum(result.total_paid for result in settlements),
+        "advanced": sum(result.total_advanced for result in settlements),
+        "balance": sum(result.balance for result in settlements),
+    }
+    from .services import get_cost_center_evaluation
+
+    return render(
+        request,
+        "billing/camp_finance_details.html",
+        {
+            "camp": camp,
+            "totals": totals,
+            "settlement_runs": camp.settlement_runs.select_related("calculated_by").all(),
+            "cost_centers": get_cost_center_evaluation(camp),
+        },
     )
 
 
@@ -1270,20 +1331,41 @@ def camp_detail(request, camp_id):
                 "active_pin_ids": active_pin_ids,
             },
         )
-    settlement_runs = camp.settlement_runs.select_related("calculated_by").all()
-    totals = {
-        "gross": sum(result.total_gross for result in settlements),
-        "subsidy": sum(result.total_subsidy for result in settlements),
-        "due": sum(result.total_due for result in settlements),
-        "paid": sum(result.total_paid for result in settlements),
-        "advanced": sum(result.total_advanced for result in settlements),
-        "balance": sum(result.balance for result in settlements),
-    }
-    pending_registrations = list(
-        camp.participants.select_related("pin")
-        .filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
-        .order_by("created_at", "pk")
+    from .camp_dashboard import dashboard_data
+    from .dashboard_finance import dashboard_finances
+
+    dashboard = dashboard_data(camp, is_admin=is_admin(request.user))
+    shifts = dashboard["shifts"]
+    meal_days = dashboard["meals"]["series"] if dashboard["meals"] else []
+    phase = dashboard["phase"]
+    return render(
+        request,
+        "billing/camp_detail.html",
+        {
+            "camp": camp,
+            "dashboard": dashboard,
+            "finances": dashboard_finances(settlements),
+            "latest_run": camp.settlement_runs.first() if phase["key"] == "post" else None,
+            "pending_registration_count": _pending_registrations(camp).count(),
+            "shift_focus": shifts["today" if camp.ends_on == phase["date"] else "tomorrow"] if shifts else None,
+            "meal_scale": max(
+                1,
+                dashboard["participants"]["count"],
+                *(max(row["breakfast_count"], row["dinner_count"]) for row in meal_days),
+            ),
+        },
     )
+
+
+def _pending_registrations(camp):
+    return camp.participants.filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
+
+
+@editor_required
+@require_GET
+def camp_registrations(request, camp_id):
+    camp = get_object_or_404(Camp, pk=camp_id)
+    pending_registrations = _pending_registrations(camp).select_related("pin").order_by("created_at", "pk")
     pending_registration_rows = [
         {
             "participant": pending_participant,
@@ -1294,21 +1376,12 @@ def camp_detail(request, camp_id):
         }
         for pending_participant in pending_registrations
     ]
-    from .services import get_cost_center_evaluation
-
-    cost_centers = get_cost_center_evaluation(camp)
-
     return render(
         request,
-        "billing/camp_detail.html",
+        "billing/camp_registrations.html",
         {
             "camp": camp,
-            "settlements": settlements,
-            "totals": totals,
-            "archived_participants": archived_participants,
-            "settlement_runs": settlement_runs,
             "pending_registration_rows": pending_registration_rows,
-            "cost_centers": cost_centers,
             "can_view_profile_pii": is_admin(request.user),
         },
     )
@@ -1331,7 +1404,7 @@ def approve_participant_registration(request, camp_id, participant_id):
             request,
             "Vor der Freigabe muss für den Teilnehmer eine PIN gesetzt sein.",
         )
-        return redirect("camp-detail", camp_id=camp.pk)
+        return redirect("camp-registrations", camp_id=camp.pk)
 
     form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
     if not form.is_valid():
@@ -1339,7 +1412,7 @@ def approve_participant_registration(request, camp_id, participant_id):
             request,
             "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
         )
-        return redirect("camp-detail", camp_id=camp.pk)
+        return redirect("camp-registrations", camp_id=camp.pk)
 
     with transaction.atomic():
         participant = form.save(commit=False)
@@ -1360,7 +1433,7 @@ def approve_participant_registration(request, camp_id, participant_id):
         f"Die Registrierung von {participant.full_name} wurde erfolgreich freigegeben. "
         "Der Teilnehmer kann sich nun im Kiosk anmelden.",
     )
-    return redirect("camp-detail", camp_id=camp.pk)
+    return redirect("camp-registrations", camp_id=camp.pk)
 
 
 @editor_required
@@ -1379,13 +1452,15 @@ def reject_participant_registration(request, camp_id, participant_id):
 
     delete_participant_with_consent_data(participant, camp_id=camp.pk)
     messages.info(request, f"Die Registrierungsanfrage von {name} wurde abgelehnt und entfernt.")
-    return redirect("camp-detail", camp_id=camp.pk)
+    return redirect("camp-registrations", camp_id=camp.pk)
 
 
 @editor_required
 def participant_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ParticipantForm(request.POST or None, include_admin_fields=is_admin(request.user))
+    if not feature_enabled(camp, "kjfp"):
+        form.fields.pop("kjfp_role", None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             participant = form.save(commit=False)
@@ -1400,6 +1475,8 @@ def participant_create(request, camp_id):
 def participant_edit(request, participant_id):
     participant = get_object_or_404(Participant.objects.select_related("camp"), pk=participant_id)
     form = ParticipantForm(request.POST or None, instance=participant, include_admin_fields=is_admin(request.user))
+    if not feature_enabled(participant.camp, "kjfp"):
+        form.fields.pop("kjfp_role", None)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Teilnehmer wurde gespeichert.")
@@ -1425,7 +1502,8 @@ def participant_archive(request, participant_id):
         participant.save(update_fields=["archived_at", "archived_by", "updated_at"])
         PushSubscription.objects.filter(Q(participant=participant) | Q(family_member__guardian=participant)).delete()
     messages.success(request, "Teilnehmer wurde archiviert.")
-    return redirect("camp-detail", camp_id=participant.camp_id)
+    archive_url = reverse("camp-detail", kwargs={"camp_id": participant.camp_id})
+    return redirect(f"{archive_url}?bereich=teilnehmende&status=archiv")
 
 
 @admin_required
@@ -1563,6 +1641,7 @@ def participant_detail(request, participant_id):
             "available_credit": available_credit,
             "credit_payout_form": credit_payout_form,
             "family_members": family_members,
+            "show_kjfp": can_view_profile_pii and feature_enabled(participant.camp, "kjfp"),
             "family_meal_signups": family_meal_signups,
             "family_audit_logs": family_audit_logs,
             "participant_age": age_at_camp_start(participant),
@@ -1609,6 +1688,8 @@ def participant_family_member_edit(request, participant_id, family_member_id):
         guardian_id=participant_id,
     )
     form = ParticipantFamilyMemberForm(request.POST or None, instance=member)
+    if not feature_enabled(member.guardian.camp, "kjfp"):
+        form.fields.pop("kjfp_role", None)
     if request.method == "POST" and form.is_valid():
         settlement_fields = {"arrival_date", "departure_date", "is_active", "role", "is_youth_group"}
         changes_settlement = bool(settlement_fields.intersection(form.changed_data))
@@ -1672,6 +1753,7 @@ def settlement_snapshot_export_pdf(request, settlement_id):
 @editor_required
 def charge_create(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = ChargeForm(request.POST or None, guardian=participant)
     form.instance.participant = participant
     if request.method == "POST" and form.is_valid():
@@ -1679,8 +1761,22 @@ def charge_create(request, participant_id):
             charge = form.save(commit=False)
             charge.save()
         messages.success(request, "Kostenposition wurde gespeichert.")
+        if contextual:
+            return JsonResponse({"saved": True})
         return redirect("participant-detail", participant_id=participant.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Kostenposition erfassen"})
+    if contextual and request.method == "POST":
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
+    return render(
+        request,
+        "billing/form.html",
+        {
+            "contextual_form": True,
+            "form": form,
+            "title": "Kostenposition erfassen",
+            "participant": participant,
+            "camp": participant.camp,
+        },
+    )
 
 
 @admin_required
@@ -1836,6 +1932,7 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
 @editor_required
 def payment_create(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = PaymentForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -1843,8 +1940,22 @@ def payment_create(request, participant_id):
             payment.participant = participant
             payment.save()
         messages.success(request, "Zahlung wurde gespeichert.")
+        if contextual:
+            return JsonResponse({"saved": True})
         return redirect("participant-detail", participant_id=participant.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Zahlung erfassen"})
+    if contextual and request.method == "POST":
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
+    return render(
+        request,
+        "billing/form.html",
+        {
+            "contextual_form": True,
+            "form": form,
+            "title": "Zahlung erfassen",
+            "participant": participant,
+            "camp": participant.camp,
+        },
+    )
 
 
 @admin_required
@@ -1927,6 +2038,7 @@ def pin_unlock(request, participant_id):
 @admin_required
 def pin_set(request, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
+    contextual = request.get_preferred_type(["text/html", "application/json"]) == "application/json"
     form = ParticipantPinForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -1940,8 +2052,22 @@ def pin_set(request, participant_id):
                     kind=AccountRecoveryToken.Kind.PARTICIPANT_PIN, owner=locked_participant
                 )
         messages.success(request, "Teilnehmer-PIN wurde gesetzt.")
+        if contextual:
+            return JsonResponse({"saved": True})
         return redirect("participant-detail", participant_id=participant.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Teilnehmer-PIN setzen"})
+    if contextual and request.method == "POST":
+        return JsonResponse({"fields": str(form.as_p())}, status=422)
+    return render(
+        request,
+        "billing/form.html",
+        {
+            "contextual_form": True,
+            "form": form,
+            "title": "Teilnehmer-PIN setzen",
+            "participant": participant,
+            "camp": participant.camp,
+        },
+    )
 
 
 @admin_required
@@ -3572,6 +3698,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
         {
             "participant": participant,
             "kiosk_actor_is_family_member": actor_family_member is not None,
+            "kiosk_actor": actor_family_member or participant,
             "booking_link_form": booking_link_form,
             "pending_invites": pending_invites,
             "sent_invites": sent_invites,
@@ -5674,8 +5801,7 @@ def kiosk_home(request, kiosk_mode="private"):
                             target_participant=participant,
                             description=f"Spende erfasst (Betrag: {amount:.2f} €)",
                         )
-                    messages.success(request, f"Vielen Dank für deine Spende von {amount:.2f} €!")
-                    request.session["show_party_animation"] = True
+                    messages.success(request, f"Vielen Dank für deine Spende von {money_eur(amount)}!")
                 else:
                     messages.error(request, "Bitte einen Betrag größer als 0 eingeben.")
             except (ValueError, InvalidOperation):
@@ -5767,7 +5893,6 @@ def kiosk_home(request, kiosk_mode="private"):
     latest_settlement = historic_settlements[0] if historic_settlements else None
     archived_settlements = historic_settlements[1:] if len(historic_settlements) > 1 else []
     days_until_start = participant.camp.days_until_start()
-    show_party_animation = request.session.pop("show_party_animation", False)
 
     next_order_day = next((day for day in dinner_calendar_days if day["date"] == next_order_date), None)
     today_dinner = next((day for day in dinner_calendar_days if day["date"] == today), None)
@@ -5796,7 +5921,6 @@ def kiosk_home(request, kiosk_mode="private"):
         "is_post_camp": is_post_camp,
         "preorder_meals": preorder_meals,
         "show_meal_area": show_meal_area,
-        "show_party_animation": show_party_animation,
         "days_until_start": days_until_start,
         "historic_settlements": historic_settlements,
         "latest_settlement": latest_settlement,
@@ -5896,6 +6020,8 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
         {
             "form": form,
             "title": "Gemeinschaftsausgabe beantragen",
+            "participant": participant,
+            "kiosk_actor": _kiosk_family_member(request, participant) or participant,
             "camp": participant.camp,
             "cancel_url": reverse(_kiosk_route(kiosk_mode, "home")),
             **_kiosk_context(kiosk_mode, camp=participant.camp),

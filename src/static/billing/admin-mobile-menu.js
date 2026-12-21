@@ -1,3 +1,9 @@
+// Choose the mobile layout before the first paint. With JavaScript off,
+// the native sidebar stays open and all navigation remains available.
+if (window.matchMedia("(max-width: 900px)").matches) {
+  document.documentElement.dataset.adminMobileMenu = "combined";
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const campNavigation = document.getElementById("admin-sidebar");
   const globalNavigation = document.querySelector(".admin-global-menu[data-admin-mobile-trigger]");
@@ -9,7 +15,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const campContextContainer = campContext?.parentElement;
   const headerContext = document.querySelector("[data-admin-header-context]");
   const profileMenu = document.querySelector(".admin-profile-menu");
-  if (!globalNavigation || !headerItems || !menuToggle || !profileMenu) return;
+  if (!globalNavigation || !headerItems || !menuToggle || !profileMenu) {
+    delete document.documentElement.dataset.adminMobileMenu;
+    return;
+  }
 
   const navUser = sidebarItems?.dataset.campNavUser;
   if (navUser) {
@@ -97,6 +106,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (profileMenu.open && !profileMenu.contains(event.target)) profileMenu.open = false;
   });
+  const personNav = sidebarItems?.querySelector("[data-person-navigation]");
+  if (personNav) {
+    const links = [...personNav.querySelectorAll("a")];
+    const highlight = () => {
+      const current = links.find(link => link.hash === location.hash) || links[0];
+      for (const link of links) link.removeAttribute("aria-current");
+      current.setAttribute("aria-current", "location");
+    };
+    highlight();
+    window.addEventListener("hashchange", highlight);
+    personNav.addEventListener("click", event => {
+      const link = event.target.closest("a");
+      if (!link || !mobileMenu()) return;
+      globalNavigation.open = false;
+      const target = document.getElementById(link.hash.slice(1));
+      if (target) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
+    });
+  }
   syncNavigation();
   desktopSidebar.addEventListener("change", syncNavigation);
   desktopHeader.addEventListener("change", syncNavigation);

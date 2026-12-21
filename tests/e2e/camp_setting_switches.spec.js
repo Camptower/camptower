@@ -17,8 +17,11 @@ const settingsList = [
   { key: "donations", name: "Spenden buchen" },
   { key: "expenses", name: "Auslagen einreichen", off: /Benachrichtigungen/ },
   { key: "self_registration", name: "Selbstregistrierung", on: /Selbstregistrierung/ },
+  { key: "kjfp", name: "KJFP-Export" },
   { key: "notifications", name: "Optionale Benachrichtigungen", off: /Lagerbenachrichtigungen/ },
 ];
+// These tests mock POST responses; blocking the app service worker keeps those requests observable.
+test.use({ serviceWorkers: "block" });
 
 async function openAdmin(page) {
   await page.goto("/setup/");
@@ -29,7 +32,7 @@ async function openAdmin(page) {
     await page.locator("#id_password2").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   } else {
-    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_username").fill("admin@example.test");
     await page.locator("#id_password").fill("strong-test-pass-123");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   }
@@ -39,7 +42,7 @@ async function openAdmin(page) {
 async function openCampSettings(page, campName) {
   await page.goto("/camps/");
   await page.getByRole("link", { name: campName, exact: true }).click();
-  await openCampGroup(page, "settings");
+  await openCampGroup(page, "camp");
   await page.getByRole("link", { name: "Lagerdaten & Einstellungen", exact: true }).click();
   await expect(page).toHaveURL(settingsUrl);
   await expect(page.getByRole("heading", { name: "Lagerdaten & Einstellungen" })).toBeVisible();
@@ -145,36 +148,44 @@ for (const viewport of viewports) {
     await openAdmin(page);
     await openCampSettings(page, "E2E-Lagerzugang");
 
-    const settings = campSettings(page);
-    const status = sharedStatus(page);
-    await expect(settings.getByRole("switch")).toHaveCount(settingsList.length + 1);
-    for (const { name } of [activeSetting, ...settingsList]) {
-      const control = campSwitch(page, name);
-      await expect(control).toBeVisible();
-      await expect(control).toHaveAttribute("aria-checked", /^(true|false)$/);
-    }
-    await expect(status).toHaveCount(1);
-    await expect(status).toHaveAttribute("role", "status");
-    expect(await status.evaluate((node) => !node.closest("[data-camp-switch-row]"))).toBe(true);
+    for (const editable of [settingsList.slice(0, 1), settingsList.slice(1)]) {
+      const basic = editable[0].key === "show_kiosk_invoices";
+      if (!basic) {
+        await page.getByRole("navigation", { name: "Weitere Lagereinstellungen" }).getByRole("link", { name: "Nutzerfunktionen" }).click();
+        await expect(page.getByRole("heading", { name: "Nutzerfunktionen" })).toBeVisible();
+      }
+      const visible = basic ? [activeSetting, ...editable] : editable;
+      const settings = campSettings(page);
+      const status = sharedStatus(page);
+      await expect(settings.getByRole("switch")).toHaveCount(visible.length);
+      for (const { name } of visible) {
+        const control = campSwitch(page, name);
+        await expect(control).toBeVisible();
+        await expect(control).toHaveAttribute("aria-checked", /^(true|false)$/);
+      }
+      await expect(status).toHaveCount(1);
+      await expect(status).toHaveAttribute("role", "status");
+      expect(await status.evaluate((node) => !node.closest("[data-camp-switch-row]"))).toBe(true);
 
-    const originalStates = new Map();
-    for (const setting of settingsList) {
-      await test.step(setting.name, async () => {
-        const confirmed = await campSwitch(page, setting.name).getAttribute("aria-checked");
-        originalStates.set(setting.key, confirmed);
-        await checkDelayedSave(page, setting, confirmed);
-        await checkFailedSave(page, setting, nextState(confirmed));
-      });
-    }
+      const originalStates = new Map();
+      for (const setting of editable) {
+        await test.step(setting.name, async () => {
+          const confirmed = await campSwitch(page, setting.name).getAttribute("aria-checked");
+          originalStates.set(setting.key, confirmed);
+          await checkDelayedSave(page, setting, confirmed);
+          await checkFailedSave(page, setting, nextState(confirmed));
+        });
+      }
 
-    await page.reload();
-    for (const setting of settingsList) {
-      await expectSwitchState(campSwitch(page, setting.name), nextState(originalStates.get(setting.key)));
-    }
-    for (const setting of settingsList) {
-      const confirmed = originalStates.get(setting.key);
-      await pressSwitch(page, setting, "Enter", nextState(confirmed));
-      await expectSwitchState(campSwitch(page, setting.name), confirmed);
+      await page.reload();
+      for (const setting of editable) {
+        await expectSwitchState(campSwitch(page, setting.name), nextState(originalStates.get(setting.key)));
+      }
+      for (const setting of editable) {
+        const confirmed = originalStates.get(setting.key);
+        await pressSwitch(page, setting, "Enter", nextState(confirmed));
+        await expectSwitchState(campSwitch(page, setting.name), confirmed);
+      }
     }
   });
 }
@@ -191,7 +202,7 @@ for (const viewport of viewports) {
     await page.locator("#id_is_active").uncheck();
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(page).toHaveURL(/\/camps\/\d+\/$/);
-    await openCampGroup(page, "settings");
+    await openCampGroup(page, "camp");
     await page.getByRole("link", { name: "Lagerdaten & Einstellungen", exact: true }).click();
     await expect(page).toHaveURL(settingsUrl);
     const secondSettingsUrl = page.url();

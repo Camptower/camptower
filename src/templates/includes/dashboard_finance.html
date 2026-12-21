@@ -1,0 +1,11 @@
+{% load dashboard_charts l10n %}
+<a class="dashboard-card" data-chart="finance" href="{{ finance_url }}">
+  <h2>{% if phase == "pre" %}Zahlungen vor dem Lager{% else %}Finanzstatus{% endif %}</h2>
+  {% if finances.due > 0 %}
+    <div class="chart-breakdown"><strong>{{ finances.covered|chart_money }} von {{ finances.due|chart_money }}</strong><b>{{ finances.percent }} %</b></div>
+    <progress aria-label="Gedecktes Soll" value="{{ finances.covered|unlocalize }}" max="{{ finances.due|unlocalize }}"></progress>
+  {% else %}<p class="chart-empty">Noch kein Soll gebucht.</p>{% endif %}
+  <div class="chart-breakdown"><span>Offen · {{ finances.open_count }} {% if finances.open_count == 1 %}Konto{% else %}Konten{% endif %}</span><b{% if finances.open %} class="debt"{% endif %}>{{ finances.open|chart_money }}</b></div>
+  <div class="chart-breakdown">Guthaben <b>{{ finances.credit|chart_money }}</b></div>
+  <span class="chart-foot">Abrechnungsläufe und Kostenstellen</span>
+</a>

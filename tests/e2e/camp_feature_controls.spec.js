@@ -18,19 +18,23 @@ async function setupAdmin(page) {
 
 async function createParticipant(page, campId) {
   await page.goto(`/camps/${campId}/`);
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill("Ada");
   await page.getByLabel("Nachname").fill("Schaltertest");
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-  await page.getByLabel("Neue PIN").fill("123456");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  const pinDialog = page.getByRole("dialog", { name: "PIN setzen" });
+  await pinDialog.getByLabel("Neue PIN").fill("123456");
+  await pinDialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
 }
 
 async function checkFeatureMode({ page, browser, baseURL }, mode) {
   await setupAdmin(page);
-  await page.goto("/camps/");
+  // Both entry points redirect here. A second navigation can cancel the login POST in WebKit.
+  await expect(page).toHaveURL(/\/camps\/?$/);
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   const today = new Date();
   const start = new Date(today);
@@ -50,7 +54,7 @@ async function checkFeatureMode({ page, browser, baseURL }, mode) {
   const campId = match[1];
   await configureCampKioskAccess(page);
   await createParticipant(page, campId);
-  const editUrl = `/camps/${campId}/edit/`;
+  const editUrl = `/camps/${campId}/features/`;
 
   await page.goto(editUrl);
   await expect(page.getByRole("heading", { name: "Nutzerfunktionen" })).toBeVisible();

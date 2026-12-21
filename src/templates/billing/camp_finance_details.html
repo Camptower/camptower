@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-overview.css' %}">{% endblock %}
+{% block content %}
+  <div class="camp-overview camp-finance-details">
+    <header class="toolbar camp-detail-heading">
+      <div><h1>Abrechnungsläufe und Kostenstellen</h1><p>{{ camp.name }} · {{ camp.year }}</p></div>
+      <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a>
+    </header>
+  <section class="camp-overview-finances" aria-label="Finanzübersicht">
+    <dl class="metrics camp-overview-finances__primary">
+      <div class="metric"><dt>Soll gesamt</dt><dd><strong>{{ totals.due|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Gezahlt</dt><dd class="positive"><strong>{{ totals.paid|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Förderung</dt><dd><strong>{{ totals.subsidy|money_eur }}</strong></dd></div>
+      <div class="metric"><dt>Saldo nach Guthaben</dt><dd{% if totals.balance > 0 %} class="negative"{% endif %}><strong>{{ totals.balance|money_eur }}</strong></dd></div>
+    </dl>
+    <details class="camp-overview-finances__details">
+      <summary>Weitere Abrechnungswerte</summary>
+      <dl class="metrics">
+        <div class="metric"><dt>Brutto</dt><dd><strong>{{ totals.gross|money_eur }}</strong></dd></div>
+        <div class="metric"><dt>Vorgestreckt</dt><dd><strong>{{ totals.advanced|money_eur }}</strong></dd></div>
+      </dl>
+    </details>
+  </section>
+  <section class="panel stack finance-table-section" id="settlement-runs">
+    <div class="finance-table-heading">
+      <div>
+        <h2>Gespeicherte Abrechnungsläufe</h2>
+        <p>Jede Version ist ein unveränderlicher Stand der Abrechnung.</p>
+      </div>
+      {% if user|can_manage_users %}
+        <form class="finance-heading-actions" method="post" action="{% url 'settlement-run-create' camp.pk %}" onsubmit="return confirm('Neuen Abrechnungslauf aus den aktuellen Daten erstellen?');">
+          {% csrf_token %}
+          <button type="submit">Abrechnungslauf erstellen</button>
+        </form>
+      {% endif %}
+    </div>
+    <div class="info-callout info-callout--compact">
+      <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
+    </div>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-sortable>
+      <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th class="finance-amount" data-sort-type="number">Offen</th></tr></thead>
+      <tbody>
+        {% for run in settlement_runs %}
+          <tr>
+            <td><a href="{% url 'settlement-run-detail' run.pk %}">V{{ run.version }}</a></td>
+            <td>{{ run.get_run_type_display }}</td>
+            <td data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
+            <td>
+              {% if run.calculated_by %}
+                {{ run.calculated_by.email|default:run.calculated_by.username }}
+              {% else %}
+                System
+              {% endif %}
+            </td>
+            <td>{{ run.participant_count }}</td>
+            <td class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">Noch keine Abrechnungsläufe gespeichert.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel stack finance-table-section">
+    <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
+    {% if cost_centers %}
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-sortable>
+        <thead>
+          <tr>
+            <th>Kostenstelle</th>
+            <th class="number finance-amount" data-sort-type="number">Einnahmen</th>
+            <th class="number finance-amount" data-sort-type="number">Ausgaben</th>
+            <th class="number finance-amount" data-sort-type="number">Ergebnis</th>
+            <th class="number" data-sort="none">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for code, data in cost_centers.items %}
+            <tr>
+              <td>{{ data.label }}</td>
+              <td class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
+              <td class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
+              <td class="number finance-amount" data-sort-value="{{ data.balance }}">
+                <span class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
+                  {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
+                </span>
+              </td>
+              <td class="number">
+                <button type="button" class="button button-small button-secondary" data-dialog-open="cost-center-dialog-{{ forloop.counter }}">Details</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% for code, data in cost_centers.items %}
+        <dialog id="cost-center-dialog-{{ forloop.counter }}" closedby="any" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="cost-center-dialog-title-{{ forloop.counter }}">
+          <form method="dialog" class="dialog-heading">
+            <h2 id="cost-center-dialog-title-{{ forloop.counter }}">{{ data.label }}</h2>
+            <button type="submit" class="button button-secondary">Schließen</button>
+          </form>
+          <p>
+            Ergebnis:
+            <strong class="finance-amount cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}" data-sort-value="{{ data.balance }}">
+              {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
+            </strong>
+          </p>
+
+          <section class="stack finance-table-section">
+            <div class="finance-table-heading"><h3>Einnahmen</h3></div>
+            {% if data.income_details %}
+              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table class="finance-table" data-sortable>
+                <thead>
+                  <tr>
+                    <th data-sort-type="date">Datum</th>
+                    <th>Teilnehmer</th>
+                    <th>Beschreibung</th>
+                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in data.income_details %}
+                    <tr>
+                      {% if code == 'camp_flat' or code == 'subsidies' %}
+                        <td>{{ item.date|date:"d.m.Y"|default:"-" }}</td>
+                        <td>{{ item.participant.full_name }}</td>
+                        <td>{{ item.description }}</td>
+                        <td class="number finance-amount" data-sort-value="{{ item.total }}">{{ item.total|money_eur }}</td>
+                      {% else %}
+                        <td>{{ item.meal_date|date:"d.m.Y" }}</td>
+                        <td>
+                          {{ item.participant.full_name }}
+                          {% if item.family_member %}für {{ item.family_member.full_name }}{% endif %}
+                        </td>
+                        <td>{{ item.get_meal_display }}</td>
+                        <td class="number finance-amount" data-sort-value="{{ item.charge.total }}">{{ item.charge.total|money_eur }}</td>
+                      {% endif %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table></div>
+            {% else %}
+              <p class="hint">Keine Einnahmen erfasst.</p>
+            {% endif %}
+          </section>
+
+          <section class="stack finance-table-section">
+            <div class="finance-table-heading"><h3>Ausgaben</h3></div>
+            {% if data.expense_details %}
+              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table class="finance-table" data-sortable>
+                <thead>
+                  <tr>
+                    <th data-sort-type="date">Datum</th>
+                    <th>Antragsteller</th>
+                    <th>Beschreibung</th>
+                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for expense in data.expense_details %}
+                    <tr>
+                      <td>{% if expense.paid_on %}{{ expense.paid_on|date:"d.m.Y" }}{% else %}{{ expense.created_at|date:"d.m.Y" }}{% endif %}</td>
+                      <td>{% if expense.participant %}{{ expense.participant.full_name }}{% else %}Unbekannt{% endif %}</td>
+                      <td>{{ expense.description }}</td>
+                      <td class="number finance-amount" data-sort-value="{{ expense.amount }}">{{ expense.amount|money_eur }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table></div>
+            {% else %}
+              <p class="hint">Keine Ausgaben erfasst.</p>
+            {% endif %}
+          </section>
+        </dialog>
+      {% endfor %}
+    {% else %}
+      <p class="hint">Bisher gibt es keine Einnahmen oder freigegebenen Ausgaben auf Kostenstellen.</p>
+    {% endif %}
+  </section>
+<script nonce="{{ request.csp_nonce }}">
+  (() => {
+    document.querySelectorAll("[data-dialog-open]").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.getElementById(button.dataset.dialogOpen)?.showModal();
+      });
+    });
+  })();
+</script>
+  </div>
+{% endblock %}

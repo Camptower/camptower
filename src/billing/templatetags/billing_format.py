@@ -68,6 +68,13 @@ def is_huebers_user(user: Any) -> bool:
 
 
 @register.filter
+def kjfp_enabled(camp):
+    from billing.feature_controls import feature_enabled
+
+    return feature_enabled(camp, "kjfp")
+
+
+@register.filter
 def consent_enabled(camp):
     """Show operational rules links only for camps with consent enabled."""
     from billing.feature_controls import feature_enabled

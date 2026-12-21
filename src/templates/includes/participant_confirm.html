@@ -1,0 +1,15 @@
+<dialog id="{{ action }}" class="contextual-dialog" aria-labelledby="{{ action }}-title">
+  <div class="dialog-heading">
+    <h2 id="{{ action }}-title">{{ title }}?</h2>
+    <button type="button" class="button button-secondary dialog-close" data-dismiss-modal aria-label="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+  </div>
+  <div class="contextual-dialog__content"><p><strong>{{ participant.full_name }}</strong></p><p>{{ warning }}</p></div>
+  <div class="dialog-actions">
+    <button type="button" class="button button-secondary" data-dismiss-modal autofocus>Abbrechen</button>
+    <button type="submit" form="confirm-{{ action }}" class="button-danger">{{ title }}</button>
+  </div>
+</dialog>
+<form id="confirm-{{ action }}" method="post" action="{% url action participant.pk %}">
+  {% csrf_token %}
+  <noscript><details><summary>{{ title }}</summary><p>{{ warning }}</p><button type="submit">{{ title }}</button></details></noscript>
+</form>

@@ -21,9 +21,7 @@
   </button>
   {% if switch.help %}
     <div class="camp-settings__switch-help" id="camp-switch-help-{{ switch.key }}">
-      {% if switch.key == "consent" %}<h3>Auswirkungen der Aktivierung</h3>{% endif %}
       <p>{{ switch.help }}</p>
-      {% if switch.key == "consent" %}<a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}
     </div>
   {% endif %}
 </div>

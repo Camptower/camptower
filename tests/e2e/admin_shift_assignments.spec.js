@@ -33,6 +33,7 @@ async function setupAdminCampParticipantAndShift(page) {
   await page.getByRole("button", { name: "Speichern" }).click();
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
 
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill("Ada");
   await page.getByLabel("Nachname").fill("Dienstperson");
