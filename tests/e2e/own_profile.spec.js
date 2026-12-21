@@ -1,4 +1,4 @@
-const { expect, test: base } = require("./fixtures");
+const { fillSetupToken, expect, test: base } = require("./fixtures");
 
 // Use a separate worker pool so profile edits cannot change other specs' accounts.
 const test = base.extend({
@@ -21,6 +21,7 @@ async function openProfileTestAccount(page) {
     await page.locator("#id_email").fill(email);
     await page.locator("#id_password1").fill(password);
     await page.locator("#id_password2").fill(password);
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await expect(page).toHaveURL(/\/camps\/?$/);

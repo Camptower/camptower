@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any, cast
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm, UserCreationForm
 from django.core.exceptions import ValidationError
@@ -10,6 +11,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.formats import number_format
 
 from .feature_controls import CAMP_CONSENT_HELP, FEATURE_LABELS, feature_states, suppress_disabled_camp_features
@@ -303,6 +305,15 @@ class LegalPageContentForm(forms.ModelForm):
 
 
 class FirstAdminSetupForm(UserCreationForm):
+    """Require an operator-provided secret for the first browser enrollment."""
+
+    setup_token = forms.CharField(
+        label="Einrichtungscode",
+        strip=False,
+        max_length=128,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+    )
+
     username = forms.CharField(label="Benutzername")
     email = forms.EmailField(label="E-Mail-Adresse", required=True)
     password1 = forms.CharField(
@@ -315,6 +326,20 @@ class FirstAdminSetupForm(UserCreationForm):
     class Meta:
         model = get_user_model()
         fields = ["username", "email"]
+
+    @staticmethod
+    def enabled() -> bool:
+        """Disable web setup unless an operator configures a dedicated token."""
+        token: str = settings.FIRST_ADMIN_SETUP_TOKEN
+        return 32 <= len(token) <= 128 and token.isascii() and token.isprintable() and " " not in token
+
+    def clean_setup_token(self) -> str:
+        """Verify possession without retaining the submitted token in cleaned data."""
+        if not self.enabled() or not constant_time_compare(
+            self.cleaned_data["setup_token"], settings.FIRST_ADMIN_SETUP_TOKEN
+        ):
+            raise ValidationError("Der Einrichtungscode ist ungültig.", code="invalid_setup_token")
+        return ""
 
     def save(self, commit: bool = True) -> Any:
         user = super().save(commit=False)

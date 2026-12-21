@@ -1,5 +1,5 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { runDjangoShell, expect, test } = require("./fixtures");
+const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -342,6 +342,7 @@ if not users.filter(email__iexact="admin@example.test").exists():
   await page.locator("#id_email").fill("admin@example.test");
   await page.locator("#id_password1").fill("strong-test-pass-123");
   await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
 
   await expect(page).toHaveURL(/\/camps\/?$/);

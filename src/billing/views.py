@@ -25,6 +25,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.dateparse import parse_date
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 
 from .attendance import (
@@ -987,7 +989,7 @@ def deployment_daily_backup_settings(request: HttpRequest) -> HttpResponse:
 
 class FirstLaunchLoginView(LoginView):
     def dispatch(self, request, *args, **kwargs):
-        if not User.objects.exists():
+        if FirstAdminSetupForm.enabled() and not User.objects.exists():
             return redirect("setup")
         return super().dispatch(request, *args, **kwargs)
 
@@ -998,9 +1000,14 @@ class FirstLaunchLoginView(LoginView):
         return context
 
 
+@never_cache
+@sensitive_post_parameters("setup_token", "password1", "password2")
 def setup_first_admin(request):
     if User.objects.exists():
         return redirect("camp-list" if request.user.is_authenticated else "login")
+
+    if not FirstAdminSetupForm.enabled():
+        return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
 
     form = FirstAdminSetupForm(request.POST or None)
     if request.method == "POST" and form.is_valid():

@@ -38,6 +38,7 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "DJANGO_SECRET_KEY",
         "DJANGO_SECRET_KEY_FALLBACKS",
         "DJANGO_TRUST_PROXY_SSL_HEADER",
+        "FIRST_ADMIN_SETUP_TOKEN",
         "GUNICORN_CMD_ARGS",
         "KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES",
         "PASSKEY_ENABLED",
@@ -227,6 +228,10 @@ def test_background_workers_receive_safe_django_allowed_hosts_default(compose_pa
 def test_django_services_use_explicit_secret_scoped_environment_allowlists(compose_path: str) -> None:
     configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
     services = configuration["services"]
+
+    for name, service in services.items():
+        if name != "app":
+            assert "FIRST_ADMIN_SETUP_TOKEN" not in service.get("environment", {})
 
     updater_environment = set(services["updater"]["environment"])
     assert FORBIDDEN_NON_UPDATER_ENVIRONMENT_KEYS <= updater_environment

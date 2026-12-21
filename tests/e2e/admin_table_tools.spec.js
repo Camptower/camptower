@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
 test.use({ serviceWorkers: "block" });
@@ -44,6 +44,7 @@ async function setupAdminWithCamp(page) {
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
     await waitForPageFonts(page);
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();

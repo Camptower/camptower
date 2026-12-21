@@ -7,3 +7,5 @@
 - **Kiosk:** Gemeinsamer Lager-PIN für den [Gerätezugang](../../src/billing/kiosk_access.py#L99-L116), anschließend [persönliche Anmeldung](../../src/billing/views.py#L2682-L2707). Beide Stufen getrennt prüfen. [Regression](../../tests/test_kiosk_access.py#L156-L202). Wartung und offene Pflichten stehen unter [Einwilligungen und Kiosk](consent-kiosk.md).
 
 Die Stammdaten im privaten und zentralen Teilnehmer-Kiosk verwenden dasselbe [Profiltemplate](../../src/templates/billing/kiosk_profile.html). Die Ansicht unterscheidet eigenes Profil, Kind im eigenen Familienprofil, eigenen Datensatz einer Begleitperson und Lesemodus. Die [Profiltests](../../tests/test_kiosk_profile_core.py) prüfen die bestehenden Rollengrenzen sowie Feldgruppen und Rückwege in beiden Modi.
+
+- **Ersteinrichtung** erfolgt lokal über `createsuperuser`. Die optionale Browser-Einrichtung verlangt einen vom Betreiber gesetzten Einrichtungscode und eine leere Benutzertabelle. [Betrieb](../../deploy/README.md#ersteinrichtung) und [Tests](../../tests/test_setup_flow.py).

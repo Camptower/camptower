@@ -60,7 +60,7 @@ python src/manage.py migrate
 python src/manage.py runserver
 ```
 
-Beim ersten Aufruf der Weboberfläche führt die App durch die Ersteinrichtung und legt den ersten Admin-Benutzer an.
+Das erste Administratorkonto mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](deploy/README.md#ersteinrichtung).
 
 ## Docker
 

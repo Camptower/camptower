@@ -311,8 +311,11 @@ def test_manual_charge_revalidates_after_concurrent_camp_period_change(monkeypat
     assert camp.starts_on == date(2025, 7, 3)
 
 
-def test_first_admin_bootstrap_allows_only_one_winner_across_postgresql_connections(monkeypatch):
+def test_first_admin_bootstrap_allows_only_one_winner_across_postgresql_connections(monkeypatch, settings):
+    import secrets
+
     _require_postgresql()
+    settings.FIRST_ADMIN_SETUP_TOKEN = secrets.token_urlsafe(32)
     FirstAdminBootstrapLock.objects.all().delete()
     initial_check_barrier = Barrier(2)
     exists_calls = 0
@@ -339,6 +342,7 @@ def test_first_admin_bootstrap_allows_only_one_winner_across_postgresql_connecti
                 .post(
                     reverse("setup"),
                     {
+                        "setup_token": settings.FIRST_ADMIN_SETUP_TOKEN,
                         "username": username,
                         "email": f"{username}@example.org",
                         "password1": "strong-test-pass-123",

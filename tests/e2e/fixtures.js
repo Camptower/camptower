@@ -1,3 +1,4 @@
+const setupToken = require("node:crypto").randomBytes(32).toString("base64url");
 const { test: base, expect } = require('@playwright/test');
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
@@ -29,6 +30,10 @@ function runDjangoShell(workerIndex, source, variables = {}) {
   });
 }
 
+async function fillSetupToken(page) {
+  await page.locator("#id_setup_token").fill(setupToken);
+}
+
 async function openAdmin(page) {
   await page.goto("/setup/");
   if (new URL(page.url()).pathname === "/setup/") {
@@ -37,6 +42,7 @@ async function openAdmin(page) {
     await page.locator("#id_email").fill("admin@example.test");
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   } else {
     await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
@@ -103,6 +109,7 @@ const test = base.extend({
 
     const env = {
       ...workerEnv,
+      FIRST_ADMIN_SETUP_TOKEN: setupToken,
       PLAYWRIGHT_PORT: String(port),
       DJANGO_ALLOWED_HOSTS: 'localhost',
       PASSKEY_ENABLED: '1',
@@ -135,3 +142,4 @@ exports.test = test;
 exports.expect = expect;
 exports.runDjangoShell = runDjangoShell;
 exports.openAdmin = openAdmin;
+exports.fillSetupToken = fillSetupToken;
