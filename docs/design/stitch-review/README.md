@@ -877,3 +877,64 @@ Die synthetischen Browseraufnahmen vergleichen `dd5f0d3` mit `0147625`. Der Stit
 Das mobile Profil folgt `node_11264921325780023954`. Bei der privaten Navigation bis 780 Pixel bleiben Abmelden oben und Mehr unten. Mehr führt zu Darstellung, Installation, freigeschalteten Regeln und Rechtstexten. Bei offenen Pflichtregeln ist das Menü gesperrt. Dann bleiben die direkten Links erhalten. Die bestehende Entscheidung über die Sperre wird für die Anzeige wiederverwendet. Der zentrale Kiosk hat keine feste untere Navigation und behält seine eigenen Rückwege.
 
 Die Prüfung bei 390 Pixeln ergab 0 statt 32 Pixel horizontalen Versatz. Chromium prüfte beide Modi mit Tastatur bei 320, 390, 780, 781, 844 und 1280 Pixeln Breite. Der Menütest mit Profil und Rechtstexten bestand auch in Firefox und WebKit. Die gesperrten Wege bis zum PDF, Wartung, Installationshilfe und Profil wurden gezielt in Chromium geprüft. Alle 18 Django-Tests der Zustimmungssperre bestanden.
+
+## Mobile Kiosknavigation und Saldo
+
+21.12.2026 · Vorher `44fb63b` · App `4eac8c9` · Stitch-Projekt `10047472687122415544`. Die Belege verwenden synthetische Daten. Für den mobilen Start im laufenden Lager gilt die folgende Reihenfolge. Ältere Aufnahmen mit der Saldokarte unter den Buchungen zeigen den früheren Stand.
+
+| Einstieg und Zustand | Vorlage und Umsetzung | Browserbefund |
+| --- | --- | --- |
+| Privat `/kiosk/`, angemeldet, zwei Hinweise | `node_9942821016988884108` · HTML-Export `screens/ct26-kiosk-saldo-zuerst-privat/CT26KioskSaldoZuerstPrivat.html` | Bei 390 × 808 beginnt der Saldo bei 135 px, die Hinweise bei 285 px und die Buchung bei 479 px. |
+| Zentral `/central/kiosk/`, angemeldet, zwei Hinweise | `node_17396671385462785341` · HTML-Export `screens/ct26-kiosk-saldo-zuerst-zentral/CT26KioskSaldoZuerstZentral.html` | Bei 390 × 808 beginnt der Saldo bei 148 px, die Hinweise bei 298 px und die Buchung bei 492 px. Die App zeigt den dunklen Modus und den laufenden Timer. |
+| Startseite vor und nach dem Lager, Menü | `node_17202159709884474366`, `node_804728258671490810`, Menü `node_6078964362253997589` | Gemeinsamer Kopf mit einer Abmeldung. „Mehr“ enthält auch nach dem Lager die Darstellung. Im zentralen Kiosk bleibt das Menü im Kopf. |
+| Profil, Familie, Dienste unter beiden Kioskpfaden | `node_11264921325780023954`, `node_5725111169200797267` | Ein Rückweg im Lesemodus. „Abbrechen“ bleibt bei bearbeitbaren Feldern. Ein Filter-Reset im leeren Dienstplan. Der private mobile Einstieg „Dienste“ ersetzt den zweiten Listenlink. Einzeldienste bleiben direkt erreichbar. |
+| `consent/` und `consent/settings/`, freiwillig oder gesperrt | `node_1254069492453958641`, `node_4322434294431513833` | Name nur im Kopf. Leseeinstellungen sind von der Darstellung getrennt. Bei Pflichtregeln bleiben Abmeldung, Rechtstexte und Darstellung direkt erreichbar, da „Mehr“ gesperrt ist. |
+| `/help/`, Impressum und Datenschutz | Bestehender Kiosk-Unterseitenkopf wie im Profil. Für die Textseiten gibt es keine eigene neue Vorlage. | Zurück bleibt im angemeldeten privaten bzw. zentralen Kiosk. Bei einer Sperre führt der Rückweg aus dem Datenschutz zu den Regeln. |
+| Wartung und Desktop | `node_4442015004459912451`, `node_7988925493297571105` | Wartung in beiden Modi ohne Buchung. Am Desktop bleibt die Saldokarte rechts. |
+
+Aus den beiden mobilen HTML/CSS-Exporten wurden die Reihenfolge der Gruppen und die kompakte Anordnung von Saldo und Aktionen bis 979 px übernommen. Die App verwendet eine Saldokarte mit den vorhandenen Komponenten. Kurzzeitige Systemmeldungen bleiben davor. Die freigeschaltete Spendenaktion bleibt neben den Details erreichbar. Auf sehr schmalen Geräten dürfen die Aktionen umbrechen. Der Saldo verdeckt beim Scrollen keine Inhalte.
+
+<details>
+<summary>Privat bei 390 × 808 · vorher, Stitch und App</summary>
+
+![Privat vorher](kiosk-mobil/before-private.png)
+![Privat mit Saldo zuerst im Stitch-Export, ganze Seite](kiosk-mobil/stitch-private.png)
+![Privat mit Saldo vor den Hinweisen](kiosk-mobil/after-private.png)
+
+</details>
+
+<details>
+<summary>Zentral bei 390 × 808 · vorher, Stitch und App</summary>
+
+![Zentral vorher](kiosk-mobil/before-central.png)
+![Zentral mit Saldo zuerst im Stitch-Export, ganze Seite](kiosk-mobil/stitch-central.png)
+![Zentral mit Saldo unter dem Timer und der Anmeldebestätigung](kiosk-mobil/after-central.png)
+
+</details>
+
+<details>
+<summary>Lagerregeln, Hilfe und Nachlager bei 390 × 808</summary>
+
+![Private Regeln vorher](kiosk-mobil/before-rules.png)
+![Private Regeln mit einem Namen und einem Rückweg](kiosk-mobil/after-rules.png)
+![Private Pflichtregeln mit Abmeldung](kiosk-mobil/required.png)
+![Zentrale Hilfe vorher](kiosk-mobil/before-help.png)
+![Zentrale Hilfe mit Rückweg und Timer](kiosk-mobil/after-help.png)
+![Privates Menü nach Lagerende vorher](kiosk-mobil/before-post-menu.png)
+![Privates Menü nach Lagerende mit Darstellung](kiosk-mobil/final-post-menu.png)
+
+</details>
+
+<details>
+<summary>Schmal, quer und am Desktop</summary>
+
+![Zentral bei 320 × 640](kiosk-mobil/narrow.png)
+![Privat bei 740 × 390](kiosk-mobil/landscape.png)
+![Stitch-Referenz für den Desktop](kiosk-hinweise/stitch-desktop.png)
+![Privat bei 1440 × 940](kiosk-mobil/desktop.png)
+
+</details>
+
+Chromium erfasste bei 390 × 808 im laufenden Lager 32 private und 30 zentrale Ansichten und Dialogzustände. Enthalten waren Zugang, Anmeldung, Registrierung, PIN-Wiederherstellung, Startseite, Menü, Profil, Kind, Partner, Regeln, Leseeinstellungen, Rechtstexte, Hilfe, Dienste, Auslagen, PIN-Wechsel, Kontakt, Schnellbuchung, Familie, Getränke, Mahlzeiten, Check-in und Saldo. Benachrichtigungen und Installation wurden nur privat geprüft. Zusätzliche Prüfungen deckten die Rückwege aus Tagesdialog, Dienstdetails und Hilfe sowie die Aktionen der PDF-Vorschau ab. Bei 320 × 640 und 740 × 390 wurden je 13 private und 12 zentrale Zustände geprüft. In den gemessenen Ansichten trat kein horizontaler Seitenüberlauf auf.
+
+Die Umsetzung war zwischen `mobile_saldo` (Startseite), `mobile_subpages` (Unterseiten) und der Integration (gemeinsame Navigation, Hilfe, Rechtstexte und Sperre) aufgeteilt. Die unabhängige Sichtprüfung durch `mobile_review` fand den doppelten Namen über den Regeln. Die korrigierte Ansicht ist oben abgebildet. 192 gezielte Django-Tests, neun Chromium- und drei WebKit-Fälle bestanden. Nach der Ergänzung der direkten Links bei gesperrtem Menü bestanden die drei betroffenen Fälle erneut in beiden Browsern. Native Tastatur, Screenreader, Geräteinstallation, Push-Zustellung und native PDF-Darstellung wurden damit nicht geprüft.
