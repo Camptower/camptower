@@ -189,7 +189,11 @@ def test_background_workers_disable_inherited_http_healthcheck(compose_path: str
 def test_all_application_services_default_to_the_production_image(compose_path: str) -> None:
     configuration = yaml.safe_load((PROJECT_ROOT / compose_path).read_text(encoding="utf-8"))
 
-    for service_name in ("app", *EXPECTED_SERVICE_ENVIRONMENT_KEYS):
+    for service_name in (
+        "app",
+        *EXPECTED_SERVICE_ENVIRONMENT_KEYS,
+        "consent-publication-notice-worker",
+    ):
         assert configuration["services"][service_name]["image"] == APP_IMAGE_EXPRESSION
 
 
