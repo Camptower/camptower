@@ -841,3 +841,39 @@ Zuvor summierten sich die Abstände der untereinander angeordneten Karten. Bei 1
 </details>
 
 23 fokussierte Django-Tests und vier Chromium-Tests bestanden. Der neue Browserfall prüft zwei aktive Hinweise, einen ausgeblendeten Hinweis, die Desktop-Anordnung, die einzelne Getränkekachel und den mobilen Umbruch. Zusätzlich geprüft wurden die Buchungshilfe, Mengenwahl und Essensdialog sowie sechs Getränke mit null, einem und drei Hinweisen einschließlich langer Texte bei 320, 390, 1024 und 1440 Pixeln. Kein horizontaler Überlauf. Die unabhängige Sichtprüfung ergab keinen weiteren Desktop-Befund.
+
+## Kioskmenü und mobile Fußzeile
+
+Die synthetischen Browseraufnahmen vergleichen `dd5f0d3` mit `0147625`. Der Stitch-Export `CT27KioskMehr.html` aus Projekt `10047472687122415544`, `node_6078964362253997589`, ergänzt das Menü `node_17522302820537830053` um die Darstellungsgruppe aus `node_11729589853751715883`. Das gemeinsame Menü übernimmt die begrenzte Dialogbreite, ganze Schalterzeilen und rechts ausgerichtete Zustände und Schienen. Das Beispiel in Stitch zeigt eine Auswahl der Menüpunkte. Die App behält alle jeweils freigegebenen Aktionen und ihre Erläuterungen.
+
+<details>
+<summary>Mehr · privat unter /kiosk/ und zentral unter /central/kiosk/ · 390 × 808</summary>
+
+![Privat vorher mit versetzten Schaltern](kiosk-mehr/before-private-menu-390.png)
+![Stitch bei 390 Pixeln Breite](kiosk-mehr/stitch-mobile.png)
+![Privat nachher mit beiden Schaltern aus](kiosk-mehr/after-private-menu-390.png)
+![Zentral mit dunklem Farbschema und normalem Kontrast](kiosk-mehr/after-central-menu-390.png)
+
+</details>
+
+<details>
+<summary>Mein Profil · privat unter /kiosk/profile/62/ · bis zum Formularende gescrollt · 390 × 808</summary>
+
+![Vorher mit zusätzlicher Fußzeile und zweiter Abmeldung](kiosk-mehr/before-profile.png)
+![Stitch Eigenes Profil bei 390 Pixeln Breite](kiosk-mehr/stitch-profile.png)
+![Nachher mit Speichern und Abbrechen über der Navigation](kiosk-mehr/after-profile.png)
+
+</details>
+
+<details>
+<summary>Weitere Bereiche · privat unter /kiosk/ · 1280 × 820</summary>
+
+![Vorher mit Schaltern nebeneinander](kiosk-mehr/before-private-menu-1280.png)
+![Stitch Desktop bei 1440 Pixeln Breite](kiosk-mehr/stitch-desktop.png)
+![Nachher mit bündigen Schaltern](kiosk-mehr/after-private-menu-1280.png)
+
+</details>
+
+Das mobile Profil folgt `node_11264921325780023954`. Bei der privaten Navigation bis 780 Pixel bleiben Abmelden oben und Mehr unten. Mehr führt zu Darstellung, Installation, freigeschalteten Regeln und Rechtstexten. Bei offenen Pflichtregeln ist das Menü gesperrt. Dann bleiben die direkten Links erhalten. Die bestehende Entscheidung über die Sperre wird für die Anzeige wiederverwendet. Der zentrale Kiosk hat keine feste untere Navigation und behält seine eigenen Rückwege.
+
+Die Prüfung bei 390 Pixeln ergab 0 statt 32 Pixel horizontalen Versatz. Chromium prüfte beide Modi mit Tastatur bei 320, 390, 780, 781, 844 und 1280 Pixeln Breite. Der Menütest mit Profil und Rechtstexten bestand auch in Firefox und WebKit. Die gesperrten Wege bis zum PDF, Wartung, Installationshilfe und Profil wurden gezielt in Chromium geprüft. Alle 18 Django-Tests der Zustimmungssperre bestanden.
