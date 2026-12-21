@@ -2725,6 +2725,7 @@ def expense_receipt_download(request: HttpRequest, expense_id: int) -> HttpRespo
         content_type=content_type,
         filename=receipt_filename,
     )
+    response["Cache-Control"] = "private, no-store"
     if content_type == "application/pdf":
         response["X-Frame-Options"] = "SAMEORIGIN"
         response["Content-Security-Policy"] = PDF_PREVIEW_CONTENT_SECURITY_POLICY
