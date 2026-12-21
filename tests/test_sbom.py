@@ -1604,6 +1604,175 @@ def test_sbom_validate_file_accepts_valid_in_range_runtime_versions(
     assert f"OK {target}: SPDX-2.3" in result.stdout
 
 
+def _spdx_package(spdx_id: str, name: str, version: str, purl: str) -> dict:
+    """Build a minimal SPDX package entry carrying a single PURL external reference."""
+    return {
+        "SPDXID": spdx_id,
+        "name": name,
+        "versionInfo": version,
+        "externalRefs": [
+            {
+                "referenceCategory": "PACKAGE-MANAGER",
+                "referenceType": "purl",
+                "referenceLocator": purl,
+            }
+        ],
+    }
+
+
+def test_sbom_validate_file_accepts_pep770_pillow_subcomponents_and_qualifiers(tmp_path: Path) -> None:
+    """Ignore PEP 770 #subpath and namespaced PyPI subcomponents while keeping top-level wheel qualifiers."""
+    spdx_doc = _sample_spdx(
+        target="app",
+        drop_names={"Pillow"},
+        extra_packages=[
+            _spdx_package("SPDXRef-PillowTop", "Pillow", "13.0.0", "pkg:pypi/pillow@13.0.0"),
+            _spdx_package(
+                "SPDXRef-PillowWheel",
+                "Pillow",
+                "13.0.0",
+                "pkg:pypi/pillow@13.0.0?file_name=pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.whl",
+            ),
+            _spdx_package("SPDXRef-PillowRaqm", "raqm", "0.11.0", "pkg:pypi/pillow@13.0.0#thirdparty/raqm"),
+            _spdx_package(
+                "SPDXRef-PillowFribidi", "fribidi-shim", "1.x", "pkg:pypi/pillow@13.0.0#thirdparty/fribidi-shim"
+            ),
+            _spdx_package("SPDXRef-PillowAvif", "PIL._avif", "13.0.0", "pkg:pypi/pillow@13.0.0#c-ext/PIL._avif"),
+            _spdx_package("SPDXRef-PillowRaqmNamespaced", "raqm", "0.11.0", "pkg:pypi/pillow/thirdparty/raqm@0.11.0"),
+        ],
+    )
+    spdx_file = tmp_path / "app-pep770-pillow.spdx.json"
+    spdx_file.write_text(json.dumps(spdx_doc), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SBOM_SCRIPT), "validate-file", "--target", "app", "--file", str(spdx_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "OK app: SPDX-2.3" in result.stdout
+
+
+def test_sbom_validate_file_accepts_generic_pep770_subcomponent_for_other_dep(tmp_path: Path) -> None:
+    """Apply subpath filtering generically to any runtime PyPI dependency, not just Pillow."""
+    spdx_doc = _sample_spdx(
+        target="app",
+        extra_packages=[
+            _spdx_package(
+                "SPDXRef-CryptoShim",
+                "openssl-shim",
+                "0.9.0",
+                "pkg:pypi/cryptography@51.0.1#thirdparty/openssl-shim",
+            ),
+        ],
+    )
+    spdx_file = tmp_path / "app-pep770-cryptography.spdx.json"
+    spdx_file.write_text(json.dumps(spdx_doc), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SBOM_SCRIPT), "validate-file", "--target", "app", "--file", str(spdx_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "OK app: SPDX-2.3" in result.stdout
+
+
+@pytest.mark.parametrize("bad_version", ["0.11.0", "12.0.0"])
+def test_sbom_validate_file_rejects_top_level_out_of_range_pillow_alongside_valid(
+    tmp_path: Path, bad_version: str
+) -> None:
+    """Reject out-of-range top-level Pillow versions even when a valid 13.0.0 entry is also present."""
+    spdx_doc = _sample_spdx(
+        target="app",
+        extra_packages=[
+            _spdx_package("SPDXRef-PillowBadTop", "Pillow", bad_version, f"pkg:pypi/pillow@{bad_version}"),
+        ],
+    )
+    spdx_file = tmp_path / f"app-bad-pillow-{bad_version}.spdx.json"
+    spdx_file.write_text(json.dumps(spdx_doc), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SBOM_SCRIPT), "validate-file", "--target", "app", "--file", str(spdx_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "pillow" in result.stderr.lower(), result.stderr
+    assert bad_version in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["subpath_only", "namespaced_only"],
+)
+def test_sbom_validate_file_rejects_pillow_subcomponents_without_top_level_package(
+    tmp_path: Path, scenario: str
+) -> None:
+    """Require a top-level pkg:pypi/pillow distribution; subcomponents alone must not satisfy the dependency."""
+    if scenario == "subpath_only":
+        subcomponents = [
+            _spdx_package("SPDXRef-PillowRaqm", "raqm", "0.11.0", "pkg:pypi/pillow@13.0.0#thirdparty/raqm"),
+            _spdx_package(
+                "SPDXRef-PillowFribidi", "fribidi-shim", "1.x", "pkg:pypi/pillow@13.0.0#thirdparty/fribidi-shim"
+            ),
+            _spdx_package("SPDXRef-PillowAvif", "PIL._avif", "13.0.0", "pkg:pypi/pillow@13.0.0#c-ext/PIL._avif"),
+        ]
+    else:
+        subcomponents = [
+            _spdx_package("SPDXRef-PillowRaqmNamespaced", "raqm", "0.11.0", "pkg:pypi/pillow/thirdparty/raqm@0.11.0"),
+        ]
+
+    spdx_doc = _sample_spdx(target="app", drop_names={"Pillow"}, extra_packages=subcomponents)
+    spdx_file = tmp_path / f"app-pillow-{scenario}.spdx.json"
+    spdx_file.write_text(json.dumps(spdx_doc), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SBOM_SCRIPT), "validate-file", "--target", "app", "--file", str(spdx_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "missing required production dependencies" in result.stderr.lower(), result.stderr
+    assert "pillow" in result.stderr.lower(), result.stderr
+
+
+@pytest.mark.parametrize(
+    ("pkg_name", "purl"),
+    [
+        ("pytest", "pkg:pypi/pytest@9.2.0#sub"),
+        ("vendored-runner", "pkg:pypi/pytest@9.2.0#sub"),
+        ("pytest", "pkg:pypi/pillow@13.0.0#thirdparty/pytest"),
+    ],
+)
+def test_sbom_validate_file_rejects_dev_only_package_inside_subpath_purl(
+    tmp_path: Path, pkg_name: str, purl: str
+) -> None:
+    """Keep dev-only leak detection active on packages carrying #subpath PURLs."""
+    spdx_doc = _sample_spdx(
+        target="app",
+        extra_packages=[
+            _spdx_package("SPDXRef-DevSubpath", pkg_name, "9.2.0", purl),
+        ],
+    )
+    spdx_file = tmp_path / "app-dev-subpath.spdx.json"
+    spdx_file.write_text(json.dumps(spdx_doc), encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SBOM_SCRIPT), "validate-file", "--target", "app", "--file", str(spdx_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "dev dependencies" in result.stderr.lower(), result.stderr
+    assert "pytest" in result.stderr.lower(), result.stderr
+
+
 @pytest.mark.parametrize("updater_revision_mismatch", [False, True])
 def test_release_workflow_sbom_gate_shell_executes_cleanly(tmp_path: Path, updater_revision_mismatch: bool) -> None:
     revision = "d" * 40

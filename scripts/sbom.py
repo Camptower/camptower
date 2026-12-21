@@ -397,15 +397,75 @@ def _extract_purls(package: dict[str, Any]) -> list[str]:
     return purls
 
 
-def _parse_purl(purl: str) -> tuple[str, str]:
-    """Return ``(purl_type, decoded_name)`` for a Package URL."""
-    body = purl[4:]
-    if "/" not in body:
-        return "", ""
-    purl_type, remainder = body.split("/", 1)
-    remainder = remainder.split("?", 1)[0].split("#", 1)[0]
-    name_part = remainder.rsplit("@", 1)[0] if "@" in remainder else remainder
-    return purl_type.lower(), unquote(name_part).lower()
+@dataclass(frozen=True)
+class _ParsedPurl:
+    """Parsed Package URL (PURL) components per the Package URL specification."""
+
+    purl_type: str
+    namespace: str
+    name: str
+    version: str
+    subpath: str
+
+
+def _normalize_purl_subpath(raw_subpath: str) -> str:
+    """Normalize a PURL subpath per spec by discarding empty, ``.``, and ``..`` segments."""
+    segments = [
+        decoded for seg in raw_subpath.strip("/").split("/") if (decoded := unquote(seg)) not in {"", ".", ".."}
+    ]
+    return "/".join(segments)
+
+
+def _parse_purl(purl: str) -> _ParsedPurl:
+    """Parse a Package URL into normalized components per the Package URL specification.
+
+    Strips the ``pkg:`` scheme, splits ``#subpath`` first, then ``?qualifiers``,
+    then ``type/``, then ``@version``, and finally ``namespace/name`` on the
+    last raw ``/`` before percent-decoding so ``%2F`` stays within its segment.
+    """
+    if not purl.startswith("pkg:"):
+        return _ParsedPurl("", "", "", "", "")
+
+    remainder = purl[4:]
+    if "#" in remainder:
+        remainder, raw_subpath = remainder.rsplit("#", 1)
+        subpath = _normalize_purl_subpath(raw_subpath)
+    else:
+        subpath = ""
+
+    remainder = remainder.rsplit("?", 1)[0]
+    remainder = remainder.strip("/")
+    if "/" not in remainder:
+        return _ParsedPurl("", "", "", "", subpath)
+
+    purl_type, remainder = remainder.split("/", 1)
+    remainder = remainder.strip("/")
+    if not remainder:
+        return _ParsedPurl(purl_type.lower(), "", "", "", subpath)
+
+    if "@" in remainder:
+        remainder, raw_version = remainder.rsplit("@", 1)
+        version = unquote(raw_version)
+    else:
+        version = ""
+
+    remainder = remainder.strip("/")
+    if "/" in remainder:
+        raw_namespace, raw_name = remainder.rsplit("/", 1)
+        ns_segments = [unquote(seg).lower() for seg in raw_namespace.split("/") if seg]
+        namespace = "/".join(ns_segments)
+        name = unquote(raw_name).lower()
+    else:
+        namespace = ""
+        name = unquote(remainder).lower()
+
+    return _ParsedPurl(
+        purl_type=purl_type.lower(),
+        namespace=namespace,
+        name=name,
+        version=version,
+        subpath=subpath,
+    )
 
 
 def validate_spdx_document(spdx: Any, *, target: str, repo_root: Path = ROOT) -> SpdxStats:
@@ -466,21 +526,26 @@ def validate_spdx_document(spdx: Any, *, target: str, repo_root: Path = ROOT) ->
 
         purls = _extract_purls(pkg)
         for purl in purls:
-            purl_type, purl_name = _parse_purl(purl)
-            if purl_type == "pypi":
-                normalized = normalize_pypi_name(purl_name.rsplit("/", 1)[-1] or name)
-                versions = pypi_versions.setdefault(normalized, set())
-                if has_concrete_version:
-                    versions.add(version)
+            parsed = _parse_purl(purl)
+            if parsed.purl_type == "pypi":
+                normalized = normalize_pypi_name(parsed.name or name)
+                # Only top-level PyPI distributions (no #subpath or namespace)
+                # represent the resolved dependency version; PEP 770 wheel-bundled
+                # subcomponents carry their own versions (e.g. vendored C libraries).
+                if not parsed.subpath and not parsed.namespace:
+                    versions = pypi_versions.setdefault(normalized, set())
+                    if has_concrete_version:
+                        versions.add(version)
                 if normalized in dev_only_pypi:
                     leaked_dev_packages.add(normalized)
-            elif purl_type == policy.expected_os_purl_type:
-                os_name = purl_name.rsplit("/", 1)[-1] or name.lower()
+            elif parsed.purl_type == policy.expected_os_purl_type:
+                os_name = parsed.name or name.lower()
                 if has_concrete_version:
                     os_packages.append(os_name)
-            elif purl_type == "npm":
-                if purl_name in dev_only_npm or name.lower() in dev_only_npm:
-                    leaked_dev_packages.add(purl_name if purl_name in dev_only_npm else name.lower())
+            elif parsed.purl_type == "npm":
+                full_npm_name = f"{parsed.namespace}/{parsed.name}" if parsed.namespace else parsed.name
+                if full_npm_name in dev_only_npm or name.lower() in dev_only_npm:
+                    leaked_dev_packages.add(full_npm_name if full_npm_name in dev_only_npm else name.lower())
 
         # Also catch un-PURLed dev leaks by normalized Python or npm package name.
         normalized_name = normalize_pypi_name(name)
