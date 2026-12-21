@@ -1507,10 +1507,15 @@ def _participant_sections(user):
 def _participant_return_url(request, participant_id):
     """Use only the original section and the server-side person's ID."""
     section = request.GET.get("section")
-    url = reverse("participant-detail", kwargs={"participant_id": participant_id})
-    if section and section != "overview" and section in _participant_sections(request.user):
-        return f"{url}?section={section}"
-    return url
+    if section and section != "overview":
+        for allowed_section in _participant_sections(request.user):
+            if allowed_section == section:
+                return reverse(
+                    "participant-detail",
+                    kwargs={"participant_id": participant_id},
+                    query={"section": allowed_section},
+                )
+    return reverse("participant-detail", kwargs={"participant_id": participant_id})
 
 
 @editor_required
