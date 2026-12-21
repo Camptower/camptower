@@ -53,10 +53,10 @@
     </details>
     {% if can_manage %}
     {% if reviews %}
-    <details data-camp-nav-group="consent">
+    <details data-camp-nav-group="consent" data-camp-nav-consent>
       <summary data-nav-icon="rules">Lagerregeln und Unterlagen{% include "includes/camp_nav_count.html" with count=reviews.total singular="offene Prüfaufgabe" plural="offene Prüfaufgaben" only %}</summary>
     {% else %}
-    <section><h2 data-nav-icon="rules">Lagerregeln und Unterlagen</h2>
+    <section data-camp-nav-consent><h2 data-nav-icon="rules">Lagerregeln und Unterlagen</h2>
     {% endif %}
       {% include "includes/camp_nav_link.html" with icon="rules" target="consent-rules-manage" label="Regeln einstellen" %}
       {% if reviews %}
@@ -103,11 +103,11 @@
     <span aria-hidden="true">♙</span>Teilnehmende
   </a>
   {% if reviews %}
-    <a href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>
+    <a data-admin-bottom-third-link href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>
       <span aria-hidden="true">▤</span>Unterlagen
     </a>
   {% elif can_download %}
-    <a href="{% url 'camp-downloads' active_camp.pk %}"{% if route == 'camp-downloads' %} aria-current="page"{% endif %}>
+    <a data-admin-bottom-third-link href="{% url 'camp-downloads' active_camp.pk %}"{% if route == 'camp-downloads' %} aria-current="page"{% endif %}>
       <span aria-hidden="true">▤</span>Downloads
     </a>
   {% endif %}

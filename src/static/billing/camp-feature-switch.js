@@ -51,6 +51,33 @@
     }
   };
 
+  const refreshConsentNavigation = async () => {
+    const response = await fetch(window.location.href, {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
+    if (!response.ok) throw new Error("navigation-refresh-failed");
+    const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
+    const currentSidebar = document.getElementById("admin-sidebar-items");
+    const updatedSidebar = parsed.getElementById("admin-sidebar-items");
+    if (!currentSidebar || !updatedSidebar) throw new Error("navigation-refresh-missing-sidebar");
+
+    const currentConsent = currentSidebar.querySelector("[data-camp-nav-consent]");
+    const updatedConsent = updatedSidebar.querySelector("[data-camp-nav-consent]");
+    const currentBottomLink = document.querySelector("[data-admin-bottom-third-link]");
+    const updatedBottomLink = parsed.querySelector("[data-admin-bottom-third-link]");
+    if (!currentConsent || !updatedConsent || !currentBottomLink || !updatedBottomLink) {
+      throw new Error("navigation-refresh-missing-consent-links");
+    }
+    if (currentConsent instanceof HTMLDetailsElement && updatedConsent instanceof HTMLDetailsElement) {
+      updatedConsent.open = currentConsent.open;
+    }
+    currentConsent.replaceWith(updatedConsent);
+    currentBottomLink.replaceWith(updatedBottomLink);
+    document.dispatchEvent(new CustomEvent("camptower:camp-nav-updated"));
+  };
+
   const saveSwitch = async (control, desired, confirmed) => {
     if (requestPending) return;
     const form = control.form;
@@ -89,6 +116,15 @@
         throw new Error("invalid-response");
       }
 
+      if (control.dataset.campSwitchKey === "consent") {
+        try {
+          await refreshConsentNavigation();
+        } catch {
+          setSwitch(control, result.enabled);
+          setStatus("Gespeichert. Bitte lade die Seite neu, um das Menü zu aktualisieren.", "error");
+          return;
+        }
+      }
       setSwitch(control, result.enabled);
       if (result.changed === false) setStatus("Einstellung bereits " + (result.enabled ? "aktiv." : "deaktiviert."), "neutral");
       else setStatus(`Gespeichert. ${control.dataset.switchLabel} ${result.enabled ? "aktiviert" : "deaktiviert"}.`, "success");

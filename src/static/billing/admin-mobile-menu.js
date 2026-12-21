@@ -21,27 +21,34 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const navUser = sidebarItems && globalNavigation.dataset.campNavUser;
-  if (navUser) {
-    const keyFor = (group) => `camptower:camp-navigation:${navUser}:${group.dataset.campNavGroup}`;
-    const savedStates = new WeakMap();
+  const initializedNavGroups = new WeakSet();
+  const initializeNavGroups = () => {
+    if (!navUser || !sidebarItems) return;
     for (const group of sidebarItems.querySelectorAll("[data-camp-nav-group]")) {
+      if (initializedNavGroups.has(group)) continue;
+      const keyFor = `camptower:camp-navigation:${navUser}:${group.dataset.campNavGroup}`;
       try {
-        const saved = localStorage.getItem(keyFor(group));
+        const saved = localStorage.getItem(keyFor);
         if (saved !== null) group.open = saved === "open";
       } catch (_) {
         // Navigation remains available when local storage is disabled.
       }
-      savedStates.set(group, group.open);
+      let savedState = group.open;
       group.addEventListener("toggle", () => {
-        if (savedStates.get(group) === group.open) return;
-        savedStates.set(group, group.open);
+        if (savedState === group.open) return;
+        savedState = group.open;
         try {
-          localStorage.setItem(keyFor(group), group.open ? "open" : "closed");
+          localStorage.setItem(keyFor, group.open ? "open" : "closed");
         } catch (_) {
           // The current page still reflects the user's selection.
         }
       });
+      initializedNavGroups.add(group);
     }
+  };
+  if (navUser) {
+    initializeNavGroups();
+    document.addEventListener("camptower:camp-nav-updated", initializeNavGroups);
   }
 
   const desktopSidebar = window.matchMedia("(min-width: 1101px)");

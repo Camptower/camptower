@@ -52,9 +52,26 @@ function nextState(checked) {
   return checked === "true" ? "false" : "true";
 }
 
+async function expectConsentNavigation(page, enabled) {
+  const sidebar = page.locator("#admin-sidebar-items");
+  const submissions = sidebar.locator('a[href$="/consent/submissions/"]');
+  const guardians = sidebar.locator('a[href$="/consent/guardians/"]');
+  await expect(submissions).toHaveCount(enabled ? 1 : 0);
+  await expect(guardians).toHaveCount(enabled ? 1 : 0);
+  if (enabled) {
+    await expect(submissions).toContainText("Einreichungen kontrollieren");
+    await expect(guardians).toContainText("Elternkontakte zuordnen");
+  }
+  const bottomNav = page.locator(".admin-bottom-nav");
+  const bottomLink = bottomNav.locator("[data-admin-bottom-third-link]");
+  await expect(bottomLink).toHaveCount(1);
+  await expect(bottomLink).toContainText(enabled ? "Unterlagen" : "Downloads");
+}
+
 async function pressSwitch(page, setting, key, confirmedState, accept = true) {
   const control = campSwitch(page, setting.name);
   const dialog = page.locator("#camp-switch-confirm-dialog");
+  await expect(control).toHaveAttribute("data-switch-label", setting.name);
   await control.press(key);
   const confirmation = confirmedState === "true" ? setting.off : setting.on;
   if (confirmation) {
@@ -182,18 +199,28 @@ for (const viewport of viewports) {
           const confirmed = await campSwitch(page, setting.name).getAttribute("aria-checked");
           originalStates.set(setting.key, confirmed);
           await checkDelayedSave(page, setting, confirmed);
+          if (setting.key === "consent") {
+            await expectConsentNavigation(page, nextState(confirmed) === "true");
+          }
           await checkFailedSave(page, setting, nextState(confirmed));
+          if (setting.key === "consent") {
+            await expectConsentNavigation(page, nextState(confirmed) === "true");
+          }
         });
       }
 
       await page.reload();
       for (const setting of editable) {
         await expectSwitchState(campSwitch(page, setting.name), nextState(originalStates.get(setting.key)));
+        if (setting.key === "consent") {
+          await expectConsentNavigation(page, nextState(originalStates.get(setting.key)) === "true");
+        }
       }
       for (const setting of editable) {
         const confirmed = originalStates.get(setting.key);
         await pressSwitch(page, setting, "Enter", nextState(confirmed));
         await expectSwitchState(campSwitch(page, setting.name), confirmed);
+        if (setting.key === "consent") await expectConsentNavigation(page, confirmed === "true");
       }
     }
   });
