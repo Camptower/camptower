@@ -23,6 +23,7 @@
       <nav class="camp-participants-tabs" aria-label="Teilnehmerstatus">
         <a href="?bereich=teilnehmende"{% if not current_filter %} aria-current="page"{% endif %}>Aktiv ({{ active_count }})</a>
         <a href="?bereich=teilnehmende&amp;status=offen"{% if current_filter == 'offen' %} aria-current="page"{% endif %}>Offener Saldo ({{ open_count }})</a>
+        {% if cancelled_count or current_filter == 'storniert' %}<a href="?bereich=teilnehmende&amp;status=storniert"{% if current_filter == 'storniert' %} aria-current="page"{% endif %}>Storniert ({{ cancelled_count }})</a>{% endif %}
         <a href="?bereich=teilnehmende&amp;status=archiv"{% if current_filter == 'archiv' %} aria-current="page"{% endif %}>Archiviert ({{ archived_participants|length }})</a>
       </nav>
       <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnehmerliste">

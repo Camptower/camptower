@@ -1317,11 +1317,22 @@ def camp_detail(request, camp_id):
     settlements = calculate_camp_settlements(camp)
     archived_participants = camp.participants.filter(archived_at__isnull=False).order_by("last_name", "first_name")
     if request.GET.get("bereich") == "teilnehmende":
-        active = [result for result in settlements if result.participant.status != Participant.Status.PENDING_APPROVAL]
-        open_balances = [result for result in active if result.balance > 0]
+        from .camp_dashboard import ENROLLED_STATUSES
+
+        active = [result for result in settlements if result.participant.status in ENROLLED_STATUSES]
+        cancelled = [result for result in settlements if result.participant.status == Participant.Status.CANCELLED]
+        open_balances = [result for result in settlements if result.balance > 0]
         current_filter = request.GET.get("status", "")
-        if current_filter not in {"offen", "archiv"}:
+        if current_filter not in {"offen", "archiv", "storniert"}:
             current_filter = ""
+        if current_filter == "archiv":
+            rows = []
+        elif current_filter == "offen":
+            rows = open_balances
+        elif current_filter == "storniert":
+            rows = cancelled
+        else:
+            rows = active
         can_view_pin_status = is_admin(request.user)
         active_pin_ids = (
             set(
@@ -1337,10 +1348,13 @@ def camp_detail(request, camp_id):
             "billing/camp_participants.html",
             {
                 "camp": camp,
-                "rows": open_balances if current_filter == "offen" else active,
+                "rows": rows,
                 "active_count": len(active),
                 "open_count": len(open_balances),
-                "pending_count": len(settlements) - len(active),
+                "pending_count": sum(
+                    result.participant.status == Participant.Status.PENDING_APPROVAL for result in settlements
+                ),
+                "cancelled_count": len(cancelled),
                 "archived_participants": archived_participants,
                 "current_filter": current_filter,
                 "can_view_pin_status": can_view_pin_status,

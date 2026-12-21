@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import Group
@@ -7,7 +8,7 @@ from django.utils import timezone
 
 from billing.models import Participant
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
-from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
+from tests.factories import CampFactory, ChargeFactory, ParticipantFactory, SuperUserFactory, UserFactory
 
 
 @pytest.mark.django_db
@@ -30,9 +31,79 @@ def test_participant_views_keep_archive_and_pin_status_scoped(client, admin):
     assert (b">Kiosk-PIN</th>" in response.content) is admin
     assert archived.full_name not in response.content.decode()
 
+    empty_cancelled_response = client.get(
+        reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "storniert"}
+    )
+    assert 'status=storniert" aria-current="page">Storniert (0)' in empty_cancelled_response.content.decode()
+    assert empty_cancelled_response.context["rows"] == []
+
     archived_response = client.get(url, {"bereich": "teilnehmende", "status": "archiv"})
     assert archived.full_name in archived_response.content.decode()
     assert active.full_name not in archived_response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+@pytest.mark.parametrize("status", [Participant.Status.PENDING_APPROVAL, Participant.Status.CANCELLED])
+def test_open_balance_filter_matches_overview_for_pending_or_cancelled_participant(client, admin, status):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp, status=status)
+    ChargeFactory(participant=participant, unit_price=Decimal("10.00"))
+    user = SuperUserFactory() if admin else UserFactory()
+    if not admin:
+        user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(user)
+
+    overview = client.get(reverse("camp-detail", args=[camp.pk]))
+    response = client.get(reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "offen"})
+
+    assert overview.context["finances"]["open"] == Decimal("10.00")
+    assert response.context["open_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [participant.pk]
+
+
+@pytest.mark.django_db
+def test_participant_status_tabs_match_dashboard_and_keep_cancelled_people_findable(client):
+    camp = CampFactory()
+    enrolled = ParticipantFactory(camp=camp, status=Participant.Status.ACTIVE)
+    ParticipantFactory(camp=camp, status=Participant.Status.PENDING_APPROVAL)
+    cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
+    editor = UserFactory()
+    editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(editor)
+    url = reverse("camp-detail", args=[camp.pk])
+
+    dashboard = client.get(url)
+    response = client.get(url, {"bereich": "teilnehmende"})
+    html = response.content.decode()
+
+    assert dashboard.context["dashboard"]["participants"]["count"] == 1
+    assert response.context["active_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [enrolled.pk]
+    assert response.context["pending_count"] == 1
+    assert response.context["cancelled_count"] == 1
+    assert "Storniert (1)" in html
+    cancelled_response = client.get(url, {"bereich": "teilnehmende", "status": "storniert"})
+    assert [row.participant.pk for row in cancelled_response.context["rows"]] == [cancelled.pk]
+
+
+@pytest.mark.django_db
+def test_cancelled_tab_remains_available_when_every_participant_is_cancelled(client):
+    camp = CampFactory()
+    cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
+    editor = UserFactory()
+    editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(editor)
+
+    response = client.get(reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende"})
+
+    assert response.context["active_count"] == 0
+    assert response.context["cancelled_count"] == 1
+    assert "Storniert (1)" in response.content.decode()
+    cancelled_response = client.get(
+        reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "storniert"}
+    )
+    assert [row.participant.pk for row in cancelled_response.context["rows"]] == [cancelled.pk]
 
 
 @pytest.mark.django_db
