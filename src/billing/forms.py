@@ -650,6 +650,23 @@ class ParticipantForm(forms.ModelForm):
         return cleaned_data
 
 
+class ParticipantProfileForm(ParticipantForm):
+    """Edit only the profile fields displayed in the participant detail view."""
+
+    class Meta(ParticipantForm.Meta):
+        help_texts = {"kjfp_role": ""}  # The select displays the full role names.
+        fields = [
+            "email",
+            "phone",
+            "postal_code",
+            "birth_date",
+            "gender",
+            "kjfp_role",
+            "arrival_date",
+            "departure_date",
+        ]
+
+
 class ParticipantFamilyMemberForm(forms.ModelForm):
     """Validate administrative updates to one guardian-owned family member."""
 

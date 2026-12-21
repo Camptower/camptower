@@ -2985,6 +2985,73 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await expect(chargeCell2).toBeVisible();
 });
 
+test("Admin participant profile edits inline and preserves the profile section", async ({ page }) => {
+  await setupFirstAdmin(page);
+  await createCamp(page, "Profil inline");
+  await createParticipant(page, "Ada", "Lovelace", "ada@example.test");
+  await page.locator(".participant-section-cards").getByRole("link", { name: /Stammdaten und Aufenthalt/ }).click();
+  await expect(page).toHaveURL(/\?section=profile$/);
+  const profile = page.locator("#participant-profile");
+  const edit = profile.getByRole("link", { name: "Bearbeiten", exact: true });
+  const cancel = profile.getByRole("link", { name: "Abbrechen" });
+  const save = profile.getByRole("button", { name: "Speichern" });
+  const phone = profile.getByLabel("Telefon");
+  const email = profile.getByLabel("E-Mail-Adresse");
+  const profileUrl = page.url();
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 844, height: 390 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(phone).toBeHidden();
+    await edit.press("Enter");
+    await expect(email).toBeFocused();
+    await expect(page).toHaveURL(profileUrl);
+    for (const label of ["Telefon", "Geburtsdatum", "PLZ", "Geschlecht", "Anreise", "Abreise"]) {
+      await expect(profile.getByLabel(label)).toBeVisible();
+    }
+    await expect(profile.getByLabel("Vorname")).toHaveCount(0);
+    await expect(profile.getByLabel("Nachname")).toHaveCount(0);
+    await assertNoUnexpectedOverflow(page);
+    expect(await profile.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+    const previous = await phone.inputValue();
+    await phone.fill("0201 555");
+    await cancel.click();
+    await expect(edit).toBeFocused();
+    await expect(phone).toBeHidden();
+    await edit.click();
+    await expect(phone).toHaveValue(previous);
+    const number = "0201 " + viewport.width;
+    await phone.fill(number);
+    await email.fill("ada.updated@example.test");
+    await save.click();
+    await expect(profile.getByText(number, { exact: true })).toBeVisible();
+    await expect(profile.getByText("ada.updated@example.test", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(profileUrl);
+  }
+
+  await edit.click();
+  await profile.getByLabel("Anreise").fill("2026-07-12");
+  await profile.getByLabel("Abreise").fill("2026-07-10");
+  await save.click();
+  const departure = profile.getByLabel("Abreise");
+  await expect(departure).toHaveAttribute("aria-invalid", "true");
+  await expect(departure).toBeFocused();
+  await expect(departure).toHaveValue("2026-07-10");
+  const error = profile.getByText("Die Abreise muss nach der Anreise liegen.");
+  await expect(error).toBeVisible();
+  await expect(page.locator(".admin-bottom-nav")).toBeVisible();
+  await expect.poll(() => error.evaluate(el =>
+    el.getBoundingClientRect().bottom <= document.querySelector(".admin-bottom-nav").getBoundingClientRect().top
+  )).toBe(true);
+  await cancel.click();
+  await expect(edit).toBeVisible();
+  await expect(page).toHaveURL(profileUrl);
+});
+
 test("Price rule checkbox and radio labels are touch-sized in portrait and landscape", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Touchziel-Preisregel");

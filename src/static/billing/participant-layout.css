@@ -144,3 +144,36 @@
   .contextual-dialog [data-contextual-form] > p { min-width: 0; }
   .contextual-dialog [data-contextual-form] > :is(.errorlist, p:has([name="method"], [name="note"], [name="description"])) { grid-column: 1 / -1; }
 }
+
+/* The profile cards keep their order and headings when switching to edit mode. */
+#participant-profile-form:not([data-editing]) [data-profile-edit],
+#participant-profile-form[data-editing] [data-profile-read] { display: none; }
+.participant-profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.participant-profile-header .button { min-height: 44px; gap: 6px; }
+.participant-profile-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.participant-profile-fields > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.participant-profile-fields label { font-size: .875rem; font-weight: 700; color: var(--admin-muted); }
+.participant-profile-fields :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; }
+.participant-profile-fields input { font-family: "Spline Sans Mono", monospace; }
+.participant-profile-fields .participant-profile-grid { border-block: 1px solid var(--admin-line); }
+.participant-profile-fields [aria-invalid="true"] { border: 2px solid var(--admin-danger); }
+.admin-shell .participant-profile-fields .errorlist {
+  grid-row: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  list-style: none;
+  font-size: .875rem;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .participant-profile-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .participant-profile-actions .button { min-width: 0; padding-inline: 8px; }
+  .participant-profile-fields { gap: 8px; margin-top: 8px; }
+}

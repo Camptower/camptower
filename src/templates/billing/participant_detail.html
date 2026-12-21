@@ -357,29 +357,7 @@
   {% endif %}
 
   {% if participant_section == "profile" and can_view_profile_pii %}
-    <section id="participant-profile" class="stack" aria-labelledby="participant-profile-title">
-      <header class="participant-profile-header">
-        <h2 id="participant-profile-title">Stammdaten und Aufenthalt</h2>
-        <a class="button" href="{% url 'participant-edit' participant.pk %}?section=profile">Bearbeiten</a>
-      </header>
-      <div class="participant-profile-card-grid">
-        <section class="participant-profile-card" aria-labelledby="participant-contact-title"><h3 id="participant-contact-title" data-nav-icon="mail">Kontakt</h3><dl class="participant-profile-grid">
-          <div><dt>E-Mail</dt><dd>{{ participant.email|default:"-" }}</dd></div>
-          <div><dt>Telefon</dt><dd>{{ participant.phone|default:"-" }}</dd></div>
-          <div><dt>PLZ</dt><dd>{{ participant.postal_code|default:"-" }}</dd></div>
-        </dl></section>
-        <section class="participant-profile-card" aria-labelledby="participant-person-title"><h3 id="participant-person-title" data-nav-icon="people">Person</h3><dl class="participant-profile-grid">
-          <div><dt>Geburtsdatum</dt><dd>{{ participant.birth_date|date:"d.m.Y"|default:"-" }}</dd></div>
-          <div><dt>Alter bei Lagerbeginn</dt><dd>{{ participant_age|default_if_none:"-" }}</dd></div>
-          <div><dt>Geschlecht</dt><dd>{{ participant.get_gender_display|default:"-" }}</dd></div>
-          {% if show_kjfp %}<div><dt>KJFP-Rolle</dt><dd>{{ participant.get_kjfp_role_display|default:"Teilnehmer/in" }}</dd></div>{% endif %}
-        </dl></section>
-        <section class="participant-profile-card" aria-labelledby="participant-stay-title"><h3 id="participant-stay-title" data-nav-icon="calendar">Aufenthalt</h3><dl class="participant-profile-grid">
-          <div><dt>Anreise</dt><dd>{{ participant.arrival_date|date:"d.m.Y"|default:"-" }}</dd></div>
-          <div><dt>Abreise</dt><dd>{{ participant.departure_date|date:"d.m.Y"|default:"-" }}</dd></div>
-        </dl></section>
-      </div>
-    </section>
+    {% include "includes/participant_profile.html" %}
   {% endif %}
 
   {% if participant_section == "family" %}

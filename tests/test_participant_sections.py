@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -145,3 +146,91 @@ def test_section_actions_return_to_the_same_person_and_accept_only_allowed_secti
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
     assert f'href="{detail}?section=profile"'.encode() not in client.get(f"{edit}?section=profile").content
+
+
+@pytest.mark.django_db
+def test_admin_profile_section_edits_only_profile_fields_inline_and_keeps_scope(client):
+    participant = ParticipantFactory(
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada@example.test",
+        phone="0201 100",
+        birth_date=date(1990, 1, 2),
+        postal_code="45127",
+        gender="w",
+        arrival_date=date(2026, 7, 1),
+        departure_date=date(2026, 7, 8),
+        notes="Unverändert",
+    )
+    client.force_login(SuperUserFactory())
+    detail = reverse("participant-detail", args=[participant.pk])
+    profile_url = f"{detail}?section=profile"
+
+    response = client.get(profile_url)
+    assert response.status_code == 200
+    assert b'id="participant-profile"' in response.content
+    assert f'href="{profile_url}&amp;edit=1"'.encode() in response.content
+    profile_markup = response.content.split(b'id="participant-profile"', 1)[1].split(b"</section>", 1)[0]
+    assert b"Teilnehmer bearbeiten" not in profile_markup
+
+    # The no-JavaScript fallback shows the same profile form on the same detail route.
+    fallback = client.get(f"{profile_url}&edit=1")
+    assert fallback.status_code == 200
+    assert b'id="participant-profile-form"' in fallback.content
+    assert fallback.context["profile_editing"]
+    assert set(fallback.context["profile_form"].fields) == {
+        "email",
+        "phone",
+        "birth_date",
+        "postal_code",
+        "gender",
+        "kjfp_role",
+        "arrival_date",
+        "departure_date",
+    }
+
+    payload = {
+        "action": "update_profile",
+        "email": "ada.updated@example.test",
+        "phone": "0201 200",
+        "birth_date": "1991-02-03",
+        "postal_code": "45128",
+        "gender": "d",
+        "kjfp_role": "L",
+        "arrival_date": "2026-07-02",
+        "departure_date": "2026-07-09",
+    }
+    saved = client.post(profile_url, {**payload, "first_name": "Other", "notes": "Changed"})
+    assert saved.status_code == 302
+    assert saved["Location"] == profile_url
+    participant.refresh_from_db()
+    for field in fallback.context["profile_form"].fields:
+        assert str(getattr(participant, field)) == payload[field]
+    assert participant.booked_nights == 7
+    assert (participant.first_name, participant.last_name, participant.notes) == ("Ada", "Lovelace", "Unverändert")
+
+    invalid = client.post(
+        profile_url,
+        {**payload, "arrival_date": "2026-07-10", "departure_date": "2026-07-09"},
+    )
+    assert invalid.status_code == 200
+    assert invalid.context["profile_form"].errors["departure_date"]
+    participant.refresh_from_db()
+    assert participant.arrival_date == date(2026, 7, 2)
+    assert invalid.context["participant"].arrival_date == participant.arrival_date
+    assert invalid.context["profile_form"]["arrival_date"].value() == "2026-07-10"
+
+    switch = reverse("camp-quick-feature", args=[participant.camp_id, "kjfp"])
+    assert client.post(switch, {"enabled": "0"}).status_code == 302
+    assert "kjfp_role" not in client.get(profile_url).context["profile_form"].fields
+    assert client.post(profile_url, {**payload, "kjfp_role": "M"}).status_code == 302
+    participant.refresh_from_db()
+    assert participant.kjfp_role == "L"
+
+    editor = UserFactory(username="profile-edit-restricted")
+    editor.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(editor)
+    denied = client.post(profile_url, {**payload, "email": "other@example.test"})
+    assert denied.status_code == 404
+    participant.refresh_from_db()
+    assert participant.email == "ada.updated@example.test"

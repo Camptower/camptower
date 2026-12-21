@@ -84,6 +84,7 @@ from .forms import (
     ParticipantForm,
     ParticipantImportForm,
     ParticipantPinForm,
+    ParticipantProfileForm,
     ParticipantRegistrationApprovalForm,
     PaymentForm,
     PriceRuleForm,
@@ -1580,6 +1581,27 @@ def participant_detail(request, participant_id):
     if participant_section not in _participant_sections(request.user):
         raise Http404
     manual_charge_form = ManualChargeForm(camp=participant.camp)
+    profile_editing = participant_section == "profile" and request.GET.get("edit") == "1"
+    show_kjfp = can_view_profile_pii and feature_enabled(participant.camp, "kjfp")
+    profile_form = None
+    if participant_section == "profile":
+        is_profile_post = request.method == "POST" and request.POST.get("action") == "update_profile"
+        profile_form = ParticipantProfileForm(
+            request.POST if is_profile_post else None,
+            instance=participant,
+            include_admin_fields=can_view_profile_pii,
+        )
+        if not show_kjfp:
+            profile_form.fields.pop("kjfp_role", None)
+        if is_profile_post:
+            if profile_form.is_valid():
+                profile_form.save()
+                messages.success(request, "Teilnehmer wurde gespeichert.")
+                return redirect(_participant_return_url(request, participant.pk))
+            profile_editing = True
+            # ModelForm validation mutates its instance; keep the page's read view
+            # based on the saved database values while the form retains submitted data.
+            participant = get_object_or_404(participant_queryset, pk=participant_id)
 
     if request.method == "POST" and request.POST.get("action") == "add_manual_charge":
         if participant.archived_at is not None:
@@ -1688,7 +1710,7 @@ def participant_detail(request, participant_id):
             "available_credit": available_credit,
             "credit_payout_form": credit_payout_form,
             "family_members": family_members,
-            "show_kjfp": can_view_profile_pii and feature_enabled(participant.camp, "kjfp"),
+            "show_kjfp": show_kjfp,
             "family_meal_signups": family_meal_signups,
             "family_audit_logs": family_audit_logs,
             "participant_age": age_at_camp_start(participant),
@@ -1698,6 +1720,8 @@ def participant_detail(request, participant_id):
             "payment_audit_logs": payment_audit_logs,
             "settlement_snapshots": settlement_snapshots,
             "manual_charge_form": manual_charge_form,
+            "profile_form": profile_form,
+            "profile_editing": profile_editing,
         },
     )
 
