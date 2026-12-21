@@ -107,15 +107,22 @@ Beim Start mit `scripts/start-testinstanz.sh` erscheint zusätzlich in der Lager
 
 Die lokale Testinstanz startet mit `./scripts/start-testinstanz.sh` auf `http://localhost:8000`. Der Standardmodus liefert HTML und statische Dateien mit `Cache-Control: no-store`. Sein Service Worker lädt die Oberfläche aus dem Netzwerk und übernimmt auch einen bereits geöffneten Tab. Anmeldungen und lokale Einstellungen bleiben erhalten. `./scripts/start-testinstanz.sh --pwa` verwendet die reguläre Offline- und Cache-Behandlung. Beide Aufrufe nutzen dieselbe SQLite-Datei. Mailaktionen bleiben auf einen Speicher-Backend im gestarteten Prozess beschränkt.
 
-| Rolle | Lokaler Einstieg | Camp und erwarteter Zustand |
+### Lokale Testkonten
+
+Diese synthetischen Konten gehören zum Startskript mit realistischen Demodaten. Die Kiosk-Auswahl bezieht sich auf das jeweils aktive Lager.
+
+| Name und Rolle | Lokaler Einstieg | Camp und erwarteter Zustand |
 | --- | --- | --- |
 | Adam Admin | `/login/`, `local-admin` / `LocalAdmin-417-Only!` | Verwaltung einschließlich System-Update, Positionsauswertung, Regeln und Einreichungen |
 | Lina Leitung | `/login/`, `local-lead` / `LocalDemo-417-Only!` | Verwaltungsaufgaben ohne System-Update |
-| Bearbeitung | `/login/`, `local-editor` / `LocalEditor-417-Only!` | Teilnehmer und Buchungen, keine Positionsauswertung |
-| Verpflegung | `/login/`, `local-huebers` / `LocalHuebers-417-Only!` | Essensverwaltung gemäß Huebers-Rolle |
+| Eva Einsatz · Bearbeitung | `/login/`, `local-editor` / `LocalEditor-417-Only!` | Teilnehmer und Buchungen, keine Positionsauswertung |
+| Hanna Hübers · Verpflegung | `/login/`, `local-huebers` / `LocalHuebers-417-Only!` | Essensverwaltung gemäß Huebers-Rolle |
 | Gerd Gast | `/login/`, `local-visitor` / `LocalDemo-417-Only!` | Aktives Konto ohne Verwaltungsrolle |
+| Ivo Inaktiv | `/login/`, `local-inactive` / `LocalInactive-417-Only!` | Anmeldung wegen deaktiviertem Konto gesperrt |
+| Nora Nordwind | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Local Testlager Active**, eigenes Profil und Familienmitglieder |
+| Ben Nordwind · Begleitperson | Gleiche Kiosk-Einstiege und Lager-PIN, eigene PIN `9753` | **Local Testlager Active**, eigener Begleitdatensatz |
 | Mira Morgen, Maximilian-Alexander Sonnenberg-Westerhagen-Rheinaue | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Buchung und Positionsauswertung** aktivieren. Getränke, Essen und Dienste sowie gefüllte Tabellen |
-| Paul Vater | Dieselben Kiosk-Einstiege und PINs | **Demo: Lagerregeln und Unterlagen** aktivieren. Pflichtregel sperrt Buchungen bis zur Bestätigung |
+| Paul Vater | Dieselben Kiosk-Einstiege, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Lagerregeln und Unterlagen** aktivieren. Pflichtregel sperrt Buchungen bis zur Bestätigung |
 | Viktor Vater, Nora Ried, David Wald | Verwaltung → Lagerregeln und Unterlagen → Elternkontakte | Gemeinsame Kontakte für Geschwister, separate Kontakte mit Prüfstatus sowie Erwachsene ohne Sorgeberechtigte. Der Seed erzeugt keine Einladungen oder Zugangscodes |
 
 Zum Wechsel im Kiosk in **Lagerdaten & Einstellungen** das gewünschte Demo-Lager aktivieren. Es kann jeweils ein Lager aktiv sein. **Demo: Kiosk in Wartung** zeigt den Wartungszustand, **Local Testlager Pre-Camp** die Vorlager-Ansicht mit eingeschränkten Funktionen, **Local Testlager Archived** abgeschlossene Vorgänge und **Demo: Leeres Lager mit wenigen Funktionen** leere Listen. Das Buchungslager liegt beim Anlegen im aktuellen Zeitraum. Für einen späteren Testtermin lässt sich der Zeitraum im dafür vorgesehenen Formular ändern.

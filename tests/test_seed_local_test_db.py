@@ -527,6 +527,52 @@ def test_ambiguous_seed_lookup_refuses_both_matching_records(fast_seed_hashing):
 
 
 @pytest.mark.django_db
+def test_seed_selects_owned_same_name_camp_for_requested_year_and_preserves_legacy_rows(fast_seed_hashing, settings):
+    settings.DEBUG = True
+    seed()
+    archived_2025 = Camp.objects.get(name=seed_module.ARCHIVED_CAMP_NAME, year=2025)
+    legacy_2026 = Camp.objects.create(
+        name=seed_module.ARCHIVED_CAMP_NAME,
+        year=2026,
+        starts_on=date(2026, 11, 18),
+        ends_on=date(2026, 11, 27),
+        is_active=False,
+    )
+    seed_module._mark_owned(legacy_2026)
+    legacy_person = Participant.objects.create(camp=legacy_2026, first_name="Synthetische Altperson")
+    seed_module._mark_owned(legacy_person)
+    foreign = Camp.objects.create(
+        name=seed_module.ARCHIVED_CAMP_NAME,
+        year=2024,
+        starts_on=date(2024, 7, 1),
+        ends_on=date(2024, 7, 10),
+        is_active=False,
+    )
+    legacy_values = (legacy_2026.starts_on, legacy_2026.ends_on, legacy_person.first_name)
+
+    # Fixed mode should update/reuse only the explicitly owned 2025 row.
+    seed()
+    archived_2025.refresh_from_db()
+    legacy_2026.refresh_from_db()
+    assert archived_2025.starts_on == date(2025, 7, 1)
+    assert (legacy_2026.starts_on, legacy_2026.ends_on, legacy_person.first_name) == legacy_values
+    assert Camp.objects.filter(pk=foreign.pk).exists()
+    assert not LocalSeedOwnership.objects.filter(model_label=Camp._meta.label_lower, object_id=str(foreign.pk)).exists()
+
+    # Rolling mode can reuse the owned 2026 row, then create a new year when neither
+    # legacy row matches. Other owned years and foreign records remain untouched.
+    call_command("seed_local_test_db", "--visual-demo", verbosity=0)
+    call_command("seed_local_test_db", "--active-on", "2026-12-18", verbosity=0)
+    assert Camp.objects.get(pk=legacy_2026.pk).starts_on == date(2026, 11, 18)
+    call_command("seed_local_test_db", "--active-on", "2027-01-31", "--realistic-demo", verbosity=0)
+    assert Camp.objects.filter(name=seed_module.ARCHIVED_CAMP_NAME, year=2027).count() == 1
+    assert Camp.objects.filter(pk=foreign.pk).exists()
+    legacy_person.refresh_from_db()
+    assert legacy_person.camp_id == legacy_2026.pk
+    assert legacy_person.first_name == "Synthetische Altperson"
+
+
+@pytest.mark.django_db
 def test_seed_populates_isolated_consent_demo_and_preserves_edits(client, fast_seed_hashing, settings):
     settings.DEBUG = True
     call_command("seed_local_test_db", "--consent-demo", verbosity=0)

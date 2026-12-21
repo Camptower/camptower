@@ -43,6 +43,11 @@ Web-App zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfre
 
 ![Kiosk-Dienstplan mit Pflichtdienst-Fortschritt, Tauschangeboten und offenen Diensten](docs/images/kiosk-shift-planning.png)
 
+## Lokale Testinstanz
+
+Mit `./scripts/start-testinstanz.sh` startet die lokale Demo unter `http://localhost:8000`.
+Die [Testkonten mit Namen, Passwörtern und Kiosk-PINs](docs/README.md#lokale-testkonten) gelten ausschließlich für diese Testinstanz.
+
 ## Lokale Entwicklung
 
 ```bash

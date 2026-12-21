@@ -751,14 +751,22 @@ class Command(BaseCommand):
 
     @staticmethod
     def _camp(name: str, year: int, *, starts_on: date, **defaults: Any) -> Camp:
-        owned_ids = LocalSeedOwnership.objects.filter(
+        ownership = LocalSeedOwnership.objects.filter(
             seed_key=SEED_KEY, model_label=Camp._meta.label_lower
         ).values_list("object_id", flat=True)
-        existing = list(Camp.objects.select_for_update().filter(name=name, pk__in=map(int, owned_ids))[:2])
-        if len(existing) > 1:
-            raise CommandError(f"Mehrdeutiger Seed-Schlüssel bei Lager '{name}'.")
-        if existing:
-            camp = existing[0]
+        owned_camps = Camp.objects.select_for_update().filter(name=name, pk__in=map(int, ownership))
+        matching_year = list(owned_camps.filter(year=year)[:2])
+        if len(matching_year) > 1:
+            raise CommandError(f"Mehrdeutiger Seed-Schlüssel bei Lager '{name}' im Jahr {year}.")
+        # Prefer an explicitly owned camp for this year. If historical owned rows
+        # span several years and none matches, create the requested year instead
+        # of guessing which unrelated historical record should be migrated.
+        camp = matching_year[0] if matching_year else None
+        if camp is None:
+            existing = list(owned_camps[:2])
+            if len(existing) == 1:
+                camp = existing[0]
+        if camp is not None:
             if Camp.objects.filter(name=name, year=year).exclude(pk=camp.pk).exists():
                 raise CommandError(f"Seed-Konflikt bei Lager '{name}' im Jahr {year}.")
             if name == ACTIVE_CAMP_NAME and camp.starts_on is not None and camp.starts_on != starts_on:
