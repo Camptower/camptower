@@ -3186,6 +3186,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
     )
 
 
+@require_POST
 def kiosk_logout(request, kiosk_mode="private"):
     """Clear the active kiosk identity while preserving the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)

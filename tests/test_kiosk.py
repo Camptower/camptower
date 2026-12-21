@@ -13,11 +13,14 @@ from django.utils import timezone
 from reportlab.pdfgen.canvas import Canvas
 
 from billing.kiosk_access import (
+    KIOSK_ACCESS_COOKIE_NAME,
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
+    KIOSK_MODE_SESSION_KEY,
     KIOSK_PARTICIPANT_SESSION_KEY,
     KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY,
     KIOSK_PIN_SETUP_SESSION_KEY,
 )
+from billing.kiosk_security import KIOSK_PIN_FINGERPRINT_SESSION_KEY
 from billing.models import (
     CampFeatureOverride,
     Charge,
@@ -118,6 +121,108 @@ def test_kiosk_login_rejects_participant_without_preconfigured_pin(kiosk_client)
     assert b"Die PIN muss zuerst von der Lagerleitung gesetzt werden." in response.content
     assert KIOSK_PIN_SETUP_SESSION_KEY not in kiosk_client.session
     assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "head"])
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-logout"), ("central", "central-kiosk-logout")],
+)
+def test_kiosk_logout_rejects_safe_methods_without_clearing_identity(kiosk_client, method, mode, route_name):
+    identity_state = {
+        KIOSK_PARTICIPANT_SESSION_KEY: 101,
+        KIOSK_FAMILY_MEMBER_SESSION_KEY: 202,
+        KIOSK_PIN_SETUP_SESSION_KEY: 303,
+        KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY: 404,
+        KIOSK_PIN_FINGERPRINT_SESSION_KEY: "synthetic-fingerprint",
+    }
+    session = kiosk_client.session
+    session.update(identity_state)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = getattr(kiosk_client, method)(reverse(route_name))
+
+    assert response.status_code == 405
+    assert {key: kiosk_client.session[key] for key in identity_state} == identity_state
+    assert kiosk_client.session[KIOSK_MODE_SESSION_KEY] == mode
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-logout"), ("central", "central-kiosk-logout")],
+)
+def test_kiosk_logout_rejects_post_without_csrf(kiosk_client, mode, route_name):
+    csrf_client = type(kiosk_client)(enforce_csrf_checks=True)
+    session = csrf_client.session
+    session[KIOSK_PARTICIPANT_SESSION_KEY] = 101
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = csrf_client.post(reverse(route_name))
+
+    assert response.status_code == 403
+    assert csrf_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == 101
+    assert csrf_client.session[KIOSK_MODE_SESSION_KEY] == mode
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "home_route", "logout_route", "login_route"),
+    [
+        ("private", "kiosk-home", "kiosk-logout", "kiosk-login"),
+        ("central", "central-kiosk-home", "central-kiosk-logout", "central-kiosk-login"),
+    ],
+)
+def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
+    kiosk_client, mode, home_route, logout_route, login_route
+):
+    csrf_client = type(kiosk_client)(enforce_csrf_checks=True)
+    participant = ParticipantFactory()
+    session = csrf_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session["unrelated-session-state"] = "preserved"
+    session.save()
+
+    page = csrf_client.get(reverse(home_route))
+
+    assert page.status_code == 200
+    logout_url = reverse(logout_route)
+    logout_form_start = f'<form id="kiosk-logout-form" method="post" action="{logout_url}" hidden>'.encode()
+    assert logout_form_start in page.content
+    assert b'type="submit" form="kiosk-logout-form"' in page.content
+    logout_form = page.content.split(logout_form_start, 1)[1].split(b"</form>", 1)[0]
+    csrf_token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', logout_form)
+    assert csrf_token is not None
+
+    session = csrf_client.session
+    session[KIOSK_FAMILY_MEMBER_SESSION_KEY] = 202
+    session[KIOSK_PIN_SETUP_SESSION_KEY] = 303
+    session[KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY] = 404
+    session.save()
+    response = csrf_client.post(
+        logout_url,
+        {"csrfmiddlewaretoken": csrf_token.group(1).decode()},
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse(login_route)
+    for key in (
+        KIOSK_PARTICIPANT_SESSION_KEY,
+        KIOSK_FAMILY_MEMBER_SESSION_KEY,
+        KIOSK_PIN_SETUP_SESSION_KEY,
+        KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY,
+        KIOSK_PIN_FINGERPRINT_SESSION_KEY,
+    ):
+        assert key not in csrf_client.session
+    assert csrf_client.session[KIOSK_MODE_SESSION_KEY] == mode
+    assert csrf_client.session["unrelated-session-state"] == "preserved"
+    assert KIOSK_ACCESS_COOKIE_NAME in csrf_client.cookies
+    assert KIOSK_ACCESS_COOKIE_NAME not in response.cookies
+    assert "Du wurdest vom Kiosk abgemeldet." in csrf_client.session["_messages"]
 
 
 def test_kiosk_pin_setup_routes_are_not_exposed():

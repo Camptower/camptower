@@ -259,7 +259,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     await expect(mealCalendarDialog).toBeVisible();
     await mealCalendarDialog.getByRole("button", { name: "Schließen" }).click();
     await expect(mealCalendarDialog).toBeHidden();
-    await kioskPage.getByRole("link", { name: "Abmelden" }).first().click();
+    await kioskPage.getByRole("button", { name: "Abmelden" }).first().click();
     await expect(kioskPage).toHaveURL(/\/kiosk\/login\/?$/);
 
     assertAdminPageClean();

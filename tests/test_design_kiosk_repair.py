@@ -55,7 +55,8 @@ def test_expense_subpage_keeps_authenticated_header_and_upload(kiosk_client, pre
     assert "kiosk-live-header__identity" in header
     assert participant.full_name in header
     assert reverse(f"{prefix}kiosk-home") in header
-    assert reverse(f"{prefix}kiosk-logout") in header
+    assert 'type="submit" form="kiosk-logout-form"' in header
+    assert f'action="{reverse(f"{prefix}kiosk-logout")}"' in html
     assert "data-pwa-install" not in header
     assert html.count("data-pwa-install hidden") == (0 if prefix else 1)
     assert 'enctype="multipart/form-data"' in html

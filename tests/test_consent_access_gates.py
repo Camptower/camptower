@@ -69,22 +69,30 @@ def test_consent_return_link_uses_safe_same_mode_destination(kiosk_client, prefi
     response = kiosk_client.get(consent)
     assert response.status_code == 200
     content = response.content.decode()
-    assert f'class="kiosk-consent-back" href="{destination}"' in content
+    if required:
+        assert 'class="kiosk-consent-back button-link" type="submit" form="kiosk-logout-form"' in content
+        assert f'action="{destination}"' in content
+    else:
+        assert f'class="kiosk-consent-back" href="{destination}"' in content
     assert content.count("Abmelden und zur Anmeldung" if required else "Zurück zum Kiosk") == 1
     assert "kiosk-consent-nav-link" not in content
     assert 'class="topbar kiosk-topbar kiosk-live-header ' in content
     header_nav = content.split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
-    assert (reverse(f"{prefix}-logout") in header_nav) is (not required)
+    assert ('type="submit" form="kiosk-logout-form"' in header_nav) is (not required)
+    assert f'action="{reverse(f"{prefix}-logout")}"' in content
+    assert f'href="{reverse(f"{prefix}-logout")}"' not in content
     if prefix == "kiosk" and required:
         assert 'class="kiosk-mobile-bottom-nav"' not in content
-    follows_link = kiosk_client.get(destination, follow=True)
-    assert follows_link.status_code == 200
-    assert all(url != consent for url, _ in follows_link.redirect_chain)
+    follows_action = (
+        kiosk_client.post(destination, follow=True) if required else kiosk_client.get(destination, follow=True)
+    )
+    assert follows_action.status_code == 200
+    assert all(url != consent for url, _ in follows_action.redirect_chain)
     if required:
-        assert follows_link.redirect_chain == [(reverse(f"{prefix}-login"), 302)]
+        assert follows_action.redirect_chain == [(reverse(f"{prefix}-login"), 302)]
         assert kiosk_client.get(consent)["Location"] == reverse(f"{prefix}-login")
     else:
-        assert follows_link.redirect_chain == []
+        assert follows_action.redirect_chain == []
     assert ConsentSubmission.objects.count() == 0
 
 
@@ -214,7 +222,8 @@ def test_required_camp_rule_gates_through_signing_review_and_new_version(kiosk_c
     assert 'aria-label="Mobile Navigation"' not in profile_html
     assert 'aria-label="Zurück zum Kiosk"' not in profile.content.decode()
     profile_header_nav = profile.content.decode().split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
-    assert reverse(f"{prefix}-logout") in profile_header_nav
+    assert 'type="submit" form="kiosk-logout-form"' in profile_header_nav
+    assert f'action="{reverse(f"{prefix}-logout")}"' in profile_html
 
     kiosk_response = kiosk_client.post(
         consent_url,
@@ -266,7 +275,8 @@ def test_consent_settings_has_one_contextual_return_and_keeps_logout(kiosk_clien
     assert "kiosk-consent-nav-link" not in content
     assert 'class="topbar kiosk-topbar kiosk-live-header ' in content
     header_nav = content.split('<nav class="kiosk-nav"', 1)[1].split("</nav>", 1)[0]
-    assert reverse(f"{prefix}-logout") in header_nav
+    assert 'type="submit" form="kiosk-logout-form"' in header_nav
+    assert f'action="{reverse(f"{prefix}-logout")}"' in content
 
 
 def test_disabled_consent_feature_does_not_change_existing_kiosk_access(kiosk_client):
