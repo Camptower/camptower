@@ -7,6 +7,7 @@ import gzip
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -21,6 +22,8 @@ REPO_ROOT = Path(__file__).parents[1]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 FULL_LOWERCASE_SHA = re.compile(r"^[0-9a-f]{40}$")
 PINNED_ACTION = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@([0-9a-f]{40})$")
+PLAIN_TRIVY_EXP_TOKEN = re.compile(r"^exp:(\S+)$")
+ANY_EXPIRY_LIKE_TOKEN = re.compile(r"^(?:exp|expires|expiry|expired_at)[:=]", re.IGNORECASE)
 EXPIRY_DIRECTIVE = re.compile(r"\b(?:exp|expires|expiry|expired_at)\s*[:=]\s*(\S+)", re.IGNORECASE)
 EXPIRY_LABEL_WORD = re.compile(r"\b(?:exp|expires|expiry|expired_at)\b(?:\s*[:=])?", re.IGNORECASE)
 EXACT_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -199,33 +202,75 @@ def validate_trivyignore_file(path: Path) -> list[str]:
             entry_part = entry_part.strip()
             inline_comment = inline_comment.strip()
 
+        entry_tokens = entry_part.split()
+        finding_id = entry_tokens[0]
+        option_tokens = entry_tokens[1:]
+
         comment_parts = [*pending_comments]
         if inline_comment:
             comment_parts.append(inline_comment)
         comment_metadata = " ".join(part for part in comment_parts if part).strip()
+        comment_directives = list(EXPIRY_DIRECTIVE.finditer(comment_metadata))
 
-        # Explicit expiry directives may live inline on the entry line (Trivy exp:...) or in attached comments.
-        directive_matches = list(EXPIRY_DIRECTIVE.finditer(entry_part)) + list(
-            EXPIRY_DIRECTIVE.finditer(comment_metadata)
-        )
-        parsed_values: list[dt.date | dt.datetime] = []
-        invalid_tokens: list[str] = []
-        for match in directive_matches:
-            token = _normalize_expiry_token(match.group(1))
-            parsed = _parse_trivy_expiry(token)
-            if parsed is None:
-                invalid_tokens.append(token)
-            else:
-                parsed_values.append(parsed)
+        # Trivy's plain-text .trivyignore parser (pkg/result/ignore.go) skips comment lines and splits on '#',
+        # recognizing only exact lowercase exp:YYYY-MM-DD tokens on the finding's own entry line before '#'.
+        exact_exp_tokens: list[str] = []
+        unsupported_tokens: list[str] = []
+        invalid_exp_values: list[str] = []
+        parsed_exp_dates: list[dt.date] = []
+        for token in option_tokens:
+            exact_match = PLAIN_TRIVY_EXP_TOKEN.fullmatch(token)
+            if exact_match is not None:
+                raw_value = exact_match.group(1)
+                exact_exp_tokens.append(token)
+                if not EXACT_ISO_DATE.fullmatch(raw_value):
+                    invalid_exp_values.append(raw_value)
+                else:
+                    try:
+                        parsed_exp_dates.append(dt.date.fromisoformat(raw_value))
+                    except ValueError:
+                        invalid_exp_values.append(raw_value)
+                continue
+            if ANY_EXPIRY_LIKE_TOKEN.match(token):
+                unsupported_tokens.append(token)
 
-        if not directive_matches:
-            errors.append(f"{path.name}:{line_number}: {entry_part} missing explicit expiry directive")
-        elif invalid_tokens:
+        if unsupported_tokens:
             errors.append(
-                f"{path.name}:{line_number}: {entry_part} invalid expiry date(s): {', '.join(invalid_tokens)}"
+                f"{path.name}:{line_number}: {finding_id} unsupported expiry token(s) on entry line: "
+                f"{', '.join(unsupported_tokens)} (Trivy requires exact lowercase exp:YYYY-MM-DD)"
             )
-        elif len({value.isoformat() for value in parsed_values}) > 1:
-            errors.append(f"{path.name}:{line_number}: {entry_part} ambiguous multiple expiry directives")
+
+        if not exact_exp_tokens:
+            if comment_directives:
+                errors.append(
+                    f"{path.name}:{line_number}: {finding_id} missing entry-line exp:YYYY-MM-DD "
+                    "(Trivy ignores comment-only expiry directives)"
+                )
+            else:
+                errors.append(
+                    f"{path.name}:{line_number}: {finding_id} missing explicit expiry directive (exp:YYYY-MM-DD)"
+                )
+        else:
+            if invalid_exp_values:
+                errors.append(
+                    f"{path.name}:{line_number}: {finding_id} invalid exp:YYYY-MM-DD expiry date(s): "
+                    f"{', '.join(invalid_exp_values)}"
+                )
+            if len(exact_exp_tokens) > 1:
+                errors.append(f"{path.name}:{line_number}: {finding_id} ambiguous multiple exp: tokens on entry line")
+            elif len(parsed_exp_dates) == 1 and comment_directives:
+                entry_iso = parsed_exp_dates[0].isoformat()
+                conflicting: list[str] = []
+                for match in comment_directives:
+                    raw_comment_token = _normalize_expiry_token(match.group(1))
+                    parsed_comment = _parse_trivy_expiry(raw_comment_token)
+                    if parsed_comment is None or parsed_comment.isoformat() != entry_iso:
+                        conflicting.append(raw_comment_token)
+                if conflicting:
+                    errors.append(
+                        f"{path.name}:{line_number}: {finding_id} comment expiry directive(s) conflict with "
+                        f"entry-line exp:{entry_iso}: {', '.join(conflicting)}"
+                    )
 
         # Rationale must come from comment metadata, never from the CVE/entry line itself.
         rationale_text = EXPIRY_DIRECTIVE.sub("", comment_metadata)
@@ -233,7 +278,7 @@ def validate_trivyignore_file(path: Path) -> list[str]:
         rationale_text = re.sub(r"[\s:;,()\-]+", " ", rationale_text).strip()
 
         if not rationale_text:
-            errors.append(f"{path.name}:{line_number}: {entry_part} missing rationale comment")
+            errors.append(f"{path.name}:{line_number}: {finding_id} missing rationale comment")
         pending_comments.clear()
 
     return errors
@@ -499,61 +544,71 @@ def test_postgres_restore_script_pipes_sql_into_psql_with_on_error_stop(tmp_path
 
 
 def test_trivyignore_validator_enforces_rationale_and_expiry(tmp_path: Path) -> None:
-    """The reusable validator must enforce unambiguous expiry directives, RFC3339 support, and rationale."""
-    missing_rationale = tmp_path / ".trivyignore"
-    missing_rationale.write_text("CVE-2026-0001 # exp:2027-01-31\n", encoding="utf-8")
-    assert validate_trivyignore_file(missing_rationale)
+    """Plain ``.trivyignore`` requires entry-line ``exp:YYYY-MM-DD`` before ``#``; YAML allows RFC3339."""
+    comment_only_prev_line = tmp_path / "comment_only_prev.trivyignore"
+    comment_only_prev_line.write_text("# Temporary exception exp:2027-06-30\nCVE-2026-0001\n", encoding="utf-8")
+    prev_errors = validate_trivyignore_file(comment_only_prev_line)
+    assert any("Trivy ignores comment-only expiry" in err for err in prev_errors)
 
-    missing_expiry = tmp_path / "missing_expiry.trivyignore"
-    missing_expiry.write_text("# Temporary upstream delay\nCVE-2026-0002\n", encoding="utf-8")
-    assert validate_trivyignore_file(missing_expiry)
+    comment_only_inline = tmp_path / "comment_only_inline.trivyignore"
+    comment_only_inline.write_text("CVE-2026-0001 # Temporary exception exp:2027-06-30\n", encoding="utf-8")
+    inline_errors = validate_trivyignore_file(comment_only_inline)
+    assert any("Trivy ignores comment-only expiry" in err for err in inline_errors)
+
+    missing_rationale_comment_exp = tmp_path / ".trivyignore"
+    missing_rationale_comment_exp.write_text("CVE-2026-0001 # exp:2027-01-31\n", encoding="utf-8")
+    rationale_errors = validate_trivyignore_file(missing_rationale_comment_exp)
+    assert any("Trivy ignores comment-only expiry" in err for err in rationale_errors)
+    assert any("missing rationale comment" in err for err in rationale_errors)
+
+    unsupported_keyword = tmp_path / "expires_keyword.trivyignore"
+    unsupported_keyword.write_text("CVE-2026-0001 expires:2027-06-30 # Rationale\n", encoding="utf-8")
+    assert any("unsupported expiry token" in err for err in validate_trivyignore_file(unsupported_keyword))
+
+    unsupported_equals = tmp_path / "exp_equals.trivyignore"
+    unsupported_equals.write_text("CVE-2026-0001 exp=2027-06-30 # Rationale\n", encoding="utf-8")
+    assert any("unsupported expiry token" in err for err in validate_trivyignore_file(unsupported_equals))
+
+    unsupported_uppercase = tmp_path / "exp_upper.trivyignore"
+    unsupported_uppercase.write_text("CVE-2026-0001 EXP:2027-06-30 # Rationale\n", encoding="utf-8")
+    assert any("unsupported expiry token" in err for err in validate_trivyignore_file(unsupported_uppercase))
+
+    rfc3339_plain = tmp_path / "rfc3339.trivyignore"
+    rfc3339_plain.write_text("CVE-2026-0001 exp:2027-06-30T23:59:59Z # Rationale\n", encoding="utf-8")
+    assert any("invalid exp:YYYY-MM-DD" in err for err in validate_trivyignore_file(rfc3339_plain))
+
+    invalid_calendar = tmp_path / "invalid_calendar.trivyignore"
+    invalid_calendar.write_text("CVE-2026-0001 exp:2027-02-30 # Rationale\n", encoding="utf-8")
+    assert any("invalid exp:YYYY-MM-DD" in err for err in validate_trivyignore_file(invalid_calendar))
+
+    multiple_exp = tmp_path / "multiple_exp.trivyignore"
+    multiple_exp.write_text("CVE-2026-0001 exp:2027-06-30 exp:2027-07-01 # Rationale\n", encoding="utf-8")
+    assert any("ambiguous multiple exp: tokens" in err for err in validate_trivyignore_file(multiple_exp))
+
+    bare_expires_comment = tmp_path / "bare_expires.trivyignore"
+    bare_expires_comment.write_text("CVE-2026-0001 exp:2027-06-30 # expires\n", encoding="utf-8")
+    assert any("missing rationale comment" in err for err in validate_trivyignore_file(bare_expires_comment))
 
     prose_date_only = tmp_path / "prose_date_only.trivyignore"
-    prose_date_only.write_text("# Checked 2026-12-22, waiting for upstream\nCVE-2026-0003\n", encoding="utf-8")
+    prose_date_only.write_text("# Checked 2026-12-22\nCVE-2026-0001\n", encoding="utf-8")
     assert any("missing explicit expiry directive" in err for err in validate_trivyignore_file(prose_date_only))
 
-    valid_plain = tmp_path / "valid.trivyignore"
-    valid_plain.write_text("# False positive on test fixture, exp:2027-06-30\nCVE-2026-0004\n", encoding="utf-8")
-    assert validate_trivyignore_file(valid_plain) == []
+    conflicting_comment = tmp_path / "conflicting_comment.trivyignore"
+    conflicting_comment.write_text("# exp:2027-07-01 awaiting patch\nCVE-2026-0001 exp:2027-06-30\n", encoding="utf-8")
+    assert any(
+        "conflict with entry-line exp:2027-06-30" in err for err in validate_trivyignore_file(conflicting_comment)
+    )
 
     valid_inline_trivy = tmp_path / "inline.trivyignore"
-    valid_inline_trivy.write_text(
-        "CVE-2026-0005 exp:2027-06-30 # False positive on fixture\n",
-        encoding="utf-8",
-    )
+    valid_inline_trivy.write_text("CVE-2026-0001 exp:2027-06-30 # False positive on fixture\n", encoding="utf-8")
     assert validate_trivyignore_file(valid_inline_trivy) == []
 
     valid_prose_and_directive = tmp_path / "prose_plus_exp.trivyignore"
     valid_prose_and_directive.write_text(
-        "# Audit 2026-02-30 note, reported 2026-12-22\nCVE-2026-0006 exp:2027-06-30\n",
+        "# Audit 2026-02-30 note, reported 2026-12-22\nCVE-2026-0002 exp:2027-06-30\n",
         encoding="utf-8",
     )
     assert validate_trivyignore_file(valid_prose_and_directive) == []
-
-    valid_rfc3339_plain = tmp_path / "rfc3339.trivyignore"
-    valid_rfc3339_plain.write_text(
-        "CVE-2026-0007 exp:2027-06-30T23:59:59Z # Awaiting upstream patch\n",
-        encoding="utf-8",
-    )
-    assert validate_trivyignore_file(valid_rfc3339_plain) == []
-
-    invalid_calendar = tmp_path / "invalid_calendar.trivyignore"
-    invalid_calendar.write_text(
-        "CVE-2026-0008 exp:2027-02-30 # Awaiting upstream patch\n",
-        encoding="utf-8",
-    )
-    assert any("invalid expiry date" in err for err in validate_trivyignore_file(invalid_calendar))
-
-    ambiguous_exp = tmp_path / "ambiguous.trivyignore"
-    ambiguous_exp.write_text(
-        "# exp:2027-06-30 awaiting patch\nCVE-2026-0009 exp:2027-07-01\n",
-        encoding="utf-8",
-    )
-    assert any("ambiguous multiple expiry directives" in err for err in validate_trivyignore_file(ambiguous_exp))
-
-    bare_expires_comment = tmp_path / "bare_expires.trivyignore"
-    bare_expires_comment.write_text("CVE-2026-0010 exp:2027-06-30 # expires\n", encoding="utf-8")
-    assert any("missing rationale comment" in err for err in validate_trivyignore_file(bare_expires_comment))
 
     invalid_yaml = tmp_path / "invalid.trivyignore.yaml"
     invalid_yaml.write_text("vulnerabilities:\n  - id: CVE-2026-0011\n", encoding="utf-8")
@@ -862,8 +917,11 @@ def test_release_security_rollback_paths_recreate_containers_and_never_use_compo
     b_restore = _find_line_index(
         fall_b_lines,
         "Fall B DB restore",
-        "RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh",
+        "./scripts/postgres-restore.sh",
         b_stop + 1,
+    )
+    assert "RESTORE_CONFIRM=YES" in fall_b_lines[b_restore], (
+        f"Fall B DB restore command must set RESTORE_CONFIRM=YES: {fall_b_lines[b_restore]!r}"
     )
     b_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", b_restore + 1)
     b_recreate_app = _find_line_index(
@@ -1302,3 +1360,247 @@ def test_rollback_recreate_switches_image_while_compose_start_reapplies_failed_m
         "--force-recreate",
         "consent-publication-notice-worker",
     ] in fall_b_commands
+
+
+def _python_with_cryptography() -> str:
+    """Return a Python interpreter that can import ``cryptography`` AEAD primitives."""
+    candidates: list[str] = [sys.executable]
+    system_python = shutil.which("python3")
+    if system_python and system_python not in candidates:
+        candidates.append(system_python)
+    clean_env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    for probe_env in (clean_env, os.environ):
+        for candidate in candidates:
+            probe = subprocess.run(
+                [candidate, "-c", "from cryptography.hazmat.primitives.ciphers.aead import AESGCM"],
+                env=probe_env,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if probe.returncode == 0:
+                return candidate
+    raise AssertionError(f"No Python interpreter with 'cryptography' found among {candidates!r}")
+
+
+def test_release_security_documents_encrypted_backup_decrypt_and_cleanup() -> None:
+    """``docs/release-security.md`` must document encrypted backup prep, cleanup, and plain ``.trivyignore`` syntax."""
+    doc_text = (REPO_ROOT / "docs" / "release-security.md").read_text(encoding="utf-8")
+
+    section_3_1 = _extract_markdown_section(doc_text, "### 3.1 Minimaler sicherer Update-Pfad", "### 3.2")
+    assert "BACKUP_ENCRYPTION_KEY" in section_3_1
+    assert ".sql.gz.enc" in section_3_1
+
+    section_3_2 = _extract_markdown_section(doc_text, "### 3.2 Minimaler sicherer Rollback-Pfad", "### 3.3")
+    fall_b_marker = "- **Fall B"
+    assert fall_b_marker in section_3_2, "Missing Fall B in section 3.2"
+    _fall_a, fall_b = section_3_2.split(fall_b_marker, 1)
+
+    assert "BACKUP_ENCRYPTION_KEY" in fall_b
+    assert "0600" in fall_b
+    assert "--force" in fall_b
+    assert "${PERSISTENCE_DIR:-./data}/backups" in fall_b
+    assert ".sql.gz.enc" in fall_b
+
+    fall_b_lines = [line for block in _extract_bash_blocks(fall_b) for line in _non_comment_shell_lines(block)]
+
+    b_stop = _find_line_index(fall_b_lines, "Fall B stop", " stop ")
+    assert "docker compose" in fall_b_lines[b_stop]
+
+    b_decrypt = _find_line_index(fall_b_lines, "Fall B decrypt-backup", "decrypt-backup", b_stop + 1)
+    decrypt_line = fall_b_lines[b_decrypt]
+    assert "docker compose run --rm --no-deps updater" in decrypt_line
+    assert "python /opt/updater/deployment_agent.py decrypt-backup" in decrypt_line
+    assert "--input" in decrypt_line
+    assert "--output" in decrypt_line
+    assert ".sql.gz.enc" in decrypt_line
+    assert "BACKUP_ENCRYPTION_KEY" not in decrypt_line, "BACKUP_ENCRYPTION_KEY must not be passed on the CLI"
+
+    b_trap = _find_line_index(fall_b_lines, "Fall B cleanup trap", "trap ", b_decrypt + 1)
+    trap_line = fall_b_lines[b_trap]
+    assert "rm -f" in trap_line
+    assert "EXIT" in trap_line
+    assert "restore-tmp.sql.gz" in trap_line
+
+    b_restore = _find_line_index(fall_b_lines, "Fall B DB restore", "./scripts/postgres-restore.sh", b_trap + 1)
+    restore_line = fall_b_lines[b_restore]
+    assert "RESTORE_CONFIRM=YES" in restore_line
+    assert "BACKUP_DIR=" in restore_line
+    assert "restore-tmp.sql.gz" in restore_line
+
+    prior_lines = "\n".join(fall_b_lines[: b_restore + 1])
+    assert "${PERSISTENCE_DIR:-./data}/backups" in prior_lines, (
+        "Fall B must align BACKUP_DIR with ${PERSISTENCE_DIR:-./data}/backups before calling postgres-restore.sh"
+    )
+
+    b_cleanup = _find_line_index(fall_b_lines, "Fall B plaintext cleanup", "rm -f", b_restore + 1)
+    cleanup_line = fall_b_lines[b_cleanup]
+    assert "restore-tmp.sql.gz" in cleanup_line
+    assert ".sql.gz.enc" not in cleanup_line, "Cleanup must preserve the encrypted .sql.gz.enc archive"
+
+    b_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", b_cleanup + 1)
+    b_recreate_app = _find_line_index(
+        fall_b_lines,
+        "Fall B force-recreate app",
+        "docker compose up -d --force-recreate --no-deps app",
+        b_pull_app + 1,
+    )
+    assert b_stop < b_decrypt < b_trap < b_restore < b_cleanup < b_pull_app < b_recreate_app
+
+    section_6_4 = _extract_markdown_section(doc_text, "### 6.4 Security-Ausnahmenregister", "## 7.")
+    assert ".trivyignore" in section_6_4
+    assert "exp:YYYY-MM-DD" in section_6_4
+    assert "#" in section_6_4
+    assert ".trivyignore.yaml" in section_6_4
+    assert "statement" in section_6_4
+    assert "expired_at" in section_6_4
+
+
+def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) -> None:
+    """Encrypted ``.sql.gz.enc`` fails direct restore, decrypts cleanly with 0600, restores, and cleans up."""
+    crypto_python = _python_with_cryptography()
+    dummy_key = "synthetic-test-backup-key-32-bytes-ok!"
+    wrong_key = "synthetic-wrong-backup-key-32-bytes-x!"
+    expected_sql = "SELECT 'encrypted-rollback-ok';\n"
+
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    enc_path = backup_dir / "pre-update.sql.gz.enc"
+    dec_path = backup_dir / "restore-tmp.sql.gz"
+    agent_script = REPO_ROOT / "deployment_agent.py"
+    restore_script = REPO_ROOT / "scripts" / "postgres-restore.sh"
+
+    encrypt_snippet = textwrap.dedent(
+        """\
+        import gzip
+        import io
+        import os
+        import sys
+        from pathlib import Path
+
+        import deployment_agent
+
+        target = Path(sys.argv[1])
+        payload = sys.argv[2].encode("utf-8")
+        plain_buffer = io.BytesIO(gzip.compress(payload))
+        with target.open("wb") as handle:
+            deployment_agent.encrypt_backup_stream(plain_buffer, handle, os.environ["BACKUP_ENCRYPTION_KEY"])
+        """
+    )
+    existing_pythonpath = os.environ.get("PYTHONPATH")
+    encrypt_env = {
+        **os.environ,
+        "BACKUP_ENCRYPTION_KEY": dummy_key,
+        "PYTHONPATH": (f"{REPO_ROOT}{os.pathsep}{existing_pythonpath}" if existing_pythonpath else str(REPO_ROOT)),
+    }
+    encrypt_result = subprocess.run(
+        [crypto_python, "-c", encrypt_snippet, str(enc_path), expected_sql],
+        env=encrypt_env,
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert encrypt_result.returncode == 0, encrypt_result.stderr
+    enc_bytes = enc_path.read_bytes()
+    assert enc_bytes
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    args_log = tmp_path / "docker-args.txt"
+    stdin_log = tmp_path / "docker-stdin.sql"
+    docker_shim = bin_dir / "docker"
+    docker_shim.write_text(
+        f'#!/usr/bin/env bash\nset -euo pipefail\nprintf "%s\\n" "$*" > "{args_log}"\ncat > "{stdin_log}"\n',
+        encoding="utf-8",
+    )
+    docker_shim.chmod(docker_shim.stat().st_mode | stat.S_IXUSR)
+
+    restore_env = {
+        **os.environ,
+        "BACKUP_DIR": str(backup_dir),
+        "RESTORE_CONFIRM": "YES",
+        "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+    }
+
+    # Negative control: direct restore on .sql.gz.enc fails because gzip -dc cannot read ciphertext.
+    neg_restore = subprocess.run(
+        ["bash", str(restore_script), enc_path.name],
+        env=restore_env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert neg_restore.returncode != 0
+
+    decrypt_cmd = [
+        crypto_python,
+        str(agent_script),
+        "decrypt-backup",
+        "--input",
+        str(enc_path),
+        "--output",
+        str(dec_path),
+    ]
+    assert dummy_key not in " ".join(decrypt_cmd)
+    decrypt_env = {**os.environ, "BACKUP_ENCRYPTION_KEY": dummy_key}
+
+    # First decrypt succeeds with strict 0600 permissions and never leaks the key.
+    dec_result = subprocess.run(decrypt_cmd, env=decrypt_env, check=False, capture_output=True, text=True)
+    assert dec_result.returncode == 0, dec_result.stderr
+    assert stat.S_IMODE(dec_path.stat().st_mode) == 0o600
+    assert dummy_key not in dec_result.stdout
+    assert dummy_key not in dec_result.stderr
+    assert gzip.decompress(dec_path.read_bytes()).decode("utf-8") == expected_sql
+
+    # Overwrite refusal without --force preserves existing content.
+    sentinel = b"sentinel-preserve-me"
+    dec_path.write_bytes(sentinel)
+    dec_path.chmod(0o600)
+    refused = subprocess.run(decrypt_cmd, env=decrypt_env, check=False, capture_output=True, text=True)
+    assert refused.returncode != 0
+    assert dec_path.read_bytes() == sentinel
+    assert dummy_key not in refused.stdout + refused.stderr
+
+    # Atomic --force overwrite succeeds with 0600 permissions and restores the gzipped payload.
+    forced = subprocess.run([*decrypt_cmd, "--force"], env=decrypt_env, check=False, capture_output=True, text=True)
+    assert forced.returncode == 0, forced.stderr
+    assert stat.S_IMODE(dec_path.stat().st_mode) == 0o600
+    assert gzip.decompress(dec_path.read_bytes()).decode("utf-8") == expected_sql
+    assert dummy_key not in forced.stdout + forced.stderr
+
+    # Wrong key leaves no target or temporary partial file behind.
+    bad_path = backup_dir / "wrong-key.sql.gz"
+    before_entries = {entry.name for entry in backup_dir.iterdir()}
+    bad_result = subprocess.run(
+        [crypto_python, str(agent_script), "decrypt-backup", "--input", str(enc_path), "--output", str(bad_path)],
+        env={**os.environ, "BACKUP_ENCRYPTION_KEY": wrong_key},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert bad_result.returncode != 0
+    assert not bad_path.exists()
+    assert {entry.name for entry in backup_dir.iterdir()} == before_entries
+    assert wrong_key not in bad_result.stdout + bad_result.stderr
+
+    # Restore succeeds on the decrypted temporary .sql.gz file.
+    ok_restore = subprocess.run(
+        ["bash", str(restore_script), dec_path.name],
+        env=restore_env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert ok_restore.returncode == 0, ok_restore.stderr
+    assert "Restore completed from:" in ok_restore.stdout
+    logged_args = args_log.read_text(encoding="utf-8")
+    assert "compose exec -T db" in logged_args
+    assert "psql -v ON_ERROR_STOP=1" in logged_args
+    assert stdin_log.read_text(encoding="utf-8") == expected_sql
+
+    # Cleanup removes temporary plaintext while keeping the encrypted archive intact.
+    dec_path.unlink()
+    assert not dec_path.exists()
+    assert enc_path.exists()
+    assert enc_path.read_bytes() == enc_bytes

@@ -59,7 +59,7 @@ Die vollständigen Compose- und Portainer-Konfigurationshinweise stehen in [depl
 
 1. **Pre-Flight prüfen:** `APP_IMAGE`, `UPDATER_IMAGE` und aktuellen laufenden Digest beider Container notieren. Bei GHCR-Promotion das geprüfte Paar und das zugehörige SBOM-Artefakt `production-sboms-<sha>` (im Workflow `release.yml` konkret `production-sboms-${{ github.sha }}`; der Workflow prüft zuvor, dass `github.sha` auf `main` exakt mit `org.opencontainers.image.revision` beider `:latest`-Images übereinstimmt) festhalten (siehe [docs/sbom.md](sbom.md)).
 2. **Migrationsmanifest prüfen:** Feststellen, ob das Ziel-Image Datenbankmigrationen enthält und ob diese reversibel oder irreversibel (z. B. Spaltenlöschungen oder Datenmigrationen) sind. Bei irreversiblen Migrationen zwingend ein Wartungsfenster einplanen.
-3. **Backup vor dem Update anlegen:** Manuell per `./scripts/postgres-backup.sh` oder automatisch durch den Update-Agent (`POST /install`). Prüfen, dass die erzeugte `.sql.gz`-Datei nicht leer ist.
+3. **Backup vor dem Update anlegen:** Automatisch durch den Update-Agent (`POST /install`) oder für ein geplantes Wartungsfenster alternativ manuell als separates Klartext-Backup per `./scripts/postgres-backup.sh`. Bei gesetztem `BACKUP_ENCRYPTION_KEY` schreibt der `updater` ein verschlüsseltes `.sql.gz.enc`-Archiv unter `${PERSISTENCE_DIR:-./data}/backups`, das in Fall B vor `scripts/postgres-restore.sh` per `decrypt-backup` entschlüsselt werden muss. Bei manuellen Klartext-Backups restriktive Rechte (`0600`/`0700`) beibehalten, prüfen, dass die Datei nicht leer ist, und temporäre Klartextkopien danach löschen.
 4. **Digest-gepinnten Rollout ausführen:** Über den CampTower-Updater (Portainer-API) oder manuell mit exakt gepinnten `repo@sha256:...`-Digests ausrollen.
 5. **Nachprüfung:** `docker compose ps`, `curl -fsS http://127.0.0.1:8000/healthz/` und `docker compose logs --tail=200 app updater db` prüfen. Keine Secrets oder PII aus Logs weitergeben.
 
@@ -91,8 +91,20 @@ Die vollständigen Compose- und Portainer-Konfigurationshinweise stehen in [depl
   ```bash
   # 1. App, Updater und alle fünf APP_IMAGE-Worker stoppen (db bleibt für den Restore aktiv)
   docker compose --profile consent-notices stop app updater daily-settlement-backup push-worker email-worker account-recovery-worker consent-publication-notice-worker
-  # 2. Gesichertes Backup in die laufende Datenbank zurückspielen
-  RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz
+  # 2. Backup-Vorbereitung und Restore:
+  #    Bei gesetztem BACKUP_ENCRYPTION_KEY erzeugt der Updater eine verschlüsselte .sql.gz.enc-Datei unter
+  #    ${PERSISTENCE_DIR:-./data}/backups. scripts/postgres-restore.sh erwartet jedoch unverschlüsseltes .sql.gz
+  #    (gzip -dc) und liest standardmäßig BACKUP_DIR=./backups.
+  #    BACKUP_ENCRYPTION_KEY wird ausschließlich über die Umgebung (.env) gelesen (nie als CLI-Argument/Log).
+  #    decrypt-backup schreibt atomar mit Modus 0600 und überschreibt bestehende Dateien nur mit --force.
+  BACKUP_HOST_DIR="${PERSISTENCE_DIR:-./data}/backups"
+  docker compose run --rm --no-deps updater python /opt/updater/deployment_agent.py decrypt-backup --input /backups/fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz.enc --output /backups/restore-tmp.sql.gz
+  trap 'rm -f "${BACKUP_HOST_DIR}/restore-tmp.sql.gz"' EXIT
+  BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh restore-tmp.sql.gz
+  rm -f "${BACKUP_HOST_DIR}/restore-tmp.sql.gz"
+  trap - EXIT
+  #    Alternativ bei unverschlüsseltem manuellem .sql.gz-Backup (BACKUP_DIR passend setzen):
+  #    BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz
   # 3. APP_IMAGE (und ggf. UPDATER_IMAGE) in .env / Umgebung auf den dokumentierten repo@sha256:... Rollback-Digest setzen
   docker compose pull app
   docker compose up -d --force-recreate --no-deps app
@@ -109,6 +121,11 @@ Die vollständigen Compose- und Portainer-Konfigurationshinweise stehen in [depl
   docker compose ps
   docker compose logs --tail=200 app updater db
   ```
+  - **Rechte & Cleanup bei verschlüsselten Backups:**
+    - `decrypt-backup` läuft im `updater`-Container als UID/GID `10001:10001` und legt die Klartextdatei atomar mit Modus `0600` an (Überschreiben nur mit `--force`; keine Teildatei bei falschem Schlüssel/Fehler).
+    - `BACKUP_ENCRYPTION_KEY` niemals als CLI-Argument übergeben, nicht loggen und keine Produktivdaten außerhalb der kontrollierten Wartungsumgebung ablegen.
+    - Nach erfolgreichem Restore **oder** bei Abbruch wird die temporäre Klartextdatei (`restore-tmp.sql.gz`) sofort per `rm -f` (inkl. `trap`) gelöscht; das verschlüsselte Originalarchiv (`.sql.gz.enc`) bleibt unverändert erhalten.
+    - Vor dem Host-Aufruf sicherstellen, dass die ausführende Wartungs-Shell Leserechte auf `${BACKUP_HOST_DIR}` hat, ohne die Dateirechte pauschal für alle Benutzer zu öffnen.
   - **Wichtig — niemals `docker compose start app` nach einem DB-Restore verwenden:** `docker compose start app` startet lediglich den bestehenden Container des fehlgeschlagenen Releases neu und ignoriert das aktualisierte `APP_IMAGE`. Da `docker/app-entrypoint.sh` beim Start `python manage.py migrate --noinput` ausführt, kann das sofort wieder die irreversible Migration auf die wiederhergestellte Datenbank anwenden. (Hinweis: `consent-publication-notice-worker` nutzt ebenfalls den Standard-App-Entrypoint und muss bei aktivem Profil ebenfalls über `--force-recreate` neu erstellt werden.)
   - **Portainer-Hinweis:** Bei Portainer-Stacks nach dem DB-Restore `APP_IMAGE` (und ggf. `UPDATER_IMAGE`) auf den unveränderlichen `repo@sha256:...`-Rollback-Digest setzen und den Stack vollständig neu deployen (statt gestoppte Container nur neu zu starten).
   - `scripts/postgres-restore.sh` lehnt fehlende Argumente, Pfad-Traversal, fehlende Backup-Dateien und fehlendes `RESTORE_CONFIRM=YES` mit Exit-Code `2` ab.
@@ -232,7 +249,7 @@ Die Erzeugung, Digest-Zuordnung und Verifikation der SPDX-2.3-Container-SBOMs si
 
 ### 6.4 Security-Ausnahmenregister & Governance-Regel
 
-Jede neue oder verlängerte Security-Ausnahme (z. B. in `.zap/rules.tsv`, einer künftigen `.trivyignore`-Datei oder im Audit-Bericht) benötigt Pflichtfelder: `ID`, `Tool/Scope`, `Risiko`, `Begründung`, `Kompensation`, `Owner`, `Review-/Ablaufdatum` und `Status`. Unbegründete oder unbefristete Neuausnahmen sind nicht zulässig.
+Jede neue oder verlängerte Security-Ausnahme (z. B. in `.zap/rules.tsv`, einer künftigen `.trivyignore`-Datei oder im Audit-Bericht) benötigt Pflichtfelder: `ID`, `Tool/Scope`, `Risiko`, `Begründung`, `Kompensation`, `Owner`, `Review-/Ablaufdatum` und `Status`. Unbegründete oder unbefristete Neuausnahmen sind nicht zulässig. In einer künftigen Klartext-`.trivyignore` muss jedes Ablaufdatum als exaktes kleingeschriebenes `exp:YYYY-MM-DD` direkt auf derselben Eintragszeile vor `#` stehen (da Trivy Kommentarzeilen ignoriert), während `.trivyignore.yaml` die Felder `statement` und `expired_at` (`YYYY-MM-DD` oder zeitzonenbehaftetes RFC3339) verwendet.
 
 *(Vorhandene Bestandsausnahmen ohne bisher verabschiedetes Ablaufdatum sind unten ausdrücklich als `Offen (vor kommerziellem Launch festzulegen)` markiert.)*
 
