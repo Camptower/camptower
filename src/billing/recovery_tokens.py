@@ -184,10 +184,11 @@ def revoke_owner_recovery_push_subscriptions(*, kind: str, owner: Any) -> None:
 def lock_push_subscription_registration(
     *, kind: str, owner: Any, endpoint: str, expected_credential_fingerprint: str
 ) -> tuple[bool, PushSubscription | None]:
-    """Lock registration state in the shared owner/PIN/token/subscription order.
+    """Lock registration state in the shared participant/owner/PIN/token/subscription order.
 
     The caller must hold the surrounding transaction until the subscription
-    update commits.  This serializes reactivation with credential rotation.
+    update commits.  This serializes family quotas, reactivation, and credential
+    rotation.
     """
     locked_owner: Any | None
     if kind == AccountRecoveryToken.Kind.USER_PASSWORD:
@@ -198,6 +199,7 @@ def lock_push_subscription_registration(
         ParticipantPin.objects.select_for_update().filter(participant_id=owner.pk).first()
         owner_filter = {"participant": owner}
     elif kind == AccountRecoveryToken.Kind.FAMILY_MEMBER_PIN:
+        Participant.objects.select_for_update().filter(pk=owner.guardian_id).first()
         locked_owner = ParticipantFamilyMember.objects.select_for_update().filter(pk=owner.pk).first()
         ParticipantFamilyMemberPin.objects.select_for_update().filter(family_member_id=owner.pk).first()
         owner_filter = {"family_member": owner}

@@ -78,6 +78,8 @@ PARTICIPANT_FEATURES = {
 RETRY_DELAYS = (60, 300, 1800, 7200, 21600)
 PROCESSING_LEASE = timedelta(minutes=15)
 PUSH_DELIVERY_TIMEOUT_SECONDS = 5
+MAX_PUSH_SUBSCRIPTIONS_PER_OWNER = 5
+MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT = 10
 User = get_user_model()
 
 
@@ -114,6 +116,39 @@ def allowed_categories(*, participant_owner: bool) -> dict[str, str]:
     return PARTICIPANT_CATEGORIES if participant_owner else ADMIN_CATEGORIES
 
 
+def _bounded_push_subscriptions(subscriptions: Any) -> list[PushSubscription]:
+    """Keep at most the supported device count for each distinct subscription owner."""
+    owner_counts: dict[tuple[int | None, int | None, int | None], int] = {}
+    bounded: list[PushSubscription] = []
+    for subscription in subscriptions:
+        owner_key = (subscription.user_id, subscription.participant_id, subscription.family_member_id)
+        owner_count = owner_counts.get(owner_key, 0)
+        if owner_count >= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER:
+            continue
+        owner_counts[owner_key] = owner_count + 1
+        bounded.append(subscription)
+    return bounded
+
+
+def _bounded_participant_push_subscriptions(subscriptions: Any) -> list[PushSubscription]:
+    """Keep participant and family-device work within one shared recipient budget."""
+    participant_counts: dict[int, int] = {}
+    bounded: list[PushSubscription] = []
+    for subscription in _bounded_push_subscriptions(subscriptions):
+        if subscription.participant_id is not None:
+            participant_id = subscription.participant_id
+        elif subscription.family_member_id is not None:
+            participant_id = cast(ParticipantFamilyMember, subscription.family_member).guardian_id
+        else:
+            continue
+        participant_count = participant_counts.get(participant_id, 0)
+        if participant_count >= MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT:
+            continue
+        participant_counts[participant_id] = participant_count + 1
+        bounded.append(subscription)
+    return bounded
+
+
 def queue_participant_notification(
     participant: Participant,
     *,
@@ -124,15 +159,17 @@ def queue_participant_notification(
     dedupe_key: str,
     scheduled_for: Any | None = None,
 ) -> int:
-    """Queue one idempotent message for each eligible participant device."""
-    subscriptions = [
-        subscription
-        for subscription in PushSubscription.objects.filter(
-            Q(participant=participant) | Q(family_member__guardian=participant, family_member__is_active=True),
-            is_active=True,
-        )
-        if category in subscription.categories
-    ]
+    """Queue one idempotent message for each supported eligible participant device."""
+    subscriptions = _bounded_participant_push_subscriptions(
+        [
+            subscription
+            for subscription in PushSubscription.objects.select_related("family_member").filter(
+                Q(participant=participant) | Q(family_member__guardian=participant, family_member__is_active=True),
+                is_active=True,
+            )
+            if category in subscription.categories
+        ]
+    )
     feature_id = PARTICIPANT_FEATURES.get(category)
     return _queue_for_subscriptions(
         subscriptions,
@@ -157,7 +194,7 @@ def queue_user_notification(
     dedupe_key: str,
     scheduled_for: Any | None = None,
 ) -> int:
-    """Queue one idempotent message for each eligible administrative device."""
+    """Queue one idempotent message for each supported eligible administrative device."""
     subscriptions = [
         subscription
         for subscription in user.push_subscriptions.filter(is_active=True)
@@ -205,7 +242,7 @@ def _queue_for_subscriptions(
         raise ValueError("Push target URL must be a same-origin relative path")
     due_at = scheduled_for or timezone.now()
     created = 0
-    for subscription in subscriptions:
+    for subscription in _bounded_push_subscriptions(subscriptions):
         _message, was_created = PushMessage.objects.get_or_create(
             subscription=subscription,
             dedupe_key=dedupe_key,
@@ -234,7 +271,7 @@ def queue_account_recovery_push(
     target_url: str,
     kiosk_mode: str | None = None,
 ) -> int:
-    """Queue a mandatory security message for every active device owned by one account."""
+    """Queue a mandatory security message for each supported active device owned by one account."""
     if kind == AccountRecoveryToken.Kind.USER_PASSWORD:
         owner_filter = {"user": owner}
     elif kind == AccountRecoveryToken.Kind.FAMILY_MEMBER_PIN:
@@ -244,7 +281,7 @@ def queue_account_recovery_push(
     recovery_filter = {} if kind == AccountRecoveryToken.Kind.USER_PASSWORD else {"identity_verified": True}
     subscriptions = PushSubscription.objects.filter(is_active=True, **owner_filter, **recovery_filter)
     created = 0
-    for subscription in subscriptions:
+    for subscription in _bounded_push_subscriptions(subscriptions):
         recovery = create_account_recovery_token(kind=kind, owner=owner, kiosk_mode=kiosk_mode)
         queued = _queue_for_subscriptions(
             [subscription],
@@ -919,7 +956,7 @@ def queue_information_push_batch(
     body: str,
     target_url: str = "/kiosk/",
 ) -> int:
-    """Enqueue PushMessages for registered devices of selected participants in a camp."""
+    """Enqueue PushMessages for supported registered devices of selected camp participants."""
     p_ids = [int(p_id) for p_id in participant_ids]
     if not p_ids:
         return 0
@@ -930,7 +967,7 @@ def queue_information_push_batch(
         return 0
     camp = locked_camp
 
-    subscriptions = PushSubscription.objects.filter(
+    subscriptions = PushSubscription.objects.select_related("family_member").filter(
         Q(participant_id__in=p_ids) | Q(family_member__guardian_id__in=p_ids, family_member__is_active=True),
         is_active=True,
     )
@@ -938,7 +975,7 @@ def queue_information_push_batch(
     created_count = 0
     now = timezone.now()
     batch_ts = int(now.timestamp())
-    for subscription in subscriptions:
+    for subscription in _bounded_participant_push_subscriptions(subscriptions):
         dedupe_key = f"info:{camp.pk}:{batch_ts}:{subscription.pk}"
         PushMessage.objects.get_or_create(
             subscription=subscription,
