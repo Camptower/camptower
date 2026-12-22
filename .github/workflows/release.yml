@@ -43,9 +43,62 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Promote production image pair
+      - name: Verify container SBOM attestations before promotion
+        id: sbom-gate
         run: |
           set -euo pipefail
+          APP_DIGEST="$(docker buildx imagetools inspect "$REGISTRY/$APP:latest" --format '{{.Manifest.Digest}}')"
+          UPDATER_DIGEST="$(docker buildx imagetools inspect "$REGISTRY/$UPDATER:latest" --format '{{.Manifest.Digest}}')"
+          [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$UPDATER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull --platform linux/amd64 "$REGISTRY/$APP@$APP_DIGEST"
+          docker pull --platform linux/amd64 "$REGISTRY/$UPDATER@$UPDATER_DIGEST"
+          APP_VERSION="$(docker image inspect "$REGISTRY/$APP@$APP_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
+          APP_REVISION="$(docker image inspect "$REGISTRY/$APP@$APP_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          UPDATER_REVISION="$(docker image inspect "$REGISTRY/$UPDATER@$UPDATER_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          APP_BUILD_DATE="$(docker image inspect "$REGISTRY/$APP@$APP_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.created"}}')"
+          MAIN_REVISION="$(git rev-parse HEAD)"
+          [[ "$APP_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$APP_REVISION" = "$UPDATER_REVISION"
+          test "$APP_REVISION" = "$MAIN_REVISION"
+          python3 scripts/sbom.py verify-registry \
+            --version "$APP_VERSION" \
+            --revision "$APP_REVISION" \
+            --created "$APP_BUILD_DATE" \
+            --image "app=$REGISTRY/$APP@$APP_DIGEST" \
+            --image "updater=$REGISTRY/$UPDATER@$UPDATER_DIGEST" \
+            --platforms linux/amd64,linux/arm64 \
+            --output-dir /tmp/production-sboms \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+          {
+            echo "app_digest=$APP_DIGEST"
+            echo "updater_digest=$UPDATER_DIGEST"
+            echo "revision=$APP_REVISION"
+            echo "version=$APP_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload production container SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-sboms-${{ github.sha }}
+          path: /tmp/production-sboms
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Promote production image pair
+        env:
+          VERIFIED_APP_DIGEST: ${{ steps.sbom-gate.outputs.app_digest }}
+          VERIFIED_UPDATER_DIGEST: ${{ steps.sbom-gate.outputs.updater_digest }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${VERIFIED_APP_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid VERIFIED_APP_DIGEST: ${VERIFIED_APP_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
+          if [[ ! "${VERIFIED_UPDATER_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid VERIFIED_UPDATER_DIGEST: ${VERIFIED_UPDATER_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
           inspect_digest() {
             local reference="$1" digest inspect_error inspect_status
             inspect_error="$(mktemp)"
@@ -79,8 +132,18 @@ jobs:
           }
           APP_SOURCE="$REGISTRY/$APP:latest"
           UPDATER_SOURCE="$REGISTRY/$UPDATER:latest"
-          APP_DIGEST="$(inspect_digest "$APP_SOURCE")"
-          UPDATER_DIGEST="$(inspect_digest "$UPDATER_SOURCE")"
+          CURRENT_APP_DIGEST="$(inspect_digest "$APP_SOURCE")"
+          CURRENT_UPDATER_DIGEST="$(inspect_digest "$UPDATER_SOURCE")"
+          if [[ "$CURRENT_APP_DIGEST" != "$VERIFIED_APP_DIGEST" ]]; then
+            echo "Application :latest digest drifted after SBOM gate: expected $VERIFIED_APP_DIGEST, got $CURRENT_APP_DIGEST." >&2
+            exit 1
+          fi
+          if [[ "$CURRENT_UPDATER_DIGEST" != "$VERIFIED_UPDATER_DIGEST" ]]; then
+            echo "Updater :latest digest drifted after SBOM gate: expected $VERIFIED_UPDATER_DIGEST, got $CURRENT_UPDATER_DIGEST." >&2
+            exit 1
+          fi
+          APP_DIGEST="$VERIFIED_APP_DIGEST"
+          UPDATER_DIGEST="$VERIFIED_UPDATER_DIGEST"
           docker pull --platform linux/amd64 "$REGISTRY/$APP@$APP_DIGEST"
           docker pull --platform linux/amd64 "$REGISTRY/$UPDATER@$UPDATER_DIGEST"
           APP_REVISION="$(docker image inspect "$REGISTRY/$APP@$APP_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"

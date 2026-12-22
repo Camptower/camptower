@@ -111,6 +111,60 @@ jobs:
           cp deploy/docker-compose.example.yml deploy/docker-compose.yml
           docker compose --project-directory deploy config --quiet
 
+      - name: Generate and verify container SBOMs
+        env:
+          APP_VERSION: ${{ steps.metadata.outputs.version }}
+          APP_REVISION: ${{ steps.metadata.outputs.revision }}
+          APP_BUILD_DATE: ${{ steps.metadata.outputs.created }}
+          APP_CHANGE: ${{ steps.metadata.outputs.change }}
+          APP_CHANGELOG: ${{ steps.metadata.outputs.changelog }}
+          MIGRATION_MANIFEST: ${{ steps.metadata.outputs.migration }}
+        run: |
+          set -euo pipefail
+          tmp_oci="$(mktemp -d)"
+          trap 'rm -rf "$tmp_oci"' EXIT
+          docker buildx build \
+            --sbom=true \
+            --provenance=false \
+            --platform linux/amd64 \
+            --tag ghcr.io/camptower/camptower:sbom-probe \
+            --output "type=oci,dest=$tmp_oci/app.tar" \
+            --build-arg "APP_VERSION=$APP_VERSION" \
+            --build-arg "APP_REVISION=$APP_REVISION" \
+            --build-arg "APP_BUILD_DATE=$APP_BUILD_DATE" \
+            --build-arg "APP_CHANGE=$APP_CHANGE" \
+            --build-arg "APP_CHANGELOG=$APP_CHANGELOG" \
+            --build-arg "MIGRATION_MANIFEST=$MIGRATION_MANIFEST" \
+            .
+          docker buildx build \
+            --sbom=true \
+            --provenance=false \
+            --platform linux/amd64 \
+            --tag ghcr.io/camptower/camptower-updater:sbom-probe \
+            --output "type=oci,dest=$tmp_oci/updater.tar" \
+            --build-arg "APP_REVISION=$APP_REVISION" \
+            --build-arg "APP_BUILD_DATE=$APP_BUILD_DATE" \
+            --build-arg "MIGRATION_MANIFEST=$MIGRATION_MANIFEST" \
+            --file Dockerfile.updater \
+            .
+          python scripts/sbom.py verify-oci \
+            --version "$APP_VERSION" \
+            --revision "$APP_REVISION" \
+            --created "$APP_BUILD_DATE" \
+            --oci "app=ghcr.io/camptower/camptower=$tmp_oci/app.tar" \
+            --oci "updater=ghcr.io/camptower/camptower-updater=$tmp_oci/updater.tar" \
+            --platforms linux/amd64 \
+            --output-dir /tmp/container-sbom-probe \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload container SBOM probe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-sbom-probe
+          path: /tmp/container-sbom-probe
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Export PR multi-architecture images
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') }}
         env:
@@ -241,6 +295,7 @@ jobs:
         with:
           context: .
           push: true
+          sbom: true
           platforms: linux/amd64,linux/arm64
           tags: ghcr.io/camptower/camptower:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
           build-args: |
@@ -268,6 +323,7 @@ jobs:
           context: .
           file: Dockerfile.updater
           push: true
+          sbom: true
           platforms: linux/amd64,linux/arm64
           tags: ghcr.io/camptower/camptower-updater:build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.workflow_run.head_sha }}
           build-args: |
@@ -276,6 +332,33 @@ jobs:
             MIGRATION_MANIFEST=${{ steps.metadata.outputs.migration }}
           cache-from: type=gha,scope=updater
           cache-to: type=gha,mode=max,scope=updater
+
+      - name: Extract and verify published container SBOMs
+        env:
+          APP_VERSION: ${{ steps.metadata.outputs.version }}
+          APP_REVISION: ${{ github.event.workflow_run.head_sha }}
+          APP_BUILD_DATE: ${{ steps.metadata.outputs.created }}
+          APP_DIGEST: ${{ steps.app-build.outputs.digest }}
+          UPDATER_DIGEST: ${{ steps.updater-build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          python scripts/sbom.py verify-registry \
+            --version "$APP_VERSION" \
+            --revision "$APP_REVISION" \
+            --created "$APP_BUILD_DATE" \
+            --image "app=ghcr.io/camptower/camptower@$APP_DIGEST" \
+            --image "updater=ghcr.io/camptower/camptower-updater@$UPDATER_DIGEST" \
+            --platforms linux/amd64,linux/arm64 \
+            --output-dir /tmp/published-sboms \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload published container SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-sboms-${{ github.event.workflow_run.head_sha }}
+          path: /tmp/published-sboms
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Publish immutable revision tags
         env:
@@ -286,6 +369,15 @@ jobs:
           set -euo pipefail
           APP_REPOSITORY="ghcr.io/camptower/camptower"
           UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
+
+          if [[ ! "${APP_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid APP_DIGEST: ${APP_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
+          if [[ ! "${UPDATER_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid UPDATER_DIGEST: ${UPDATER_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
 
           inspect_digest() {
             local reference="$1" inspect_error inspect_status digest
@@ -336,10 +428,21 @@ jobs:
       - name: Promote latest image pair
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERIFIED_APP_DIGEST: ${{ steps.app-build.outputs.digest }}
+          VERIFIED_UPDATER_DIGEST: ${{ steps.updater-build.outputs.digest }}
         run: |
           set -euo pipefail
           APP_REPOSITORY="ghcr.io/camptower/camptower"
           UPDATER_REPOSITORY="ghcr.io/camptower/camptower-updater"
+
+          if [[ ! "${VERIFIED_APP_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid VERIFIED_APP_DIGEST: ${VERIFIED_APP_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
+          if [[ ! "${VERIFIED_UPDATER_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Missing or invalid VERIFIED_UPDATER_DIGEST: ${VERIFIED_UPDATER_DIGEST:-<empty>}." >&2
+            exit 1
+          fi
 
           inspect_digest() {
             local reference="$1" digest inspect_error inspect_status
@@ -371,8 +474,18 @@ jobs:
             fi
           }
 
-          APP_TARGET_DIGEST="$(inspect_digest "$APP_REPOSITORY:$TESTED_SHA")"
-          UPDATER_TARGET_DIGEST="$(inspect_digest "$UPDATER_REPOSITORY:$TESTED_SHA")"
+          CURRENT_APP_TAG_DIGEST="$(inspect_digest "$APP_REPOSITORY:$TESTED_SHA")"
+          CURRENT_UPDATER_TAG_DIGEST="$(inspect_digest "$UPDATER_REPOSITORY:$TESTED_SHA")"
+          if [[ "$CURRENT_APP_TAG_DIGEST" != "$VERIFIED_APP_DIGEST" ]]; then
+            echo "Application immutable tag $APP_REPOSITORY:$TESTED_SHA drifted from verified digest: expected $VERIFIED_APP_DIGEST, got $CURRENT_APP_TAG_DIGEST." >&2
+            exit 1
+          fi
+          if [[ "$CURRENT_UPDATER_TAG_DIGEST" != "$VERIFIED_UPDATER_DIGEST" ]]; then
+            echo "Updater immutable tag $UPDATER_REPOSITORY:$TESTED_SHA drifted from verified digest: expected $VERIFIED_UPDATER_DIGEST, got $CURRENT_UPDATER_TAG_DIGEST." >&2
+            exit 1
+          fi
+          APP_TARGET_DIGEST="$VERIFIED_APP_DIGEST"
+          UPDATER_TARGET_DIGEST="$VERIFIED_UPDATER_DIGEST"
           PREVIOUS_APP_LATEST_DIGEST="$(previous_digest "$APP_REPOSITORY:latest")"
           PREVIOUS_UPDATER_LATEST_DIGEST="$(previous_digest "$UPDATER_REPOSITORY:latest")"
           if [[ -n "$PREVIOUS_APP_LATEST_DIGEST" && -z "$PREVIOUS_UPDATER_LATEST_DIGEST" ||

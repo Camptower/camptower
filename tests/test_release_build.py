@@ -200,6 +200,8 @@ else:
             "TESTED_SHA": "a" * 40,
             "APP_TARGET_DIGEST": new_app,
             "UPDATER_TARGET_DIGEST": new_updater,
+            "VERIFIED_APP_DIGEST": new_app,
+            "VERIFIED_UPDATER_DIGEST": new_updater,
         },
     )
     final = json.loads(path.read_text(encoding="utf-8"))
@@ -405,6 +407,8 @@ elif args[:1] != ["pull"]:
             "REGISTRY": "ghcr.io/example",
             "APP": "app",
             "UPDATER": "updater",
+            "VERIFIED_APP_DIGEST": new_app,
+            "VERIFIED_UPDATER_DIGEST": new_updater,
         },
     )
     final = json.loads(state_path.read_text())
