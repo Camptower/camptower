@@ -1631,8 +1631,15 @@ test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }
 
 });
 
-test("Kiosk quick booking validates targets and supports cancellation", async ({ page }) => {
-  await setupKioskScenario(page, "Kiosk Schnellbuchung");
+// Bound the admin setup and kiosk login separately so they cannot consume the booking check's timeout.
+const quickBookingTest = test.extend({
+  kioskPage: [async ({ page }, use) => {
+    await setupKioskScenario(page, "Kiosk Schnellbuchung");
+    await use(page);
+  }, { timeout: 30_000 }],
+});
+
+quickBookingTest("Kiosk quick booking validates targets and supports cancellation", async ({ kioskPage: page }) => {
   await createKioskFamilyMember(page);
 
   await page.setViewportSize({ width: 390, height: 844 });

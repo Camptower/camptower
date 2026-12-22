@@ -15,3 +15,12 @@ Die [persönliche Anmeldung](../../src/billing/kiosk_security.py) reserviert vor
 Nach fünf Fehlversuchen am Konto blockiert die [atomare PIN-Prüfung](../../src/billing/models.py#L1356-L1381) Anmeldung und PIN-Wechsel für fünf Minuten, auch bei neuer Freigabe. Versuche während der Sperre verlängern sie nicht. Nach Ablauf beginnt die Zählung erneut. Eine längere progressive Sperre würde auch die Wartezeit für berechtigte Nutzer verlängern. Die [Wiederherstellung](../../src/billing/account_recovery.py) erfordert zur Bestätigung einen gültigen Einmaltoken, auch ohne Lagerfreigabe. Die Verwaltung kann die Teilnehmersperre aufheben. [Regressionen](../../tests/test_kiosk_pin_limits.py).
 
 Das Verwaltungslogin sperrt nach fünf fehlgeschlagenen Passwortversuchen nur die pseudonymisierte Quelle für fünf Minuten. Identitätsbezogene Fehlversuche bleiben als Signal für Kontowiederherstellung und Verwaltungsanzeige gespeichert, verhindern aber nicht die Passwortprüfung aus einer anderen Quelle. [Login-Regressionen](../../tests/test_auth.py).
+
+Die öffentliche [Passkey-Challenge-Ausgabe](../../src/billing/passkey_views.py) reserviert vor dem Schreiben der
+anonymen Session ein persistentes [globales und quellgebundenes Kontingent](../../src/billing/passkey_security.py).
+In fünf Minuten sind zehn Ausgaben je pseudonymisierter Quelle und 1.000 anwendungsweit zulässig. Anonyme
+Challenge-Sessions laufen nach spätestens fünf Minuten ab. Nach erfolgreicher Anmeldung per Passkey oder
+[Passwort](../../src/billing/views.py) gilt wieder die vorherige Sitzungsdauer. Das gilt auch nach einem
+abgebrochenen Passkey-Dialog. Ein falsches Passwort hebt die Begrenzung nicht auf.
+Die [Regressionen](../../tests/test_passkeys.py) belegen die Kontingente, die Speichergrenze und beide
+Session-Laufzeiten als Quellassertionen.

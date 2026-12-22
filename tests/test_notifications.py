@@ -10,7 +10,7 @@ import requests
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.urls import reverse
 from django.utils import timezone
 from pywebpush import WebPushException
@@ -36,6 +36,8 @@ from billing.models import (
     ShiftAssignment,
 )
 from billing.notifications import (
+    MAX_PUSH_SUBSCRIPTIONS_PER_OWNER,
+    MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT,
     PushDeliveryResult,
     generate_scheduled_notifications,
     notify_booking_link,
@@ -516,6 +518,126 @@ def test_admin_can_create_and_update_own_push_subscription(client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("family_member", [False, True], ids=["participant", "family-member"])
+def test_private_kiosk_owner_cannot_exceed_push_device_limit_but_can_update_existing(kiosk_client, family_member):
+    participant = ParticipantFactory()
+    identity = (
+        ParticipantFamilyMemberFactory(guardian=participant, role=ParticipantFamilyMember.Role.COMPANION)
+        if family_member
+        else participant
+    )
+    owner_values = {"family_member": identity} if family_member else {"participant": identity}
+    subscriptions = [
+        PushSubscription.objects.create(
+            **owner_values,
+            endpoint=f"https://push.example.test/device-{index}",
+            p256dh="key",
+            auth="auth",
+            categories=["shifts"],
+            is_active=index != 0,
+        )
+        for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER)
+    ]
+    session = kiosk_client.session
+    session[KIOSK_PARTICIPANT_SESSION_KEY] = participant.pk
+    session[KIOSK_MODE_SESSION_KEY] = "private"
+    session[KIOSK_PIN_FINGERPRINT_SESSION_KEY] = kiosk_pin_fingerprint(identity.pin.pin_hash)
+    if family_member:
+        session[KIOSK_FAMILY_MEMBER_SESSION_KEY] = identity.pk
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-notification-subscribe"),
+        data=json.dumps(subscription_payload("https://push.example.test/device-over-limit")),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": (
+            f"Es können höchstens {MAX_PUSH_SUBSCRIPTIONS_PER_OWNER} Geräte registriert werden. "
+            "Entferne zuerst ein vorhandenes Gerät."
+        )
+    }
+    assert PushSubscription.objects.filter(**owner_values).count() == MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+
+    existing_payload = subscription_payload(subscriptions[0].endpoint)
+    existing_payload["device_name"] = "Aktualisiertes Gerät"
+    response = kiosk_client.post(
+        reverse("kiosk-notification-subscribe"),
+        data=json.dumps(existing_payload),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 200
+    subscriptions[0].refresh_from_db()
+    assert subscriptions[0].device_name == "Aktualisiertes Gerät"
+    assert subscriptions[0].is_active is True
+    assert PushSubscription.objects.filter(**owner_values).count() == MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+
+
+@pytest.mark.django_db
+def test_private_kiosk_family_cannot_exceed_participant_push_device_limit(kiosk_client):
+    participant = ParticipantFactory()
+    first_companion = ParticipantFamilyMemberFactory(
+        guardian=participant,
+        role=ParticipantFamilyMember.Role.COMPANION,
+    )
+    second_companion = ParticipantFamilyMemberFactory(
+        guardian=participant,
+        role=ParticipantFamilyMember.Role.COMPANION,
+    )
+    household_owners = (participant, first_companion)
+    subscriptions = []
+    for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT):
+        owner = household_owners[index % len(household_owners)]
+        owner_values = {"participant": owner} if isinstance(owner, Participant) else {"family_member": owner}
+        subscriptions.append(
+            PushSubscription.objects.create(
+                **owner_values,
+                endpoint=f"https://push.example.test/family-device-{index}",
+                p256dh="key",
+                auth="auth",
+                categories=["shifts"],
+            )
+        )
+    session = kiosk_client.session
+    session[KIOSK_PARTICIPANT_SESSION_KEY] = participant.pk
+    session[KIOSK_FAMILY_MEMBER_SESSION_KEY] = second_companion.pk
+    session[KIOSK_MODE_SESSION_KEY] = "private"
+    session[KIOSK_PIN_FINGERPRINT_SESSION_KEY] = kiosk_pin_fingerprint(second_companion.pin.pin_hash)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-notification-subscribe"),
+        data=json.dumps(subscription_payload("https://push.example.test/family-device-over-limit")),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": (
+            f"Für einen Hauptteilnehmer und seine Familie können höchstens "
+            f"{MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT} Geräte registriert werden. "
+            "Entferne zuerst ein vorhandenes Gerät."
+        )
+    }
+    subscriptions[0].delete()
+
+    response = kiosk_client.post(
+        reverse("kiosk-notification-subscribe"),
+        data=json.dumps(subscription_payload("https://push.example.test/family-device-over-limit")),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 201
+    assert (
+        PushSubscription.objects.filter(Q(participant=participant) | Q(family_member__guardian=participant)).count()
+        == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    )
+
+
+@pytest.mark.django_db
 def test_subscription_registration_locks_owner_tokens_then_subscription(client, monkeypatch):
     user = UserFactory()
     client.force_login(user)
@@ -537,6 +659,41 @@ def test_subscription_registration_locks_owner_tokens_then_subscription(client, 
 
     assert response.status_code == 201
     assert locked_models.index("User") < locked_models.index("AccountRecoveryToken")
+    assert locked_models.index("AccountRecoveryToken") < locked_models.index("PushSubscription")
+
+
+@pytest.mark.django_db
+def test_companion_subscription_registration_locks_guardian_before_companion(kiosk_client, monkeypatch):
+    participant = ParticipantFactory()
+    companion = ParticipantFamilyMemberFactory(
+        guardian=participant,
+        role=ParticipantFamilyMember.Role.COMPANION,
+    )
+    session = kiosk_client.session
+    session[KIOSK_PARTICIPANT_SESSION_KEY] = participant.pk
+    session[KIOSK_FAMILY_MEMBER_SESSION_KEY] = companion.pk
+    session[KIOSK_MODE_SESSION_KEY] = "private"
+    session[KIOSK_PIN_FINGERPRINT_SESSION_KEY] = kiosk_pin_fingerprint(companion.pin.pin_hash)
+    session.save()
+    locked_models = []
+    fetch_all = QuerySet._fetch_all
+
+    def record_locks(queryset):
+        if queryset._result_cache is None and queryset.query.select_for_update:
+            locked_models.append(queryset.model.__name__)
+        fetch_all(queryset)
+
+    monkeypatch.setattr(QuerySet, "_fetch_all", record_locks)
+    response = kiosk_client.post(
+        reverse("kiosk-notification-subscribe"),
+        data=json.dumps(subscription_payload("https://push.example.test/companion-lock-order")),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 201
+    assert locked_models.index("Participant") < locked_models.index("ParticipantFamilyMember")
+    assert locked_models.index("ParticipantFamilyMember") < locked_models.index("ParticipantFamilyMemberPin")
+    assert locked_models.index("ParticipantFamilyMemberPin") < locked_models.index("AccountRecoveryToken")
     assert locked_models.index("AccountRecoveryToken") < locked_models.index("PushSubscription")
 
 
@@ -923,6 +1080,51 @@ def test_ordinary_participant_notifications_include_family_devices(settings):
 
 
 @pytest.mark.django_db
+def test_participant_notification_fanout_is_bounded_per_owner_and_participant(settings):
+    settings.WEB_PUSH_ENABLED = True
+    guardian = ParticipantFactory()
+    companions = [
+        ParticipantFamilyMemberFactory(
+            guardian=guardian,
+            role=ParticipantFamilyMember.Role.COMPANION,
+        )
+        for _ in range(2)
+    ]
+    owner_cases = [({"participant": guardian}, "guardian")]
+    owner_cases.extend(
+        ({"family_member": companion}, f"companion-{index}") for index, companion in enumerate(companions)
+    )
+    for owner_values, endpoint_prefix in owner_cases:
+        for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER + 2):
+            PushSubscription.objects.create(
+                **owner_values,
+                endpoint=f"https://push.example.test/{endpoint_prefix}-{index}",
+                p256dh="key",
+                auth="auth",
+                categories=["shifts"],
+            )
+
+    assert (
+        queue_participant_notification(
+            guardian,
+            category="shifts",
+            title="Dienst",
+            body="Erinnerung",
+            target_url="/kiosk/shifts/",
+            dedupe_key="bounded-family",
+        )
+        == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    )
+    assert PushMessage.objects.count() == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    assert PushMessage.objects.filter(subscription__participant=guardian).count() <= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+    for companion in companions:
+        assert (
+            PushMessage.objects.filter(subscription__family_member=companion).count()
+            <= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+        )
+
+
+@pytest.mark.django_db
 def test_information_batch_includes_companion_devices_for_selected_participant(settings):
     settings.WEB_PUSH_ENABLED = True
     guardian = ParticipantFactory()
@@ -971,6 +1173,75 @@ def test_information_batch_includes_companion_devices_for_selected_participant(s
         companion_subscription.pk,
     }
     assert not PushMessage.objects.filter(subscription=inactive_subscription).exists()
+
+
+@pytest.mark.django_db
+def test_information_batch_fanout_is_bounded_per_owner_and_participant(settings):
+    settings.WEB_PUSH_ENABLED = True
+    guardian = ParticipantFactory()
+    companions = [
+        ParticipantFamilyMemberFactory(
+            guardian=guardian,
+            role=ParticipantFamilyMember.Role.COMPANION,
+        )
+        for _ in range(2)
+    ]
+    owner_cases = [({"participant": guardian}, "guardian-information")]
+    owner_cases.extend(
+        ({"family_member": companion}, f"companion-information-{index}") for index, companion in enumerate(companions)
+    )
+    for owner_values, endpoint_prefix in owner_cases:
+        for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER + 2):
+            PushSubscription.objects.create(
+                **owner_values,
+                endpoint=f"https://push.example.test/{endpoint_prefix}-{index}",
+                p256dh="key",
+                auth="auth",
+                categories=["shifts"],
+            )
+
+    assert (
+        queue_information_push_batch(
+            camp=guardian.camp,
+            participant_ids=[guardian.pk],
+            title="Hinweis",
+            body="Information",
+        )
+        == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    )
+    assert PushMessage.objects.count() == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    assert PushMessage.objects.filter(subscription__participant=guardian).count() <= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+    for companion in companions:
+        assert (
+            PushMessage.objects.filter(subscription__family_member=companion).count()
+            <= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+        )
+
+
+@pytest.mark.django_db
+def test_account_recovery_push_fanout_is_bounded_per_owner(settings):
+    settings.WEB_PUSH_ENABLED = True
+    user = UserFactory()
+    for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER + 2):
+        PushSubscription.objects.create(
+            user=user,
+            endpoint=f"https://push.example.test/recovery-{index}",
+            p256dh="key",
+            auth="auth",
+            categories=["expenses_admin"],
+        )
+
+    assert (
+        queue_account_recovery_push(
+            user,
+            kind=AccountRecoveryToken.Kind.USER_PASSWORD,
+            title="Passwort zurücksetzen",
+            body="body",
+            target_url="/account-recovery/PLACEHOLDER/",
+        )
+        == MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+    )
+    assert PushMessage.objects.filter(account_recovery__isnull=False).count() == MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
 
 
 @pytest.mark.django_db

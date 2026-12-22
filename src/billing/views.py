@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
 from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, SuspiciousOperation, ValidationError
@@ -160,6 +161,7 @@ from .notifications import (
     notify_participant_registration_submitted,
     notify_shift_exchange,
 )
+from .passkey_security import finish_challenge_session
 from .permissions import (
     ADMIN_GROUP,
     EDITOR_GROUP,
@@ -997,6 +999,12 @@ class FirstLaunchLoginView(LoginView):
         if FirstAdminSetupForm.enabled() and not User.objects.exists():
             return redirect("setup")
         return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form: AuthenticationForm) -> HttpResponse:
+        """Restore the session policy after a successful password fallback."""
+        response = super().form_valid(form)
+        finish_challenge_session(self.request.session)
+        return response
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Expose whether the optional passkey login is enabled."""

@@ -1,5 +1,10 @@
 from pathlib import Path
 
+from packaging.requirements import Requirement
+from packaging.specifiers import Specifier
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_LOCAL_SCRIPT = PROJECT_ROOT / "scripts" / "test-local.sh"
 DEV_REQUIREMENTS = PROJECT_ROOT / "requirements-dev.txt"
@@ -22,4 +27,14 @@ def test_local_runner_parallelizes_pytest_with_a_portable_serial_fallback() -> N
 def test_dev_requirements_include_portable_xdist_version() -> None:
     requirements = DEV_REQUIREMENTS.read_text(encoding="utf-8").splitlines()
 
-    assert "pytest-xdist>=3.8.0,<4" in requirements
+    packages = (Requirement(line) for line in requirements if line.strip() and not line.startswith(("#", "-")))
+    (xdist,) = (package for package in packages if canonicalize_name(package.name) == "pytest-xdist")
+    assert xdist.marker is None
+
+    bounds = set(xdist.specifier)
+    assert Specifier("<4") in bounds
+    (minimum,) = bounds - {Specifier("<4")}
+    assert minimum.operator == ">="
+    version = Version(minimum.version)
+    assert not version.is_prerelease
+    assert Version("3.8.0") <= version < Version("4")
