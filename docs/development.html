@@ -62,7 +62,7 @@
         <ul>
           <li><strong>Automatisches Testen:</strong> Die <code>ci.yml</code> führt die Playwright- und Python-Tests in der Cloud aus.</li>
           <li><strong>Image Build:</strong> Die <code>docker.yml</code> baut und testet den Container und übernimmt das Release zu ghcr.io.</li>
-          <li><strong>Sicherheits-Scans:</strong> Die <code>security.yml</code> durchsucht den Codebaum wöchentlich mit Trivy.</li>
+          <li><strong>Sicherheits-Scans:</strong> Die <code>security.yml</code> durchsucht das Repository bei Push nach <code>main</code>, jedem Pull Request (ohne <code>paths-ignore</code>) und wöchentlich mit Trivy.</li>
           <li><strong>Compliance:</strong> Pull Requests erfordern Semantic Titles (<code>feat:</code>, <code>fix:</code>) und Changelog-Einträge bei Code-Änderungen.</li>
           <li><strong>Dependabot:</strong> Aktualisiert pip-, npm- und GitHub-Actions-Abhängigkeiten.</li>
         </ul>
@@ -99,6 +99,8 @@
         <h2>Primäre Richtlinien</h2>
         <ul>
           <li><a href="../CONTRIBUTING.md">CONTRIBUTING.md</a></li>
+          <li><a href="../SECURITY.md">SECURITY.md</a></li>
+          <li><a href="release-security.md">docs/release-security.md</a></li>
           <li><a href="../AGENTS.md">AGENTS.md</a></li>
           <li><a href="../tests/README.md">tests/README.md</a></li>
         </ul>

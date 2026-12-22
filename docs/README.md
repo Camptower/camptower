@@ -46,6 +46,9 @@ Der typische Ablauf:
 - [`passkeys.md`](passkeys.md): Passkey-Betrieb, Sicherheitsgrenzen und Recovery.
 - [`pwa-push.md`](pwa-push.md): PWA-Gerätemodi, Offline-Grenzen, VAPID-Konfiguration und Push-Worker.
 - [`email-delivery.md`](email-delivery.md): manuelle Empfängerauswahl, verschlüsselte SMTP-Konfiguration und E-Mail-Outbox.
+- [`../SECURITY.md`](../SECURITY.md): private Meldung von Sicherheitslücken, Offenlegung und offene CRA-Entscheidungen (`#695`).
+- [`release-security.md`](release-security.md): Release-Kanäle, Update-/Rollback-Runbook, CI-Gates, GitHub-Rulesets, Ausnahmenregister und Kompatibilitätsmatrix.
+- [`sbom.md`](sbom.md): Container-SBOMs (SPDX 2.3), Digest-Kette und Verifikation.
 
 ## Zentrale Codebereiche
 
@@ -174,7 +177,8 @@ npm run test:local
 Alle automatisierten GitHub-Actions-Workflows liegen in `.github/workflows/`:
 - **Tests** (`ci.yml`): Lokale Tests und Playwright.
 - **Docker** (`docker.yml`): Image Build, Test & Push zur Container Registry.
-- **Sicherheit** (`security.yml`): Trivy Vulnerability Scans.
+- **Sicherheit** (`security.yml`): Trivy Vulnerability Scans (Details: [`release-security.md`](release-security.md)).
+- **Release & DAST** (`release.yml`, `dast.yml`): Manuelle Produktions-Promotion mit SBOM-Prüfung sowie report-only OWASP ZAP Baseline Scans.
 - **Compliance** (`pr-title.yml`, `changelog-check.yml`): Erzwingt Semantic PR Titles und zwingende Changelog-Einträge bei Code-Änderungen.
 Dependabot hält die Abhängigkeiten aktuell.
 

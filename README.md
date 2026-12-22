@@ -125,7 +125,7 @@ git config core.hooksPath .githooks
 Das Repository nutzt GitHub Actions für verschiedene Automatisierungen:
 - **Tests (`ci.yml`)**: Führt bei jedem Push und PR die lokalen Python- und Playwright-Tests aus.
 - **Docker (`docker.yml`)**: Baut und testet App- sowie Update-Agent-Image und pusht beide beim Merge in den `main`-Branch in die GitHub Container Registry (`ghcr.io`).
-- **Security (`security.yml`)**: Scannt den Code und die Abhängigkeiten mit Trivy auf bekannte Schwachstellen.
+- **Security (`security.yml`)**: Scannt den Code und die Abhängigkeiten bei Push, PR und wöchentlich mit Trivy auf bekannte Schwachstellen; Details zu Release-Sicherheit und Disclosure stehen in [`docs/release-security.md`](docs/release-security.md) und [`SECURITY.md`](SECURITY.md).
 - **PR Title & Changelog (`pr-title.yml`, `changelog-check.yml`)**: Erzwingen *Semantic Pull Requests* und fordern Changelog-Einträge bei Änderungen im Code.
 - **Dependabot**: Hält `pip`-, `npm`- und `github-actions`-Abhängigkeiten automatisch aktuell.
 
@@ -188,7 +188,7 @@ Die zentrale Projektdokumentation liegt in [`docs/README.md`](docs/README.md). Z
 - [`docs/operations.html`](docs/operations.html): Setup, Betrieb, Tests und typische Admin-Abläufe
 - [`docs/development.html`](docs/development.html): Entwicklung, Qualität, Security und UI-Konventionen
 
-Beitrags- und Agentenregeln stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md) und [`AGENTS.md`](AGENTS.md).
+Beitrags- und Agentenregeln stehen in [`CONTRIBUTING.md`](CONTRIBUTING.md) und [`AGENTS.md`](AGENTS.md). Sicherheitsmeldungen und Release-Sicherheit sind in [`SECURITY.md`](SECURITY.md) und [`docs/release-security.md`](docs/release-security.md) beschrieben.
 
 ## Roadmap
 

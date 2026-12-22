@@ -63,7 +63,7 @@ The canonical agent-facing requirements are in `AGENTS.md`. The same standards a
 - avoid logging secrets, PII, payment information, and PINs;
 - preserve accessible, mobile-first server-rendered UI behavior.
 
-Report suspected vulnerabilities privately to the repository maintainers rather than opening a public issue with exploit or participant data.
+Report suspected vulnerabilities privately following [SECURITY.md](SECURITY.md) rather than opening a public issue with exploit or participant data.
 
 ## Agent Configuration
 
