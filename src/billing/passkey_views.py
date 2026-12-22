@@ -82,9 +82,7 @@ def passkey_authentication_options(request: HttpRequest) -> HttpResponse:
             {"error": "Zu viele Passkey-Anfragen. Bitte versuche es später erneut."},
             status=429,
         )
-        response["Retry-After"] = str(
-            max(1, int(settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS))
-        )
+        response["Retry-After"] = str(max(1, int(settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS)))
         return response
     if not request.user.is_authenticated:
         request.session.set_expiry(max(1, int(settings.PASSKEY_ANONYMOUS_SESSION_TTL_SECONDS)))

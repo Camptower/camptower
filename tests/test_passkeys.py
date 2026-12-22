@@ -248,9 +248,7 @@ def test_authentication_options_bounds_cookie_less_sessions_per_client(settings)
     ]
 
     assert [response.status_code for response in responses] == [200, 200, 429]
-    assert responses[-1].json() == {
-        "error": "Zu viele Passkey-Anfragen. Bitte versuche es später erneut."
-    }
+    assert responses[-1].json() == {"error": "Zu viele Passkey-Anfragen. Bitte versuche es später erneut."}
     assert responses[-1]["Retry-After"] == "300"
     assert Session.objects.count() == 2
 
@@ -284,7 +282,7 @@ def test_authentication_options_use_short_anonymous_session_expiry(client, setti
     response = client.post("/passkeys/authentication/options/")
 
     assert response.status_code == 200
-    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == "300"
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == 300
 
 
 @PASSKEY_SETTINGS
@@ -296,7 +294,7 @@ def test_authentication_options_preserve_authenticated_session_expiry(client, se
     response = client.post("/passkeys/authentication/options/")
 
     assert response.status_code == 200
-    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == str(settings.SESSION_COOKIE_AGE)
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == settings.SESSION_COOKIE_AGE
 
 
 @PASSKEY_SETTINGS
@@ -391,7 +389,7 @@ def test_authentication_verify_endpoint_creates_a_django_session(client, monkeyp
     assert response.status_code == 200
     assert response.json() == {"redirect": "/camps/"}
     assert int(client.session[SESSION_KEY]) == user.pk
-    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == str(settings.SESSION_COOKIE_AGE)
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == settings.SESSION_COOKIE_AGE
 
 
 @PASSKEY_SETTINGS
