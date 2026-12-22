@@ -86,8 +86,8 @@ def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_ca
 
     assert job["runs-on"] == "ubuntu-24.04"
     assert container["image"] == (
-        "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-        "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
+        "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+        "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
     )
     assert "python scripts/check_playwright_image.py" in run_commands
     assert "python -m pip install -r requirements-dev.txt" in run_commands
@@ -105,12 +105,12 @@ def test_playwright_image_version_guard_accepts_lock_match_and_rejects_mismatch(
     workflow = tmp_path / "ci.yml"
     lockfile = tmp_path / "package-lock.json"
     workflow.write_text(
-        "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-        "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5\n",
+        "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+        "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe\n",
         encoding="utf-8",
     )
     packages = {
-        name: {"version": "1.65.2"}
+        name: {"version": "1.66.0"}
         for name in (
             "node_modules/@playwright/test",
             "node_modules/playwright",
@@ -144,30 +144,30 @@ def test_playwright_image_version_guard_accepts_lock_match_and_rejects_mismatch(
     ("workflow_text", "lock_packages", "diagnostic"),
     [
         (
-            "# mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-            "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5\n"
-            "jobs:\n  other:\n    container:\n      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-            "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5\n",
+            "# mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+            "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe\n"
+            "jobs:\n  other:\n    container:\n      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+            "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe\n",
             {
-                name: {"version": "1.65.2"}
+                name: {"version": "1.66.0"}
                 for name in ("node_modules/@playwright/test", "node_modules/playwright", "node_modules/playwright-core")
             },
             "jobs.browser_matrix",
         ),
         (
-            "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.65.2-noble\n"
-            "  other:\n    container:\n      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-            "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5\n",
+            "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.66.0-noble\n"
+            "  other:\n    container:\n      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+            "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe\n",
             {
-                name: {"version": "1.65.2"}
+                name: {"version": "1.66.0"}
                 for name in ("node_modules/@playwright/test", "node_modules/playwright", "node_modules/playwright-core")
             },
             "official Playwright tag and sha256 digest",
         ),
         (
-            "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:"
-            "d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5\n",
-            {name: {"version": "1.65.2"} for name in ("node_modules/@playwright/test", "node_modules/playwright")},
+            "jobs:\n  browser_matrix:\n    container:\n      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
+            "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe\n",
+            {name: {"version": "1.66.0"} for name in ("node_modules/@playwright/test", "node_modules/playwright")},
             "node_modules/playwright-core=missing",
         ),
     ],
