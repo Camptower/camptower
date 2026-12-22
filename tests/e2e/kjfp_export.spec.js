@@ -1,5 +1,5 @@
 const fs = require("fs");
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test, waitForPageFonts } = require("./fixtures");
 const { openAppearanceSwitch, openCampGroup } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
@@ -82,6 +82,7 @@ async function createParticipant(page, campId, data) {
 async function createAndApproveExpense(page, campId, { category, description, amount, paidOn, costCenter, withReceipt }) {
   const expensesUrl = new RegExp(`/camps/${campId}/expenses/$`);
   await expect(page).toHaveURL(expensesUrl);
+  await waitForPageFonts(page, expensesUrl);
   const createLink = page.getByRole("link", { name: "Auslage erfassen" });
   await page.goto(await createLink.getAttribute("href"));
   await page.locator("#id_category").selectOption(category);
@@ -97,7 +98,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
   }
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(expensesUrl);
-  await page.waitForLoadState("load");
+  await waitForPageFonts(page, expensesUrl);
 
   const approveRow = page.locator("tr", { hasText: description });
   await approveRow.getByRole("link", { name: "Genehmigen & Umlegen" }).click();
@@ -106,7 +107,7 @@ async function createAndApproveExpense(page, campId, { category, description, am
   await page.locator("#id_cost_center").selectOption(costCenter);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(expensesUrl);
-  await page.waitForLoadState("load");
+  await waitForPageFonts(page, expensesUrl);
 }
 
 async function setTheme(page, targetTheme) {
@@ -122,6 +123,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   test.slow();
   const issues = trackBrowserIssues(page);
   await setupFirstAdmin(page);
+  await waitForPageFonts(page, /\/camps\/?$/);
 
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   await page.waitForLoadState("load");
@@ -133,7 +135,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.locator("#id_is_active").uncheck();
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(/\/camps\/(\d+)\/$/);
-  await page.waitForLoadState("load");
+  await waitForPageFonts(page, /\/camps\/\d+\/$/);
   const campId = page.url().match(/\/camps\/(\d+)\//)[1];
 
   await createParticipant(page, campId, {
