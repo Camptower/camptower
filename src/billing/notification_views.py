@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
@@ -15,6 +16,8 @@ from .feature_controls import feature_enabled
 from .kiosk_access import KIOSK_MODE_SESSION_KEY, clear_kiosk_identity_session
 from .models import AccountRecoveryToken, Participant, ParticipantFamilyMember, PushSubscription
 from .notifications import (
+    MAX_PUSH_SUBSCRIPTIONS_PER_OWNER,
+    MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT,
     PARTICIPANT_FEATURES,
     _queue_for_subscriptions,
     allowed_categories,
@@ -223,6 +226,40 @@ def _subscribe(request: HttpRequest, owner: Any, *, participant_owner: bool) -> 
             )
     if existing is not None and not owner_matches:
         return JsonResponse({"error": "Dieses Gerät ist bereits einem anderen Konto zugeordnet."}, status=409)
+    # The registration lock holds the owner and shared participant rows until commit,
+    # so concurrent requests cannot consume the same owner or family device slot.
+    creates_subscription = existing is None
+    adds_owner_subscription = creates_subscription or owner_values is not None
+    if (
+        adds_owner_subscription
+        and PushSubscription.objects.filter(**_owner_filter(owner, participant_owner)).count()
+        >= MAX_PUSH_SUBSCRIPTIONS_PER_OWNER
+    ):
+        return JsonResponse(
+            {
+                "error": (
+                    f"Es können höchstens {MAX_PUSH_SUBSCRIPTIONS_PER_OWNER} Geräte registriert werden. "
+                    "Entferne zuerst ein vorhandenes Gerät."
+                )
+            },
+            status=409,
+        )
+    if creates_subscription and participant_owner:
+        participant_id = owner.guardian_id if isinstance(owner, ParticipantFamilyMember) else owner.pk
+        participant_subscription_count = PushSubscription.objects.filter(
+            Q(participant_id=participant_id) | Q(family_member__guardian_id=participant_id)
+        ).count()
+        if participant_subscription_count >= MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT:
+            return JsonResponse(
+                {
+                    "error": (
+                        "Für einen Hauptteilnehmer und seine Familie können höchstens "
+                        f"{MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT} Geräte registriert werden. "
+                        "Entferne zuerst ein vorhandenes Gerät."
+                    )
+                },
+                status=409,
+            )
     if owner_values is None and participant_owner and isinstance(owner, ParticipantFamilyMember):
         owner_values = {"family_member": owner, "participant": None, "user": None}
     elif owner_values is None and participant_owner:
