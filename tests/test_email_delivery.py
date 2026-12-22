@@ -271,6 +271,10 @@ def test_worker_attaches_pdf_from_selected_settlement_snapshot():
 def test_admin_manages_smtp_configuration_without_rendering_stored_password(client):
     admin = SuperUserFactory()
     configuration = EmailConfiguration.load()
+    configuration.host = "smtp.example.test"
+    configuration.port = 465
+    configuration.username = "mailer"
+    configuration.security = EmailConfiguration.Security.SSL
     configuration.set_password("old-secret")
     configuration.save()
     client.force_login(admin)
@@ -304,9 +308,112 @@ def test_admin_manages_smtp_configuration_without_rendering_stored_password(clie
     assert configuration.enabled is True
     assert configuration.host == "smtp.example.test"
     assert configuration.port == 465
+    assert configuration.username == "mailer"
     assert configuration.security == EmailConfiguration.Security.SSL
+    assert configuration.from_name == "Fliegerlager"
+    assert configuration.from_email == "lager@example.test"
+    assert configuration.reply_to == "antwort@example.test"
+    assert configuration.timeout == 15
     assert configuration.get_password() == "old-secret"
     assert configuration.updated_by == admin
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("field_name", "changed_value"),
+    [
+        ("host", "attacker.example.test"),
+        ("port", "465"),
+        ("username", "attacker"),
+        ("security", EmailConfiguration.Security.SSL),
+    ],
+)
+@patch("billing.email_views.send_configuration_test_email")
+def test_admin_cannot_test_changed_smtp_endpoint_with_retained_password(
+    send_test,
+    client,
+    field_name,
+    changed_value,
+):
+    admin = UserFactory(email="admin@example.test")
+    admin.groups.add(GroupFactory(name=ADMIN_GROUP))
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.port = 587
+    configuration.username = "mailer"
+    configuration.security = EmailConfiguration.Security.STARTTLS
+    configuration.from_name = "Fliegerlager"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("old-secret")
+    configuration.save()
+    client.force_login(admin)
+    form_data = {
+        "action": "test",
+        "enabled": "on",
+        "host": "smtp.example.test",
+        "port": "587",
+        "username": "mailer",
+        "password": "",
+        "security": EmailConfiguration.Security.STARTTLS,
+        "from_name": "Fliegerlager",
+        "from_email": "lager@example.test",
+        "reply_to": "",
+        "timeout": "15",
+        "test_recipient": "test-recipient@example.test",
+    }
+    form_data[field_name] = changed_value
+
+    response = client.post(reverse("email-settings"), form_data)
+
+    assert response.status_code == 200
+    assert b"Verbindungsdaten" in response.content
+    send_test.assert_not_called()
+    assert not EmailTestLog.objects.exists()
+    configuration.refresh_from_db()
+    assert configuration.host == "smtp.example.test"
+    assert configuration.port == 587
+    assert configuration.username == "mailer"
+    assert configuration.security == EmailConfiguration.Security.STARTTLS
+    assert configuration.get_password() == "old-secret"
+
+
+@pytest.mark.django_db
+@patch("billing.email_views.send_configuration_test_email")
+def test_disabled_smtp_configuration_cannot_rebind_retained_password(send_test, client):
+    admin = UserFactory(email="admin@example.test")
+    admin.groups.add(GroupFactory(name=ADMIN_GROUP))
+    configuration = EmailConfiguration.load()
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("old-secret")
+    configuration.save()
+    client.force_login(admin)
+
+    response = client.post(
+        reverse("email-settings"),
+        {
+            "action": "test",
+            "host": "attacker.example.test",
+            "port": "587",
+            "username": "",
+            "password": "",
+            "security": EmailConfiguration.Security.STARTTLS,
+            "from_name": "Fliegerlager",
+            "from_email": "lager@example.test",
+            "reply_to": "",
+            "timeout": "15",
+            "test_recipient": "test-recipient@example.test",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Verbindungsdaten" in response.content
+    send_test.assert_not_called()
+    configuration.refresh_from_db()
+    assert configuration.enabled is False
+    assert configuration.host == "smtp.example.test"
+    assert configuration.get_password() == "old-secret"
 
 
 @pytest.mark.django_db
@@ -315,6 +422,7 @@ def test_admin_must_replace_stored_smtp_password_after_secret_key_rotation(clien
     admin = SuperUserFactory()
     configuration = EmailConfiguration.load()
     configuration.host = "smtp.example.test"
+    configuration.username = "mailer"
     configuration.from_email = "lager@example.test"
     configuration.set_password("old-secret")
     configuration.save()
@@ -379,6 +487,16 @@ def test_email_configuration_rejects_sender_name_header_newlines(client):
 @patch("billing.email_views.send_configuration_test_email")
 def test_admin_saves_configuration_and_sends_explicit_test_message(send_test, client):
     admin = SuperUserFactory(email="admin@example.test")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "old-smtp.example.test"
+    configuration.port = 465
+    configuration.username = "old-mailer"
+    configuration.security = EmailConfiguration.Security.SSL
+    configuration.from_name = "Fliegerlager"
+    configuration.from_email = "lager@example.test"
+    configuration.set_password("old-secret")
+    configuration.save()
     client.force_login(admin)
 
     response = client.post(
@@ -389,7 +507,7 @@ def test_admin_saves_configuration_and_sends_explicit_test_message(send_test, cl
             "host": "smtp.example.test",
             "port": "587",
             "username": "mailer",
-            "password": "smtp-secret",
+            "password": "replacement-secret",
             "security": EmailConfiguration.Security.STARTTLS,
             "from_name": "Fliegerlager",
             "from_email": "lager@example.test",
@@ -402,6 +520,11 @@ def test_admin_saves_configuration_and_sends_explicit_test_message(send_test, cl
     assert response.status_code == 302
     configuration = EmailConfiguration.load()
     send_test.assert_called_once_with(configuration, "test-recipient@example.test")
+    assert configuration.host == "smtp.example.test"
+    assert configuration.port == 587
+    assert configuration.username == "mailer"
+    assert configuration.security == EmailConfiguration.Security.STARTTLS
+    assert configuration.get_password() == "replacement-secret"
     assert configuration.last_tested_at is not None
     assert configuration.last_tested_by == admin
     test_log = EmailTestLog.objects.get()
