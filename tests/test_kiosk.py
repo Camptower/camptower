@@ -23,6 +23,7 @@ from billing.kiosk_access import (
 from billing.kiosk_security import KIOSK_PIN_FINGERPRINT_SESSION_KEY
 from billing.models import (
     CampFeatureOverride,
+    CampKioskAccess,
     Charge,
     ConsentProfile,
     Expense,
@@ -223,6 +224,118 @@ def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
     assert KIOSK_ACCESS_COOKIE_NAME in csrf_client.cookies
     assert KIOSK_ACCESS_COOKIE_NAME not in response.cookies
     assert "Du wurdest vom Kiosk abgemeldet." in csrf_client.session["_messages"]
+
+
+def _csp_nonce_scripts(response) -> list[str]:
+    """Return inline script bodies whose nonce matches the response CSP header."""
+    csp_match = re.search(r"script-src\s+'self'\s+'nonce-([^']+)'", response["Content-Security-Policy"])
+    assert csp_match is not None
+    nonce = re.escape(csp_match.group(1))
+    html = response.content.decode("utf-8")
+    return re.findall(rf'<script\s+nonce="{nonce}">(.*?)</script>', html, flags=re.DOTALL)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [
+        ("private", "kiosk-home"),
+        ("central", "central-kiosk-home"),
+        ("private", "kiosk-shifts"),
+        ("central", "central-kiosk-shifts"),
+    ],
+)
+def test_authenticated_kiosk_pages_include_csp_bfcache_guard(kiosk_client, mode, route_name):
+    participant = ParticipantFactory()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = kiosk_client.get(reverse(route_name))
+
+    assert response.status_code == 200
+    cache_control = response["Cache-Control"].lower()
+    assert "private" in cache_control
+    assert "no-store" in cache_control
+    vary_headers = {value.strip().lower() for value in response["Vary"].split(",")}
+    assert "cookie" in vary_headers
+    scripts = _csp_nonce_scripts(response)
+    assert any(
+        all(
+            token in script
+            for token in (
+                "pagehide",
+                "pageshow",
+                "event.persisted",
+                "document.body.hidden = true",
+                "window.location.reload()",
+            )
+        )
+        for script in scripts
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route_name", ["kiosk-login", "central-kiosk-login", "kiosk-access"])
+def test_unauthenticated_kiosk_pages_omit_signed_in_bfcache_guard(client, kiosk_client, route_name):
+    if route_name == "kiosk-access":
+        camp = CampFactory(is_active=True)
+        access = CampKioskAccess(camp=camp)
+        access.set_pin("246810")
+        access.save()
+        active_client = client
+    else:
+        active_client = kiosk_client
+
+    response = active_client.get(reverse(route_name))
+
+    assert response.status_code == 200
+    html = response.content.decode("utf-8")
+    assert "document.body.hidden = true" not in html
+    assert "window.location.reload()" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-login"), ("central", "central-kiosk-login")],
+)
+def test_kiosk_login_form_has_explicit_action_and_canonical_path_sync(kiosk_client, mode, route_name):
+    login_url = reverse(route_name)
+
+    response = kiosk_client.get(login_url)
+
+    assert response.status_code == 200
+    assert response.context["kiosk_mode"] == mode
+    html = response.content.decode("utf-8")
+    assert f'<form method="post" action="{login_url}"' in html
+    scripts = _csp_nonce_scripts(response)
+    assert any(
+        login_url in script and "window.location.pathname" in script and "window.history.replaceState" in script
+        for script in scripts
+    )
+
+
+@pytest.mark.django_db
+def test_kiosk_self_register_error_omits_login_path_replace_state(kiosk_client):
+    CampFactory(is_active=True)
+    login_url = reverse("kiosk-login")
+
+    response = kiosk_client.post(
+        reverse("kiosk-self-register"),
+        {
+            "first_name": "Lukas",
+            "last_name": "Neumann",
+            "pin": "246813",
+            "pin_repeat": "864297",
+        },
+    )
+
+    assert response.status_code == 400
+    html = response.content.decode("utf-8")
+    assert f'<form method="post" action="{login_url}"' in html
+    assert "window.history.replaceState" not in html
 
 
 def test_kiosk_pin_setup_routes_are_not_exposed():

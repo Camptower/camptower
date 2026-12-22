@@ -58,7 +58,7 @@ for (const [mode, base, timeout] of [
   ["central", "/central/kiosk/", false],
   ["central", "/central/kiosk/", true],
 ]) {
-  test(`${mode} mobile kiosk balance follows the account after ${timeout ? "timeout" : "logout"} and switch`, async ({ page }, testInfo) => {
+  test(`${mode} mobile kiosk balance follows the account after ${timeout ? "timeout" : "logout"} and switch`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
     seedBalanceScenario(testInfo);
     if (timeout) await page.clock.install();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -86,5 +86,27 @@ for (const [mode, base, timeout] of [
     await expectSignedOut(page, base);
     await page.goBack();
     await expectSignedOut(page, base);
+  });
+}
+
+for (const [mode, base] of [
+  ["private", "/kiosk/"],
+  ["central", "/central/kiosk/"],
+]) {
+  test(`${mode} mobile kiosk keeps signed-in balance on Back navigation`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+    seedBalanceScenario(testInfo);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openKiosk(page, `${base}login/`);
+    await loginAs(page, "Ada");
+    await expect(page).toHaveURL(new RegExp(`${base}$`));
+    await expectBalance(page, "Ada Balance", "+7,66 €");
+
+    const shiftsResponse = await page.goto(`${base}shifts/`);
+    expect(shiftsResponse?.status()).toBe(200);
+    await expect(page).toHaveURL(new RegExp(`${base}shifts/$`));
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${base}$`));
+    await expectBalance(page, "Ada Balance", "+7,66 €");
   });
 }
