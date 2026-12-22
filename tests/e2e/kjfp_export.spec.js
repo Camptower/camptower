@@ -136,6 +136,10 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.waitForLoadState("load");
   const campId = page.url().match(/\/camps\/(\d+)\//)[1];
 
+  // Avoid canceling the overview's late-loading font when navigating to participant creation.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   await createParticipant(page, campId, {
     firstName: "Mia",
     lastName: "Beispiel",
