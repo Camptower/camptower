@@ -1354,12 +1354,12 @@ class ParticipantFamilyMemberPin(TimeStampedModel):
 
 
 def _check_pin_atomically(pin_record: Any, raw_pin: str) -> bool:
-    """Validate a PIN atomically, allowing a correct credential to clear a temporary lock."""
+    """Validate a personal PIN while serializing its failure counter update."""
     using = pin_record._state.db or "default"
     pin_model = type(pin_record)
     with transaction.atomic(using=using):
         current = pin_model.objects.using(using).select_for_update().get(pk=pin_record.pk)
-        if not current.pin_hash:
+        if not current.pin_hash or current.is_locked:
             pin_record.failed_attempts = current.failed_attempts
             pin_record.locked_until = current.locked_until
             return False
@@ -1368,10 +1368,6 @@ def _check_pin_atomically(pin_record: Any, raw_pin: str) -> bool:
             current.failed_attempts = 0
             current.locked_until = None
             result = True
-        elif current.is_locked:
-            pin_record.failed_attempts = current.failed_attempts
-            pin_record.locked_until = current.locked_until
-            return False
         else:
             current.failed_attempts += 1
             if current.failed_attempts >= current.MAX_FAILED_ATTEMPTS:
@@ -2066,6 +2062,7 @@ class Expense(TimeStampedModel):
         null=True,
         verbose_name="Rechnungsbeleg",
     )
+    receipt_size = models.PositiveBigIntegerField(default=0, editable=False)
     paid_on = models.DateField(null=True, blank=True)
     reimbursable = models.BooleanField(default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)

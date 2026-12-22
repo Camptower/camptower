@@ -19,9 +19,9 @@
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         {% endif %}<span class="kiosk-live-header__menu-label">Bereiche</span>
       </button>
-      <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
+      <button class="button button-secondary" type="submit" form="kiosk-logout-form" aria-label="Abmelden" title="Abmelden">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
-      </a>
+      </button>
     </nav>
   </header>
 {% endblock %}

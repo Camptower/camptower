@@ -12,6 +12,7 @@ from .models import (
     Participant,
     ParticipantFamilyMember,
 )
+from .services import locked_pending_participant_registration
 
 
 def delete_participant_consent_evidence(
@@ -72,18 +73,33 @@ def delete_participant_consent_evidence(
         return deleted_counts
 
 
-def delete_participant_with_consent_data(participant: Participant, *, camp_id: int) -> dict[str, int]:
+def _delete_locked_participant_with_consent_data(participant: Participant, *, camp_id: int) -> dict[str, int]:
+    deleted_counts = delete_participant_consent_evidence(participant, camp_id=camp_id, include_dependents=True)
+    participant.delete()
+    return deleted_counts
+
+
+def delete_participant_with_consent_data(
+    participant: Participant,
+    *,
+    camp_id: int,
+    require_pending_registration: bool = False,
+) -> dict[str, int]:
     """Delete one participant and their consent payloads after an explicit authorized action.
 
     Published camp definitions remain immutable. Participant submissions (including
     signatures and attachment bytes), contacts, profile preferences, and notice
     recipient references are removed with the participant. Notice jobs and other
-    camp participants remain. This is never called by an automatic retention task.
+    camp participants remain. Registration rejection can require the current locked
+    row to remain pending and unarchived. This is never called by an automatic
+    retention task.
     """
+    if require_pending_registration:
+        with locked_pending_participant_registration(camp_id=camp_id, participant_id=participant.pk) as locked:
+            return _delete_locked_participant_with_consent_data(locked, camp_id=camp_id)
+
     with transaction.atomic():
         Camp.objects.select_for_update().get(pk=camp_id)
         # Ensure the subject still belongs to the requested camp inside the write.
         locked = Participant.objects.select_for_update().get(pk=participant.pk, camp_id=camp_id)
-        deleted_counts = delete_participant_consent_evidence(locked, camp_id=camp_id, include_dependents=True)
-        locked.delete()
-        return deleted_counts
+        return _delete_locked_participant_with_consent_data(locked, camp_id=camp_id)

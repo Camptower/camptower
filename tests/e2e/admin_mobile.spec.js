@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
@@ -12,6 +12,7 @@ async function signInAdmin(page) {
     await page.locator("#id_email").fill("admin@example.test");
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await page.goto("/admin/login/");

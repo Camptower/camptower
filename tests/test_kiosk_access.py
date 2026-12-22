@@ -768,7 +768,8 @@ def test_signed_in_kiosk_information_keeps_navigation_and_mode(kiosk_client, mod
             assert "Dienste" in content and "Zum Dienstplan" in content
         assert 'aria-label="Zurück zum Kiosk"' in content
         assert f'href="{reverse(f"{prefix}-home")}"' in content
-        assert f'href="{reverse(f"{prefix}-logout")}"' in content
+        assert f'action="{reverse(f"{prefix}-logout")}"' in content
+        assert 'type="submit" form="kiosk-logout-form"' in content
         assert ('aria-label="Mobile Navigation"' in content) is (mode == "private")
         assert ("data-kiosk-countdown-root" in content) is (mode == "central")
         assert kiosk_client.session[KIOSK_MODE_SESSION_KEY] == mode

@@ -101,3 +101,25 @@ def test_expenses_navigation_uses_selected_camp_and_pending_count(client, role):
     )
     assert response.url == url
     assert Expense.objects.filter(camp=camp, description="Manueller Beleg").exists()
+
+
+@pytest.mark.django_db
+def test_rejection_returns_to_expenses_if_another_decision_was_saved(client, monkeypatch):
+    from billing import services
+    from tests.factories import ExpenseFactory, SuperUserFactory
+
+    expense = ExpenseFactory(status=Expense.Status.PENDING)
+    client.force_login(SuperUserFactory())
+    reject = services.reject_shared_expense
+
+    def decide_before_rejection(expense, **kwargs):
+        Expense.objects.filter(pk=expense.pk).update(status=Expense.Status.APPROVED)
+        return reject(expense, **kwargs)
+
+    monkeypatch.setattr(services, "reject_shared_expense", decide_before_rejection)
+    response = client.post(reverse("shared-expense-reject", args=[expense.pk]), follow=True)
+    expense.refresh_from_db()
+    assert expense.status == Expense.Status.APPROVED
+    assert response.status_code == 200
+    assert "zwischenzeitlich bearbeitet" in response.content.decode()
+    assert f"Antrag abgelehnt: {expense.description}" not in response.content.decode()

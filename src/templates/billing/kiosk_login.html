@@ -32,7 +32,7 @@
       </article>
 
       <section class="kiosk-login-card__form" aria-label="Kiosk-Anmeldung">
-        <form method="post" class="form-grid kiosk-pin-form" data-kiosk-pin-form>
+        <form method="post" action="{{ kiosk_urls.login }}" class="form-grid kiosk-pin-form" data-kiosk-pin-form>
           {% csrf_token %}
           {% if form.non_field_errors %}
             <div id="kiosk-pin-login-errors" class="kiosk-pin-form__errors" role="alert"{% for error in form.non_field_errors.as_data %}{% if error.code == "invalid_pin" %} data-invalid-kiosk-pin{% endif %}{% endfor %}>{{ form.non_field_errors }}</div>
@@ -344,5 +344,17 @@
       }
     })();
   </script>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if request.path == kiosk_urls.login %}
+    <script nonce="{{ request.csp_nonce }}">
+      (() => {
+        const canonicalLoginPath = "{{ kiosk_urls.login|escapejs }}";
+        if (canonicalLoginPath && window.location.pathname !== canonicalLoginPath) {
+          window.history.replaceState(null, "", canonicalLoginPath + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
   {% endif %}
 {% endblock %}

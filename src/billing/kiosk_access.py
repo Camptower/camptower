@@ -8,6 +8,7 @@ from django.core import signing
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.utils.crypto import salted_hmac
 
 from .kiosk_maintenance import active_maintenance, maintenance_response
 from .models import CampKioskAccess
@@ -46,7 +47,11 @@ ADMIN_ACCESSIBLE_KIOSK_ROUTES = frozenset({"kiosk-legal-page", "central-kiosk-le
 def _signed_access_value(access: CampKioskAccess) -> str:
     """Return a timestamped token containing no PIN or participant data."""
     return signing.dumps(
-        {"camp_id": access.camp_id, "generation": str(access.generation)},
+        {
+            "camp_id": access.camp_id,
+            "generation": str(access.generation),
+            "grant_id": uuid.uuid4().hex,
+        },
         salt=KIOSK_ACCESS_SIGNING_SALT,
         compress=True,
     )
@@ -106,7 +111,7 @@ def kiosk_access_from_request(request: HttpRequest) -> CampKioskAccess | None:
     payload = _valid_payload(value)
     if payload is None:
         return None
-    return (
+    access = (
         CampKioskAccess.objects.select_related("camp")
         .filter(
             camp_id=payload["camp_id"],
@@ -116,6 +121,19 @@ def kiosk_access_from_request(request: HttpRequest) -> CampKioskAccess | None:
         .exclude(pin_hash="")
         .first()
     )
+    grant_id = payload.get("grant_id")
+    if access is not None and isinstance(grant_id, str):
+        try:
+            parsed_grant_id = uuid.UUID(hex=grant_id)
+        except ValueError:
+            parsed_grant_id = None
+        if parsed_grant_id is not None and parsed_grant_id.hex == grant_id:
+            request.kiosk_grant_key = salted_hmac(  # type: ignore[attr-defined]
+                "billing.kiosk-access.grant.v1",
+                grant_id,
+                algorithm="sha256",
+            ).hexdigest()
+    return access
 
 
 def _is_protected_kiosk_route(route_name: str | None) -> bool:

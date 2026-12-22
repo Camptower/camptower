@@ -8,9 +8,15 @@
 {% block content %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
   <div class="kiosk-consent-page{% if large_text %} kiosk-consent-page--large{% endif %}{% if compact %} kiosk-consent-page--compact{% endif %}">
-    <a class="kiosk-consent-back" href="{% if consent_blocks_home %}{{ kiosk_urls.logout }}{% else %}{{ kiosk_urls.home }}{% endif %}">
-      <span aria-hidden="true">←</span> {% if consent_blocks_home %}Abmelden und zur Anmeldung{% else %}Zurück zum Kiosk{% endif %}
-    </a>
+    {% if consent_blocks_home %}
+      <button class="kiosk-consent-back button-link" type="submit" form="kiosk-logout-form">
+        <span aria-hidden="true">←</span> Abmelden und zur Anmeldung
+      </button>
+    {% else %}
+      <a class="kiosk-consent-back" href="{{ kiosk_urls.home }}">
+        <span aria-hidden="true">←</span> Zurück zum Kiosk
+      </a>
+    {% endif %}
     <header class="kiosk-consent-heading">
       <div>
         <h1>Lagerregeln und Unterlagen</h1>
