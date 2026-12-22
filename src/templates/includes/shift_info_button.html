@@ -4,6 +4,7 @@
     class="kiosk-help-button kiosk-help-button--shift"
     data-help-title="Informationen zu {{ shift.name }}"
     data-help-text="{{ shift_description }}"
+    data-help-meta="{{ shift.date|date:'l, d.m.Y' }}{% if shift.start_time %} · {{ shift.start_time|time:'H:i' }}{% if shift.end_time %}–{{ shift.end_time|time:'H:i' }}{% endif %}{% endif %}"
     aria-label="Informationen zu {{ shift.name }}"
   >
     Info

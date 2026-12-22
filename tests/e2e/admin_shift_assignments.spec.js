@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 
 function dateInputValue(date) {
   const year = date.getFullYear();
@@ -7,7 +7,7 @@ function dateInputValue(date) {
   return `${year}-${month}-${day}`;
 }
 
-async function setupAdminCampParticipantAndShift(page) {
+async function setupAdminCampParticipantAndShift(page, campName) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
     await page.locator("#id_username").fill("admin");
@@ -18,6 +18,7 @@ async function setupAdminCampParticipantAndShift(page) {
     await page.locator("#id_email").fill("admin@example.test");
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
 
@@ -26,17 +27,21 @@ async function setupAdminCampParticipantAndShift(page) {
   tomorrow.setDate(tomorrow.getDate() + 1);
   const endDate = new Date(tomorrow);
   endDate.setDate(endDate.getDate() + 2);
-  await page.getByLabel("Name").fill("Dienstbesetzung E2E");
+  await page.getByLabel("Name").fill(campName);
   await page.getByLabel("Jahr").fill(String(tomorrow.getFullYear()));
   await page.getByLabel("Beginn").fill(dateInputValue(tomorrow));
   await page.getByLabel(/^Ende:?$/).fill(dateInputValue(endDate));
   await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
 
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await page.getByLabel("Vorname").fill("Ada");
   await page.getByLabel("Nachname").fill("Dienstperson");
   await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Dienstperson" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Teilnehmer wurde gespeichert.");
 
   await page.goto(`/camps/${campId}/shifts/new/`);
   await page.getByLabel("Name des Dienstes").fill("Küchendienst");
@@ -51,7 +56,7 @@ test.describe("Admin-Dienstbesetzung ohne JavaScript", () => {
 
   test("bleibt mobil, per Tastatur und mit nativen Formularen bedienbar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await setupAdminCampParticipantAndShift(page);
+    await setupAdminCampParticipantAndShift(page, "Dienstbesetzung ohne JavaScript");
 
     await expect(page.getByRole("heading", { name: "Ausführende Personen" })).toBeVisible();
     const search = page.getByLabel("Teilnehmende oder Begleitpersonen suchen");
@@ -80,4 +85,47 @@ test.describe("Admin-Dienstbesetzung ohne JavaScript", () => {
     await expect(page.getByText("Ausführende Person wurde ausgetragen.")).toBeVisible();
     await expect(page.getByText("Noch niemand eingetragen.")).toBeVisible();
   });
+});
+
+test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
+  await setupAdminCampParticipantAndShift(page, "Dienstbesetzung Checkbox-Hilfe");
+  await expect(page.getByRole("heading", { name: "Dienst bearbeiten" })).toBeVisible();
+
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport);
+
+      const field = page.locator('form.form-grid > p:has(input[type="checkbox"])').first();
+      const metrics = await field.evaluate((element) => {
+        const container = element.getBoundingClientRect();
+        const label = element.querySelector("label").getBoundingClientRect();
+        const input = element.querySelector('input[type="checkbox"]').getBoundingClientRect();
+        const help = element.querySelector(".helptext").getBoundingClientRect();
+        return {
+          container: { left: container.left, right: container.right },
+          label: { bottom: label.bottom },
+          input: { width: input.width, height: input.height, bottom: input.bottom },
+          help: { left: help.left, right: help.right, top: help.top, height: help.height },
+          display: window.getComputedStyle(element).display,
+        };
+      });
+
+      expect(metrics.input.width, `${viewport.width}px checkbox width`).toBeGreaterThanOrEqual(44);
+      expect(metrics.input.height, `${viewport.width}px checkbox height`).toBeGreaterThanOrEqual(44);
+      expect(metrics.help.left, `${viewport.width}px help text starts at field`).toBeCloseTo(metrics.container.left, 0);
+      expect(metrics.help.right, `${viewport.width}px help text spans field`).toBeCloseTo(metrics.container.right, 0);
+      expect(metrics.help.top, `${viewport.width}px help text follows control`).toBeGreaterThanOrEqual(
+        Math.max(metrics.label.bottom, metrics.input.bottom),
+      );
+      expect(metrics.display, `${viewport.width}px ${colorScheme} uses a field layout`).toBe("grid");
+      const checkbox = field.locator('input[type="checkbox"]');
+      await checkbox.focus();
+      await expect(checkbox).toBeFocused();
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

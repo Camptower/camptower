@@ -1,0 +1,1 @@
+<a data-nav-icon="people" href="{% url 'user-list' %}{% if active_camp %}?lager={{ active_camp.pk }}{% endif %}"{% if current_route == 'user-list' %} aria-current="page"{% elif current_section == 'user-list' %} aria-current="location"{% endif %}>{% if current_section == 'user-list' %}<strong>Nutzer</strong>{% else %}Nutzer{% endif %}</a>

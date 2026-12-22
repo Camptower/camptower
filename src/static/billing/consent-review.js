@@ -1,3 +1,5 @@
+document.querySelector("[data-consent-review-resume]")?.focus();
+
 /* Read-only display of normalized signature strokes, never inserted as HTML. */
 (() => {
   document.querySelectorAll("canvas[data-signature-source]").forEach((canvas) => {

@@ -1,9 +1,10 @@
 {% if show_settings_nav %}
 <details class="camp-task-nav global-settings-nav" id="admin-sidebar" open>
-  <summary>Einstellungen</summary>
-  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Einstellungen">
+  <summary>Verwaltung</summary>
+  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Verwaltung">
     <section>
-      {% include "includes/global_settings_links.html" %}
+      {% include "includes/camp_directory_link.html" %}
+      {% if can_manage_users %}{% include "includes/global_settings_links.html" %}{% endif %}
     </section>
   </nav>
 </details>

@@ -1,0 +1,302 @@
+.camp-expenses-page {
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+}
+
+.camp-expenses-page__heading {
+  align-items: flex-end;
+  margin: 0 0 1rem;
+  gap: 1rem;
+}
+.camp-expenses-page__heading h1 { margin: 0; }
+.camp-expenses-page__heading p { margin: .35rem 0 0; color: var(--muted); }
+.camp-expenses-page__heading .camp-expenses-page__eyebrow {
+  margin: 0 0 .35rem;
+  color: var(--accent);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.camp-expenses-page__sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0 0 1rem;
+}
+.camp-expenses-page__sections a {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: .4rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+.camp-expenses-page__sections a:hover,
+.camp-expenses-page__sections a:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.camp-expenses-page__sections a:focus-visible,
+.camp-expenses-page :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.camp-expenses-page__tables {
+  display: grid;
+  gap: 1rem;
+}
+.camp-expenses-page__tables > .finance-table-section { min-width: 0; margin: 0; }
+
+@media (max-width: 700px) {
+  .camp-expenses-page__heading { align-items: flex-start; flex-direction: column; }
+  .camp-expenses-page__heading > a { width: 100%; min-height: 44px; }
+  .camp-expenses-page__sections { overflow-x: auto; flex-wrap: nowrap; padding-bottom: .25rem; }
+  .camp-expenses-page__sections a { flex: 0 0 auto; min-height: 44px; }
+}
+
+/* The existing contextual form is still served by expense_create; only its
+   presentation is specialized on the expense-list route. */
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) {
+  width: min(35rem, calc(100% - 1.5rem));
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) .contextual-dialog__content {
+  padding-inline: 0;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) .admin-form-panel {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) .page-heading { display: none; }
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: .85rem 1rem;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p {
+  min-width: 0;
+  margin: 0;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="description"]),
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="receipt"]),
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="reimbursable"]),
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > .form-actions,
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > .errorlist {
+  grid-column: 1 / -1;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p > label {
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  min-height: 44px;
+  width: 100%;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] textarea { min-height: 78px; }
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) input[name="receipt"] {
+  min-height: 44px;
+  padding: .35rem;
+  font-size: .875rem;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="reimbursable"]) label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: .9rem;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="reimbursable"]) input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] .form-actions {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) {
+    width: min(35rem, calc(100% - 1.5rem));
+    padding: .75rem;
+  }
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .6rem;
+  }
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p,
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="description"]),
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="receipt"]),
+  .contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="reimbursable"]) {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 700px) {
+  .camp-expenses-page { min-width: 0; overflow-x: clip; }
+  .camp-expenses-page .responsive-record-viewport {
+    min-width: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .camp-expenses-page .responsive-record-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .camp-expenses-page .responsive-record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .camp-expenses-page .responsive-record-table tbody {
+    display: grid;
+    gap: .65rem;
+  }
+  .camp-expenses-page .responsive-record-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "description amount"
+      "person date"
+      "receipt receipt"
+      "actions actions";
+    align-items: center;
+    min-width: 0;
+    padding: .75rem;
+    overflow: visible;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: none;
+  }
+  .camp-expenses-page .approved-expense-table tr {
+    grid-template-areas:
+      "description amount"
+      "person date"
+      "category category"
+      "allocation allocation"
+      "approver approver"
+      "receipt receipt";
+  }
+  .camp-expenses-page .responsive-record-table tbody tr[hidden] { display: none !important; }
+  .camp-expenses-page .responsive-record-table td {
+    display: block;
+    min-width: 0;
+    padding: .15rem 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .camp-expenses-page .responsive-record-table td::before { content: none !important; }
+  .camp-expenses-page .responsive-record-table__label { display: none !important; }
+  .camp-expenses-page .responsive-record-table td[data-label="Beschreibung"] {
+    grid-area: description;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .camp-expenses-page .responsive-record-table td[data-label="Betrag"] {
+    grid-area: amount;
+    justify-self: end;
+    padding-left: .5rem;
+    text-align: end;
+    white-space: nowrap;
+    font-size: 1.05rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+  }
+  .camp-expenses-page .responsive-record-table td[data-label="Person"] {
+    grid-area: person;
+    color: var(--muted);
+    font-size: .82rem;
+  }
+  .camp-expenses-page .responsive-record-table td[data-label="Datum"],
+  .camp-expenses-page .responsive-record-table td[data-label="Genehmigt am"] {
+    grid-area: date;
+    justify-self: end;
+    color: var(--muted);
+    font-size: .82rem;
+    text-align: end;
+  }
+  .camp-expenses-page .approved-expense-table td[data-label="Kategorie"] { grid-area: category; }
+  .camp-expenses-page .approved-expense-table td[data-label="Umlage"] { grid-area: allocation; }
+  .camp-expenses-page .approved-expense-table td[data-label="Genehmiger"] { grid-area: approver; }
+  .camp-expenses-page .responsive-record-table td:is([data-label="Kategorie"], [data-label="Umlage"], [data-label="Genehmiger"], [data-label="Beleg"]) {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, .32fr) minmax(0, 1fr);
+    gap: .5rem;
+    align-items: baseline;
+    padding-top: .35rem;
+    border-top: 1px solid var(--line);
+    font-size: .85rem;
+  }
+  .camp-expenses-page .responsive-record-table td:is([data-label="Kategorie"], [data-label="Umlage"], [data-label="Genehmiger"], [data-label="Beleg"])::before {
+    content: attr(data-label) !important;
+    color: var(--muted);
+    font-size: .78rem;
+    font-weight: 700;
+  }
+  .camp-expenses-page .responsive-record-table td[data-label="Beleg"] { grid-area: receipt; }
+  .camp-expenses-page .responsive-record-table td[data-label="Beleg"] .button { min-height: 44px; }
+  .camp-expenses-page .responsive-record-table td[data-label="Aktionen"] {
+    grid-area: actions;
+    min-width: 0;
+    padding-top: .55rem;
+    border-top: 1px solid var(--line);
+  }
+  .camp-expenses-page .responsive-record-table__actions .row-actions {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+  .camp-expenses-page .responsive-record-table__actions .row-actions > * {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .camp-expenses-page .responsive-record-table__actions .button {
+    display: inline-flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: .45rem .55rem;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .camp-expenses-page .responsive-record-table td[colspan] {
+    grid-column: 1 / -1;
+    display: block;
+  }
+  .camp-expenses-page .responsive-record-table td[colspan]::before { content: none !important; }
+}
+@media (max-width: 360px) {
+  .camp-expenses-page .responsive-record-table__actions .row-actions > * { flex-basis: 100%; }
+}
+
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p {
+  align-content: start;
+}
+.contextual-dialog:has([name="receipt"]):has([name="participant"]) form[data-contextual-form] > p:has([name="reimbursable"]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}

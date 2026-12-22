@@ -1,6 +1,9 @@
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
+from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.test import Client
 from django.utils import timezone
 
@@ -16,8 +19,7 @@ from billing.models import (
 from tests.factories import CampFactory, SuperUserFactory
 
 
-@pytest.mark.django_db
-def test_guardian_link_get_is_neutral_and_does_not_consume_ticket():
+def _issue_guardian_link():
     camp = CampFactory()
     camp.starts_on = timezone.localdate() + timedelta(days=14)
     camp.save(update_fields=["starts_on"])
@@ -43,7 +45,12 @@ def test_guardian_link_get_is_neutral_and_does_not_consume_ticket():
         declarant_role="guardian",
     )
     definition.publish()
-    issued = issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(hours=1))
+    return issue_guardian_access(contact, definition, expires_at=timezone.now() + timedelta(hours=1))
+
+
+@pytest.mark.django_db
+def test_guardian_link_get_is_neutral_and_does_not_consume_ticket():
+    issued = _issue_guardian_link()
     url = f"/guardian/access/{issued.ticket_id}/link/{issued.link_token}/"
 
     client = Client()
@@ -80,6 +87,39 @@ def test_guardian_link_get_is_neutral_and_does_not_consume_ticket():
 
 
 @pytest.mark.django_db
+def test_invalid_guardian_links_do_not_allocate_sessions():
+    issued = _issue_guardian_link()
+    wrong_token = "A" * 43 if issued.link_token != "A" * 43 else "B" * 43
+    invalid_urls = [
+        f"/guardian/access/{issued.ticket_id}/link/short/",
+        f"/guardian/access/{uuid4()}/link/{issued.link_token}/",
+        f"/guardian/access/{issued.ticket_id}/link/{wrong_token}/",
+    ]
+    initial_session_count = Session.objects.count()
+
+    for url in invalid_urls:
+        response = Client().get(url)
+
+        assert response.status_code == 302
+        assert response["Location"] == "/guardian/access/code/"
+        assert settings.SESSION_COOKIE_NAME not in response.cookies
+        assert Session.objects.count() == initial_session_count
+
+    ticket = ConsentGuardianInvite.objects.get(pk=issued.ticket_id)
+    ticket.expires_at = timezone.now() - timedelta(minutes=1)
+    ticket.save(update_fields=["expires_at"])
+    response = Client().get(f"/guardian/access/{issued.ticket_id}/link/{issued.link_token}/")
+
+    assert response.status_code == 302
+    assert response["Location"] == "/guardian/access/code/"
+    assert settings.SESSION_COOKIE_NAME not in response.cookies
+    assert Session.objects.count() == initial_session_count
+    ticket.refresh_from_db()
+    assert ticket.failed_attempts == 0
+    assert ticket.revoked_at is None
+
+
+@pytest.mark.django_db
 def test_email_code_opens_same_scoped_portal_without_secret_in_redirect():
     camp = CampFactory()
     CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
@@ -110,6 +150,10 @@ def test_email_code_opens_same_scoped_portal_without_secret_in_redirect():
     client = Client()
     code_form = client.get("/guardian/access/code/")
     assert code_form["Referrer-Policy"] == "strict-origin"
+    widget = code_form.context["form"]["code"]
+    assert widget.field.widget.input_type == "text"
+    assert widget.field.widget.attrs["autocomplete"] == "one-time-code"
+    assert widget.field.widget.attrs["inputmode"] == "numeric"
     response = client.post(
         "/guardian/access/code/",
         {"ticket_id": str(issued.ticket_id), "code": issued.email_code},

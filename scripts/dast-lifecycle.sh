@@ -4,6 +4,7 @@ set -Eeuo pipefail
 state_file="${DAST_STATE_FILE:-${RUNNER_TEMP:-/tmp}/dast-container-name}"
 container_name="${DAST_CONTAINER_NAME:-camptower}"
 health_url="${DAST_HEALTH_URL:-http://127.0.0.1:8000/healthz/}"
+target_url="${DAST_TARGET_URL:-http://127.0.0.1:8000/}"
 health_timeout_seconds="${DAST_HEALTH_TIMEOUT_SECONDS:-60}"
 health_poll_seconds="${DAST_HEALTH_POLL_SECONDS:-2}"
 image="${DAST_IMAGE:-camptower:test}"
@@ -77,6 +78,16 @@ wait_for_health() {
   done
 }
 
+prepare() {
+  if [ ! -s "$state_file" ]; then
+    echo "DAST application state is missing" >&2
+    return 1
+  fi
+  read_state
+  docker exec "$container_name" python manage.py seed_local_test_db
+  curl --fail --location --silent --show-error --max-time 10 "$target_url" >/dev/null
+}
+
 cleanup() {
   read_state
   if ! docker info >/dev/null 2>&1; then
@@ -92,9 +103,10 @@ cleanup() {
 case "${1:-}" in
   start) start ;;
   wait) wait_for_health ;;
+  prepare) prepare ;;
   cleanup) cleanup ;;
   *)
-    echo "Usage: $0 {start|wait|cleanup}" >&2
+    echo "Usage: $0 {start|wait|prepare|cleanup}" >&2
     exit 2
     ;;
 esac

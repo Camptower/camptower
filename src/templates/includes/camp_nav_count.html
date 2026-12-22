@@ -1,0 +1,1 @@
+{% if count %}<span class="status-badge status-badge--warning camp-nav-count{% if expense %} camp-expense-count{% endif %}" aria-hidden="true">{{ count }}</span><span class="sr-only"> · {{ count }} {% if count == 1 %}{{ singular }}{% else %}{{ plural }}{% endif %}</span>{% endif %}

@@ -216,14 +216,18 @@
     const table = state.table;
     const toolbar = document.createElement("div");
     toolbar.className = "table-tools";
+    const heading = table.closest(".finance-table-section")?.querySelector(":scope > .finance-table-heading");
 
     if (withFilter) {
       const label = document.createElement("label");
       label.className = "table-tools__filter";
-      label.append("Filtern ");
+      const labelText = document.createElement("span");
+      labelText.textContent = table.dataset.filterLabel || "Filtern";
+      if (heading && table.dataset.filterLabel) labelText.className = "sr-only";
+      label.appendChild(labelText);
       const input = document.createElement("input");
       input.type = "search";
-      input.placeholder = "Zeilen filtern …";
+      input.placeholder = table.dataset.filterPlaceholder || table.dataset.filterLabel || "Zeilen filtern …";
       label.appendChild(input);
       toolbar.appendChild(label);
       state.filterInput = input;
@@ -271,8 +275,12 @@
       });
     }
 
-    const anchor = table.closest(".admin-table-scroll, .table-responsive, .kiosk-table__wrapper") ?? table;
-    anchor.parentElement.insertBefore(toolbar, anchor);
+    if (heading) {
+      heading.appendChild(toolbar);
+    } else {
+      const anchor = table.closest(".admin-table-scroll, .table-responsive, .kiosk-table__wrapper") ?? table;
+      anchor.before(toolbar);
+    }
   }
 
   document.querySelectorAll("table[data-sortable], table[data-filterable]").forEach(setupTable);

@@ -1,0 +1,15 @@
+    <dialog id="camp-switch-confirm-dialog" class="contextual-dialog camp-settings__confirm-dialog" aria-labelledby="camp-switch-confirm-title" aria-describedby="camp-switch-confirmation-copy">
+      <div class="dialog-heading">
+        <h2 id="camp-switch-confirm-title">Änderung bestätigen</h2>
+        <button type="button" class="button button-secondary dialog-close" data-switch-confirm-cancel aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+      </div>
+      <div class="contextual-dialog__content">
+        {% if feature_groups %}<h3 data-consent-impact hidden>Auswirkungen der Aktivierung</h3>{% endif %}
+        <p id="camp-switch-confirmation-copy" data-switch-confirmation-copy></p>
+        {% if feature_groups %}<a data-consent-impact hidden href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a>{% endif %}
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button button-secondary" data-switch-confirm-cancel>Abbrechen</button>
+        <button type="button" data-switch-confirm-accept>Bestätigen</button>
+      </div>
+    </dialog>

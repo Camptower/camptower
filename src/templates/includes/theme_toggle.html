@@ -1,12 +1,18 @@
-<button
-  type="button"
-  class="button button-secondary theme-toggle"
-  role="switch"
-  aria-checked="false"
-  aria-label="Dunkles Farbschema"
-  title="Farbschema wechseln"
-  data-theme-toggle
->
-  <span class="theme-toggle__icon theme-toggle__icon--light" aria-hidden="true">☀</span>
-  <span class="theme-toggle__icon theme-toggle__icon--dark" aria-hidden="true">☾</span>
-</button>
+{% if settings_menu %}
+  <section class="appearance-controls" aria-labelledby="appearance-controls-title">
+    <h2 id="appearance-controls-title">Darstellung</h2>
+    <div class="appearance-controls__switches">
+      {% include "includes/appearance_switches.html" %}
+    </div>
+  </section>
+{% else %}
+  <details class="appearance-popover">
+    <summary aria-label="Darstellungseinstellungen">
+      <span aria-hidden="true">◐</span>
+      <span>Darstellung</span>
+    </summary>
+    <div class="appearance-popover__panel">
+      {% include "includes/appearance_switches.html" %}
+    </div>
+  </details>
+{% endif %}

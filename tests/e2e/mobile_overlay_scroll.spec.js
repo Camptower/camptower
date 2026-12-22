@@ -45,7 +45,12 @@ async function addDialogs(page) {
       dialog.id = `${type}-dialog`;
       dialog.className = type === "compact" ? "kiosk-dialog kiosk-dialog--compact" : "kiosk-dialog";
       dialog.dataset.surface = type === "admin" ? "admin" : "kiosk";
-      dialog.innerHTML = `<h2>${type}</h2><div style="height: 1600px">long content</div><button type="button" data-close-dialog>Schließen</button>`;
+      const heading = `<h2>${type}</h2>`;
+      const content = '<div style="height: 1600px">long content</div>';
+      const close = '<button type="button" data-close-dialog>Schließen</button>';
+      dialog.innerHTML = type === "kiosk-menu"
+        ? `<div class="dialog-heading">${heading}${close}</div><nav class="kiosk-menu">${content}</nav>`
+        : heading + content + close;
       document.body.append(dialog);
       return dialog;
     });
@@ -79,13 +84,14 @@ test.describe("Mobile native dialog scroll locking", () => {
         const state = await page.evaluate(() => {
           const dialog = document.querySelector("dialog[open]");
           const before = window.scrollY;
-          dialog.scrollTop = 600;
+          const content = dialog.querySelector(".kiosk-menu") ?? dialog;
+          content.scrollTop = 600;
           window.scrollBy(0, 140);
           return {
             before,
             afterBackgroundScrollAttempt: window.scrollY,
-            dialogScrollTop: dialog.scrollTop,
-            dialogCanScroll: dialog.scrollHeight > dialog.clientHeight,
+            dialogScrollTop: content.scrollTop,
+            dialogCanScroll: content.scrollHeight > content.clientHeight,
           };
         });
         expect(state.afterBackgroundScrollAttempt).toBe(state.before);
@@ -225,8 +231,7 @@ test.describe("Mobile bottom navigation touch safety", () => {
             safeAreaLeft,
             safeAreaRight,
             pagePaddingBottom: Number.parseFloat(getComputedStyle(document.querySelector("main")).paddingBottom),
-            dialogMarginBottom: Number.parseFloat(getComputedStyle(document.querySelector("#kiosk-menu-dialog")).marginBottom),
-            viewportHeight,
+              viewportHeight,
             viewportWidth: window.innerWidth,
             items: items.map((item) => {
               const rect = item.getBoundingClientRect();
@@ -251,10 +256,19 @@ test.describe("Mobile bottom navigation touch safety", () => {
         expect(measurements.items[0].left).toBeGreaterThanOrEqual(measurements.safeAreaLeft);
         expect(measurements.items.at(-1).right).toBeLessThanOrEqual(measurements.viewportWidth - measurements.safeAreaRight);
         expect(measurements.pagePaddingBottom).toBe(measurements.nav.height);
-        expect(measurements.dialogMarginBottom).toBe(measurements.nav.height);
         expect(measurements.horizontalOverflow).toBeLessThanOrEqual(0);
         expect(measurements.standalone).toBe(true);
         expect(measurements.viewport).toContain("viewport-fit=cover");
+        await openDialog(page, "kiosk-menu-dialog");
+        const menu = page.locator("#kiosk-menu-dialog");
+        const bounds = await menu.boundingBox();
+        const close = await menu.getByRole("button", { name: "Schließen" }).boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(measurements.safeAreaLeft);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(measurements.viewportWidth - measurements.safeAreaRight);
+        expect(bounds.y).toBeGreaterThanOrEqual(0);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(measurements.viewportHeight - measurements.safeAreaBottom);
+        expect(close.height).toBeGreaterThanOrEqual(44);
+        expect(close.y + close.height).toBeLessThanOrEqual(measurements.viewportHeight - measurements.safeAreaBottom);
       });
     }
   }

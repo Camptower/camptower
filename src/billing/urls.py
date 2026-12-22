@@ -218,6 +218,12 @@ urlpatterns = [
     path("service-worker.js", pwa_views.service_worker, {"surface": "admin"}, name="pwa-worker-admin"),
     path("camps/", views.camp_list, name="camp-list"),
     path("camps/new/", views.camp_create, name="camp-create"),
+    path(
+        "camps/<int:camp_id>/participant-settlements/",
+        views.camp_participant_settlements,
+        name="camp-participant-settlements",
+    ),
+    path("camps/<int:camp_id>/finance-details/", views.camp_finance_details, name="camp-finance-details"),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
     path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
@@ -230,7 +236,15 @@ urlpatterns = [
         attendance_views.attendance_workbook,
         name="attendance-workbook",
     ),
+    path("camps/<int:camp_id>/registrations/", views.camp_registrations, name="camp-registrations"),
+    path("camps/<int:camp_id>/features/", views.camp_features, name="camp-features"),
+    path("camps/<int:camp_id>/preorders/", views.camp_preorders, name="camp-preorders"),
     path("camps/<int:camp_id>/edit/", views.camp_edit, name="camp-edit"),
+    path(
+        "camps/<int:camp_id>/settings/features/<slug:feature_id>/",
+        views.camp_quick_feature,
+        name="camp-quick-feature",
+    ),
     path(
         "camps/<int:camp_id>/kiosk-access/",
         kiosk_access_views.camp_kiosk_access_settings,
@@ -333,6 +347,7 @@ urlpatterns = [
         name="shift-assignment-remove",
     ),
     path("shifts/<int:shift_id>/delete/", views.shift_delete, name="shift-delete"),
+    path("camps/<int:camp_id>/expenses/", views.camp_expenses, name="camp-expenses"),
     path("camps/<int:camp_id>/expenses/new/", views.expense_create, name="expense-create"),
     path("expenses/<int:expense_id>/receipt/", views.expense_receipt_download, name="expense-receipt"),
     path("expenses/<int:expense_id>/approve/", views.shared_expense_approve, name="shared-expense-approve"),
@@ -375,6 +390,18 @@ urlpatterns = [
         "kiosk/pin/recovery/",
         account_recovery.kiosk_pin_recovery_request,
         name="kiosk-pin-recovery-request",
+    ),
+    path(
+        "kiosk/pin/recovery/sent/",
+        account_recovery.account_recovery_sent,
+        {"kiosk_mode": "private"},
+        name="kiosk-pin-recovery-sent",
+    ),
+    path(
+        "kiosk/pin/recovery/confirm/<str:token>/",
+        account_recovery.account_recovery_confirm,
+        {"kiosk_mode": "private"},
+        name="kiosk-pin-recovery-confirm",
     ),
     path(
         "kiosk/notifications/subscriptions/",

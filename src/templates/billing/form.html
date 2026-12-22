@@ -1,8 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
-  <section class="panel admin-form-panel">
-    <header class="page-heading"><div><p class="page-kicker">{% if camp %}{{ camp.name }} · {{ camp.year }}{% else %}Lagerverwaltung{% endif %}</p><h1>{{ title }}</h1></div></header>
-    <form method="post" class="form-grid" enctype="multipart/form-data">
+  <section class="panel admin-form-panel{% if participant %} participant-entry{% endif %}">
+    <header class="page-heading">
+      <div>
+        {% if participant %}
+          <p class="form-context-person">
+            <span class="status-badge">{{ camp.name }} · {{ camp.year }}</span>
+            <strong>Für {{ participant.full_name }}</strong>
+          </p>
+        {% else %}
+          <p class="page-kicker">{% if camp %}{{ camp.name }} · {{ camp.year }}{% else %}Lagerverwaltung{% endif %}</p>
+        {% endif %}
+        <h1>{{ title }}</h1>
+      </div>
+    </header>
+    <form method="post" class="form-grid"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data">
       {% csrf_token %}
       {% if form.feature_meals %}
         {{ form.non_field_errors }}
@@ -22,11 +34,7 @@
                 <label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>
               </div>
               {% if field.name == "feature_consent" %}
-                <section class="panel notice notice-warning" role="note" aria-labelledby="consent-activation-warning-title">
-                  <h3 id="consent-activation-warning-title">Auswirkungen der Aktivierung</h3>
-                  <p>{{ field.help_text }}</p>
-                  {% if camp %}<p><a href="{% url 'consent-overview' camp.pk %}">Aktuelle Anforderungen und betroffene Personen prüfen</a></p>{% endif %}
-                </section>
+                <noscript><p class="notice notice-warning">{{ field.help_text }}</p></noscript>
               {% endif %}
             {% endif %}
           {% endfor %}
@@ -35,8 +43,40 @@
         {{ form.as_p }}
       {% endif %}
       <div class="form-actions">
+        {% if participant_return %}<a class="button button-secondary" href="{{ participant_return }}">Abbrechen</a>
+        {% elif participant %}<a class="button button-secondary" href="{% url 'participant-detail' participant.pk %}">Abbrechen</a>{% endif %}
         <button type="submit">Speichern</button>
       </div>
     </form>
   </section>
+  {% if form.feature_consent %}
+    <dialog class="contextual-dialog" id="new-camp-impact" aria-labelledby="new-camp-impact-title">
+      <div class="dialog-heading">
+        <h2 id="new-camp-impact-title">Lagerregeln aktivieren?</h2>
+        <button type="button" class="button button-secondary dialog-close" data-dismiss-modal aria-label="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+      </div>
+      <div class="contextual-dialog__content">
+        <h3>Auswirkungen der Aktivierung</h3>
+        <p>{{ form.feature_consent.help_text }}</p>
+        <p>Die Auswahl gilt erst, wenn du das Lager speicherst.</p>
+      </div>
+      <form class="dialog-actions" method="dialog">
+        <button type="submit" class="button button-secondary" value="cancel" autofocus>Abbrechen</button>
+        <button type="submit" value="confirm">Aktivierung vormerken</button>
+      </form>
+    </dialog>
+    <script nonce="{{ request.csp_nonce }}">
+      const consentChoice = document.getElementById("{{ form.feature_consent.auto_id }}");
+      const impact = document.getElementById("new-camp-impact");
+      consentChoice.addEventListener("change", () => {
+        if (!consentChoice.checked) return;
+        impact.returnValue = "";
+        impact.showModal();
+      });
+      impact.addEventListener("close", () => {
+        consentChoice.checked = impact.returnValue === "confirm";
+        consentChoice.focus();
+      });
+    </script>
+  {% endif %}
 {% endblock %}

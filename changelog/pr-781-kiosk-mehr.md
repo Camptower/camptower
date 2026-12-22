@@ -1,0 +1,1 @@
+Im Kioskmenü stehen die Schalter für Farbschema und Kontrast bündig untereinander. Auf dem Smartphone ersetzt „Mehr“ im privaten Kiosk die zusätzliche Fußzeile. Die Abmeldung bleibt oben. Bei offenen Pflichtregeln bleiben die direkten Links zu den Regeln und Rechtstexten erreichbar.

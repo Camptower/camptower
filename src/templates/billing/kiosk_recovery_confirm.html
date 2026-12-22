@@ -1,0 +1,20 @@
+{% extends "billing/kiosk_base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">{% endblock %}
+{% block content %}
+  <section class="kiosk-recovery-page panel" aria-labelledby="kiosk-recovery-title">
+    <header class="kiosk-recovery-page__heading">
+      <span class="kiosk-recovery-page__icon" aria-hidden="true">#</span>
+      <p class="kiosk-recovery-page__brand">CampTower · Kiosk</p>
+      <h1 id="kiosk-recovery-title">{{ title }}</h1>
+      <p>Gib deine neue persönliche PIN ein und wiederhole sie zur Bestätigung.</p>
+    </header>
+    <form method="post" class="kiosk-recovery-page__form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions"><button type="submit" class="button">PIN speichern</button></div>
+    </form>
+    <p class="kiosk-recovery-page__back"><a href="{{ kiosk_login_url }}"><span aria-hidden="true">←</span> Zurück zur Kiosk-Anmeldung</a></p>
+  </section>
+{% endblock %}

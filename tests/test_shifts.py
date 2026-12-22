@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 from billing.models import AttendanceDay, Camp, Participant, ParticipantFamilyMember, Shift, ShiftAssignment
 from billing.views import shift_report
@@ -175,6 +176,24 @@ def test_shift_manage_renders_companion_identity_for_assignment(admin_client, ac
     content = response.content.decode()
     assert companion.full_name in content
     assert f">{guardian.full_name}</a>" not in content
+
+
+@pytest.mark.django_db
+def test_shift_manage_summarizes_only_todays_open_slots(admin_client, active_camp):
+    today = timezone.localdate()
+    guardian = Participant.objects.create(camp=active_camp, first_name="Mara", last_name="Beispiel")
+    partial = Shift.objects.create(camp=active_camp, name="Küchendienst", date=today, required_slots=3)
+    full = Shift.objects.create(camp=active_camp, name="Startleiter", date=today, required_slots=1)
+    Shift.objects.create(camp=active_camp, name="Dienst morgen", date=today + datetime.timedelta(days=1))
+    ShiftAssignment.objects.create(shift=partial, participant=guardian)
+    ShiftAssignment.objects.create(shift=full, participant=guardian)
+
+    response = admin_client.get(reverse("shift-manage", args=[active_camp.pk]))
+
+    assert response.status_code == 200
+    assert response.context["today_meals"].meal_date == today
+    assert response.context["today_open_shifts"] == 1
+    assert "2 offen" in response.content.decode()
 
 
 @pytest.mark.django_db

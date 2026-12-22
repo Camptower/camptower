@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -10,7 +11,7 @@ from .kiosk_access import kiosk_access_from_request
 from .legal_templates import IMPRINT_TEMPLATE, PRIVACY_TEMPLATE
 from .models import LegalPageContent
 from .permissions import admin_required, is_admin
-from .views import _kiosk_context
+from .views import kiosk_information_context
 
 LEGAL_PAGES: dict[str, tuple[str, str]] = {
     "impressum": ("Impressum", "imprint_text"),
@@ -62,19 +63,29 @@ def legal_page(request: HttpRequest, page_slug: str, kiosk_mode: str | None = No
         raise Http404
 
     if not is_admin(request.user) and kiosk_access_from_request(request) is None:
-        return _private_response(HttpResponse("Gültiger Lagerzugang erforderlich.", status=403))
+        response = render(
+            request,
+            "billing/legal_access_required.html",
+            {
+                "title": page[0],
+                "login_url": reverse("login"),
+                "kiosk_access_url": reverse("kiosk-access"),
+            },
+            status=403,
+        )
+        return _private_response(response)
 
     title, content_field = page
     content = LegalPageContent.objects.filter(pk=1).first()
     text = str(getattr(content, content_field)) if content is not None else ""
     context = {
-        "base_template": "billing/kiosk_base.html" if kiosk_mode else "base.html",
+        "base_template": "base.html",
         "title": title,
         "legal_text": text,
         "has_legal_text": bool(text.strip()),
     }
     if kiosk_mode:
-        context.update(_kiosk_context(kiosk_mode))
+        context.update(kiosk_information_context(request, kiosk_mode))
     response = render(
         request,
         "billing/legal_page.html",

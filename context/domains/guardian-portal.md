@@ -7,3 +7,5 @@
 - **Widerruf und neue Versionen:** Bei einem Kontaktwechsel oder einer neuen veröffentlichten Pflichtversion die Gültigkeit für bestehende Zugänge erneut prüfen. Eine neu berechtigte Person darf erneut einreichen; historische Nachweise bleiben erhalten. [Widerruf und Ersatzkontakt](../../tests/test_consent_guardian_submissions.py#L652).
 
 Für die Wirkung offener Nachweise auf Buchungen und Wartung: [Einwilligungen und Kiosk](consent-kiosk.md).
+
+Beim Aufruf eines Einladungslinks prüft der Server dessen Gültigkeit vor dem Speichern der ausstehenden Bestätigung. Erst die Bestätigung verbraucht die Einladung. [Regressionstests](../../tests/test_consent_guardian_portal.py).

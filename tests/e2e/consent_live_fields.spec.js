@@ -1,16 +1,31 @@
-const { expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test } = require("./fixtures");
 
 test("changing the count edits actual draft fields without submitting", async ({ page }, testInfo) => {
-  await page.goto("/setup/");
-  await page.locator("#id_username").fill("demo");
-  await page.locator("#id_email").fill("demo@example.test");
-  await page.locator("#id_password1").fill("synthetic-demo-42");
-  await page.locator("#id_password2").fill("synthetic-demo-42");
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
-  await page.goto("/camps/1/edit/");
-  await page.getByRole("checkbox", { name: "Lagerregeln und Unterlagen" }).check();
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await page.goto("/camps/1/consent/rules/");
+  const campId = runDjangoShell(testInfo.workerIndex, `
+from django.contrib.auth import get_user_model
+from billing.models import Camp
+get_user_model().objects.create_superuser(
+    username="consent-fields-demo", email="consent-fields@example.test", password="synthetic-demo-42",
+)
+print(Camp.objects.get(name="E2E-Lagerzugang").pk)
+`).trim();
+
+  await page.goto("/login/");
+  await page.getByLabel("Benutzername oder E-Mail:").fill("consent-fields@example.test");
+  await page.getByLabel("Passwort:").fill("synthetic-demo-42");
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/camps\/$/);
+  await page.goto(`/camps/${campId}/features/`);
+  const consentSwitch = page.getByRole("switch", { name: "Lagerregeln und Unterlagen", exact: true });
+  await consentSwitch.press("Enter");
+  const confirmation = page.locator("#camp-switch-confirm-dialog");
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.locator("[data-switch-confirmation-copy]")).toContainText("Pflicht-Erklärungen");
+  await confirmation.getByRole("button", { name: "Bestätigen", exact: true }).press("Enter");
+  await expect(confirmation).toBeHidden();
+  await expect(consentSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-camp-switch-status]")).toContainText("Gespeichert.");
+  await page.goto(`/camps/${campId}/consent/rules/`);
   const count = page.getByLabel("Anzahl Online-Felder");
   await count.fill("2");
   const second = page.getByLabel("Feld 2 · Beschriftung");
@@ -39,8 +54,8 @@ test("changing the count edits actual draft fields without submitting", async ({
   await expect(page.getByLabel("Feld 1 · Beschriftung")).toHaveValue("Synthetischer Name");
 
   const settings = page.url();
-  const review = "/camps/1/consent/submissions/";
-  const guardians = "/camps/1/consent/guardians/";
+  const review = `/camps/${campId}/consent/submissions/`;
+  const guardians = `/camps/${campId}/consent/guardians/`;
   for (const [size, viewport] of [
     ["desktop", { width: 1440, height: 900 }],
     ["mobile", { width: 390, height: 844 }],

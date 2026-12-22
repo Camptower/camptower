@@ -90,7 +90,8 @@ def test_kiosk_pre_camp_checkin_remains_visible_when_meals_are_disabled(kiosk_cl
 
 
 @pytest.mark.django_db
-def test_kiosk_post_camp_renders_screen_and_settlement_archive(kiosk_client):
+@pytest.mark.parametrize("mode,prefix", [("private", "kiosk"), ("central", "central-kiosk")])
+def test_kiosk_post_camp_renders_screen_and_settlement_archive(kiosk_client, mode, prefix):
     admin = SuperUserFactory()
     today = timezone.localdate()
     camp = CampFactory(is_active=True, starts_on=today - timedelta(days=20), ends_on=today - timedelta(days=5))
@@ -108,14 +109,16 @@ def test_kiosk_post_camp_renders_screen_and_settlement_archive(kiosk_client):
 
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
-    session[KIOSK_MODE_SESSION_KEY] = "private"
+    session[KIOSK_MODE_SESSION_KEY] = mode
     session.save()
 
-    response = kiosk_client.get(reverse("kiosk-home"))
+    response = kiosk_client.get(reverse(f"{prefix}-home"))
     assert response.status_code == 200
     assert b"Lager beendet" in response.content
-    assert b"Letzte Abrechnung herunterladen" in response.content
-    assert reverse("kiosk-settlement-pdf", args=[settlement.pk]).encode() in response.content
+    assert "Letzte Abrechnung öffnen".encode() in response.content
+    assert reverse(f"{prefix}-settlement-pdf", args=[settlement.pk]).encode() in response.content
+
+    assert b'name="donation_amount" step="0.01" min="0.01" required' in response.content
 
 
 @pytest.mark.django_db

@@ -19,7 +19,7 @@ Der typische Ablauf:
 ## Wichtige Funktionen
 
 - Rollen: `Admin` und `Bearbeiter` über Django-Gruppen.
-- Ersteinrichtung: Beim ersten Start kann der erste Admin im Browser angelegt werden; danach verwalten Admins Nutzer, Rollen und Passwörter in der Anwendung.
+- Ersteinrichtung: Das erste Administratorkonto mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](../deploy/README.md#ersteinrichtung).
 - Anmeldung: Verwaltungsnutzer können neben Passwort und optionalem Authelia-SSO eigene Passkeys registrieren und benutzernamenlos verwenden.
 - Preisverwaltung: eigene Admin-Route für Lagerpauschalen, Getränke, Standard-Mahlzeitenpreise, abweichende Tagespreise und sonstige Preisregeln.
 - Förderlogik: Jugendgruppenmitglieder erhalten je Position Förderung über `Element-Fördersatz * Hilfssatz * Berufssatz`.
@@ -99,13 +99,49 @@ python src/manage.py seed_local_test_db
 
 Der Befehl ist idempotent, verwendet ausschließlich `example.test`-Daten und schreibt keine E-Mails, Push-Nachrichten oder Passkeys. pytest, CI und parallele Playwright-Worker behalten ihre isolierten Datenbanken. Für einen einzelnen E2E- beziehungsweise Review-Server kann `SEED_LOCAL_TEST_DB=1` gesetzt werden.
 
-Die lokalen Demo-Zugangsdaten sind fest definiert: `local-admin` / `LocalAdmin-417-Only!`, `local-editor` / `LocalEditor-417-Only!`, gemeinsamer Lager-PIN `864208`, Teilnehmer-PIN `2468` und Begleitpersonen-PIN `9753`. Sie sind ausschließlich für lokale Tests bestimmt und werden vom Command nie ausgegeben.
+Die [Tabelle der lokalen Testkonten](#lokale-testkonten) nennt die Zugangsdaten des Startskripts. Der direkte Seed ohne Zusatzoptionen verwendet technische Namen, etwa „AdultComplete Synthetic“ statt „Nora Nordwind“. Er richtet weder die zusätzlichen visuellen Szenarien noch die Kopierhilfe ein.
 
 Der Startbefehl befüllt das aktive Lager mit 36 frei erfundenen Teilnahmeprofilen: etwa Nora Nordwind mit Familienkonto, Alma Aufwind als Lagerleitung sowie Jugendliche, Angemeldete, offene Freigaben und Stornos. Die bisherigen Login-Namen und Demo-PINs bleiben gleich. Die Leitungs-, Kiosk- und Finanzansichten zeigen benannte Dienste, Mahlzeiten und Auslagen. Direkte Seed-Aufrufe und isolierte CI-Tests nutzen weiterhin ihre bisherigen technischen Beispieldaten.
 
 Beim Start mit `scripts/start-testinstanz.sh` erscheint zusätzlich in der Lagerliste **Demo: Lagerregeln und Unterlagen**. Melde dich als `local-admin` an und öffne dort **Lagerregeln und Unterlagen**, die **Einwilligungsübersicht** oder die **Vertretungskontakte**. Die Demo enthält eine veröffentlichte Lagerregel, eine veröffentlichte Ausflugserklärung und einen bearbeitbaren Entwurf. Viktor Vater ist Lea Vater zugeordnet; in der Übersicht gibt es offene, freigegebene und zu korrigierende Unterlagen sowie eine Einreichung in Prüfung.
 
-Die Unterlagen-Demo bleibt inaktiv. Das separate **Local Testlager Active** läuft beim Start bereits: Es beginnt drei Tage vor dem heutigen Anwendungsdatum und endet sieben Tage danach. An- und Abreise, Anwesenheit, Mahlzeiten und Finanzbeispiele folgen demselben Kalender. Mit `TEST_CAMP_DATE=2027-01-01 ./scripts/start-testinstanz.sh` kannst du für die Beispieldaten ein festes Bezugsdatum setzen; die Uhr der Anwendung ändert sich dadurch nicht. Der direkte Seed-Befehl ohne Datumsoption bleibt deterministisch. Starte die Testinstanz normal neu, um die Demo auch in einer bestehenden lokalen Datenbank anzulegen. Bereits angelegte Demo-Daten werden nicht neu geschrieben. Der Start versendet keine E-Mails und erstellt keine Einladungslinks. Der optionale Schalter `--consent-demo` setzt eine lokale SQLite-Konfiguration mit `DJANGO_DEBUG=1` voraus und ist beim E2E-Seed nicht aktiv.
+Die lokale Testinstanz startet mit `./scripts/start-testinstanz.sh` auf `http://localhost:8000`. Der Standardmodus liefert HTML und statische Dateien mit `Cache-Control: no-store`. Sein Service Worker lädt die Oberfläche aus dem Netzwerk und übernimmt auch einen bereits geöffneten Tab. Anmeldungen und lokale Einstellungen bleiben erhalten. `./scripts/start-testinstanz.sh --pwa` verwendet die reguläre Offline- und Cache-Behandlung. Beide Aufrufe nutzen dieselbe SQLite-Datei. Mailaktionen bleiben auf einen Speicher-Backend im gestarteten Prozess beschränkt.
+
+### Lokale Testkonten
+
+Starte im Projektordner `./scripts/start-testinstanz.sh`. Öffne **Testzugänge** unter dem Anmeldeformular. Ein Klick auf einen Namen oder die Eingabetaste auf dem Namensbutton meldet dich über das normale Formular an. Die getrennten Schaltflächen für Benutzername, Passwort oder PIN kopieren jeweils einen Wert. Wenn der Browser die Zwischenablage sperrt, markiert die Seite den Wert zum manuellen Kopieren. Ohne JavaScript kannst du die Werte selbst markieren und eintragen.
+
+- In der [Verwaltung](http://localhost:8000/login/) öffnet **Adam Admin** die Lagerverwaltung. Beim deaktivierten Konto Ivo Inaktiv kannst du die Werte für einen manuellen Fehlversuch kopieren.
+- Im [privaten Kiosk](http://localhost:8000/kiosk/login/) und im [zentralen Kiosk](http://localhost:8000/central/kiosk/login/) klickst du zuerst unter **Testzugänge** auf **Gemeinsame Lager-PIN**. Bereits freigeschaltete Browser überspringen diesen Schritt. Öffne anschließend **Testzugänge** bei der Personenauswahl und wähle den Namen.
+
+Im **Local Testlager Active** findest du zwei Regeln zu Nachtruhe und Feuerstelle sowie Hinweise zur Morgenrunde und zum Trinkwasser. Mara, Nils, Nora und Ben haben beide Beispielregeln bereits bestätigt und sind dafür freigegeben. Unter **Bereiche → Lagerregeln und Unterlagen** kannst du den Stand prüfen. Oona startet mit zwei offenen Regeln. Nach dem Einreichen prüft die Lagerleitung die Bestätigung. Beim Neustart bleiben Einreichungen erhalten. Selbst angelegte Regeln und neue Fassungen brauchen eine eigene Bestätigung.
+
+Die Anzeige enthält feste, synthetische Startwerte. Bei geänderter oder gesperrter persönlicher PIN entfällt der jeweilige Schnellzugang. Die Anzeige setzt den lokalen Testmodus mit DEBUG, SQLite und lokalem Host und Client voraus. Ein gewöhnlicher Entwicklungsserver oder der normale Betrieb zeigt keine Testzugänge. Verwende diese Werte ausschließlich für Testdaten.
+
+| Name und Rolle | Lokaler Einstieg | Camp und erwarteter Zustand |
+| --- | --- | --- |
+| Adam Admin | `/login/`, `local-admin` / `LocalAdmin-417-Only!` | Verwaltung einschließlich System-Update, Positionsauswertung, Regeln und Einreichungen |
+| Lina Leitung | `/login/`, `local-lead` / `LocalDemo-417-Only!` | Verwaltungsaufgaben ohne System-Update |
+| Eva Einsatz · Bearbeitung | `/login/`, `local-editor` / `LocalEditor-417-Only!` | Teilnehmer und Buchungen, keine Positionsauswertung |
+| Hanna Hübers · Verpflegung | `/login/`, `local-huebers` / `LocalHuebers-417-Only!` | Essensverwaltung gemäß Huebers-Rolle |
+| Gerd Gast | `/login/`, `local-visitor` / `LocalDemo-417-Only!` | Aktives Konto ohne Verwaltungsrolle |
+| Ivo Inaktiv | `/login/`, `local-inactive` / `LocalInactive-417-Only!` | Anmeldung wegen deaktiviertem Konto gesperrt |
+| Mara Morgenstern und Nils Nebelung | Beide Kioske, gleiche Startwerte wie Nora | **Local Testlager Active**, beide Beispielregeln freigegeben |
+| Oona Ostwind | Beide Kioske, gleiche Startwerte wie Nora | **Local Testlager Active**, offene Regeln selbst einreichen |
+| Nora Nordwind | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Local Testlager Active**, eigenes Profil und Familienmitglieder |
+| Elias Eichholz | Beide Kioske, Lager-PIN `864208`, Personen-PIN `8642` | **Local Testlager Active**, nach dem Start für fünf Minuten gesperrt. Bewusster Sperrfall ohne Kopierhilfe |
+| Ben Nordwind · Begleitperson | Gleiche Kiosk-Einstiege und Lager-PIN, eigene PIN `9753` | **Local Testlager Active**, eigener Begleitdatensatz |
+| Mira Morgen, Maximilian-Alexander Sonnenberg-Westerhagen-Rheinaue | `/kiosk/login/` oder `/central/kiosk/login/`, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Buchung und Positionsauswertung** aktivieren. Getränke, Essen und Dienste sowie gefüllte Tabellen |
+| Paul Vater | Dieselben Kiosk-Einstiege, Lager-PIN `864208`, Personen-PIN `2468` | **Demo: Lagerregeln und Unterlagen** aktivieren. Pflichtregel sperrt Buchungen bis zur Bestätigung |
+| Viktor Vater, Nora Ried, David Wald | Verwaltung → Lagerregeln und Unterlagen → Elternkontakte | Gemeinsame Kontakte für Geschwister, separate Kontakte mit Prüfstatus sowie Erwachsene ohne Sorgeberechtigte. Der Seed erzeugt keine Einladungen oder Zugangscodes |
+
+Zum Wechsel im Kiosk in **Lagerdaten & Einstellungen** das gewünschte Demo-Lager aktivieren. Es kann jeweils ein Lager aktiv sein. **Demo: Kiosk in Wartung** zeigt den Wartungszustand, **Local Testlager Pre-Camp** die Vorlager-Ansicht mit eingeschränkten Funktionen, **Local Testlager Archived** abgeschlossene Vorgänge und **Demo: Leeres Lager mit wenigen Funktionen** leere Listen. Das Buchungslager liegt beim Anlegen im aktuellen Zeitraum. Für einen späteren Testtermin lässt sich der Zeitraum im dafür vorgesehenen Formular ändern.
+
+Die erweiterten Szenarien werden nur mit `--visual-demo` in einer lokalen SQLite-Testinstanz mit DEBUG erzeugt. Der normale Seed und die E2E-Fixtures behalten ihren Umfang. Wiederholte Starts erhalten manuelle Änderungen an den zusätzlichen Beispielen und verschicken keine Nachrichten oder Einladungen.
+
+Beim Skriptstart wird das separate **Local Testlager Active** zum aktiven Lager: Es beginnt drei Tage vor dem heutigen Anwendungsdatum und endet sieben Tage danach. An- und Abreise, Anwesenheit, Mahlzeiten und Finanzbeispiele folgen demselben Kalender. Mit `TEST_CAMP_DATE=2027-01-01 ./scripts/start-testinstanz.sh` kannst du für die Beispieldaten ein festes Bezugsdatum setzen; die Uhr der Anwendung ändert sich dadurch nicht. Der direkte Seed-Befehl ohne Datumsoption bleibt deterministisch. Starte die Testinstanz normal neu, um die Demo auch in einer bestehenden lokalen Datenbank anzulegen. Beim erneuten Start werden kalenderbezogene Seed-Daten auf das Bezugsdatum verschoben, vorhandene Seed-IDs und fremde Datensätze bleiben erhalten. Der Start versendet keine E-Mails und erstellt keine Einladungslinks. Der optionale Schalter `--consent-demo` setzt eine lokale SQLite-Konfiguration mit `DJANGO_DEBUG=1` voraus und ist beim E2E-Seed nicht aktiv.
+
+**Kioskumsatz prüfen**. Öffne in der Verwaltung die Übersicht von **Local Testlager Active** oder **Demo: Buchung und Positionsauswertung**. Die Grafik zählt am Kiosk gebuchte Getränke und Mahlzeiten im angezeigten Zeitraum. Manuelle Positionen, Stornos und Anzahlungen bleiben außen vor. Bei einer älteren Testdatenbank genügt ein Neustart mit `./scripts/start-testinstanz.sh`. Das Skript ergänzt die fehlende Kioskzuordnung an den dafür vorgesehenen Demobuchungen. Die SQLite-Datei kann bestehen bleiben.
 
 Seed-Eigentum wird explizit in `LocalSeedOwnership` pro Modell und Datensatz gespeichert. Namen, E-Mail-Adressen und passende Passwörter begründen kein Eigentum. Jede Kollision mit einem unmarkierten oder mehrdeutigen Datensatz bricht den gesamten Lauf transaktional ab; das gilt auch für PINs, Anwesenheit und Finanzdaten. Bestehende gemeinsame Rollenrechte bleiben unverändert.
 

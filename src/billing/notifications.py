@@ -427,7 +427,7 @@ def notify_participant_registration_submitted(participant: Participant) -> None:
             category="enrollments_admin",
             title="Neue Registrierungsanfrage",
             body=f"{participant.full_name} wartet für {participant.camp.name} auf Freigabe.",
-            target_url=f"/camps/{participant.camp_id}/#pending-registrations",
+            target_url=f"/camps/{participant.camp_id}/registrations/",
             dedupe_key=f"participant-registration:{participant.pk}:pending",
         )
 

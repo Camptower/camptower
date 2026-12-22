@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load billing_format %}
 {% block content %}
-  <div class="toolbar">
+  <div class="page-heading">
     <div>
       <h1>Abrechnung {{ run.camp }} · V{{ run.version }}</h1>
   <p>
@@ -15,15 +15,15 @@
     </div>
     <div class="actions">
       <a class="button button-secondary" href="{% url 'camp-detail' run.camp.pk %}">Zur Lagerübersicht</a>
-      <a class="button" href="{% url 'settlement-run-csv' run.pk %}">CSV herunterladen</a>
-      <a class="button" href="{% url 'settlement-run-workbook' run.pk %}">Excel herunterladen</a>
+      <a class="button button-secondary" href="{% url 'settlement-run-csv' run.pk %}">CSV herunterladen</a>
+      <a class="button button-secondary" href="{% url 'settlement-run-workbook' run.pk %}">Excel herunterladen</a>
       {% if user|can_manage_users %}
         <a class="button" href="{% url 'settlement-email-compose' run.pk %}">Rechnungen versenden</a>
       {% endif %}
     </div>
   </div>
 
-  <dl class="metrics" aria-label="Gespeicherte Abrechnungssummen">
+  <dl class="metrics admin-detail-metrics" aria-label="Gespeicherte Abrechnungssummen">
     <div class="metric"><dt>Brutto</dt><dd><strong>{{ run.total_gross|money_eur }}</strong></dd></div>
     <div class="metric"><dt>Förderung</dt><dd><strong>{{ run.total_subsidy|money_eur }}</strong></dd></div>
     <div class="metric"><dt>Soll</dt><dd><strong>{{ run.total_due|money_eur }}</strong></dd></div>
@@ -32,22 +32,27 @@
     <div class="metric"><dt>Offen</dt><dd><strong>{{ run.balance|money_eur }}</strong></dd></div>
   </dl>
 
-  <table data-sortable data-filterable>
-    <thead><tr><th>Teilnehmer</th><th>Status</th><th data-sort-type="number">Soll</th><th data-sort-type="number">Gezahlt</th><th data-sort-type="number">Vorgestreckt</th><th data-sort-type="number">Offen</th><th></th></tr></thead>
+  <section class="panel stack">
+    <h2 id="snapshot-title">Teilnehmerabrechnungen</h2>
+    <div class="admin-table-scroll" role="region" aria-labelledby="snapshot-title" tabindex="0">
+      <table class="finance-table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
+    <thead><tr><th>Teilnehmer</th><th>Status</th><th class="finance-amount" data-sort-type="number">Soll</th><th class="finance-amount" data-sort-type="number">Gezahlt</th><th class="finance-amount" data-sort-type="number">Vorgestreckt</th><th class="finance-amount" data-sort-type="number">Offen</th><th data-sort="none">Dokument</th></tr></thead>
     <tbody>
       {% for snapshot in snapshots %}
         <tr>
           <td>{{ snapshot.participant_name }}</td>
-          <td>{{ snapshot.data.participant.status_label }}</td>
-          <td>{{ snapshot.total_due|money_eur }}</td>
-          <td>{{ snapshot.total_paid|money_eur }}</td>
-          <td>{{ snapshot.total_advanced|money_eur }}</td>
-          <td>{{ snapshot.balance|money_eur }}</td>
+          <td><span class="status-badge">{{ snapshot.data.participant.status_label }}</span></td>
+          <td class="finance-amount">{{ snapshot.total_due|money_eur }}</td>
+          <td class="finance-amount">{{ snapshot.total_paid|money_eur }}</td>
+          <td class="finance-amount">{{ snapshot.total_advanced|money_eur }}</td>
+          <td class="finance-amount">{{ snapshot.balance|money_eur }}</td>
           <td><a href="{% url 'settlement-snapshot-pdf' snapshot.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="7">Dieser Lauf enthält keine Teilnehmer.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+      </table>
+    </div>
+  </section>
 {% endblock %}

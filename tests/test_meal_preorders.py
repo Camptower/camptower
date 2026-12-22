@@ -18,25 +18,32 @@ def test_camp_preorder_switches_are_closed_by_default():
 
 
 @pytest.mark.django_db
-def test_admin_preorder_settings_show_camp_period_and_save_meals_independently(client):
+def test_admin_preorder_settings_show_camp_period_and_independently_render_switches(client):
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 7), is_active=True)
     client.force_login(SuperUserFactory())
 
-    response = client.get(reverse("preorder-settings"))
+    response = client.get(reverse("camp-preorders", args=[camp.pk]))
 
     assert response.status_code == 200
     assert "01.07.2026" in response.content.decode()
     assert "07.07.2026" in response.content.decode()
+    assert response.content.count(b"data-camp-switch-toggle") == 2
+    assert 'aria-label="Frühstück vor Lagerbeginn freigeben"'.encode() in response.content
+    assert b'aria-label="Abendessen vor Lagerbeginn freigeben"' in response.content
+    assert b'aria-describedby="camp-switch-help-allow_breakfast_prebooking_before_camp"' in response.content
+    assert b'aria-describedby="camp-switch-help-allow_dinner_prebooking_before_camp"' in response.content
+    assert b'class="appearance-switch camp-settings__switch"' in response.content
 
-    response = client.post(
-        reverse("preorder-settings"),
-        {"allow_breakfast_prebooking_before_camp": "on"},
-    )
-
-    assert response.status_code == 302
+    breakfast_url = reverse("camp-quick-feature", args=[camp.pk, "allow_breakfast_prebooking_before_camp"])
+    dinner_url = reverse("camp-quick-feature", args=[camp.pk, "allow_dinner_prebooking_before_camp"])
+    response = client.post(breakfast_url, {"enabled": "1"}, HTTP_ACCEPT="application/json")
+    assert response.json() == {"enabled": True, "changed": True}
+    response = client.post(dinner_url, {"enabled": "1"}, HTTP_ACCEPT="application/json")
+    assert response.json() == {"enabled": True, "changed": True}
     camp.refresh_from_db()
     assert camp.allow_breakfast_prebooking_before_camp is True
-    assert camp.allow_dinner_prebooking_before_camp is False
+    assert camp.allow_dinner_prebooking_before_camp is True
+    assert client.post(reverse("camp-preorders", args=[camp.pk]), {}).status_code == 405
 
 
 @pytest.mark.django_db
@@ -45,7 +52,7 @@ def test_preorder_settings_are_admin_only(client):
     user.groups.add(GroupFactory(name="Bearbeiter"))
     client.force_login(user)
 
-    response = client.get(reverse("preorder-settings"))
+    response = client.get(reverse("camp-preorders", args=[CampFactory().pk]))
 
     assert response.status_code == 302
     assert response.url.startswith(reverse("login"))
@@ -54,15 +61,19 @@ def test_preorder_settings_are_admin_only(client):
 @pytest.mark.django_db
 def test_admin_navigation_links_to_preorders_and_non_admin_does_not_see_it(client):
     client.force_login(SuperUserFactory())
-    admin_content = client.get(reverse("camp-list")).content.decode()
-    toolbar = admin_content.split('<header class="page-heading">', 1)[1].split("</header>", 1)[0]
-
-    assert reverse("preorder-settings") in admin_content
-    assert toolbar.count("Vorbestellungen") == 1
+    camp = CampFactory()
+    admin_content = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    preorder_link = f'href="{reverse("camp-preorders", args=[camp.pk])}"'
+    assert preorder_link not in client.get(reverse("camp-list")).content.decode()
+    assert client.get(reverse("preorder-settings")).url == reverse("camp-list")
+    assert admin_content.count(preorder_link) == 1
     assert reverse("preorder-settings") not in client.get(reverse("admin-guide")).content.decode()
 
-    client.force_login(UserFactory())
-    non_admin_content = client.get(reverse("camp-list")).content.decode()
+    user = UserFactory()
+    user.groups.add(GroupFactory(name="Bearbeiter"))
+    client.force_login(user)
+    non_admin_content = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
+    assert preorder_link not in non_admin_content
 
     assert reverse("preorder-settings") not in non_admin_content
     assert "Vorbestellungen" not in non_admin_content

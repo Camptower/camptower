@@ -11,6 +11,7 @@
 
 {% block extrahead %}
   {{ block.super }}
+  <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
   <script src="{% static 'billing/admin-mobile.js' %}" defer></script>
 {% endblock %}
 
@@ -20,7 +21,7 @@
 {% endblock %}
 
 {% block branding %}
-  <div id="site-name"><a href="{% url 'admin:index' %}"><img src="{% static 'billing/logo.jpg' %}" alt="" width="34" height="34"> Fliegerlager-Administration</a></div>
+  <div id="site-name"><a href="{% url 'admin:index' %}"><img src="{% static 'billing/camptower-logo.svg' %}" alt="" width="34" height="34"> Fliegerlager-Administration</a></div>
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} admin-redesign-root{% endblock %}

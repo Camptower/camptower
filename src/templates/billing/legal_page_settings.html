@@ -1,58 +1,78 @@
 {% extends "base.html" %}
 {% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/legal-layout.css' %}">{% endblock %}
 {% block title %}Impressum und Datenschutz{% endblock %}
 {% block content %}
+<div class="legal-layout">
   <div class="toolbar">
     <div>
-      <h1>Impressum und Datenschutz</h1>
+      <h1>Globale Rechtstexte</h1>
       <p>Pflegen Sie die globalen Rechtstexte als Klartext. Die Vorschau zeigt nur eingegebenen Text.</p>
     </div>
   </div>
 
-  <section class="panel stack">
+  <div class="stack">
     <p class="legal-editor-notice">
-      Die Beispiele sind vollständig formuliert und beziehen sich auf die Fliegerlager-App. Übernehmen Sie jedes
-      Beispiel bei Bedarf in das jeweilige Feld, ergänzen Sie die markierten Betreiberangaben und prüfen Sie die
-      tatsächliche Konfiguration. Erst „Rechtstexte speichern und veröffentlichen“ macht Änderungen öffentlich.
+      Prüfen und ergänzen Sie die Betreiberangaben in übernommenen Beispielen.
+      Änderungen werden erst beim Speichern veröffentlicht.
     </p>
     {% if content.updated_at %}<p>Zuletzt geändert: <time datetime="{{ content.updated_at|date:'c' }}">{{ content.updated_at }}</time></p>{% endif %}
     <form method="post" class="stack" data-legal-editor>
       {% csrf_token %}
-      {{ form.non_field_errors }}
-      <fieldset class="stack">
-        <legend>Impressum</legend>
-        {{ form.imprint_text.label_tag }}
-        {{ form.imprint_text }}
-        {{ form.imprint_text.errors }}
+      {% if form.errors %}
+        <div class="message error legal-layout__errors" role="alert" tabindex="-1" data-legal-errors>
+          <h2>Rechtstexte konnten nicht veröffentlicht werden</h2>
+          {{ form.non_field_errors }}
+          {% if form.imprint_text.errors or form.privacy_text.errors %}
+            <ul>
+              {% if form.imprint_text.errors %}<li><a href="#{{ form.imprint_text.id_for_label }}">Impressum prüfen</a></li>{% endif %}
+              {% if form.privacy_text.errors %}<li><a href="#{{ form.privacy_text.id_for_label }}">Datenschutz prüfen</a></li>{% endif %}
+            </ul>
+          {% endif %}
+        </div>
+      {% endif %}
+      <section class="panel stack legal-layout__document" aria-labelledby="imprint-document">
+        <header class="legal-layout__document-heading">
+          <h2 id="imprint-document">Impressum</h2>
+          {% if content.imprint_text %}<span class="status-badge status-badge--ok">Veröffentlicht</span>{% endif %}
+        </header>
         <div class="actions">
           <button type="button" class="button button-secondary" data-legal-template="imprint">Impressum-Beispiel übernehmen</button>
         </div>
-        <h3>Vorschau</h3>
-        <pre class="legal-preview" data-legal-preview="imprint">{{ content.imprint_text }}</pre>
-      </fieldset>
+        {{ form.imprint_text.label_tag }}
+        {{ form.imprint_text }}
+        {{ form.imprint_text.errors }}
+        <h3>Klartext-Vorschau (Impressum)</h3>
+        <pre class="legal-preview" data-legal-preview="imprint">{{ form.imprint_text.value|default_if_none:"" }}</pre>
+      </section>
 
-      <fieldset class="stack">
-        <legend>Datenschutz</legend>
-        {{ form.privacy_text.label_tag }}
-        {{ form.privacy_text }}
-        {{ form.privacy_text.errors }}
+      <section class="panel stack legal-layout__document" aria-labelledby="privacy-document">
+        <header class="legal-layout__document-heading">
+          <h2 id="privacy-document">Datenschutz</h2>
+          {% if content.privacy_text %}<span class="status-badge status-badge--ok">Veröffentlicht</span>{% endif %}
+        </header>
         <div class="actions">
           <button type="button" class="button button-secondary" data-legal-template="privacy">Datenschutz-Beispiel übernehmen</button>
         </div>
-        <h3>Vorschau</h3>
-        <pre class="legal-preview" data-legal-preview="privacy">{{ content.privacy_text }}</pre>
-      </fieldset>
+        {{ form.privacy_text.label_tag }}
+        {{ form.privacy_text }}
+        {{ form.privacy_text.errors }}
+        <h3>Klartext-Vorschau (Datenschutz)</h3>
+        <pre class="legal-preview" data-legal-preview="privacy">{{ form.privacy_text.value|default_if_none:"" }}</pre>
+      </section>
 
       <div class="form-actions">
         <button type="submit">Rechtstexte speichern und veröffentlichen</button>
       </div>
     </form>
-  </section>
+  </div>
+</div>
 
   {{ imprint_template|json_script:"legal-imprint-template" }}
   {{ privacy_template|json_script:"legal-privacy-template" }}
   <script nonce="{{ request.csp_nonce }}">
     (() => {
+      document.querySelector("[data-legal-errors]")?.focus();
       const fields = {
         imprint: document.getElementById("id_imprint_text"),
         privacy: document.getElementById("id_privacy_text"),

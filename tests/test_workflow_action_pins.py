@@ -96,11 +96,12 @@ def test_dast_pr_job_has_no_write_permissions_and_trusted_job_is_separate() -> N
     trusted_job = dict(jobs["zap_scan_trusted"])
 
     assert dict(pr_job["permissions"]) == {"contents": "read"}
-    assert dict(trusted_job["permissions"]) == {"contents": "read", "issues": "write"}
+    assert dict(trusted_job["permissions"]) == {"contents": "read"}
     pr_zap = next(step for step in pr_job["steps"] if "zaproxy/action-baseline@" in step.get("uses", ""))
     trusted_zap = next(step for step in trusted_job["steps"] if "zaproxy/action-baseline@" in step.get("uses", ""))
     assert dict(pr_zap["with"])["allow_issue_writing"] == "false"
-    assert dict(trusted_zap["with"])["allow_issue_writing"] == "true"
+    assert dict(trusted_zap["with"])["allow_issue_writing"] == "false"
+    assert all("issues" not in dict(job["permissions"]) for job in (pr_job, trusted_job))
     assert "actions" not in dict(pr_job["permissions"])
     assert "actions" not in dict(trusted_job["permissions"])
     assert "pull_request" in str(pr_job["if"])
@@ -139,7 +140,7 @@ def test_dast_jobs_use_bounded_lifecycle_cleanup_and_keep_findings_report_only()
     pr_zap = dict(jobs["zap_scan_pr"]["steps"][-2]["with"])
     trusted_zap = dict(jobs["zap_scan_trusted"]["steps"][-2]["with"])
     assert pr_zap["allow_issue_writing"] == "false"
-    assert trusted_zap["allow_issue_writing"] == "true"
+    assert trusted_zap["allow_issue_writing"] == "false"
 
 
 def test_workflow_discovery_includes_nested_yml_and_yaml_files(tmp_path: Path) -> None:

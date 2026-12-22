@@ -13,14 +13,19 @@ from django.utils import timezone
 from reportlab.pdfgen.canvas import Canvas
 
 from billing.kiosk_access import (
+    KIOSK_ACCESS_COOKIE_NAME,
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
+    KIOSK_MODE_SESSION_KEY,
     KIOSK_PARTICIPANT_SESSION_KEY,
     KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY,
     KIOSK_PIN_SETUP_SESSION_KEY,
 )
+from billing.kiosk_security import KIOSK_PIN_FINGERPRINT_SESSION_KEY
 from billing.models import (
     CampFeatureOverride,
+    CampKioskAccess,
     Charge,
+    ConsentProfile,
     Expense,
     KioskActionAuditLog,
     MealBookingOverride,
@@ -117,6 +122,220 @@ def test_kiosk_login_rejects_participant_without_preconfigured_pin(kiosk_client)
     assert b"Die PIN muss zuerst von der Lagerleitung gesetzt werden." in response.content
     assert KIOSK_PIN_SETUP_SESSION_KEY not in kiosk_client.session
     assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "head"])
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-logout"), ("central", "central-kiosk-logout")],
+)
+def test_kiosk_logout_rejects_safe_methods_without_clearing_identity(kiosk_client, method, mode, route_name):
+    identity_state = {
+        KIOSK_PARTICIPANT_SESSION_KEY: 101,
+        KIOSK_FAMILY_MEMBER_SESSION_KEY: 202,
+        KIOSK_PIN_SETUP_SESSION_KEY: 303,
+        KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY: 404,
+        KIOSK_PIN_FINGERPRINT_SESSION_KEY: "synthetic-fingerprint",
+    }
+    session = kiosk_client.session
+    session.update(identity_state)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = getattr(kiosk_client, method)(reverse(route_name))
+
+    assert response.status_code == 405
+    assert {key: kiosk_client.session[key] for key in identity_state} == identity_state
+    assert kiosk_client.session[KIOSK_MODE_SESSION_KEY] == mode
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-logout"), ("central", "central-kiosk-logout")],
+)
+def test_kiosk_logout_rejects_post_without_csrf(kiosk_client, mode, route_name):
+    csrf_client = type(kiosk_client)(enforce_csrf_checks=True)
+    session = csrf_client.session
+    session[KIOSK_PARTICIPANT_SESSION_KEY] = 101
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = csrf_client.post(reverse(route_name))
+
+    assert response.status_code == 403
+    assert csrf_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == 101
+    assert csrf_client.session[KIOSK_MODE_SESSION_KEY] == mode
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "home_route", "logout_route", "login_route"),
+    [
+        ("private", "kiosk-home", "kiosk-logout", "kiosk-login"),
+        ("central", "central-kiosk-home", "central-kiosk-logout", "central-kiosk-login"),
+    ],
+)
+def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
+    kiosk_client, mode, home_route, logout_route, login_route
+):
+    csrf_client = type(kiosk_client)(enforce_csrf_checks=True)
+    participant = ParticipantFactory()
+    session = csrf_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session["unrelated-session-state"] = "preserved"
+    session.save()
+
+    page = csrf_client.get(reverse(home_route))
+
+    assert page.status_code == 200
+    logout_url = reverse(logout_route)
+    logout_form_start = f'<form id="kiosk-logout-form" method="post" action="{logout_url}" hidden>'.encode()
+    assert logout_form_start in page.content
+    assert b'type="submit" form="kiosk-logout-form"' in page.content
+    logout_form = page.content.split(logout_form_start, 1)[1].split(b"</form>", 1)[0]
+    csrf_token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', logout_form)
+    assert csrf_token is not None
+
+    session = csrf_client.session
+    session[KIOSK_FAMILY_MEMBER_SESSION_KEY] = 202
+    session[KIOSK_PIN_SETUP_SESSION_KEY] = 303
+    session[KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY] = 404
+    session.save()
+    response = csrf_client.post(
+        logout_url,
+        {"csrfmiddlewaretoken": csrf_token.group(1).decode()},
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse(login_route)
+    for key in (
+        KIOSK_PARTICIPANT_SESSION_KEY,
+        KIOSK_FAMILY_MEMBER_SESSION_KEY,
+        KIOSK_PIN_SETUP_SESSION_KEY,
+        KIOSK_PIN_SETUP_FAMILY_MEMBER_SESSION_KEY,
+        KIOSK_PIN_FINGERPRINT_SESSION_KEY,
+    ):
+        assert key not in csrf_client.session
+    assert csrf_client.session[KIOSK_MODE_SESSION_KEY] == mode
+    assert csrf_client.session["unrelated-session-state"] == "preserved"
+    assert KIOSK_ACCESS_COOKIE_NAME in csrf_client.cookies
+    assert KIOSK_ACCESS_COOKIE_NAME not in response.cookies
+    assert "Du wurdest vom Kiosk abgemeldet." in csrf_client.session["_messages"]
+
+
+def _csp_nonce_scripts(response) -> list[str]:
+    """Return inline script bodies whose nonce matches the response CSP header."""
+    csp_match = re.search(r"script-src\s+'self'\s+'nonce-([^']+)'", response["Content-Security-Policy"])
+    assert csp_match is not None
+    nonce = re.escape(csp_match.group(1))
+    html = response.content.decode("utf-8")
+    return re.findall(rf'<script\s+nonce="{nonce}">(.*?)</script>', html, flags=re.DOTALL)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [
+        ("private", "kiosk-home"),
+        ("central", "central-kiosk-home"),
+        ("private", "kiosk-shifts"),
+        ("central", "central-kiosk-shifts"),
+    ],
+)
+def test_authenticated_kiosk_pages_include_csp_bfcache_guard(kiosk_client, mode, route_name):
+    participant = ParticipantFactory()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    response = kiosk_client.get(reverse(route_name))
+
+    assert response.status_code == 200
+    cache_control = response["Cache-Control"].lower()
+    assert "private" in cache_control
+    assert "no-store" in cache_control
+    vary_headers = {value.strip().lower() for value in response["Vary"].split(",")}
+    assert "cookie" in vary_headers
+    scripts = _csp_nonce_scripts(response)
+    assert any(
+        all(
+            token in script
+            for token in (
+                "pagehide",
+                "pageshow",
+                "event.persisted",
+                "document.body.hidden = true",
+                "window.location.reload()",
+            )
+        )
+        for script in scripts
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route_name", ["kiosk-login", "central-kiosk-login", "kiosk-access"])
+def test_unauthenticated_kiosk_pages_omit_signed_in_bfcache_guard(client, kiosk_client, route_name):
+    if route_name == "kiosk-access":
+        camp = CampFactory(is_active=True)
+        access = CampKioskAccess(camp=camp)
+        access.set_pin("246810")
+        access.save()
+        active_client = client
+    else:
+        active_client = kiosk_client
+
+    response = active_client.get(reverse(route_name))
+
+    assert response.status_code == 200
+    html = response.content.decode("utf-8")
+    assert "document.body.hidden = true" not in html
+    assert "window.location.reload()" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("mode", "route_name"),
+    [("private", "kiosk-login"), ("central", "central-kiosk-login")],
+)
+def test_kiosk_login_form_has_explicit_action_and_canonical_path_sync(kiosk_client, mode, route_name):
+    login_url = reverse(route_name)
+
+    response = kiosk_client.get(login_url)
+
+    assert response.status_code == 200
+    assert response.context["kiosk_mode"] == mode
+    html = response.content.decode("utf-8")
+    assert f'<form method="post" action="{login_url}"' in html
+    scripts = _csp_nonce_scripts(response)
+    assert any(
+        login_url in script and "window.location.pathname" in script and "window.history.replaceState" in script
+        for script in scripts
+    )
+
+
+@pytest.mark.django_db
+def test_kiosk_self_register_error_omits_login_path_replace_state(kiosk_client):
+    CampFactory(is_active=True)
+    login_url = reverse("kiosk-login")
+
+    response = kiosk_client.post(
+        reverse("kiosk-self-register"),
+        {
+            "first_name": "Lukas",
+            "last_name": "Neumann",
+            "pin": "246813",
+            "pin_repeat": "864297",
+        },
+    )
+
+    assert response.status_code == 400
+    html = response.content.decode("utf-8")
+    assert f'<form method="post" action="{login_url}"' in html
+    assert "window.history.replaceState" not in html
 
 
 def test_kiosk_pin_setup_routes_are_not_exposed():
@@ -449,7 +668,9 @@ def test_kiosk_pin_change_rejects_wrong_current_pin_and_counts_attempt(kiosk_cli
 
     assert response.status_code == 200
     assert "Die aktuelle PIN ist nicht korrekt." in response.content.decode("utf-8")
-    assert b'id="pin-change-dialog" data-auto-open-dialog' in response.content
+    dialog = re.search(rb'<dialog\b(?=[^>]*\sid="pin-change-dialog")[^>]*>', response.content)
+    assert dialog is not None
+    assert re.search(rb"\sdata-auto-open-dialog(?=[\s=>])", dialog.group())
     participant.pin.refresh_from_db()
     assert participant.pin.failed_attempts == 1
     assert participant.pin.check_pin("2468") is True
@@ -705,12 +926,69 @@ def test_kiosk_login_rejects_invalid_pin_for_existing_pin(kiosk_client):
 
 
 @pytest.mark.django_db
-def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client):
+@pytest.mark.parametrize("companion", [False, True])
+def test_pin_budget_is_separate_for_each_source(kiosk_client, settings, companion):
+    from django.test import RequestFactory
+
+    from billing.kiosk_security import kiosk_client_key, reserve_kiosk_personal_pin_attempt
+
+    participant = ParticipantFactory()
+    person = participant
+    if companion:
+        person = ParticipantFamilyMember.objects.create(
+            guardian=participant,
+            first_name="Test",
+            last_name="Gast",
+            role=ParticipantFamilyMember.Role.COMPANION,
+        )
+    person.pin.set_pin("2468")
+    person.pin.save()
+    target = f"family-{person.pk}" if companion else f"participant-{person.pk}"
+    key = kiosk_client_key(RequestFactory().get("/"))
+    assert settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS < person.pin.MAX_FAILED_ATTEMPTS
+    for _ in range(settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS):
+        assert reserve_kiosk_personal_pin_attempt(key, target) is not None
+    data = {"participant": target, "pin": "2468"}
+    blocked = kiosk_client.post(reverse("kiosk-login"), data)
+    assert blocked.status_code == 200
+    assert b"Zu viele Fehlversuche" in blocked.content
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
+    person.pin.refresh_from_db()
+    assert person.pin.failed_attempts == 0
+    assert not person.pin.is_locked
+    allowed = kiosk_client.post(reverse("kiosk-login"), data, REMOTE_ADDR="192.0.2.21")
+    assert allowed.status_code == 302
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participant.pk
+    if companion:
+        assert kiosk_client.session[KIOSK_FAMILY_MEMBER_SESSION_KEY] == person.pk
+
+
+@pytest.mark.django_db
+def test_pin_source_budget_is_shared_and_expires(settings, monkeypatch):
+    from billing.kiosk_security import release_kiosk_personal_pin_attempt, reserve_kiosk_personal_pin_attempt
+
+    settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS = 1
+    marker = reserve_kiosk_personal_pin_attempt("source-a", "participant-1")
+    assert marker is not None
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is None
+    release_kiosk_personal_pin_attempt("source-a", "participant-1", marker)
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is not None
+    later = timezone.now() + timedelta(seconds=settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW + 1)
+    monkeypatch.setattr("billing.kiosk_security.timezone.now", lambda: later)
+    assert reserve_kiosk_personal_pin_attempt("source-a", "family-2") is not None
+
+
+@pytest.mark.django_db
+def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client, settings):
     participant = ParticipantFactory(first_name="Grace", last_name="Hopper")
     participant.pin.set_pin("1234")
     participant.pin.save()
 
-    for _ in range(participant.pin.MAX_FAILED_ATTEMPTS):
+    # Prior failures count towards the global limit even when a client has capacity.
+    remaining = settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS
+    participant.pin.failed_attempts = participant.pin.MAX_FAILED_ATTEMPTS - remaining
+    participant.pin.save()
+    for _ in range(remaining):
         kiosk_client.post(reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"})
 
     participant.pin.refresh_from_db()
@@ -743,6 +1021,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
+    own_shift = Shift.objects.create(camp=camp, name="Eigener Dienst", date=date(2026, 7, 5), required_slots=2)
+    ShiftAssignment.objects.create(shift=own_shift, participant=participant)
+    open_shift = Shift.objects.create(camp=camp, name="Freier Dienst", date=date(2026, 7, 6))
     for _ in range(2):
         Charge.objects.create(
             participant=participant,
@@ -766,6 +1047,9 @@ def test_kiosk_home_hides_normal_admin_header_and_renders_drink_dialog_controls(
     response = kiosk_client.get(reverse("kiosk-home"))
 
     assert response.status_code == 200
+    assert response.context["next_open_shift"] == open_shift
+    assert response.context["today_dinner"]["date"] == date(2026, 7, 5)
+    assert f"?date=2026-07-06#shift-{open_shift.pk}".encode() in response.content
     assert b"admin@example.test" not in response.content
     assert b'action="/logout/"' not in response.content
     assert b'class="drink-card"' in response.content
@@ -882,7 +1166,7 @@ def test_pre_camp_kiosk_login_uses_compact_layout(kiosk_client):
 
     assert response.status_code == 200
     content = response.content.decode("utf-8")
-    assert 'class="kiosk-login-shell kiosk-login-shell--pre-camp"' in content
+    assert "kiosk-login-shell--pre-camp" in content
     assert "data-pre-camp-countdown" in content
 
 
@@ -1184,6 +1468,197 @@ def test_kiosk_shared_expense_upload_storage_failure_is_a_form_error(kiosk_clien
     assert response.status_code == 200
     assert b"Rechnungsbeleg konnte nicht gespeichert werden" in response.content
     assert not Expense.objects.filter(participant=participant, description="Schrauben").exists()
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_accepts_exact_remaining_quotas_and_records_size(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    other_camp = CampFactory(name="Archiv", is_active=False)
+    other_participant = ParticipantFactory(camp=other_camp)
+    receipt_content = _synthetic_receipt_pdf()
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    ExpenseFactory(
+        camp=other_camp,
+        participant=other_participant,
+        receipt="receipts/other-camp.pdf",
+        receipt_size=len(receipt_content) * 10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = len(receipt_content) + 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = len(receipt_content) + 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 2
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 1
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Schrauben",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", receipt_content, content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 302
+    expense = Expense.objects.get(participant=participant, description="Schrauben")
+    try:
+        assert expense.receipt_size == len(receipt_content)
+    finally:
+        expense.receipt.delete(save=False)
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_participant_byte_quota_without_side_effects(
+    kiosk_client, monkeypatch, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    notifications = []
+    monkeypatch.setattr("billing.views.notify_expense_submitted", notifications.append)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+    assert not any(item.is_file() for item in tmp_path.rglob("*"))
+    assert notifications == []
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_camp_byte_quota_across_participants(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    other_participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=other_participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=10,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert not Expense.objects.filter(participant=participant).exists()
+
+
+@pytest.mark.django_db
+def test_kiosk_receipt_upload_rejects_participant_file_count_quota(kiosk_client, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(
+        camp=camp,
+        participant=participant,
+        status=Expense.Status.APPROVED,
+        receipt="receipts/existing.pdf",
+        receipt_size=1,
+    )
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 1
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 25
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Beleg",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+            "receipt": SimpleUploadedFile("rechnung.pdf", _synthetic_receipt_pdf(), content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Speicherlimit f\xc3\xbcr Rechnungsbelege ist erreicht" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+
+
+@pytest.mark.django_db
+def test_kiosk_shared_expense_rejects_pending_request_limit_without_notification(kiosk_client, monkeypatch, settings):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    ExpenseFactory(camp=camp, participant=participant, status=Expense.Status.PENDING, receipt=None)
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = 10 * 1024 * 1024
+    settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = 100
+    settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = 1
+    notifications = []
+    monkeypatch.setattr("billing.views.notify_expense_submitted", notifications.append)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.post(
+        reverse("kiosk-shared-expense-request"),
+        {
+            "category": "Verbrauchsmaterial",
+            "description": "Weiterer Antrag",
+            "amount": "12.50",
+            "paid_on": "2026-07-01",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"bereits zu viele offene Antr\xc3\xa4ge" in response.content
+    assert Expense.objects.filter(participant=participant).count() == 1
+    assert notifications == []
 
 
 @pytest.mark.django_db
@@ -1511,8 +1986,9 @@ def test_kiosk_home_marks_image_receipts_for_internal_preview(kiosk_client):
 
 @pytest.mark.django_db
 def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_client, monkeypatch):
+    monkeypatch.setattr(Participant, "target_shifts", property(lambda participant: 2))
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
-    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 14), show_kiosk_invoices=True)
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
     inviter = ParticipantFactory(camp=camp, first_name="Grace", last_name="Hopper")
     ParticipantBookingLink.objects.create(inviter=inviter, invitee=participant)
@@ -1533,19 +2009,18 @@ def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_clien
     ]
     positions = [content.index(marker) for marker in card_markers]
     assert positions == sorted(positions)
-    visible_section_positions = [
-        content.index(b'class="kiosk-hero"'),
-        content.index(b"Aktuelle Abrechnung"),
-        content.index(b"<h2>Einladungen</h2>"),
-        *positions,
-    ]
-    assert visible_section_positions == sorted(visible_section_positions)
+    assert positions[1] < content.index(b'class="kiosk-summary-card__value') < positions[2]
+    assert content.count(b'id="kiosk-home-shift-progress"') == 1
+    summary_action = content.index(b"data-open-summary-dialog")
+    summary_dialog = content.index(b'id="summary-dialog"')
+    assert summary_action < summary_dialog
+    assert b"Aktuelle Abrechnung" in content[summary_dialog:]
     assert content.count(b"data-kiosk-card=") == 4
     food_card_end = content.index(b"</section>", positions[1])
     food_card = content[positions[1] : food_card_end]
     assert b'data-dialog-target="meal-calendar-dialog"' in food_card
     assert b'data-dialog-target="breakfast-meal-calendar"' not in food_card
-    assert "Buche hier Frühstück, Snacks und Abendessen.".encode() in food_card
+    assert b">Verpflegung buchen</h2>" in food_card
     for dialog_id in (
         b"kiosk-menu-dialog",
         b"meal-calendar-dialog",
@@ -4355,7 +4830,10 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
 
     response = kiosk_client.get(reverse("kiosk-home"))
     assert response.status_code == 200
-    assert "Meine Rechnungen" not in response.content.decode("utf-8")
+    disabled_content = response.content.decode("utf-8")
+    assert "Meine Rechnungen" not in disabled_content
+    assert "Aktuelle Abrechnung" not in disabled_content
+    assert "data-open-summary-dialog>Details öffnen</button>" not in disabled_content
 
     pdf_response = kiosk_client.get(reverse("kiosk-current-settlement-pdf"))
     assert pdf_response.status_code == 403
@@ -4367,6 +4845,8 @@ def test_kiosk_show_invoices_setting_toggle(kiosk_client):
     assert response_active.status_code == 200
     content = response_active.content.decode("utf-8")
     assert "Meine Rechnungen" in content
+    assert "data-open-summary-dialog" in content
+    assert 'id="summary-dialog"' in content
     assert 'data-pdf-preview="true"' in content
     assert 'id="global-pdf-dialog"' in content
 
@@ -4629,7 +5109,7 @@ def test_admin_approval_requires_pin_and_explicit_price_attribute_confirmation(k
         camp=camp, first_name="Clara", last_name="Müller", status=Participant.Status.PENDING_APPROVAL
     )
 
-    detail_response = kiosk_client.get(reverse("camp-detail", kwargs={"camp_id": camp.pk}))
+    detail_response = kiosk_client.get(reverse("camp-registrations", kwargs={"camp_id": camp.pk}))
     detail_content = detail_response.content.decode("utf-8")
     assert detail_response.status_code == 200
     assert f'id="approval-{p.pk}-confirmed"' in detail_content
@@ -4711,6 +5191,45 @@ def test_admin_rejects_self_registration(kiosk_client):
 
 
 @pytest.mark.django_db
+def test_stale_registration_rejection_preserves_concurrent_approval(kiosk_client, monkeypatch):
+    from billing import consent_retention
+
+    admin_user = UserFactory(is_staff=True, is_superuser=True)
+    kiosk_client.force_login(admin_user)
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp, status=Participant.Status.PENDING_APPROVAL)
+    consent_profile = ConsentProfile.objects.create(participant=participant)
+    original_delete = consent_retention.delete_participant_with_consent_data
+
+    def approve_before_locked_delete(participant, *, camp_id, require_pending_registration=False):
+        Participant.objects.filter(pk=participant.pk).update(status=Participant.Status.REGISTERED)
+        delete_kwargs = {"camp_id": camp_id}
+        if require_pending_registration:
+            delete_kwargs["require_pending_registration"] = True
+        return original_delete(participant, **delete_kwargs)
+
+    monkeypatch.setattr(
+        consent_retention,
+        "delete_participant_with_consent_data",
+        approve_before_locked_delete,
+    )
+
+    response = kiosk_client.post(
+        reverse(
+            "participant-reject-registration",
+            kwargs={"camp_id": camp.pk, "participant_id": participant.pk},
+        ),
+        follow=True,
+    )
+
+    participant.refresh_from_db()
+    assert participant.status == Participant.Status.REGISTERED
+    assert ConsentProfile.objects.filter(pk=consent_profile.pk).exists()
+    assert "zwischenzeitlich bearbeitet" in response.content.decode("utf-8")
+    assert "abgelehnt und entfernt" not in response.content.decode("utf-8")
+
+
+@pytest.mark.django_db
 def test_admin_cannot_reject_registered_participant_through_registration_action(kiosk_client):
     admin_user = UserFactory(is_staff=True, is_superuser=True)
     kiosk_client.force_login(admin_user)
@@ -4729,7 +5248,8 @@ def test_admin_cannot_reject_registered_participant_through_registration_action(
 
 
 @pytest.mark.django_db
-def test_kiosk_donation_creates_charge(kiosk_client):
+@pytest.mark.parametrize("route_name", ["kiosk-home", "central-kiosk-home"])
+def test_kiosk_donation_creates_charge(kiosk_client, route_name):
     from decimal import Decimal
 
     from django.urls import reverse
@@ -4745,7 +5265,7 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     session.save()
 
     response = kiosk_client.post(
-        reverse("kiosk-home"),
+        reverse(route_name),
         {
             "action": "donate",
             "donation_amount": "15,50",
@@ -4753,12 +5273,18 @@ def test_kiosk_donation_creates_charge(kiosk_client):
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("kiosk-home")
+    assert response.url == reverse(route_name)
 
     charge = Charge.objects.filter(participant=participant, kind=Charge.Kind.DONATION).last()
     assert charge is not None
     assert charge.unit_price == Decimal("15.50")
     assert charge.kiosk_booked_by == participant
+
+    confirmation = kiosk_client.get(response.url)
+    assert confirmation.status_code == 200
+    assert "Vielen Dank für deine Spende von 15,50 €!" in confirmation.content.decode()
+    assert "confetti.browser" not in confirmation.content.decode()
+    assert "show_party_animation" not in kiosk_client.session
 
 
 @pytest.mark.django_db

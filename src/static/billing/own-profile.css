@@ -1,18 +1,99 @@
 /* CampTower Design System: gutter-xs = 4 px, gutter-md = 16 px. */
+.own-profile-content {
+  max-inline-size: 920px;
+  margin-inline: auto;
+}
+
+.own-profile-content,
+[data-contextual-fields]:has([data-contextual-profile-install]) {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.own-profile-content > .panel,
+[data-contextual-fields] > [data-contextual-profile-install] { margin: 0; }
+
+.own-profile-section-heading {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--line);
+}
+
+.own-profile-account-email {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+  overflow-wrap: anywhere;
+}
+
+.own-profile-account-email dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.own-profile-account-email dd {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .own-profile-toolbar > .button {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
 .own-profile-form {
   display: grid;
   gap: 16px;
 }
 
-.own-profile-form > p {
+.own-profile-fields {
+  display: contents;
+}
+
+.own-profile-fields > p {
+  display: grid;
   gap: 4px;
   margin: 0;
 }
 
-.own-profile-form > p > label {
+.own-profile-fields > p > label {
   min-height: 0;
 }
 
+@media (min-width: 900px) {
+  .own-profile-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .own-profile-fields > :not(p:has([name="first_name"], [name="last_name"])),
+  .own-profile-form > .form-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 .own-profile-form > .form-actions {
+  flex-wrap: wrap;
   margin-block-start: 0;
+}
+
+.own-profile-form .own-profile-save {
+  display: inline-grid;
+  min-height: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.own-profile-save > span {
+  grid-area: 1 / 1;
+}
+
+.own-profile-save[aria-disabled="true"] > [data-profile-save-ready],
+.own-profile-save:not([aria-disabled="true"]) > [data-profile-save-pending] {
+  visibility: hidden;
 }

@@ -19,6 +19,13 @@ test("ignores aborted admin icon requests", () => {
   );
 });
 
+test("recognizes only aborted canonical CampTower icon reads", () => {
+  const details = { method: "GET", url: "http://localhost:3102/static/billing/icons/camptower-icon-192.png" };
+  assert.equal(isBenignPageRequestFailure({ ...details, errorText: "NS_BINDING_ABORTED" }), true);
+  assert.equal(isBenignPageRequestFailure({ ...details, errorText: "NS_ERROR_CONNECTION_REFUSED" }), false);
+  assert.equal(isBenignPageRequestFailure({ ...details, url: details.url + "?unexpected=1", errorText: "NS_BINDING_ABORTED" }), false);
+});
+
 test("keeps unrelated request failures visible", () => {
   assert.equal(
     isBenignPageRequestFailure({
@@ -50,7 +57,7 @@ test("allows only traced Firefox navigation cancellations for app assets", () =>
   const cancelledPaths = [
     "/static/billing/pwa.js?v=3",
     "/static/billing/app-v8.css",
-    "/static/billing/theme.js?v=2",
+    "/static/billing/theme.js?v=4",
   ];
   for (const path of cancelledPaths) {
     assert.equal(

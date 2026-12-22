@@ -13,6 +13,7 @@
 
 ## Workflow
 
+- For larger assignments, define responsibilities and file ownership before work begins. The lead agent owns shared components and integration. When work can proceed in parallel without overlapping files, delegate at least one self-contained implementation package and assign independent review separately. Keep one writer per file and preserve existing stacks and approval boundaries. Record who implemented and who reviewed the work, with test evidence, in the PR. Briefly explain upfront when work is too tightly coupled or agents are unavailable. Keep small changes together. Put independent work such as local demo data or test startup in its own PR.
 - Use the CampTower Stitch project (ID `10047472687122415544`) as the source of truth for UI design. Find the matching screen before implementation. If a screen, component, or state is missing, use Stitch to generate it in the same project. For a partial screen, give Stitch the existing screen and specify what to add and where.
 - Integrate the exported HTML and CSS into the app. Preserve application behavior, access controls, and accessibility. Compare the rendered result with Stitch on desktop and mobile. In the PR, record the Stitch screen ID, route, state, viewport, and app revision for representative screenshots. Use only synthetic data. Never send secrets or personal data to Stitch. If Stitch or its export is unavailable, report the exact blocker. Do not invent a substitute or claim a match.
 - Use CampTower branding throughout the standard product, including the logo and favicon. Never fall back to club branding. Support custom branding only through explicit white-label configuration.
@@ -83,7 +84,7 @@ Run commands from the repository root. Use the existing `.venv` and `package-loc
 
 - Use semantic, accessible, mobile-first HTML. Every control needs an associated label or accessible name; actions use `<button>` rather than scripted placeholder links.
 - Keep templates presentational, reuse includes, avoid inline styles and jQuery, and prefer existing vanilla JavaScript, Flexbox, and Grid patterns.
-- Prefer native `<dialog>` workflows for in-context create/edit actions, with progressive enhancement. Confirm destructive or settlement-altering actions and report outcomes through Django messages.
+- Keep small menus anchored to their trigger and layered above content. Use the shared native `<dialog>` for short in-context actions with a standalone fallback. Center the dialog in the visible viewport, keep a labelled X close button at the top right while content scrolls, and restore focus on Escape and close. Retain dedicated flows for complex or sensitive changes. Confirm destructive or settlement-altering actions and report outcomes through Django messages.
 - Format currency and dates consistently with the configured locale.
 - When a static asset listed by `service_worker()` changes, bump `PWA_CACHE_VERSION` and update the exact cache-name regression test so installed PWAs receive the new asset.
 - Before automating UI assertions, exercise the smallest runnable change against real application state with a Playwright-controlled browser at representative desktop and mobile viewports; include light and dark themes when affected.

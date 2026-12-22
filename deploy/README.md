@@ -479,3 +479,9 @@ docker compose exec -T db sh -c 'pg_dump --clean --if-exists --no-owner --no-pri
 docker compose pull
 docker compose up -d
 ```
+
+## Ersteinrichtung
+
+Nach dem Start den ersten Administrator am Server mit `docker compose exec app python manage.py createsuperuser` anlegen. Bei lokaler Entwicklung genügt `python src/manage.py createsuperuser`. Die Einrichtung über den Browser ist standardmäßig deaktiviert.
+
+Für die optionale Einrichtung über HTTPS oder einen lokalen Tunnel einen eigenen Zufallswert mit `python -c "import secrets; print(secrets.token_urlsafe(32))"` erzeugen. Den Wert als `FIRST_ADMIN_SETUP_TOKEN` nur für den App-Dienst konfigurieren. Den Dienst neu erstellen und den Wert in das Feld „Einrichtungscode“ eingeben. Keine Links, Logs oder geteilten Konfigurationsdateien für den Code verwenden. Nach dem Anlegen des Kontos die Variable entfernen und den App-Dienst neu erstellen. Die Einrichtung bleibt bei vorhandenem Benutzer gesperrt. Vor einer erneuten Einrichtung nach einem Datenbankreset einen neuen Wert wählen.

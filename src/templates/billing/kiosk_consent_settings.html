@@ -1,15 +1,16 @@
-{% extends "billing/kiosk_base.html" %}
+{% extends "billing/kiosk_subpage.html" %}
 {% load static %}
 
 {% block title %}Unterlagen · Einstellungen{% endblock %}
 
+{% block kiosk_back %}{% endblock %}
+{% block kiosk_rules_link %}{% endblock %}
 {% block content %}
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
   <div class="kiosk-consent-page kiosk-consent-page--settings">
     <header class="kiosk-consent-heading kiosk-consent-heading--back">
       <a class="kiosk-consent-back" href="{{ kiosk_urls.consent }}"><span aria-hidden="true">←</span> Zurück zu Lagerregeln</a>
-      <p class="kiosk-consent-eyebrow">{{ subject }}</p>
-      <h1>Darstellungseinstellungen</h1>
+      <h1>Leseeinstellungen</h1>
       <p class="kiosk-consent-intro">Passe an, wie Lagerregeln und Erklärungen auf diesem Konto angezeigt werden.</p>
     </header>
 

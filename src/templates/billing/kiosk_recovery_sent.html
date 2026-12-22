@@ -1,0 +1,15 @@
+{% extends "billing/kiosk_base.html" %}
+{% load static %}
+{% block title %}Anfrage erhalten{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kiosk-recovery.css' %}">{% endblock %}
+{% block content %}
+  <section class="kiosk-recovery-page panel" aria-labelledby="kiosk-recovery-title">
+    <header class="kiosk-recovery-page__heading">
+      <span class="kiosk-recovery-page__icon kiosk-recovery-page__icon--success" aria-hidden="true">✓</span>
+      <p class="kiosk-recovery-page__brand">CampTower · Kiosk</p>
+      <h1 id="kiosk-recovery-title">Anfrage erhalten</h1>
+    </header>
+    <p class="kiosk-recovery-page__notice kiosk-recovery-page__notice--success" role="status">{{ message }}</p>
+    <p class="kiosk-recovery-page__back"><a href="{{ kiosk_login_url }}"><span aria-hidden="true">←</span> Zurück zur Kiosk-Anmeldung</a></p>
+  </section>
+{% endblock %}

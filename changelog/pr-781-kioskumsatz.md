@@ -1,0 +1,1 @@
+Die lokale Testinstanz ordnet Getränke und Essen aus den Demokonten dem Kiosk zu. Die Grafik „Kioskumsatz“ zeigt beim nächsten Teststart auch die bereits vorhandenen Demobuchungen. Manuelle Buchungen bleiben ausgeschlossen.

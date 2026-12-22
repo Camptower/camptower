@@ -1,0 +1,6 @@
+{% load static %}
+<header class="login-card__intro">
+  <img src="{% static 'billing/camptower-logo.svg' %}" width="36" height="36" alt="CampTower">
+  <h1>{{ heading }}</h1>
+  {% if intro %}<p>{{ intro }}</p>{% endif %}
+</header>

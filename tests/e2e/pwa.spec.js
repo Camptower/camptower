@@ -1,12 +1,42 @@
-const { expect, test } = require("./fixtures");
+const { readFileSync } = require("node:fs");
+const { runDjangoShell, expect, test } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
+
+const INSTALL_GUIDE_ACCESS_PIN = "593172";
+
+async function expectStandardKioskBrand(page, manifest) {
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/static/billing/camptower-logo.svg");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    "/static/billing/icons/camptower-icon-192.png",
+  );
+  for (const icon of manifest.icons) {
+    expect(icon.src).toBe(`/static/billing/icons/camptower-icon-${icon.sizes.split("x")[0]}.png`);
+    const response = await page.request.get(icon.src);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()["content-type"]).toMatch(/^image\/png/);
+    expect(await response.body()).toEqual(readFileSync(`src${icon.src}`));
+  }
+  const tabIcon = await page.request.get("/static/billing/camptower-logo.svg");
+  expect(tabIcon.ok()).toBeTruthy();
+  expect(tabIcon.headers()["content-type"]).toMatch(/^image\/svg\+xml/);
+  expect(await tabIcon.body()).toEqual(readFileSync("src/static/billing/camptower-logo.svg"));
+}
 
 async function expectInstallGuide(browser, baseURL, userAgent, expectedInstructions) {
   const context = await browser.newContext({ baseURL, userAgent });
   const page = await context.newPage();
 
-  await openKiosk(page, "/kiosk/login/");
+  await openKiosk(page, "/kiosk/login/", INSTALL_GUIDE_ACCESS_PIN);
+  await expect(page.getByRole("heading", { name: "Kiosk öffnen" })).toBeVisible();
+  await expect(page.locator("[data-pwa-install]")).toHaveCount(0);
+
+  await page.getByLabel("Teilnehmer").selectOption({ label: "Mira Installation" });
+  await page.getByLabel("PIN:", { exact: true }).fill("246813");
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
   await page.getByRole("button", { name: "Installieren", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "App installieren" });
   await expect(dialog).toBeVisible();
@@ -30,6 +60,7 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", { 
 
   await openKiosk(page, "/kiosk/login/");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/kiosk/manifest.webmanifest");
+  await expectStandardKioskBrand(page, manifest);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
@@ -43,7 +74,7 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", { 
   if (browserName === "chromium") {
     await context.setOffline(true);
     await page.goto("/kiosk/login/?offline-check=1");
-    await expect(page.getByRole("heading", { name: "Du bist offline" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Keine Internetverbindung" })).toBeVisible();
     await context.setOffline(false);
   }
 });
@@ -62,24 +93,51 @@ test("Central kiosk exposes a distinct scope without a public login timer", { ta
     "/central/kiosk/manifest.webmanifest",
   );
   await expect(page.locator("[data-pwa-install]")).toHaveCount(0);
+  await expectStandardKioskBrand(page, manifest);
   await expect(page.locator("[data-kiosk-countdown-root]")).toHaveCount(0);
   expect((await request.get("/central/kiosk/notifications/")).status()).toBe(404);
 });
 
-test("Install guide adapts to iOS and Android", { tag: "@cross-browser" }, async ({ baseURL, browser }) => {
-  await expectInstallGuide(
-    browser,
-    baseURL,
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
-    "Zum Home-Bildschirm",
-  );
-  await expectInstallGuide(
-    browser,
-    baseURL,
-    "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/136.0.0.0 Mobile Safari/537.36",
-    "Browsermenü",
-  );
-});
+function seedInstallGuideParticipant(testInfo) {
+  runDjangoShell(testInfo.workerIndex, `
+from datetime import timedelta
+from django.utils import timezone
+from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin
+
+today = timezone.localdate()
+camp, _ = Camp.objects.update_or_create(
+    name="E2E-Kiosk-Installation", year=today.year,
+    defaults={"is_active": True, "starts_on": today - timedelta(days=1), "ends_on": today + timedelta(days=2)},
+)
+access, _ = CampKioskAccess.objects.get_or_create(camp=camp)
+access.set_pin("${INSTALL_GUIDE_ACCESS_PIN}")
+access.save()
+participant, _ = Participant.objects.get_or_create(camp=camp, first_name="Mira", last_name="Installation")
+pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
+pin.set_pin("246813")
+pin.save()
+`);
+}
+
+const installGuidePlatforms = [
+  {
+    platform: "iOS",
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+    instructions: "Zum Home-Bildschirm",
+  },
+  {
+    platform: "Android",
+    userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/136.0.0.0 Mobile Safari/537.36",
+    instructions: "Browsermenü",
+  },
+];
+
+for (const { platform, userAgent, instructions } of installGuidePlatforms) {
+  test(`Install guide adapts to ${platform}`, { tag: "@cross-browser" }, async ({ baseURL, browser }, testInfo) => {
+    seedInstallGuideParticipant(testInfo);
+    await expectInstallGuide(browser, baseURL, userAgent, instructions);
+  });
+}
 
 test("Notification enrollment updates the current page without reload", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setContent(`
