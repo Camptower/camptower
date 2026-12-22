@@ -1,0 +1,1 @@
+Gemeinschaftsausgaben werden im jeweiligen Lager unter **Finanzen → Auslagen** erfasst und geprüft. Die Sidebar zeigt die Anzahl ausstehender Ausgaben. Abrechnungsläufe, Summen und Auswertungen bleiben auf der Lagerübersicht.

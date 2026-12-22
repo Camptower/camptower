@@ -1,0 +1,1 @@
+Ältere Links zur Regelverwaltung übernehmen beim Wechsel zur Prüfung nur Filter, Seitenangaben, Verlauf und Prüfposition. Nach dem Verschieben eines Feldes öffnet sich wieder der geprüfte Entwurf im selben Lager. Beide Rückwege verwenden die in Django hinterlegten Routen.

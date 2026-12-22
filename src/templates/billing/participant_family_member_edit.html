@@ -6,6 +6,7 @@
       {% csrf_token %}
       {{ form.as_p }}
       <div class="form-actions">
+        <a class="button button-secondary" href="{{ participant_return }}">Abbrechen</a>
         <button type="submit">Speichern</button>
       </div>
     </form>

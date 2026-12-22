@@ -73,7 +73,7 @@ def test_kiosk_login_pre_camp_has_single_h1_and_skip_link(kiosk_client):
     assert parser.skip_links[0].get("href") == "#main-content"
     assert len(parser.main_elements) == 1
     assert parser.main_elements[0].get("id") == "main-content"
-    assert parser.h1_texts == ["Kiosk"]
+    assert parser.h1_texts == ["Kiosk öffnen"]
     assert b'id="wizard-step-announcer"' in response.content
     assert b'tabindex="-1"' in response.content
 

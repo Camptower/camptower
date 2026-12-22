@@ -46,7 +46,7 @@ def test_deployment_page_is_limited_to_superusers(client, superuser, app_admin):
         response = client.get(url)
 
     assert response.status_code == 200
-    assert b"Container-Update" in response.content
+    assert b"System-Update &amp; Version" in response.content
 
 
 @pytest.mark.django_db

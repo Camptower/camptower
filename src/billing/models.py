@@ -2062,6 +2062,7 @@ class Expense(TimeStampedModel):
         null=True,
         verbose_name="Rechnungsbeleg",
     )
+    receipt_size = models.PositiveBigIntegerField(default=0, editable=False)
     paid_on = models.DateField(null=True, blank=True)
     reimbursable = models.BooleanField(default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)

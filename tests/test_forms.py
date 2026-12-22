@@ -297,9 +297,13 @@ def test_kiosk_login_duplicate_companion_names_use_neutral_deterministic_suffixe
 
 
 @pytest.mark.django_db
-def test_first_admin_setup_form_commit_false():
+def test_first_admin_setup_form_commit_false(settings):
+    import secrets
+
+    settings.FIRST_ADMIN_SETUP_TOKEN = secrets.token_urlsafe(32)
     form = FirstAdminSetupForm(
         data={
+            "setup_token": settings.FIRST_ADMIN_SETUP_TOKEN,
             "username": "admin2",
             "email": "admin2@example.org",
             "password1": "pass-123",

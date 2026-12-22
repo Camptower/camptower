@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.contrib.sessions.backends.signed_cookies import SessionStore
 from django.test import RequestFactory
 from django.utils import timezone
 
@@ -278,3 +279,43 @@ def test_family_profile_rechecks_features_after_camp_lock_before_edit_or_audit(m
     assert response.status_code == 403
     assert child.first_name == "Before"
     assert not KioskActionAuditLog.objects.filter(target_family_member=child).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mode", ["private", "central"])
+@pytest.mark.parametrize("role", ["own", "child", "companion", "readonly"])
+def test_kiosk_profile_groups_fields_and_preserves_mode_and_editability(mode, role):
+    from billing.profile_views import kiosk_family_member_profile, kiosk_profile
+
+    participant = ParticipantFactory()
+    family_member = None
+    if role in {"child", "companion"}:
+        family_member = ParticipantFamilyMemberFactory(guardian=participant, role=role)
+    if role == "readonly":
+        CampFeatureOverride.objects.create(camp=participant.camp, feature_id="profile", enabled=False)
+    home = "/central/kiosk/" if mode == "central" else "/kiosk/"
+    request = _request(
+        "get", home, participant=participant, family_member=family_member if role == "companion" else None, data={}
+    )
+    session = SessionStore()
+    session.update(request.session)
+    request.session = session
+    response = (
+        kiosk_family_member_profile(request, family_member.pk, kiosk_mode=mode)
+        if family_member
+        else kiosk_profile(request, participant.pk, kiosk_mode=mode)
+    )
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "kiosk-live-header__identity" in content
+    if role == "child":
+        assert f"Angemeldet als {participant.full_name}" in content
+        assert 'aria-current="page">' + family_member.full_name in content
+    if role == "companion":
+        assert family_member.full_name in content.split("</header>", 1)[0]
+    assert "<legend>Persönliche Angaben</legend>" in content
+    assert "<legend>Kontakt und Anschrift</legend>" in content
+    assert ('class="button-row kiosk-profile-form__actions"' in content) == (role != "readonly")
+    assert content.count(f'href="{home}" data-kiosk-overview-return') == (1 if role == "readonly" else 2)
+    assert ('type="submit">Speichern' in content) == (role != "readonly")
+    assert ('aria-labelledby="profile-readonly-title"' in content) == (role == "readonly")

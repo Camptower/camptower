@@ -255,6 +255,10 @@ def test_shared_pin_prompt_rate_limits_repeated_failures(client):
     blocked_response = client.post("/kiosk/access/", {"pin": "246810"})
 
     assert [response.status_code for response in responses] == [200, 200, 200, 200, 429]
+    assert b'role="alert"' in responses[0].content
+    assert b'aria-invalid="true"' in responses[0].content
+    assert b"id_pin_helptext id_pin_error" in responses[0].content
+    assert b'value="000000"' not in responses[0].content
     assert blocked_response.status_code == 429
     assert blocked_response["Retry-After"] == "300"
     assert kiosk_access.KIOSK_ACCESS_COOKIE_NAME not in blocked_response.cookies
@@ -737,3 +741,49 @@ def test_changing_shared_pin_invalidates_old_cookie_and_old_pin(client):
     denied_response = client.get(reverse("kiosk-login"))
     assert denied_response.status_code == 302
     assert denied_response["Location"].startswith("/kiosk/access/")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("mode", "prefix"), [("private", "kiosk"), ("central", "central-kiosk")])
+def test_signed_in_kiosk_information_keeps_navigation_and_mode(kiosk_client, mode, prefix):
+    from billing.kiosk_access import KIOSK_MODE_SESSION_KEY
+    from tests.kiosk_helpers import authenticate_kiosk_session
+
+    participant = ParticipantFactory()
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+
+    for path in [
+        reverse("user-guide"),
+        reverse(f"{prefix}-legal-page", kwargs={"page_slug": "impressum"}),
+        reverse(f"{prefix}-legal-page", kwargs={"page_slug": "datenschutz"}),
+    ]:
+        response = kiosk_client.get(path)
+        assert response.status_code == 200
+        content = response.content.decode()
+        if path == reverse("user-guide"):
+            assert "Mehr" in content and "Bereiche" in content
+            assert "Dienste" in content and "Zum Dienstplan" in content
+        assert 'aria-label="Zurück zum Kiosk"' in content
+        assert f'href="{reverse(f"{prefix}-home")}"' in content
+        assert f'action="{reverse(f"{prefix}-logout")}"' in content
+        assert 'type="submit" form="kiosk-logout-form"' in content
+        assert ('aria-label="Mobile Navigation"' in content) is (mode == "private")
+        assert ("data-kiosk-countdown-root" in content) is (mode == "central")
+        assert kiosk_client.session[KIOSK_MODE_SESSION_KEY] == mode
+
+    other = "central-kiosk" if mode == "private" else "kiosk"
+    public = kiosk_client.get(reverse(f"{other}-legal-page", kwargs={"page_slug": "impressum"}))
+    assert participant.full_name not in public.content.decode()
+    assert "kiosk-live-header" not in public.content.decode()
+
+
+@pytest.mark.django_db
+def test_central_kiosk_help_from_login_keeps_central_return_without_identity(kiosk_client):
+    kiosk_client.get(reverse("central-kiosk-login"))
+    content = kiosk_client.get(reverse("user-guide")).content.decode()
+    assert f'href="{reverse("central-kiosk-login")}"' in content
+    assert 'aria-label="Mobile Navigation"' not in content
+    assert 'aria-label="Abmelden"' not in content

@@ -1,0 +1,38 @@
+{% extends "billing/kiosk_subpage.html" %}
+{% load static %}
+{% block title %}{{ title }} | Kiosk{% endblock %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/kiosk-expense-request.css' %}">{% endblock %}
+{% block content %}
+  <section class="card kiosk-card kiosk-expense-request" aria-labelledby="kiosk-expense-title">
+    <header class="kiosk-card__header">
+      <div class="kiosk-card__header-main">
+        <p class="kiosk-card__eyebrow">{{ camp.name }}</p>
+        <h1 class="kiosk-title" id="kiosk-expense-title">{{ title }}</h1>
+      </div>
+    </header>
+    <form method="post" class="form-grid kiosk-expense-request__form" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+      {% for field in form.visible_fields %}
+        {% if forloop.first %}
+          <fieldset class="kiosk-expense-request__group">
+            <legend>Auslage</legend>
+        {% elif field.name == "amount" %}
+          </fieldset>
+          <fieldset class="kiosk-expense-request__group">
+            <legend>Betrag und Beleg</legend>
+        {% endif %}
+          <div class="form-group">
+            {{ field.errors }}{{ field.label_tag }}{{ field }}
+            {% if field.help_text %}<span class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+          </div>
+        {% if forloop.last %}</fieldset>{% endif %}
+      {% endfor %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Speichern</button>
+        <a class="button button-secondary" href="{{ cancel_url }}">Abbrechen</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

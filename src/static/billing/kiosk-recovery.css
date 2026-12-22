@@ -1,0 +1,153 @@
+.kiosk-recovery-page {
+  box-sizing: border-box;
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 28rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.kiosk-recovery-page__heading {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+
+.kiosk-recovery-page__heading :is(p, h1),
+.kiosk-recovery-page__notice,
+.kiosk-recovery-page__form p,
+.kiosk-recovery-page__back {
+  margin: 0;
+}
+
+.kiosk-recovery-page__heading h1 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+}
+
+.kiosk-recovery-page__heading p {
+  color: var(--muted);
+}
+
+.kiosk-recovery-page__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.kiosk-recovery-page__icon--success,
+.kiosk-recovery-page__notice--success {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.kiosk-recovery-page__icon--error,
+.kiosk-recovery-page__notice--error,
+.kiosk-recovery-page__form .errorlist {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.kiosk-recovery-page__notice,
+.kiosk-recovery-page__form .errorlist {
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.kiosk-recovery-page__form,
+.kiosk-recovery-page__form p {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.kiosk-recovery-page__form {
+  gap: 1rem;
+}
+
+.kiosk-recovery-page__form .errorlist {
+  margin: 0;
+  padding-inline-start: 2rem;
+}
+
+.kiosk-recovery-page__form input:not([type="hidden"]),
+.kiosk-recovery-page .form-actions > .button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+}
+
+.kiosk-recovery-page__back {
+  text-align: center;
+}
+
+.kiosk-recovery-page__back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.kiosk-recovery-page--access input[name="pin"] {
+  text-align: center;
+  font-size: 1.25rem;
+  letter-spacing: 0.25em;
+}
+
+.kiosk-recovery-page__brand {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.kiosk-access-pin {
+  display: grid;
+  gap: .5rem;
+}
+
+.kiosk-access-pin__control .kiosk-pin-pad {
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  margin-block-start: .5rem;
+}
+
+.kiosk-access-pin__control .kiosk-pin-pad > .button {
+  min-height: 48px;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) > .kiosk-topbar {
+  justify-content: space-between;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand__copy {
+  display: grid;
+  gap: .1rem;
+  justify-content: start;
+}
+.kiosk-shell:has(.kiosk-recovery-page--access) .kiosk-brand__context { font-size: .85rem; }
+
+.kiosk-recovery-page--access .kiosk-recovery-page__notice .errorlist {
+  padding: 0;
+  list-style: none;
+}
+
+.kiosk-access-pin input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.kiosk-recovery-page--access .kiosk-recovery-page__form {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}

@@ -14,8 +14,9 @@ from billing.forms import (
     QuickBookingForm,
 )
 
-CSS = Path(__file__).parents[1] / "src" / "static" / "billing" / "app-v8.css"
-TEMPLATES = Path(__file__).parents[1] / "src" / "templates" / "billing"
+REPO = Path(__file__).parents[1]
+CSS = REPO / "src" / "static" / "billing" / "app-v8.css"
+TEMPLATES = REPO / "src" / "templates" / "billing"
 
 
 def test_mobile_touch_targets_cover_stacked_email_recipient_widgets():
@@ -40,16 +41,20 @@ def test_mobile_touch_target_class_covers_standalone_admin_checkboxes():
     assert 'class="charge-checkbox mobile-touch-target"' in participant_detail
     assert 'id="select-all-audit-logs" class="mobile-touch-target"' in participant_detail
     assert 'class="audit-log-checkbox mobile-touch-target"' in participant_detail
-    camp_detail = (TEMPLATES / "camp_detail.html").read_text(encoding="utf-8")
-    assert 'name="price_attributes_confirmed" class="mobile-touch-target"' in camp_detail
+    registration_css = CSS.with_name("camp-overview.css").read_text(encoding="utf-8")
+    checkbox_label_rule = registration_css.split(
+        '.registration-review label:has(input[type="checkbox"]) {', maxsplit=1
+    )[1].split("}", maxsplit=1)[0]
+    assert "min-height: 44px;" in checkbox_label_rule
 
 
 def test_mobile_touch_target_class_covers_all_registration_approval_checkboxes():
-    camp_detail = (TEMPLATES / "camp_detail.html").read_text(encoding="utf-8")
+    registrations = (TEMPLATES / "camp_registrations.html").read_text(encoding="utf-8")
+    assert 'name="price_attributes_confirmed"' not in (TEMPLATES / "camp_detail.html").read_text(encoding="utf-8")
 
     for name in ("is_child", "is_youth_group", "is_companion", "price_attributes_confirmed"):
-        assert f'name="{name}"' in camp_detail
-        assert f'name="{name}" class="mobile-touch-target"' in camp_detail
+        assert f'name="{name}"' in registrations
+        assert f'name="{name}" class="review-check"' in registrations
 
 
 def test_mobile_touch_target_rules_preserve_textarea_minimum_height():

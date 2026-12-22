@@ -1,0 +1,12 @@
+{% if pwa_local_live_ui %}
+<script nonce="{{ request.csp_nonce }}">
+  if ("serviceWorker" in navigator) {
+    const root = document.documentElement;
+    navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+    navigator.serviceWorker.register(root.dataset.pwaWorker, {
+      scope: root.dataset.pwaScope,
+      updateViaCache: "none",
+    }).catch(() => {});
+  }
+</script>
+{% endif %}

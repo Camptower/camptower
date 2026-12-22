@@ -1324,14 +1324,17 @@ def test_participant_detail_pii_gate_and_profile_form_whitelist(client):
     editor = UserFactory(username="editor-pii")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
-    editor_html = client.get(reverse("participant-detail", args=[participant.pk])).content.decode("utf-8")
+    detail = reverse("participant-detail", args=[participant.pk])
+    assert client.get(detail, {"section": "profile"}).status_code == 404
+    editor_html = client.get(detail).content.decode() + client.get(detail, {"section": "family"}).content.decode()
     assert "46483" not in editor_html
     assert "Weiblich (w)" not in editor_html
     assert "Männlich (m)" not in editor_html
     assert "Hospitant/in" not in editor_html
 
     client.force_login(SuperUserFactory(username="admin-pii"))
-    admin_html = client.get(reverse("participant-detail", args=[participant.pk])).content.decode("utf-8")
+    admin_html = client.get(detail, {"section": "profile"}).content.decode()
+    admin_html += client.get(detail, {"section": "family"}).content.decode()
     assert "46483" in admin_html
     assert "Weiblich (w)" in admin_html
     assert "Männlich (m)" in admin_html

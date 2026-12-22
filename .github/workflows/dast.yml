@@ -41,6 +41,9 @@ jobs:
       - name: Wait for DAST application health
         run: scripts/dast-lifecycle.sh wait
 
+      - name: Prepare synthetic DAST target
+        run: scripts/dast-lifecycle.sh prepare
+
       - name: ZAP Baseline Scan
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
@@ -61,7 +64,6 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'schedule'
     permissions:
       contents: read
-      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,13 +78,16 @@ jobs:
       - name: Wait for DAST application health
         run: scripts/dast-lifecycle.sh wait
 
+      - name: Prepare synthetic DAST target
+        run: scripts/dast-lifecycle.sh prepare
+
       - name: ZAP Baseline Scan
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
           target: 'http://localhost:8000'
           rules_file_name: '.zap/rules.tsv'
           artifact_name: 'zap-scan'
-          allow_issue_writing: true
+          allow_issue_writing: false
           cmd_options: '-a'
 
       - name: Clean up DAST application

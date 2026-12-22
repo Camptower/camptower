@@ -1,0 +1,1 @@
+Im privaten und zentralen Kiosk stehen kurze Lagerhinweise bei ausreichender Breite nebeneinander. Getränke und Essen sind dadurch früher sichtbar. Ein einzelnes Getränk nutzt die volle Spaltenbreite.

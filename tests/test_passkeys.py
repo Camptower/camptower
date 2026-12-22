@@ -441,8 +441,11 @@ def test_user_can_delete_only_their_own_passkey(client):
 
 @PASSKEY_SETTINGS
 @pytest.mark.django_db
-def test_login_page_offers_passkey_login_only_when_enabled(client):
-    UserFactory()
+@pytest.mark.parametrize("signed_in", [False, True])
+def test_login_page_offers_passkey_login_only_when_enabled(client, signed_in):
+    user = UserFactory()
+    if signed_in:
+        client.force_login(user)
 
     enabled_response = client.get("/login/")
     with override_settings(PASSKEY_ENABLED=False):
@@ -450,7 +453,9 @@ def test_login_page_offers_passkey_login_only_when_enabled(client):
 
     assert b"data-passkey-login" in enabled_response.content
     assert b'data-options-url="/passkeys/authentication/options/"' in enabled_response.content
+    assert enabled_response.content.count(b"/static/billing/passkeys.js") == 1
     assert b"data-passkey-login" not in disabled_response.content
+    assert b"/static/billing/passkeys.js" not in disabled_response.content
 
 
 @PASSKEY_SETTINGS
@@ -468,6 +473,7 @@ def test_passkey_management_exposes_registration_and_confirmed_deletion_controls
 
     response = client.get("/passkeys/")
 
+    assert response.content.count(b"/static/billing/passkeys.js") == 1
     assert b"data-passkey-register" in response.content
     assert b'name="passkey_name"' in response.content
     assert f'action="/passkeys/{credential.pk}/delete/"'.encode() in response.content
@@ -487,7 +493,7 @@ def test_profile_links_to_passkey_management_only_when_enabled(client):
     camps = client.get("/camps/")
     enabled_profile = client.get("/account/profile/")
     assert b'href="/account/profile/?next=%2Fcamps%2F"' in camps.content
-    assert b'href="/passkeys/"' not in camps.content
+    assert b'data-passkey-dialog href="/passkeys/"' in camps.content
     assert enabled_profile.status_code == 200
     assert b'href="/passkeys/"' in enabled_profile.content
     assert client.get("/passkeys/").status_code == 200

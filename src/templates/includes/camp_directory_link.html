@@ -1,0 +1,1 @@
+<a data-nav-icon="overview" href="{% url 'camp-list' %}{% if active_camp %}?lager={{ active_camp.pk }}{% endif %}"{% if current_route == 'camp-list' %} aria-current="page"{% elif current_route == 'camp-create' %} aria-current="location"{% endif %}>Alle Lager</a>

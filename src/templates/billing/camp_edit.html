@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}"><script src="{% static 'billing/camp-feature-switch.js' %}" defer></script>{% endblock %}
+{% block title %}Lagerdaten &amp; Einstellungen{% endblock %}
+{% block content %}
+  <div class="camp-settings">
+    {% include "includes/camp_switch_forms.html" %}
+    <header class="toolbar camp-settings__heading">
+      <div>
+        <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
+        <h1>Lagerdaten &amp; Einstellungen</h1>
+        <p>Stammdaten und Funktionen für dieses Lager verwalten.</p>
+      </div>
+      <button type="submit" form="camp-settings-form" class="camp-settings__desktop-save">Änderungen speichern</button>
+    </header>
+    <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
+
+    <form id="camp-settings-form" method="post" class="camp-settings__form" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in form.hidden_fields %}{{ field }}{% if field.errors %}{{ field.errors }}{% endif %}{% endfor %}
+      {% if form.errors %}
+        <div class="message error camp-settings__errors" role="alert" tabindex="-1" data-camp-settings-errors>
+          <h2>Einstellungen konnten nicht gespeichert werden</h2>
+          {{ form.non_field_errors }}
+          <p>Bitte prüfen Sie die markierten Angaben.</p>
+        </div>
+      {% endif %}
+
+      <div class="camp-settings__columns">
+        <div class="camp-settings__main">
+          <section class="panel camp-settings__card" aria-labelledby="camp-settings-details-title">
+            <header class="camp-settings__card-heading">
+              <div><h2 id="camp-settings-details-title">Lager-Stammdaten</h2><p>Name, Zeitraum und Status</p></div>
+            </header>
+            <div class="camp-settings__field-grid">
+              {% include "includes/camp_settings_field.html" with field=form.name %}
+              {% include "includes/camp_settings_field.html" with field=form.year %}
+              {% include "includes/camp_settings_field.html" with field=form.starts_on %}
+              {% include "includes/camp_settings_field.html" with field=form.ends_on %}
+            </div>
+            <div class="camp-settings__check-row">
+              {% include "includes/camp_switch_toggle.html" with switch=active_switch camp=camp %}
+            </div>
+          </section>
+
+          <section class="panel camp-settings__card" aria-labelledby="camp-settings-kiosk-title">
+            <header class="camp-settings__card-heading">
+              <div><h2 id="camp-settings-kiosk-title">Kiosk- &amp; Verpflegungsregeln</h2><p>Buchungshinweise und Anzeige</p></div>
+            </header>
+            <div class="camp-settings__field-grid camp-settings__field-grid--single">
+              {% include "includes/camp_settings_field.html" with field=form.meal_booking_cutoff_time %}
+              {% include "includes/camp_settings_field.html" with field=form.shift_ratio_per_night %}
+            </div>
+            <div class="camp-settings__check-row">
+              {% include "includes/camp_switch_toggle.html" with switch=invoice_switch camp=camp %}
+            </div>
+          </section>
+          <section class="panel camp-settings__card" aria-labelledby="camp-settings-payments-title">
+            <header class="camp-settings__card-heading">
+              <div><h2 id="camp-settings-payments-title">Zahlung &amp; Notizen</h2><p>Angaben für die Abrechnung</p></div>
+            </header>
+            <div class="camp-settings__field-grid camp-settings__field-grid--single">
+              {% include "includes/camp_settings_field.html" with field=form.iban %}
+              {% include "includes/camp_settings_field.html" with field=form.paypal_link %}
+              {% include "includes/camp_settings_field.html" with field=form.notes %}
+            </div>
+          </section>
+
+        </div>
+
+        <aside class="camp-settings__side" aria-label="Betriebsstatus und Einstellungen">
+          <section class="camp-settings__status panel" aria-labelledby="camp-settings-status-title">
+            <h2 id="camp-settings-status-title">Betriebsstatus</h2>
+            <p>Schalter speichern sofort. Stammdaten werden erst mit „Änderungen speichern“ übernommen.</p>
+            <div class="camp-settings__status-line"><span>Lager</span><strong data-camp-active-status>{% if camp.is_active %}Aktiv{% else %}Inaktiv{% endif %}</strong></div>
+          </section>
+        </aside>
+      </div>
+      <div class="camp-settings__actions"><button type="submit">Änderungen speichern</button></div>
+    </form>
+    {% include "includes/camp_switch_dialog.html" %}
+  </div>
+{% endblock %}

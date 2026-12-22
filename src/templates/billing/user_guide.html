@@ -1,13 +1,16 @@
-{% extends "billing/kiosk_base.html" %}
+{% extends base_template %}
 {% load static %}
 {% block title %}Kiosk-Hilfe{% endblock %}
+{% block kiosk_install %}{% endblock %}
 {% block kiosk_nav %}
-  <a class="button button-secondary" href="{% url 'kiosk-home' %}">Zurück</a>
+  <a class="button button-secondary" href="{{ kiosk_urls.login }}">Zurück zur Anmeldung</a>
 {% endblock %}
 {% block content %}
 <div class="panel stack">
-  <h1>Bedienungsanleitung: Teilnehmer-Kiosk</h1>
-  <p class="muted">Hier erfährst du, wie du den Kiosk nutzt, um Getränke zu buchen, Essen anzumelden und Dienste zu verwalten.</p>
+  <header class="page-heading"><div>
+    <h1>Bedienungsanleitung: Teilnehmer-Kiosk</h1>
+    <p class="muted">Im privaten Kiosk öffnest du das Menü auf dem Smartphone unten über „Mehr“. Auf größeren Bildschirmen und am Zentral-Kiosk findest du es oben über das Menüsymbol „Bereiche“.</p>
+  </div></header>
 
   <section class="panel stack">
     <h2>Abendessen-Tageskalender</h2>
@@ -76,7 +79,7 @@
     <h2>5. Dienstplan (Aufgaben übernehmen)</h2>
     <p>Als Teilnehmer hast du in der Regel eine gewisse Anzahl an Pflichtdiensten (z.B. Frühstücksdienst, Seilrückholwagen) zu absolvieren.</p>
     <ul class="guide-step-list">
-      <li><strong>Dienst eintragen:</strong> Gehe auf "Zum Dienstplan". Unter "Offene Dienste" siehst du alle noch unbesetzten Slots. Klicke auf "Eintragen", um den Dienst zu übernehmen.</li>
+      <li><strong>Dienst eintragen:</strong> Öffne unten „Dienste“ oder auf der Startseite „Zum Dienstplan“ bzw. „Alle Dienste“. Unter "Offene Dienste" siehst du alle noch unbesetzten Slots. Klicke auf "Eintragen", um den Dienst zu übernehmen.</li>
       <li><strong>Dienst tauschen/abgeben:</strong> Unter "Meine übernommenen Dienste" siehst du deine Schichten. Falls du verhindert bist, klicke auf "Zum Tausch anbieten". Der Dienst erscheint dann bei allen anderen ganz oben grün hervorgehoben als Tauschangebot. Erst wenn jemand anderes ihn übernimmt, bist du ausgetragen!</li>
       <li><strong>Informationen zum Dienst:</strong> Über den Info-Button neben jedem Dienstnamen kannst du nachlesen, welche Aufgaben dazugehören. Gibt es noch keine Beschreibung, zeigt die App einen neutralen Hinweis an.</li>
     </ul>

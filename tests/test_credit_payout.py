@@ -929,9 +929,9 @@ def test_editor_sees_payout_amount_and_method_but_not_historical_metadata(client
     CreditPayout.objects.bulk_create([payout])
 
     client.force_login(editor)
-    content = client.get(reverse("participant-detail", args=[participant.pk])).content.decode()
+    content = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "payouts"}).content.decode()
 
-    assert "10,00 EUR" in content
+    assert 'data-label="Betrag">10,00 €</td>' in content
     assert "Bar" in content
     assert payout.external_reference not in content
     assert payout.note not in content
@@ -953,7 +953,7 @@ def test_admin_sees_historical_payout_metadata_for_audit(client):
     CreditPayout.objects.bulk_create([payout])
 
     client.force_login(admin_user)
-    content = client.get(reverse("participant-detail", args=[participant.pk])).content.decode()
+    content = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "payouts"}).content.decode()
 
     assert payout.external_reference in content
     assert payout.note in content
@@ -1103,9 +1103,11 @@ def test_participant_ui_and_settlement_export_distinguish_payouts(client):
     create_credit_payout(participant, Decimal("10.00"), CreditPayout.Method.CASH, admin_user, uuid4())
     client.force_login(admin_user)
 
-    response = client.get(reverse("participant-detail", args=[participant.pk]))
+    response = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "payouts"})
     content = response.content.decode()
-    assert "Zahlungseingänge" in content
+    incoming = client.get(reverse("participant-detail", args=[participant.pk]), {"section": "payments"})
+    assert "Zahlungseingänge" in incoming.content.decode()
+    assert 'id="participant-payments"' not in content
     assert "Auszahlungen" in content
     assert "Guthaben auszahlen" in content
 

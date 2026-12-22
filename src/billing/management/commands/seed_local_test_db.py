@@ -1,5 +1,6 @@
 from datetime import date, time, timedelta
 from decimal import Decimal
+from io import BytesIO
 from time import sleep
 from typing import Any
 
@@ -10,12 +11,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, OperationalError, connection, transaction
 from django.db.models import Model
 from django.utils import timezone
+from reportlab.pdfgen.canvas import Canvas
 
 from billing.management.commands._local_demo_roster import EXPENSE_DESCRIPTIONS, PERSONAS, PRICE_LABELS, ROSTER
 from billing.models import (
     AttendanceDay,
     BookingAuditLog,
     Camp,
+    CampAnnouncement,
     CampConsentDefinitionVersion,
     CampFeatureOverride,
     CampKioskAccess,
@@ -63,6 +66,9 @@ SHARED_KIOSK_PIN = "864208"
 SEED_LOCK_RETRY_DELAYS = (0.05, 0.15, 0.35, 0.75, 1.5, 2.5, 4.0, 5.0)
 SEED_KEY = "local-test-v1"
 CONSENT_DEMO_SEED_KEY = "local-test-consent-v1"
+VISUAL_DEMO_YEAR = FIXED_ACTIVE_CAMP_DAY.year
+VISUAL_DEMO_CAMP = "Demo: Buchung und Positionsauswertung"
+VISUAL_DEMO_PASSWORD = "LocalDemo-417-Only!"
 
 
 def _mark_owned(instance: Model) -> None:
@@ -126,12 +132,16 @@ class Command(BaseCommand):
     """Create the deterministic, synthetic local development data set."""
 
     consent_demo = False
+    visual_demo = False
     realistic_demo = False
     active_day = FIXED_ACTIVE_CAMP_DAY
     help = "Seedet eine idempotente, synthetische lokale Testdatenbank."
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--consent-demo", action="store_true", help="Zusätzliche lokale Demo für Lagerunterlagen.")
+        parser.add_argument(
+            "--visual-demo", action="store_true", help="Zusätzliche Szenarien für die lokale Testinstanz."
+        )
         parser.add_argument("--realistic-demo", action="store_true", help="Lesbare Beispiele für die lokale Demo.")
         calendar = parser.add_mutually_exclusive_group()
         calendar.add_argument(
@@ -142,7 +152,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
-        self.consent_demo = bool(options.get("consent_demo"))
+        self.visual_demo = bool(options.get("visual_demo"))
+        self.consent_demo = bool(options.get("consent_demo")) or self.visual_demo
         self.realistic_demo = bool(options.get("realistic_demo"))
         if self.realistic_demo and (not settings.DEBUG or connection.vendor != "sqlite"):
             raise CommandError("Die Personen-Demo ist nur für lokale SQLite-Testinstanzen mit DEBUG vorgesehen.")
@@ -184,6 +195,8 @@ class Command(BaseCommand):
             self._seed_financials(camps[ACTIVE_CAMP_NAME], participants, users["admin"])
             if self.consent_demo:
                 self._seed_consent_demo(users["admin"])
+            if self.visual_demo:
+                self._seed_visual_demo(camps, users["admin"])
             if self.realistic_demo:
                 self._seed_realistic_examples(camps[ACTIVE_CAMP_NAME], participants["adult"])
 
@@ -324,6 +337,296 @@ class Command(BaseCommand):
             seed_key=CONSENT_DEMO_SEED_KEY, model_label=camp._meta.label_lower, object_id=str(camp.pk)
         )
 
+    def _seed_visual_demo(self, camps: dict[str, Camp], admin: Any) -> None:
+        """Populate worked scenarios without taking over the default kiosk camp."""
+        lead = self._user("local-lead", "leitung@example.test", VISUAL_DEMO_PASSWORD, "Lina", "Leitung", True, True)
+        set_user_role(lead, ROLE_ADMIN, preserve_existing_permissions=True)
+        self._user("local-visitor", "gast@example.test", VISUAL_DEMO_PASSWORD, "Gerd", "Gast", False, True)
+
+        today = timezone.localdate()
+        worked, _created = _owned_row(
+            Camp,
+            name=VISUAL_DEMO_CAMP,
+            year=VISUAL_DEMO_YEAR,
+            defaults={
+                "starts_on": today - timedelta(days=2),
+                "ends_on": today + timedelta(days=6),
+                "is_active": False,
+                "shift_ratio_per_night": Decimal("0.3000"),
+            },
+            update=False,
+        )
+        consent = Camp.objects.get(name="Demo: Lagerregeln und Unterlagen", year=2027)
+        _require_owned(consent)
+        self._seed_visual_rule_pdf(consent, admin)
+        maintenance, _created = _owned_row(
+            Camp,
+            name="Demo: Kiosk in Wartung",
+            year=VISUAL_DEMO_YEAR,
+            defaults={
+                "starts_on": worked.starts_on,
+                "ends_on": worked.ends_on,
+                "is_active": False,
+                "kiosk_maintenance_enabled": True,
+                "kiosk_maintenance_message": "Lokale Demo: Die Abrechnung wird vorbereitet.",
+            },
+            update=False,
+        )
+        empty, _created = _owned_row(
+            Camp,
+            name="Demo: Leeres Lager mit wenigen Funktionen",
+            year=VISUAL_DEMO_YEAR,
+            defaults={"is_active": False, "starts_on": worked.starts_on},
+            update=False,
+        )
+        pre_camp = camps[PRE_CAMP_NAME]
+        for camp in (worked, consent, maintenance, pre_camp):
+            self._seed_kiosk_access(camp, admin)
+        for camp in (pre_camp, empty):
+            for feature in ("drinks", "shifts", "expenses"):
+                _owned_row(
+                    CampFeatureOverride, camp=camp, feature_id=feature, defaults={"enabled": False}, update=False
+                )
+
+        people = (
+            (
+                worked,
+                (
+                    ("Mira", "Morgen"),
+                    ("Jonas", "Wiesen"),
+                    ("Amir", "Silber"),
+                    ("Elif", "Grün"),
+                    ("Lotte", "Seebach"),
+                    ("Noa", "Kiesel"),
+                    ("Robin", "Feld"),
+                    ("Fatima", "Abendrot"),
+                    ("Felix", "Tann"),
+                    ("Nele", "Nord"),
+                    ("Sofia", "Hafen"),
+                    ("Amin", "Brücke"),
+                    ("Ida", "Kranich"),
+                    ("Emil", "Fluss"),
+                    ("Lio", "Ort"),
+                    ("Juna", "Pfad"),
+                    ("Maximilian-Alexander", "Sonnenberg-Westerhagen-Rheinaue"),
+                    ("Emma", "Stern"),
+                ),
+            ),
+            (
+                consent,
+                (
+                    ("Paul", "Vater"),
+                    ("Maja", "Ried"),
+                    ("Luca", "Ried"),
+                    ("Romy", "Platz"),
+                    ("Theo", "Linde"),
+                    ("Pia", "Bahn"),
+                    ("Mara", "Hain"),
+                    ("Ayla", "Ufer"),
+                    ("Olaf", "Birke"),
+                    ("Lina", "Eiche"),
+                    ("Mila", "Sand"),
+                    ("Joel", "Moos"),
+                ),
+            ),
+            (
+                pre_camp,
+                (
+                    ("Selma", "Bach"),
+                    ("Niko", "Tor"),
+                    ("Vera", "Mühle"),
+                    ("Juri", "Berg"),
+                    ("Hanna", "Quell"),
+                    ("Tim", "Regen"),
+                ),
+            ),
+            (
+                camps[ARCHIVED_CAMP_NAME],
+                (
+                    ("Mona", "West"),
+                    ("Ivo", "Aue"),
+                    ("Jana", "Ost"),
+                    ("Finn", "Kern"),
+                    ("Ada", "Tal"),
+                ),
+            ),
+        )
+        contacts = {
+            ("Paul", "Vater"): (("Viktor Vater", "viktor.vater@example.test"),),
+            ("Maja", "Ried"): (("Nora Ried", "nora.ried@example.test"), ("David Wald", "david.wald@example.test")),
+            ("Luca", "Ried"): (("Nora Ried", "nora.ried@example.test"),),
+        }
+        meal_day = timezone.localdate(worked.created_at)
+        for camp, names in people:
+            for index, (first, last) in enumerate(names):
+                minor = (first, last) in contacts or camp == consent and index < 6
+                status = (
+                    Participant.Status.SETTLED
+                    if camp == camps[ARCHIVED_CAMP_NAME]
+                    else Participant.Status.PENDING_APPROVAL
+                    if camp == pre_camp and index == 0
+                    else Participant.Status.ACTIVE
+                )
+                participant, _created = _owned_row(
+                    Participant,
+                    camp=camp,
+                    first_name=first,
+                    last_name=last,
+                    defaults={
+                        "email": f"demo-{camp.pk}-{index + 1}@example.test",
+                        "birth_date": date(2013 if minor else 1990 + index % 8, 4, 12),
+                        "is_child": minor,
+                        "arrival_date": camp.starts_on,
+                        "departure_date": camp.ends_on,
+                        "status": status,
+                    },
+                    update=False,
+                )
+                if camp == consent:
+                    self._seed_visual_contacts(participant, contacts.get((first, last), ()), admin)
+                if camp == worked:
+                    self._seed_visual_bookings(participant, meal_day, index)
+                if (first, last) in {
+                    ("Mira", "Morgen"),
+                    ("Maximilian-Alexander", "Sonnenberg-Westerhagen-Rheinaue"),
+                    ("Paul", "Vater"),
+                }:
+                    pin, created = _owned_row(ParticipantPin, participant=participant, update=False)
+                    if created or pin.must_set_pin:
+                        pin.set_pin("2468", changed_by=admin)
+                        pin.save()
+
+        for name, price in (
+            ("Apfelschorle", "1.50"),
+            ("Wasser 0,5 l", "1.00"),
+            ("Kaffee", "1.20"),
+            ("Traubensaft", "2.00"),
+        ):
+            _owned_row(
+                PriceRule,
+                camp=worked,
+                name=name,
+                defaults={"kind": PriceRule.Kind.DRINK, "unit_price": Decimal(price)},
+                update=False,
+            )
+        for index, name in enumerate(("Startleitung", "Küchendienst", "Platzdienst")):
+            _owned_row(
+                Shift,
+                camp=worked,
+                name=name,
+                date=meal_day + timedelta(days=index),
+                defaults={"start_time": time(10), "end_time": time(13), "required_slots": 2},
+                update=False,
+            )
+
+    @staticmethod
+    def _seed_visual_rule_pdf(camp: Camp, admin: Any) -> None:
+        output = BytesIO()
+        document = Canvas(output, invariant=True)
+        document.drawString(40, 740, "CampTower - Synthetische Lagerordnung")
+        document.drawString(40, 716, "Sammelpunkt am Vereinsheim. Nachtruhe ab 22 Uhr.")
+        document.save()
+        definition, created = _owned_row(
+            CampConsentDefinitionVersion,
+            camp=camp,
+            key="demo-pdf-lagerordnung",
+            version=1,
+            defaults={
+                "kind": CampConsentDefinitionVersion.Kind.RULE,
+                "title": "Synthetische Lagerordnung als PDF",
+                "pdf_data": output.getvalue(),
+            },
+            update=False,
+        )
+        if created:
+            definition.publish()
+        tina = ConsentProfile.objects.get(participant__camp=camp, participant__first_name="Tina")
+        _require_owned(tina)
+        _owned_row(
+            ConsentSubmission,
+            profile=tina,
+            definition=definition,
+            revision=1,
+            update=False,
+            defaults={
+                "status": ConsentSubmission.Status.APPROVED,
+                "reviewed_at": timezone.now(),
+                "reviewed_by": admin,
+                "signature_strokes": [[[14, 20], [36, 44]]],
+            },
+        )
+        rejected = ConsentSubmission.objects.filter(
+            profile__participant__camp=camp,
+            profile__participant__first_name="Lea",
+            definition__key="demo-lagerregeln",
+            revision=1,
+            status=ConsentSubmission.Status.REJECTED,
+        ).first()
+        if rejected:
+            _require_owned(rejected)
+            _owned_row(
+                ConsentSubmission,
+                profile=rejected.profile,
+                definition=rejected.definition,
+                revision=2,
+                update=False,
+                defaults={"signature_strokes": [[[12, 21], [33, 45]]]},
+            )
+
+    @staticmethod
+    def _seed_visual_contacts(participant: Participant, contacts: tuple[tuple[str, str], ...], admin: Any) -> None:
+        profile, _created = _owned_row(ConsentProfile, participant=participant, update=False)
+        for index, (name, email) in enumerate(contacts):
+            verified = index == 0
+            _owned_row(
+                ConsentGuardianContact,
+                profile=profile,
+                email=email,
+                update=False,
+                defaults={
+                    "name": name,
+                    "status": ConsentGuardianContact.Status.VERIFIED
+                    if verified
+                    else ConsentGuardianContact.Status.PENDING,
+                    "verification_basis": "Synthetischer lokaler Prüfvermerk." if verified else "",
+                    "verified_by": admin if verified else None,
+                    "verified_at": timezone.now() if verified else None,
+                },
+            )
+
+    @staticmethod
+    def _mark_demo_kiosk_sale(charge: Charge) -> None:
+        """Backfill the actor only on owned demo sales, preserving existing attributions."""
+        if charge.kind in {Charge.Kind.DRINK, Charge.Kind.FOOD} and charge.kiosk_booked_by_id is None:
+            charge.kiosk_booked_by_id = charge.participant_id
+            charge.save(update_fields=["kiosk_booked_by"])
+
+    @staticmethod
+    def _seed_visual_bookings(participant: Participant, meal_day: date, index: int) -> None:
+        for kind, description, unit_price, quantity in (
+            (Charge.Kind.DRINK, "Apfelschorle", "1.50", 1 + index % 3),
+            (Charge.Kind.DRINK, "Wasser 0,5 l", "1.00", 1),
+            (Charge.Kind.FOOD, "Abendessen · warmes Buffet", "8.50", 1),
+        ):
+            charge, _created = _owned_row(
+                Charge,
+                participant=participant,
+                kind=kind,
+                description=description,
+                update=False,
+                defaults={"quantity": Decimal(quantity), "unit_price": Decimal(unit_price), "occurred_on": meal_day},
+            )
+            Command._mark_demo_kiosk_sale(charge)
+        for meal in (MealSignup.Meal.BREAKFAST, MealSignup.Meal.DINNER):
+            _owned_row(
+                MealSignup,
+                participant=participant,
+                meal_date=meal_day,
+                meal=meal,
+                update=False,
+                defaults={"variant": MealSignup.Variant.NORMAL if index % 3 else MealSignup.Variant.VEGAN},
+            )
+
     @staticmethod
     def _acquire_seed_lock() -> None:
         lock, _created = FirstAdminBootstrapLock.objects.get_or_create(pk=1)
@@ -417,12 +720,17 @@ class Command(BaseCommand):
             )
 
         camps: dict[str, Camp] = {}
+        current = (
+            Camp.objects.filter(pk__in=owned_ids, is_active=True).first()
+            if self.visual_demo and not self.rolling_calendar
+            else None
+        )
         camps[ACTIVE_CAMP_NAME] = self._camp(
             ACTIVE_CAMP_NAME,
             self.active_day.year,
             starts_on=self._day(-3),
             ends_on=self._day(7),
-            is_active=True,
+            is_active=current is None or current.name == ACTIVE_CAMP_NAME,
             meal_booking_cutoff_time=time(12, 0),
             allow_breakfast_prebooking_before_camp=True,
             allow_dinner_prebooking_before_camp=True,
@@ -436,7 +744,7 @@ class Command(BaseCommand):
             pre_start.year,
             starts_on=pre_start,
             ends_on=pre_start + timedelta(days=9),
-            is_active=False,
+            is_active=current is not None and current.name == PRE_CAMP_NAME,
             allow_breakfast_prebooking_before_camp=True,
             allow_dinner_prebooking_before_camp=False,
         )
@@ -445,21 +753,29 @@ class Command(BaseCommand):
             archived_start.year,
             starts_on=archived_start,
             ends_on=archived_start + timedelta(days=9),
-            is_active=False,
+            is_active=current is not None and current.name == ARCHIVED_CAMP_NAME,
             show_kiosk_invoices=False,
         )
         return camps
 
     @staticmethod
     def _camp(name: str, year: int, *, starts_on: date, **defaults: Any) -> Camp:
-        owned_ids = LocalSeedOwnership.objects.filter(
+        ownership = LocalSeedOwnership.objects.filter(
             seed_key=SEED_KEY, model_label=Camp._meta.label_lower
         ).values_list("object_id", flat=True)
-        existing = list(Camp.objects.select_for_update().filter(name=name, pk__in=map(int, owned_ids))[:2])
-        if len(existing) > 1:
-            raise CommandError(f"Mehrdeutiger Seed-Schlüssel bei Lager '{name}'.")
-        if existing:
-            camp = existing[0]
+        owned_camps = Camp.objects.select_for_update().filter(name=name, pk__in=map(int, ownership))
+        matching_year = list(owned_camps.filter(year=year)[:2])
+        if len(matching_year) > 1:
+            raise CommandError(f"Mehrdeutiger Seed-Schlüssel bei Lager '{name}' im Jahr {year}.")
+        # Prefer an explicitly owned camp for this year. If historical owned rows
+        # span several years and none matches, create the requested year instead
+        # of guessing which unrelated historical record should be migrated.
+        camp = matching_year[0] if matching_year else None
+        if camp is None:
+            existing = list(owned_camps[:2])
+            if len(existing) == 1:
+                camp = existing[0]
+        if camp is not None:
             if Camp.objects.filter(name=name, year=year).exclude(pk=camp.pk).exists():
                 raise CommandError(f"Seed-Konflikt bei Lager '{name}' im Jahr {year}.")
             if name == ACTIVE_CAMP_NAME and camp.starts_on is not None and camp.starts_on != starts_on:
@@ -985,6 +1301,10 @@ class Command(BaseCommand):
                 departure_date=self._day(4 if age < 18 else 7),
                 attendance_tracking_enabled=status == Participant.Status.ACTIVE,
             )
+            if status == Participant.Status.ACTIVE:
+                self._seed_demo_account(people[first_name], index)
+        if settings.LOCAL_TEST_INSTANCE:
+            self._seed_local_rule_examples(camp, people, adult)
         for name, person, slots, offset, start_hour in (
             ("Küchendienst", people["Mara"], 1, 0, 17),
             ("Abenddienst", adult, 2, 1, 19),
@@ -1028,6 +1348,102 @@ class Command(BaseCommand):
                 "rejection_reason": "Der Einkauf war nicht für die Gemeinschaft.",
             },
         )
+
+    @staticmethod
+    def _seed_local_rule_examples(camp: Camp, people: dict[str, Participant], adult: Participant) -> None:
+        """Show seed-owned published rules, explicit acceptance states and a kiosk notice."""
+        for name in ("Mara", "Nils", "Oona"):
+            pin, _ = _owned_row(ParticipantPin, participant=people[name], update=False)
+            if not pin.pin_hash and not pin.changed_by_id and not pin.failed_attempts and not pin.locked_until:
+                pin.set_pin("2468")
+                pin.save(update_fields=["pin_hash", "must_set_pin", "updated_at"])
+
+        for title, body in (
+            ("Treffpunkt für die Morgenrunde", "Wir treffen uns um 9 Uhr vor dem Vereinsheim."),
+            ("Trinkflaschen auffüllen", "Frisches Trinkwasser gibt es neben dem Speisesaal."),
+        ):
+            if not CampAnnouncement.objects.filter(camp=camp, title=title).exists():
+                _owned_row(CampAnnouncement, camp=camp, title=title, defaults={"body": body}, update=False)
+
+        if not CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").exists():
+            _owned_row(CampFeatureOverride, camp=camp, feature_id="consent", defaults={"enabled": True})
+
+        companion = ParticipantFamilyMember.objects.get(
+            guardian=adult, first_name=PERSONAS["FamilyCompanion"][0], last_name=PERSONAS["FamilyCompanion"][1]
+        )
+        _require_owned(companion)
+        for key, title, text in (
+            (
+                "local-demo-rule-hint",
+                "Nachtruhe im Lager",
+                "Ab 22 Uhr gilt Nachtruhe. Bitte verhaltet euch in der Nähe der Zelte leise.",
+            ),
+            (
+                "local-demo-fire",
+                "Feuerstelle",
+                "Ein Lagerfeuer ist nur an der markierten Feuerstelle mit der Lagerleitung erlaubt.",
+            ),
+        ):
+            # Never grant approval for existing rules, including edited or newer versions.
+            if CampConsentDefinitionVersion.objects.filter(camp=camp, key=key).exists():
+                continue
+            definition, _ = _owned_row(
+                CampConsentDefinitionVersion,
+                camp=camp,
+                key=key,
+                version=1,
+                defaults={"kind": CampConsentDefinitionVersion.Kind.RULE, "title": title, "text": text},
+            )
+            definition.publish()
+            for person in (adult, people["Mara"], people["Nils"], companion):
+                profile, created = ConsentProfile.objects.get_or_create(
+                    family_member=person if isinstance(person, ParticipantFamilyMember) else None,
+                    participant=person if isinstance(person, Participant) else None,
+                )
+                if created:
+                    _mark_owned(profile)
+                _owned_row(
+                    ConsentSubmission,
+                    profile=profile,
+                    definition=definition,
+                    revision=1,
+                    defaults={"status": ConsentSubmission.Status.APPROVED, "reviewed_at": timezone.now()},
+                    update=False,
+                )
+
+    def _seed_demo_account(self, person: Participant, index: int) -> None:
+        """Show varied transactions on the rolling demo date, using stable, owned keys."""
+        for offset, kind, description, price in (
+            (0, Charge.Kind.DRINK, "Apfelschorle (0,5 l)", "3.00"),
+            (1, Charge.Kind.OTHER, "Material für den Workshop", "5.00"),
+            (2, Charge.Kind.FOOD, "Grillabend", "6.50"),
+        ):
+            if offset == 2 and index % 2:
+                continue
+            charge, _created = _owned_row(
+                Charge,
+                participant=person,
+                family_member=None,
+                kind=kind,
+                description=description,
+                defaults={
+                    "quantity": Decimal(1 + index % 3 if kind == Charge.Kind.DRINK else 1),
+                    "unit_price": Decimal(price),
+                    "occurred_on": self._day(-offset),
+                },
+            )
+            Command._mark_demo_kiosk_sale(charge)
+        if index % 4 != 3:
+            _owned_row(
+                Payment,
+                participant=person,
+                note="Anzahlung zum Lagerbeginn",
+                defaults={
+                    "amount": Decimal(("40.00", "100.00", "175.00")[index % 4]),
+                    "paid_on": self._day(-2),
+                    "method": "Bar" if index % 2 else "Überweisung",
+                },
+            )
 
     def _charge(
         self,

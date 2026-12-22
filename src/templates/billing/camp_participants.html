@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load billing_format static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-participants.css' %}">{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <div>
+      <h1>Teilnehmerverwaltung</h1>
+      <p>{{ active_count }} aktiv · {{ pending_count }} offene Anfragen · {{ archived_participants|length }} archiviert</p>
+    </div>
+    <div class="actions camp-participants-heading-actions">
+      <a class="button button-secondary" href="{% url 'participant-import' camp.pk %}">Importieren</a>
+      <a class="button" href="{% url 'participant-create' camp.pk %}">Teilnehmer anlegen</a>
+    </div>
+  </header>
+  <div class="stack">
+    {% if pending_count %}
+      <section class="panel toolbar compact-toolbar" aria-label="Registrierungsanfragen">
+        <p>{{ pending_count }} Registrierungsanfragen warten auf Freigabe.</p>
+        <a class="button button-secondary" href="{% url 'camp-registrations' camp.pk %}">Anfragen prüfen</a>
+      </section>
+    {% endif %}
+    <div class="camp-participants-list">
+      <nav class="camp-participants-tabs" aria-label="Teilnehmerstatus">
+        <a href="?bereich=teilnehmende"{% if not current_filter %} aria-current="page"{% endif %}>Aktiv ({{ active_count }})</a>
+        <a href="?bereich=teilnehmende&amp;status=offen"{% if current_filter == 'offen' %} aria-current="page"{% endif %}>Offener Saldo ({{ open_count }})</a>
+        {% if cancelled_count or current_filter == 'storniert' %}<a href="?bereich=teilnehmende&amp;status=storniert"{% if current_filter == 'storniert' %} aria-current="page"{% endif %}>Storniert ({{ cancelled_count }})</a>{% endif %}
+        <a href="?bereich=teilnehmende&amp;status=archiv"{% if current_filter == 'archiv' %} aria-current="page"{% endif %}>Archiviert ({{ archived_participants|length }})</a>
+      </nav>
+      <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Teilnehmerliste">
+        <table class="responsive-record-table" role="table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader">Teilnehmende</th>
+            {% if current_filter == 'archiv' %}
+              <th scope="col" role="columnheader" data-sort-type="date">Archiviert am</th>
+              {% if user|can_manage_users %}<th scope="col" role="columnheader" data-sort="none">Aktion</th>{% endif %}
+            {% else %}
+              {% if can_view_pin_status %}
+                <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
+                <th scope="col" role="columnheader">Kiosk-PIN</th>
+              {% endif %}
+              <th scope="col" role="columnheader" data-sort-type="number">Offen</th>
+              <th scope="col" role="columnheader" data-sort="none" class="camp-participants-manage">Aktion</th>
+            {% endif %}
+          </tr></thead>
+          <tbody role="rowgroup">
+            {% if current_filter == 'archiv' %}
+              {% for participant in archived_participants %}
+                <tr role="row">
+                  <td role="cell" data-label="Teilnehmende"><a href="{% url 'participant-detail' participant.pk %}">{{ participant.full_name }}</a></td>
+                  <td role="cell" data-label="Archiviert am">{{ participant.archived_at|date:"d.m.Y" }}</td>
+                  {% if user|can_manage_users %}
+                    <td role="cell" data-label="Aktion" class="camp-participants-manage">
+                      <form method="post" action="{% url 'participant-restore' participant.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="button-link">Wiederherstellen</button>
+                      </form>
+                    </td>
+                  {% endif %}
+                </tr>
+              {% empty %}<tr role="row"><td role="cell" colspan="{% if user|can_manage_users %}3{% else %}2{% endif %}">Keine archivierten Teilnehmenden.</td></tr>{% endfor %}
+            {% else %}
+              {% for result in rows %}
+                <tr role="row">
+                  <td role="cell" data-label="Teilnehmende" class="camp-participants-identity">
+                    <a href="{% url 'participant-detail' result.participant.pk %}">{{ result.participant.full_name }}</a>
+                    <span>{{ result.participant.get_status_display }}</span>
+                  </td>
+                  {% if can_view_pin_status %}
+                    <td role="cell" data-label="Zeitraum" data-sort-value="{{ result.participant.arrival_date|date:'Ymd' }}">
+                      {% if result.participant.arrival_date and result.participant.departure_date %}
+                        {{ result.participant.arrival_date|date:"d.m." }}–{{ result.participant.departure_date|date:"d.m." }}
+                      {% else %}–{% endif %}
+                    </td>
+                    <td role="cell" data-label="Kiosk-PIN">
+                      {% if result.participant.pk in active_pin_ids %}<span class="status-badge status-badge--ok">Eingerichtet</span>{% else %}<span class="status-badge status-badge--warning">Ausstehend</span>{% endif %}
+                    </td>
+                  {% endif %}
+                  <td role="cell" data-label="Offen" data-sort-value="{{ result.balance }}" class="number {% if result.balance > 0 %}negative{% else %}positive{% endif %}">{{ result.balance|money_eur }}</td>
+                  <td role="cell" data-label="Aktion" class="camp-participants-manage">
+                    <a href="{% url 'participant-detail' result.participant.pk %}" aria-label="{{ result.participant.full_name }} verwalten">Verwalten</a>
+                  </td>
+                </tr>
+              {% empty %}<tr role="row"><td role="cell" colspan="{% if can_view_pin_status %}5{% else %}3{% endif %}">Keine Teilnehmenden für diese Auswahl.</td></tr>{% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endblock %}

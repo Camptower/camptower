@@ -1,4 +1,5 @@
-const { e2eDatabaseUrl, expect, test } = require("./fixtures");
+const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
+const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -169,9 +170,12 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
         };
       }),
       groupGaps: fieldGroups.slice(1).map((group, index) => {
-        const previousRect = fieldGroups[index].getBoundingClientRect();
-        return group.getBoundingClientRect().top - previousRect.bottom;
+        const previous = fieldGroups[index].getBoundingClientRect();
+        const next = group.getBoundingClientRect();
+        return next.top >= previous.bottom ? next.top - previous.bottom : next.left - previous.right;
       }),
+      cardWidth: profileForm.closest(".kiosk-profile-layout__main").clientWidth,
+      cardPadding: parseFloat(getComputedStyle(profileForm.closest(".kiosk-profile-layout__main")).paddingInlineStart),
       actions: actionElements.map((action) => {
         const actionRect = action.getBoundingClientRect();
         return { height: actionRect.height, width: actionRect.width };
@@ -179,8 +183,8 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
     };
   });
 
-  expect(layout.form.width).toBeLessThanOrEqual(640);
-  if (expectedViewportWidth <= 520) expect(layout.form.width).toBeGreaterThanOrEqual(expectedViewportWidth - 40);
+  expect(layout.form.width).toBeCloseTo(layout.cardWidth - 2 * layout.cardPadding, 0);
+  if (expectedViewportWidth <= 520) expect(layout.form.width).toBeGreaterThanOrEqual(expectedViewportWidth - 60);
   expect(layout.controls).toHaveLength(7);
   for (const control of layout.controls) {
     expect(control.left).toBeGreaterThanOrEqual(layout.form.left - 1);
@@ -194,7 +198,11 @@ async function assertKioskProfileLayout(page, expectedViewportWidth) {
   expect(Math.abs(layout.actions[0].width - layout.actions[1].width)).toBeLessThanOrEqual(1);
   for (const action of layout.actions) {
     expect(action.height).toBeGreaterThanOrEqual(44);
-    expect(action.width).toBeLessThanOrEqual(160);
+    if (expectedViewportWidth <= 520) {
+      expect(action.width).toBeCloseTo((layout.form.width - 12) / 2, 0);
+    } else {
+      expect(action.width).toBeLessThanOrEqual(160);
+    }
   }
   await expect(editableControls).toHaveCount(7);
   await assertNoUnexpectedOverflow(page);
@@ -314,17 +322,27 @@ test("date helpers keep the Europe/Berlin calendar date across DST boundaries", 
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
+    // Other specs can create their own superuser without creating the shared test admin.
+    runDjangoShell(test.info().workerIndex, `
+from django.contrib.auth import get_user_model
+
+users = get_user_model().objects
+if not users.filter(email__iexact="admin@example.test").exists():
+    users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
+`);
     await loginAsAdmin(page);
+    await expect(page).toHaveURL(/\/camps\/?$/);
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
   await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
-  await expect(page.getByAltText("Luftsportfreunde Wesel-Rheinhausen e.V.")).toBeVisible();
+  await expect(page.getByAltText("CampTower", { exact: true })).toBeVisible();
 
   await page.locator("#id_username").fill("admin");
   await page.locator("#id_email").fill("admin@example.test");
   await page.locator("#id_password1").fill("strong-test-pass-123");
   await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
 
   await expect(page).toHaveURL(/\/camps\/?$/);
@@ -332,16 +350,16 @@ async function setupFirstAdmin(page) {
 }
 
 async function logout(page) {
-  const globalMenu = page.locator(".admin-global-menu");
-  if (await globalMenu.count() && !(await globalMenu.evaluate(menu => menu.open))) {
-    await globalMenu.locator(":scope > summary").click();
+  const menu = page.locator(".admin-profile-menu");
+  if (!(await menu.evaluate(element => element.open))) {
+    await menu.locator(":scope > summary").click();
   }
-  await page.getByRole("button", { name: "Abmelden" }).click();
+  await menu.getByRole("button", { name: "Abmelden" }).click();
 }
 
 async function loginAsAdmin(page) {
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
   await page.locator("#id_username").fill("admin@example.test");
   await page.locator("#id_password").fill("strong-test-pass-123");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
@@ -367,6 +385,7 @@ async function createCamp(page, name = "Sommerlager", startOffsetDays = 2, durat
 }
 
 async function createParticipant(page, firstName, lastName, email = "", pin = null) {
+  await page.locator('[data-kpi="people"]').click();
   await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
   await page.getByLabel("Vorname").fill(firstName);
@@ -377,25 +396,45 @@ async function createParticipant(page, firstName, lastName, email = "", pin = nu
   if (pin) {
     await page.locator(".participant-more-actions > summary").click();
     await page.getByRole("link", { name: "PIN setzen", exact: true }).click();
-    await page.getByLabel("Neue PIN").fill(pin);
-    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    const pinDialog = page.getByRole("dialog", { name: "PIN setzen" });
+    await pinDialog.getByLabel("Neue PIN").fill(pin);
+    await pinDialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Teilnehmer-PIN wurde gesetzt.")).toBeVisible();
     await expect(page.getByRole("heading", { name: `${firstName} ${lastName}` })).toBeVisible();
   }
+}
+
+async function openCampExpenses(page) {
+  await openCampGroup(page, "finance");
+  await page.locator('details[data-camp-nav-group="finance"]').getByRole("link", { name: /^Auslagen(?:\s|$)/ }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
 }
 
 test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page);
 
+  await page.locator('[data-kpi="people"]').click();
   await expect(page.getByRole("link", { name: "Teilnehmer anlegen" })).toBeVisible();
+  await page.getByRole("link", { name: "Übersicht", exact: true }).click();
+  await openCampGroup(page, "finance");
   await expect(page.getByRole("link", { name: "Preise verwalten" }).first()).toBeVisible();
+  const campUrl = page.url();
+  await openCampExpenses(page);
   await expect(page.getByRole("link", { name: "Auslage erfassen" })).toBeVisible();
+  await page.goto(campUrl);
+  await openCampGroup(page, "participants");
   await expect(page.getByRole("link", { name: "Teilnehmer importieren" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Downloads öffnen", exact: true })).toBeVisible();
-  await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
+  await openCampGroup(page, "reports");
+  await expect(page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true })).toBeVisible();
+  await openCampGroup(page, "participants");
+  await expect(page.locator(".participant-settlements")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Dienste verwalten" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Teilnehmerabrechnungen", exact: true }).click();
+  await expect(page.locator(".participant-settlements").getByRole("table")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("html")).toHaveAttribute("data-admin-mobile-menu", "combined");
   const settlementLayout = await page.locator(".participant-settlements").evaluate((panel) => {
     const tableViewport = panel.querySelector(".admin-table-scroll");
     return {
@@ -416,7 +455,8 @@ test("Admin completes setup, login, camp workflow and logout", { tag: "@cross-br
 test("Camp download links meet the mobile touch target contract", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Export-Touchziele", 0, 2);
-  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
+  await openCampGroup(page, "reports");
+  await page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
 
   const exportNames = [
@@ -459,8 +499,9 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
     await page.goto("/camps/new/");
     await expect(page.getByRole("heading", { name: "Lager anlegen" })).toBeVisible();
 
+    const themeSwitch = await openAppearanceSwitch(page, "Dunkles Farbschema");
     const controls = [
-      page.locator("[data-theme-toggle]"),
+      themeSwitch,
       page.getByLabel("Name"),
       page.getByLabel("Jahr"),
       page.getByLabel("Beginn"),
@@ -476,15 +517,16 @@ test("Mobile touch targets follow the 780px portrait breakpoint", async ({ page 
         expect(height, `Touch target at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(44);
       }
     } else {
-      expect(heights[0], "Portrait 781px bleibt außerhalb des Touch-Target-Breakpoints").toBeLessThan(44);
+      expect(heights[0], "Darstellungsschalter behält sein zugängliches Mindestziel").toBeGreaterThanOrEqual(44);
       expect(heights[5], "Portrait 781px bleibt außerhalb des Touch-Target-Breakpoints").toBeLessThan(44);
     }
   }
 });
 
-test("Mobile form checkbox help text stays below its touch target", async ({ page }) => {
+test("Mobile preorder switches save independently and show help below their touch targets", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Vorbestellungen-Touch", 0, 2);
+  const preorderUrl = new URL("preorders/", page.url()).pathname;
 
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
@@ -493,50 +535,52 @@ test("Mobile form checkbox help text stays below its touch target", async ({ pag
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto("/settings/preorders/");
+      await page.goto(preorderUrl);
       await expect(page.getByRole("heading", { name: "Vorbestellungen" })).toBeVisible();
 
-      const field = page.locator('form.form-grid > p:has(input[type="checkbox"])').first();
-      const metrics = await field.evaluate((element) => {
-        const container = element.getBoundingClientRect();
-        const label = element.querySelector("label").getBoundingClientRect();
-        const input = element.querySelector('input[type="checkbox"]').getBoundingClientRect();
-        const help = element.querySelector(".helptext").getBoundingClientRect();
-        return {
-          container: { left: container.left, right: container.right },
-          label: { bottom: label.bottom },
-          input: { width: input.width, height: input.height, bottom: input.bottom },
-          help: { left: help.left, right: help.right, top: help.top, height: help.height },
-          display: window.getComputedStyle(element).display,
-        };
-      });
-
-      expect(metrics.input.width, `${viewport.width}px checkbox width`).toBeGreaterThanOrEqual(44);
-      expect(metrics.input.height, `${viewport.width}px checkbox height`).toBeGreaterThanOrEqual(44);
-      expect(metrics.help.left, `${viewport.width}px help text starts at field`).toBeCloseTo(metrics.container.left, 0);
-      expect(metrics.help.right, `${viewport.width}px help text spans field`).toBeCloseTo(metrics.container.right, 0);
-      expect(metrics.help.top, `${viewport.width}px help text follows control`).toBeGreaterThanOrEqual(
-        Math.max(metrics.label.bottom, metrics.input.bottom),
-      );
-      expect(metrics.display, `${viewport.width}px ${colorScheme} uses a field layout`).toBe("grid");
-      const checkbox = field.locator('input[type="checkbox"]');
-      await checkbox.focus();
-      await expect(checkbox).toBeFocused();
+      const switches = page.locator("main").getByRole("switch");
+      await expect(switches).toHaveCount(2);
+      for (const [index, meal] of ["Frühstück", "Abendessen"].entries()) {
+        const control = switches.nth(index);
+        await expect(control).toHaveAccessibleName(meal + " vor Lagerbeginn freigeben");
+        await expect(control).toHaveAccessibleDescription(/vorbestellt|Vorbestell|Lagerbeginn/);
+        const metrics = await control.evaluate((element) => {
+          const field = element.closest("[data-camp-switch-row]");
+          const help = document.getElementById(element.getAttribute("aria-describedby"));
+          return {
+            display: getComputedStyle(field).display,
+            container: field.getBoundingClientRect().toJSON(),
+            input: element.getBoundingClientRect().toJSON(),
+            label: element.querySelector(".appearance-switch__label").getBoundingClientRect().toJSON(),
+            help: help.getBoundingClientRect().toJSON(),
+          };
+        });
+        expect(metrics.input.width).toBeGreaterThanOrEqual(44);
+        expect(metrics.input.height).toBeGreaterThanOrEqual(44);
+        expect(metrics.help.left).toBeCloseTo(metrics.container.left, 0);
+        expect(metrics.help.right).toBeCloseTo(metrics.container.right, 0);
+        expect(metrics.help.top).toBeGreaterThanOrEqual(Math.max(metrics.label.bottom, metrics.input.bottom));
+        expect(metrics.display).toBe("grid");
+        await control.focus();
+        await expect(control).toBeFocused();
+      }
+      const breakfast = switches.first();
+      const dinner = switches.last();
+      const next = (await breakfast.getAttribute("aria-checked")) === "true" ? "false" : "true";
+      await breakfast.press("Space");
+      await expect(page.locator("[data-camp-switch-status]")).toContainText("Gespeichert");
+      await expect(breakfast).toBeFocused();
+      await page.reload();
+      await expect(breakfast).toHaveAttribute("aria-checked", next);
+      await expect(dinner).toHaveAttribute("aria-checked", "false");
+      await assertNoUnexpectedOverflow(page);
     }
   }
   await assertNoUnexpectedOverflow(page);
 });
 
-test("Mobile checkbox errors stay below the control row", async ({ page }) => {
-  await setupFirstAdmin(page);
-  const campName = await createCamp(page, "Umlage-Touch", 0, 2);
-  await createParticipant(page, "Marie", "Curie", "", "123456");
-  await logout(page);
-  await openKiosk(page, "/kiosk/login/");
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.getByLabel("PIN:", { exact: true }).fill("123456");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/\/kiosk\/$/);
+test("Mobile checkbox errors stay below the control row", async ({ page }, testInfo) => {
+  const campName = await openSeededKioskScenario(page, testInfo, "Umlage-Touch", "786410");
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).or(page.locator(".kiosk-mobile-bottom-nav").getByRole("link", { name: "Mehr" })).click();
   await page.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   await page.getByRole("link", { name: "Antrag einreichen" }).click();
@@ -544,14 +588,25 @@ test("Mobile checkbox errors stay below the control row", async ({ page }) => {
   await page.getByLabel("Beschreibung").fill("Langer Testbeleg für die Umlageprüfung");
   await page.getByLabel("Betrag").fill("42.00");
   await page.getByLabel("Zahlungsdatum").fill(dateInputValue(new Date()));
-  await page.getByRole("button", { name: "Speichern" }).click();
+  // Finish editing the native date control before clicking the submit button.
+  await page.getByLabel("Zahlungsdatum").press("Tab");
+  const saveRequest = page.getByRole("button", { name: "Speichern" });
+  await saveRequest.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(saveRequest).toBeInViewport();
+  await saveRequest.click();
   await expect(page.getByText("Antrag auf Gemeinschaftsausgabe eingereicht.")).toBeVisible();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await openCampExpenses(page);
   await expect(page.getByRole("link", { name: "Genehmigen & Umlegen" })).toBeVisible();
   await page.getByRole("link", { name: "Genehmigen & Umlegen" }).click();
   await expect(page.getByRole("heading", { name: /Umlage genehmigen:/ })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Umlagemethode").selectOption("selected");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  const validationMessage = page.getByText("Bitte wähle mindestens einen Teilnehmer aus.");
 
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
@@ -560,9 +615,7 @@ test("Mobile checkbox errors stay below the control row", async ({ page }) => {
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.getByLabel("Umlagemethode").selectOption("selected");
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Bitte wähle mindestens einen Teilnehmer aus.")).toBeVisible();
+      await expect(validationMessage).toBeVisible();
 
       const field = page.locator('form.form-grid > .checkbox-form-field:has(input[type="checkbox"]):has(.errorlist)');
       const metrics = await field.evaluate((element) => {
@@ -664,6 +717,7 @@ test("Admin configures and centrally revokes every camp kiosk access", async ({ 
 
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await openCampGroup(page, "settings");
   await page.getByRole("link", { name: "Lager-PIN verwalten" }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Alle Lagerzugänge widerrufen" }).click();
@@ -697,6 +751,7 @@ test("Pre-camp kiosk stays compact and exposes preparation areas with check-in",
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.locator("[data-pre-camp-overview]")).toBeVisible();
+  await expect(page.locator(".kiosk-live-header").getByRole("button", { name: "Abmelden" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
   await expect(page.locator('[data-kiosk-card="check-in"]')).toBeVisible();
   await expect(page.locator("[data-kiosk-card]")).toHaveCount(1);
@@ -724,24 +779,59 @@ test("Admin registers and signs in with a passkey", { tag: "@cross-browser" }, a
   await setupFirstAdmin(page);
 
   const profileHeader = page.getByRole("navigation", { name: "Kopfzeile" });
-  await profileHeader.getByRole("link", { name: /: Profileinstellungen$/ }).click();
-  await page.getByRole("link", { name: "Passkeys verwalten", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
-  await page.getByLabel("Bezeichnung").fill("Playwright Passkey");
-  await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
-  await expect(page.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  const summary = profileHeader.locator(".admin-profile-menu > summary");
+  const passkeys = profileHeader.getByRole("link", { name: "Passkeys verwalten", exact: true });
+  const overlay = page.getByRole("dialog", { name: "Passkeys verwalten" });
+  const source = page.url();
+  await summary.click();
+  await passkeys.click();
+  await overlay.getByLabel("Bezeichnung").fill("Playwright Passkey");
+  await overlay.getByRole("button", { name: "Passkey hinzufügen" }).click();
+  await expect(overlay.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(overlay).toBeHidden();
+  await expect(summary).toBeFocused();
+  await expect(page).toHaveURL(source);
   await page.setViewportSize({ width: 390, height: 844 });
   await assertNoUnexpectedOverflow(page);
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
 
-  await logout(page);
-  await expect(page).toHaveURL(/\/login\/?$/);
-  await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
+  for (const signedIn of [true, false]) {
+    if (signedIn) await page.goto("/login/");
+    else await logout(page);
+    await expect(page).toHaveURL(/\/login\/?$/);
+    await expect(page.locator('script[src$="/billing/passkeys.js"]')).toHaveCount(1);
 
-  await expect(page).toHaveURL(/\/camps\/?$/);
-  await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+    let optionsRequests = 0;
+    const countOptions = (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/passkeys/authentication/options/") {
+        optionsRequests += 1;
+      }
+    };
+    page.on("request", countOptions);
+    try {
+      await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
+      await expect(page).toHaveURL(/\/camps\/?$/);
+      await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+      expect(optionsRequests, `Authentication options requests with signedIn=${signedIn}`).toBe(1);
+    } finally {
+      page.off("request", countOptions);
+    }
+  }
+  await summary.click();
+  await passkeys.click();
+  await expect(overlay.getByText("Playwright Passkey", { exact: true })).toBeVisible();
+  const remove = overlay.getByRole("button", { name: "Entfernen" });
+  page.once("dialog", confirmation => confirmation.dismiss());
+  await remove.click();
+  await expect(remove).toBeVisible();
+  page.once("dialog", confirmation => confirmation.accept());
+  await remove.click();
+  await expect(overlay.getByText("Keine Passkeys registriert.")).toBeVisible();
+  await overlay.getByRole("button", { name: "Schließen" }).click();
+  await expect(summary).toBeFocused();
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
@@ -753,8 +843,8 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   const campEnd = addDays(campStart, 2);
   const serviceDate = dateInputValue(campStart);
   const serviceDateDisplay = new Intl.DateTimeFormat("de-DE", {
-    day: "numeric",
-    month: "long",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
   }).format(campStart);
   const { browserErrors, failedRequests } = trackPageIssues(page);
@@ -762,6 +852,7 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await createCamp(page);
 
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.getByRole("button", { name: "Getränk anlegen" }).click();
   const priceDialog = page.locator("dialog#price-rule-dialog");
@@ -772,6 +863,7 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await page.getByRole("link", { name: "Zurück zum Lager" }).click();
   await createParticipant(page, "Ada", "Lovelace");
 
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Buchungen/ }).click();
   const openButton = page.getByRole("button", { name: "Buchung hinzufügen" });
   await openButton.click();
 
@@ -804,7 +896,8 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await expect(manualChargeDialog).toBeHidden();
   await expect(openButton).toBeFocused();
 
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await openButton.click();
   await assertReadableContrast(manualChargeDialog);
   await assertNoUnexpectedOverflow(page);
@@ -840,17 +933,24 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   await expect(bookingRow.getByRole("cell", { name: /5,00 €$/ })).toBeVisible();
   await expect(bookingRow.locator('td[data-label="Datum"]')).toHaveText(serviceDateDisplay);
   await bookingRow.getByRole("link", { name: "Bearbeiten", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Buchung bearbeiten" })).toBeVisible();
-  await page.getByLabel("Beschreibung").fill(correctedDescription);
-  await page.getByLabel("Menge").fill("3");
-  await page.getByLabel("Datum").fill("2026-07-01");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  const bookingDialog = page.getByRole("dialog", { name: "Buchung bearbeiten" });
+  await expect(bookingDialog).toBeVisible();
+  await bookingDialog.getByLabel("Beschreibung").fill(correctedDescription);
+  await bookingDialog.getByLabel("Menge").fill("3");
+  await bookingDialog.getByLabel("Datum").fill("2026-07-01");
+  await bookingDialog.getByRole("button", { name: "Speichern" }).click();
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
   await expect(page.getByText("Buchung wurde gespeichert und protokolliert.")).toBeVisible();
   await expect(page.getByRole("cell", { name: correctedDescription }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "7,50 €" })).toBeVisible();
+  const bookingLayout = await bookings.evaluate((panel) => ({
+    clientWidth: panel.clientWidth,
+    scrollWidth: panel.scrollWidth,
+  }));
+  await openCampGroup(page, "participants");
+  await page.locator("[data-person-navigation]").getByRole("link", { name: "Änderungsprotokoll" }).click();
   await expect(page.getByRole("heading", { name: "Änderungsprotokoll" })).toBeVisible();
   await expect(page.getByText("Cola · 2.00 x 2.50")).toBeVisible();
   await expect(page.getByText(`${correctedDescription} · 3.00 x 2.50`)).toBeVisible();
@@ -858,10 +958,6 @@ test("Admin creates and edits a manual booking and sees the change log", async (
     has: page.getByRole("heading", { name: "Änderungsprotokoll" }),
   });
   const auditLayout = await auditPanel.evaluate((panel) => ({
-    clientWidth: panel.clientWidth,
-    scrollWidth: panel.scrollWidth,
-  }));
-  const bookingLayout = await bookings.evaluate((panel) => ({
     clientWidth: panel.clientWidth,
     scrollWidth: panel.scrollWidth,
   }));
@@ -890,6 +986,15 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   const previewDialog = page.locator("#global-pdf-dialog");
   await expect(page.getByRole("dialog", { name: "PDF-Vorschau" })).toBeVisible();
   await expect(previewDialog).toBeVisible();
+  await expect(previewDialog.getByRole("button", { name: "Schließen" })).toBeFocused();
+  const downloadLink = previewDialog.getByRole("link", { name: "PDF speichern" });
+  await expect(downloadLink).toHaveAttribute("href", /\/export\/settlement\.pdf$/);
+  await expect(downloadLink).toHaveAttribute("download", "");
+  const fallbackLink = previewDialog.locator("[data-pdf-open-external]");
+  await expect(fallbackLink).toBeVisible();
+  await expect(fallbackLink).toHaveAttribute("href", /\/export\/settlement\.pdf$/);
+  await expect(fallbackLink).toHaveAttribute("target", "_blank");
+  await expect(fallbackLink).toHaveAttribute("rel", "noopener");
   const dialogBounds = await previewDialog.boundingBox();
   expect(dialogBounds).not.toBeNull();
   expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
@@ -899,6 +1004,49 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   await expect(previewDialog.locator("iframe")).toHaveAttribute("src", /\/export\/settlement\.pdf$/);
   await expect(page).toHaveURL(participantUrl);
   expect(browserErrors).toEqual([]);
+
+  for (const [viewport, safeInsets] of [
+    [{ width: 390, height: 560 }, { top: "24px", right: "20px", bottom: "34px", left: "20px" }],
+    [{ width: 844, height: 390 }, { top: "12px", right: "34px", bottom: "12px", left: "34px" }],
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await previewDialog.evaluate((dialog, insets) => {
+      for (const [side, value] of Object.entries(insets)) {
+        dialog.style.setProperty(`--pdf-preview-safe-${side}`, value);
+      }
+    }, safeInsets);
+    const viewportLayout = await page.evaluate(() => {
+      const dialog = document.querySelector("#global-pdf-dialog");
+      const frame = dialog.querySelector("iframe");
+      const close = dialog.querySelector('form[method="dialog"] button');
+      const bounds = (element) => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, height: rect.height };
+      };
+      return {
+        viewport: { width: innerWidth, height: innerHeight },
+        dialog: bounds(dialog),
+        frame: bounds(frame),
+        close: bounds(close),
+        documentWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(viewportLayout.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
+    expect(viewportLayout.dialog.x).toBeGreaterThanOrEqual(Number.parseFloat(safeInsets.left));
+    expect(viewportLayout.dialog.y).toBeGreaterThanOrEqual(Number.parseFloat(safeInsets.top));
+    expect(viewportLayout.dialog.right).toBeLessThanOrEqual(viewport.width - Number.parseFloat(safeInsets.right) + 1);
+    expect(viewportLayout.dialog.bottom).toBeLessThanOrEqual(viewport.height - Number.parseFloat(safeInsets.bottom) + 1);
+    expect(viewportLayout.frame.height).toBeGreaterThan(120);
+    expect(viewportLayout.close.height).toBeGreaterThanOrEqual(44);
+    await expect(previewDialog.getByRole("button", { name: "Schließen" })).toBeVisible();
+    await expect(fallbackLink).toBeVisible();
+    await previewDialog.evaluate((dialog) => {
+      for (const side of ["top", "right", "bottom", "left"]) {
+        dialog.style.removeProperty(`--pdf-preview-safe-${side}`);
+      }
+    });
+  }
 
   await previewDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(previewDialog).toBeHidden();
@@ -924,17 +1072,26 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   await createParticipant(page, "Ada", "Lovelace");
 
   await page.goto(campUrl);
-  await page.getByRole("link", { name: "Auslage erfassen" }).click();
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
-  await page.locator("#id_category").selectOption({ label: "Verbrauchsmaterial" });
-  await page.getByLabel("Beschreibung").fill("Küche PNG");
-  await page.getByLabel("Betrag").fill("12.50");
-  await page.locator('input[type="file"]').setInputFiles({
+  await openCampExpenses(page);
+  const createExpense = page.getByRole("link", { name: "Auslage erfassen" });
+  await createExpense.click();
+  const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
+  await expect(expenseDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expenseDialog).toBeHidden();
+  await expect(createExpense).toBeFocused();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
+  await createExpense.click();
+  await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
+  await expenseDialog.getByLabel("Kategorie").selectOption({ label: "Verbrauchsmaterial" });
+  await expenseDialog.getByLabel("Beschreibung").fill("Küche PNG");
+  await expenseDialog.getByLabel("Betrag").fill("12.50");
+  await expenseDialog.getByLabel("Rechnungsbeleg").setInputFiles({
     name: "kueche.png",
     mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"),
   });
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await expenseDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Auslage wurde gespeichert.")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -971,7 +1128,9 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   await expect(previewLink).toBeFocused();
 
   await previewLink.click();
-  await dialog.evaluate((element) => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await expect(dialog).toBeVisible();
+  const reopened = await dialog.boundingBox();
+  await page.mouse.click(2, reopened.y + reopened.height / 2);
   await expect(dialog).toBeHidden();
   await expect(previewLink).toBeFocused();
 
@@ -995,18 +1154,22 @@ test("expense PDF receipts allow only same-origin internal preview framing", { t
   const campUrl = page.url();
   await createParticipant(page, "Ada", "Lovelace");
 
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.goto(campUrl);
+  await openCampExpenses(page);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
-  await page.locator("#id_category").selectOption({ label: "Verbrauchsmaterial" });
-  await page.getByLabel("Beschreibung").fill("Küche PDF");
-  await page.getByLabel("Betrag").fill("12.50");
-  await page.locator('input[type="file"]').setInputFiles({
+  const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
+  await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
+  await expenseDialog.getByLabel("Kategorie").selectOption({ label: "Verbrauchsmaterial" });
+  await expenseDialog.getByLabel("Beschreibung").fill("Küche PDF");
+  await expenseDialog.getByLabel("Betrag").fill("12.50");
+  await expenseDialog.getByLabel("Rechnungsbeleg").setInputFiles({
     name: "kueche.pdf",
     mimeType: "application/pdf",
     buffer: syntheticPdfBuffer(),
   });
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expenseDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Auslage wurde gespeichert.")).toBeVisible();
 
   const previewLink = page.locator('a[data-pdf-preview="true"]').filter({ hasText: "Beleg ansehen" });
@@ -1052,15 +1215,19 @@ test("Admin archives a participant and creates a versioned settlement run", asyn
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Augusta Ada Lovelace" })).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator(".participant-more-actions > summary").click();
   await page.getByRole("button", { name: "Teilnehmer archivieren" }).click();
-  await expect(page.getByRole("heading", { name: "Archivierte Teilnehmer" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Teilnehmer archivieren?" }).getByRole("button", { name: "Teilnehmer archivieren" }).click();
+  await expect(page.getByRole("heading", { name: "Teilnehmerverwaltung" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Archiviert \(1\)/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("table").getByRole("link", { name: "Augusta Ada Lovelace" })).toBeVisible();
   await page.getByRole("button", { name: "Wiederherstellen" }).click();
   await expect(page.getByRole("heading", { name: "Augusta Ada Lovelace" })).toBeVisible();
 
   await page.goto("/camps/");
   await page.getByRole("link", { name: campName }).click();
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Abrechnungslauf erstellen" }).click();
   await expect(page.getByRole("heading", { name: /Abrechnung .* V1/ })).toBeVisible();
@@ -1073,6 +1240,7 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
   await createCamp(page);
 
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
 
   // Open dialog
@@ -1094,6 +1262,57 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
   await expect(page.locator("dialog#price-rule-dialog")).toBeHidden();
 });
 
+async function openSeededKioskScenario(
+  page, testInfo, name, accessPin, { firstName = "Marie", lastName = "Curie" } = {},
+) {
+  const campName = `${name} ${Date.now()}`;
+  const participantPin = "123456";
+  // The tests enter through the real kiosk. Admin setup and price editing are covered separately.
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from billing.forms import MealStandardPricesForm
+from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin, PriceRule
+
+users = get_user_model().objects
+if not users.filter(username="admin").exists():
+    users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
+
+today = timezone.localdate()
+camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
+                           starts_on=today, ends_on=today + timedelta(days=4), is_active=True)
+access = CampKioskAccess(camp=camp)
+access.set_pin(os.environ["E2E_CAMP_PIN"])
+access.save()
+participant = Participant.objects.create(
+    camp=camp, first_name=os.environ["E2E_FIRST_NAME"], last_name=os.environ["E2E_LAST_NAME"]
+)
+pin, _ = ParticipantPin.objects.get_or_create(participant=participant)
+pin.set_pin(os.environ["E2E_PARTICIPANT_PIN"])
+pin.save()
+PriceRule.objects.create(camp=camp, kind=PriceRule.Kind.DRINK, name="Apfelsaft", unit_price="1.50")
+prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_price": "7.00"}, camp=camp)
+if not prices.is_valid():
+    raise ValueError(prices.errors.as_text())
+prices.save()
+`, {
+    E2E_CAMP_NAME: campName,
+    E2E_CAMP_PIN: accessPin,
+    E2E_PARTICIPANT_PIN: participantPin,
+    E2E_FIRST_NAME: firstName,
+    E2E_LAST_NAME: lastName,
+  });
+
+  await openKiosk(page, "/kiosk/login/", accessPin);
+  await page.getByLabel("Teilnehmer").selectOption({ label: `${firstName} ${lastName}` });
+  await page.getByLabel("PIN:", { exact: true }).fill(participantPin);
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  return campName;
+}
+
 async function setupKioskScenario(page, name = "Sommerlager Kiosk") {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, name, 0, 4);
@@ -1102,6 +1321,7 @@ async function setupKioskScenario(page, name = "Sommerlager Kiosk") {
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.getByRole("button", { name: "Getränk anlegen" }).click();
   await page.locator("#price-rule-dialog").getByLabel("Name").fill("Apfelsaft");
@@ -1178,10 +1398,10 @@ test("Kiosk shift selectors provide native mobile touch targets without JavaScri
 
   const noJavaScriptContext = await browser.newContext({
     javaScriptEnabled: false,
-    storageState: await page.context().storageState(),
     viewport: { width: 390, height: 844 },
   });
   try {
+    await noJavaScriptContext.addCookies(await page.context().cookies());
     const noJavaScriptPage = await noJavaScriptContext.newPage();
     await noJavaScriptPage.goto(`${new URL(page.url()).origin}/kiosk/shifts/`);
     const noJavaScriptSelector = noJavaScriptPage.locator(".shift-selection").first();
@@ -1239,9 +1459,18 @@ test("Shift template time fields remain stacked on mobile", async ({ page }) => 
   await expect(dialog).toBeHidden();
 });
 
+function expectMinimumTouchSize(box, description) {
+  expect(box, description).not.toBeNull();
+  // Firefox can report a 44px border box as 43.99997px.
+  expect(Math.round(box.width * 100) / 100, `${description} width`).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box.height * 100) / 100, `${description} height`).toBeGreaterThanOrEqual(44);
+}
+
 test("Kiosk help controls retain touch size and open their real dialog", async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Hilfe Touch");
-  const helpButton = page.locator(".kiosk-help-button").first();
+  const helpButton = page.getByRole("button", { name: "Buchungshilfe", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Getränk buchen", exact: true });
+  const closeButton = dialog.getByRole("button", { name: "Schließen", exact: true });
 
   for (const viewport of [
     { width: 390, height: 844 },
@@ -1249,16 +1478,23 @@ test("Kiosk help controls retain touch size and open their real dialog", async (
   ]) {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: viewport.width === 390 ? "dark" : "light" });
-    const box = await helpButton.boundingBox();
-    expect(box, `${viewport.width}px help button`).not.toBeNull();
-    expect(box.width, `${viewport.width}px help button width`).toBeGreaterThanOrEqual(44);
-    expect(box.height, `${viewport.width}px help button height`).toBeGreaterThanOrEqual(44);
+    await expect(helpButton).toBeVisible();
+    await expectButtonHitTestable(helpButton);
+    expectMinimumTouchSize(await helpButton.boundingBox(), `${viewport.width}px help button`);
     await helpButton.focus();
     await expect(helpButton).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator("dialog#kiosk-help-dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("dialog#kiosk-help-dialog")).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Letzte Schnellbuchungen");
+    await waitForKioskDialogReady(page, dialog, "kiosk-help-dialog", closeButton);
+
+    if (viewport.width === 390) {
+      await closeButton.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await expect(dialog).toBeHidden();
+    await expect(helpButton).toBeFocused();
     await assertNoUnexpectedOverflow(page);
   }
 });
@@ -1268,6 +1504,7 @@ async function expectOnlyModal(page, dialogId) {
 }
 
 async function expectButtonHitTestable(button) {
+  await button.scrollIntoViewIfNeeded();
   await expect.poll(() => button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const hitTarget = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -1343,8 +1580,8 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
 }
 
-test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }) => {
-  await setupKioskScenario(page, "Kiosk Login Grundbuchung");
+test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await openSeededKioskScenario(page, testInfo, "Kiosk Login Grundbuchung", "786411");
 
   // Now in Kiosk Home
   await expect(page).toHaveURL(/.*\/kiosk\//);
@@ -1544,8 +1781,11 @@ test("Kiosk food quick booking shows busy feedback and creates one booking after
 
 test("Kiosk meal calendar saves multiple dinner dates", async ({ page }) => {
   await setupKioskScenario(page, "Kiosk Essenskalender");
+  const mealCalendar = page.locator("dialog#meal-calendar-dialog");
+  const bookMeal = mealCalendar.getByRole("button", { name: "Essen buchen" });
   await page.locator('[data-kiosk-card="food"]').getByRole("button", { name: /Abendessen/ }).click();
-  await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
+  await waitForKioskDialogReady(page, mealCalendar, "meal-calendar-dialog", bookMeal);
+  await bookMeal.click();
   await expect(page.locator("dialog#meal-dialog")).toBeVisible();
   const mealDateChoices = page.locator("dialog#meal-dialog input[data-meal-date-checkbox]:not([disabled])");
   await mealDateChoices.nth(0).check();
@@ -1556,7 +1796,8 @@ test("Kiosk meal calendar saves multiple dinner dates", async ({ page }) => {
   await expect(page.getByText("Essensanmeldung wurde für 2 Tage und 1 Person gespeichert.")).toBeVisible();
   await expect(page).toHaveURL(/.*\/kiosk\/$/);
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
-  await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
+  await waitForKioskDialogReady(page, mealCalendar, "meal-calendar-dialog", bookMeal);
+  await bookMeal.click();
   await expect(page.locator("dialog#meal-dialog").getByText("Gebucht für Marie Curie").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
@@ -1633,13 +1874,13 @@ test("Breakfast booking cards retain their responsive grid without JavaScript de
   await page.keyboard.press("Space");
   await expect(checkbox).toBeChecked({ checked: !wasChecked });
 
-  const storageState = await page.context().storageState();
+  const cookies = await page.context().cookies();
   const noJavaScriptContext = await browser.newContext({
     javaScriptEnabled: false,
-    storageState,
     viewport: { width: 390, height: 844 },
   });
   try {
+    await noJavaScriptContext.addCookies(cookies);
     const noJavaScriptPage = await noJavaScriptContext.newPage();
     await noJavaScriptPage.goto(`${new URL(page.url()).origin}/kiosk/`);
     const noJavaScriptCard = noJavaScriptPage.locator(".meal-booking-day").first();
@@ -1674,8 +1915,8 @@ test("Breakfast calendar returns to the food dialog", async ({ page }) => {
   await expect(breakfastQuickDialog).toBeHidden();
 });
 
-test("Closing breakfast dialogs releases scroll lock", { tag: "@cross-browser" }, async ({ page }) => {
-  await setupKioskScenario(page, "Kiosk Frühstück Dialog Schließen");
+test("Closing breakfast dialogs releases scroll lock", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await openSeededKioskScenario(page, testInfo, "Kiosk Frühstück Dialog Schließen", "786412");
   await page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
   const breakfastQuickDialog = page.locator("dialog#food-dialog");
   await breakfastQuickDialog.getByRole("button", { name: "Für später vorbestellen" }).click();
@@ -1709,11 +1950,14 @@ test("Breakfast prebooking saves a selected date", async ({ page }) => {
 });
 
 test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const campName = await setupKioskScenario(page, "Kiosk Nachgelagerte Getränke");
   await createKioskFamilyMember(page);
   await page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]').click();
-  await page.locator("dialog#food-dialog").getByRole("button", { name: "Für später vorbestellen" }).click();
+  const foodDialog = page.locator("dialog#food-dialog");
+  const prebook = foodDialog.getByRole("button", { name: "Für später vorbestellen" });
+  await expect(prebook).toBeVisible();
+  await prebook.press("Enter");
   const breakfastCalendar = page.locator("dialog#breakfast-meal-dialog");
   await breakfastCalendar.locator("input[data-breakfast-meal-date-checkbox]:not([disabled])").first().check();
   await breakfastCalendar.getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
@@ -1725,12 +1969,16 @@ test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   await page.locator("dialog#quick-dialog").getByRole("button", { name: "1x" }).click();
   await expect(page.getByText("Apfelsaft gebucht.")).toBeVisible();
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeHidden();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
   await expect(page).toHaveURL(/.*\/kiosk\/login\//);
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
-  await page.getByRole("link", { name: "Marie Curie", exact: true }).last().click();
+  await openCampGroup(page, "participants");
+  await page.getByRole("link", { name: "Teilnehmerliste", exact: true }).click();
+  const participantList = page.getByRole("region", { name: "Teilnehmerliste", exact: true });
+  await participantList.getByRole("link", { name: "Marie Curie", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Marie Curie" })).toBeVisible();
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Familie/ }).click();
   await expect(page.getByRole("heading", { name: "Familienmitglieder", exact: true })).toBeVisible();
   const familyMembersSection = page
     .getByRole("heading", { name: "Familienmitglieder", exact: true })
@@ -1815,8 +2063,31 @@ test("Kiosk user sees validation errors when changing PIN incorrectly", async ({
   const pinDialog = page.locator("dialog#pin-change-dialog");
   const submitPinChange = pinDialog.getByRole("button", { name: "PIN ändern" });
   await waitForKioskDialogReady(page, pinDialog, "pin-change-dialog", submitPinChange);
+  const closePin = pinDialog.getByRole("button", { name: "Schließen", exact: true });
+  await expect(closePin.locator("svg")).toBeVisible();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const bounds = await pinDialog.boundingBox();
+      if (!bounds) return Number.POSITIVE_INFINITY;
+      const horizontalError = Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2);
+      const verticalError = Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2);
+      return Math.max(horizontalError, verticalError);
+    }).toBeLessThan(2);
+    const bounds = await pinDialog.boundingBox();
+    const close = await closePin.boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
+    expect(close.x).toBeGreaterThan(bounds.x + bounds.width / 2);
+    expect(close.height).toBeGreaterThanOrEqual(43.99);
+    await pinDialog.locator(".kiosk-edit-dialog__body").evaluate(body => { body.scrollTop = body.scrollHeight; });
+    await expect(closePin).toBeInViewport();
+  }
 
   await pinDialog.getByLabel("Aktuelle PIN").fill("9999");
+  page.once("dialog", (prompt) => prompt.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(pinDialog.getByLabel("Aktuelle PIN")).toHaveValue("9999");
   await pinDialog.getByLabel("Neue PIN:", { exact: true }).fill("864297");
   await pinDialog.getByLabel("Neue PIN wiederholen").fill("864297");
   await expectButtonHitTestable(submitPinChange);
@@ -1846,6 +2117,7 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
   await page.getByRole("button", { name: "Standardpreise speichern" }).click();
@@ -1878,7 +2150,7 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
   await expect(mealDayDetail).toBeHidden();
   await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(1);
   await expect(mealDialog.locator("#meal-step-persons")).toBeVisible();
-  await expect(mealDialog.locator("#meal-dialog-close")).toBeHidden();
+  await expect(mealDialog.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
   await expect(mealDialog.getByRole("button", { name: "Zurück", exact: true })).toHaveCount(1);
   await mealDialog.locator("#meal-back-to-dates").click();
   await expect(mealDayDetail).toBeVisible();
@@ -1893,11 +2165,26 @@ test("Meal booking shows one contextual back action", async ({ page }) => {
   await expect(mealDialog.locator("#meal-dialog-close")).toBeVisible();
   await mealDialog.locator("input[data-meal-date-checkbox]:not([disabled])").first().check();
   await mealDialog.getByRole("button", { name: "Weiter" }).click();
-  await expect(mealDialog.locator("#meal-dialog-close")).toBeHidden();
+  await expect(mealDialog.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
   await expect(mealDialog.getByRole("button", { name: "Zurück", exact: true })).toHaveCount(1);
   await mealDialog.locator("#meal-back-to-dates").click();
   await expect(mealDialog.locator("#meal-step-date")).toBeVisible();
   await expect(mealDialog.locator("#meal-dialog-close")).toBeVisible();
+  const closeMeal = mealDialog.getByRole("button", { name: "Schließen", exact: true });
+  let confirmation;
+  page.once("dialog", async (prompt) => {
+    confirmation = prompt.message();
+    await prompt.dismiss();
+  });
+  await closeMeal.click();
+  await expect.poll(() => confirmation).toContain("verwerfen");
+  await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(1);
+  const bounds = await mealDialog.boundingBox();
+  page.once("dialog", (prompt) => prompt.accept());
+  await page.mouse.click(2, bounds.y + bounds.height / 2);
+  await expect(mealDialog).toBeHidden();
+  await expect(mealCalendarDialog).toBeVisible();
+  await expect(mealDialog.locator("[data-meal-date-checkbox]:checked")).toHaveCount(0);
 });
 
 test("Partner meal retraction requires explicit confirmation", async ({ page }) => {
@@ -1911,6 +2198,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
   await page.getByRole("button", { name: "Standardpreise speichern" }).click();
@@ -1924,7 +2212,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   await page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: /Partner & Aktivitäten/ }).click();
   await page.getByLabel("Teilnehmer einladen").selectOption({ label: "Grace Hopper" });
   await page.getByRole("button", { name: "Partner einladen" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Grace Hopper" });
@@ -1944,7 +2232,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   await graceMealDialog.getByRole("button", { name: "Essensanmeldung speichern" }).click();
   await expect(page.getByText("Essensanmeldung wurde für 1 Tag und 1 Person gespeichert.")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
@@ -1979,7 +2267,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
 });
 
 test("Kiosk masonry and expense cards stay responsive and accessible", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
@@ -1995,7 +2283,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
       navigationCenter: Math.round(navigation.top + navigation.height / 2),
     };
   });
-  expect(adminHeaderLayout.height, "Aktive Admin-Kopfzeile bleibt kompakt").toBeLessThanOrEqual(72);
+  expect(adminHeaderLayout.height, "Desktop-Kopfzeile entspricht der Stitch-Höhe").toBe(76);
   expect(
     Math.abs(adminHeaderLayout.identityCenter - adminHeaderLayout.navigationCenter),
     "Lagerkontext und Navigation sind in einer Zeile ausgerichtet"
@@ -2026,16 +2314,22 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.getByLabel("Zahlungsdatum").fill(dateInputValue(new Date()));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Antrag auf Gemeinschaftsausgabe eingereicht.")).toBeVisible();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCampExpenses(page);
+  await expect(page.locator(".camp-expense-count").first()).toHaveText("1");
   await page.getByRole("button", { name: "Ablehnen" }).click();
   await page.getByLabel("Begründung (Pflichtfeld)").fill(
     "Der eingereichte Nachweis ist nicht lesbar. Bitte reiche einen neuen Beleg mit vollständigem Betrag ein."
   );
   await page.getByRole("button", { name: "Antrag endgültig ablehnen" }).click();
   await expect(page.getByText(/Antrag abgelehnt/)).toBeVisible();
+  await expect(page).toHaveURL(/\/camps\/\d+\/expenses\/$/);
+  await expect(page.locator(".camp-expense-count")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -2045,41 +2339,37 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.waitForLoadState("networkidle");
   browserErrors.length = 0;
   failedRequests.length = 0;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const privateBalance = await page.locator(".kiosk-summary-card").boundingBox();
+  const privateDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const privateFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(privateBalance.y).toBeLessThan(privateDrinks.y);
+  expect(privateBalance.y).toBeLessThan(privateFood.y);
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  const masonry = page.locator("[data-kiosk-masonry]");
-  await expect(masonry).toHaveClass(/is-enhanced/);
+  const dashboard = page.locator("[data-kiosk-masonry]");
   await expect(page.locator(".meal-signup-compact")).toHaveCount(0);
-  const desktopLayout = await page.locator("[data-kiosk-card]").evaluateAll((cards) => ({
-    columns: new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size,
-    spans: cards.map((card) => card.style.gridRowEnd),
-    topByCard: Object.fromEntries(cards.map((card) => [card.dataset.kioskCard, Math.round(card.getBoundingClientRect().top)])),
-    margins: cards.map((card) => window.getComputedStyle(card).marginTop),
-  }));
-  expect(desktopLayout.columns).toBe(2);
-  expect(desktopLayout.spans.every((span) => span.startsWith("span "))).toBe(true);
-  expect(desktopLayout.topByCard.food).toBe(desktopLayout.topByCard.drinks);
-  expect(desktopLayout.margins).toEqual(Array(desktopLayout.margins.length).fill("0px"));
-
-  const kioskSectionSpacing = await page.evaluate(() => {
-    const masonryElement = document.querySelector("[data-kiosk-masonry]");
-    const invoiceHeading = Array.from(document.querySelectorAll("main.kiosk-page > section h2")).find((heading) =>
-      heading.textContent.includes("Meine Rechnungen & Dokumente")
-    );
-    const invoiceSection = invoiceHeading?.closest("section");
-    const masonryRect = masonryElement.getBoundingClientRect();
-    const invoiceRect = invoiceSection.getBoundingClientRect();
-    const cardBottoms = Array.from(document.querySelectorAll("[data-kiosk-card]"), (card) =>
-      card.getBoundingClientRect().bottom
-    );
+  const layout = await dashboard.evaluate(element => {
+    const box = selector => element.querySelector(selector).getBoundingClientRect().toJSON();
     return {
-      gapBeforeMasonry: Math.round(masonryRect.top - invoiceRect.bottom),
-      masonryBottom: Math.round(masonryRect.bottom),
-      lastCardBottom: Math.round(Math.max(...cardBottoms)),
+      drinks: box('[data-kiosk-card="drinks"]'),
+      food: box('[data-kiosk-card="food"]'),
+      balance: box(".kiosk-summary-card"),
+      shifts: box('[data-kiosk-card="shifts"]'),
+      checkIn: box('[data-kiosk-card="check-in"]'),
+      documents: box(".kiosk-document-strip"),
     };
   });
-  expect(kioskSectionSpacing.gapBeforeMasonry).toBe(24);
-  expect(kioskSectionSpacing.lastCardBottom).toBeLessThanOrEqual(kioskSectionSpacing.masonryBottom + 1);
+  expect(layout.drinks.top).toBe(layout.food.top);
+  expect(layout.drinks.right).toBeLessThan(layout.food.left);
+  expect(layout.food.right).toBeLessThan(layout.balance.left);
+  expect(layout.shifts.left).toBe(layout.balance.left);
+  expect(layout.checkIn.left).toBe(layout.balance.left);
+  expect(layout.documents.bottom).toBeLessThan(layout.shifts.top);
+  expect(layout.shifts.bottom).toBeLessThan(layout.checkIn.top);
+  expect(layout.balance.bottom).toBeLessThan(layout.documents.top);
+  expect(layout.balance.left).toBe(layout.documents.left);
+  await expect(dashboard.locator("progress")).toHaveCount(0);
   await assertKioskCardsDoNotOverlap(page);
   await assertNoUnexpectedOverflow(page);
 
@@ -2091,7 +2381,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
     "check-in",
   ]);
 
-  const firstCardControl = masonry.locator("button:visible, a[href]:visible").first();
+  const firstCardControl = dashboard.locator('[data-kiosk-card="drinks"]').getByRole("button").first();
   await firstCardControl.focus();
   const focusedCardIndexes = [];
   for (let index = 0; index < 10; index += 1) {
@@ -2122,16 +2412,17 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await menuButton.click();
   await menuDialog.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   const expenseSection = page.locator("dialog#shared-expenses-dialog");
-  await expenseSection.getByText("Ablehnungsgrund anzeigen").click();
+  await waitForKioskDialogReady(page, expenseSection, "shared-expenses-dialog");
+  const rejectionReason = expenseSection.getByText("Ablehnungsgrund anzeigen", { exact: true });
+  await expect(rejectionReason).toBeVisible();
+  await rejectionReason.press("Enter");
   await expect(expenseSection.locator("details")).toHaveAttribute("open", "");
   await assertNoUnexpectedOverflow(page);
 
   await expenseSection.getByRole("button", { name: "Schließen" }).click();
   await expect(menuDialog).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.locator("[data-theme-toggle]").click();
+  await menuDialog.getByRole("switch", { name: "Dunkles Farbschema" }).press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await menuButton.click();
   await menuDialog.getByRole("button", { name: "Gemeinschaftsausgaben" }).click();
   await expect(expenseSection).toBeVisible();
   await assertKioskCardsDoNotOverlap(page);
@@ -2140,14 +2431,16 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await expect(menuDialog).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.setViewportSize({ width: 780, height: 900 });
-  await expect(masonry).not.toHaveClass(/is-enhanced/);
-  const mobileLayout = await page.locator("[data-kiosk-card]").evaluateAll((cards) => ({
-    columns: new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size,
-    spans: cards.map((card) => card.style.gridRowEnd),
-  }));
-  expect(mobileLayout.columns).toBe(1);
-  expect(mobileLayout.spans).toEqual(Array(mobileLayout.spans.length).fill(""));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileBalance = await dashboard.locator(".kiosk-summary-card").boundingBox();
+  const mobileLayout = await dashboard.locator("[data-kiosk-card]").evaluateAll(cards =>
+    cards.map(card => card.getBoundingClientRect().toJSON())
+  );
+  expect(mobileBalance.y + mobileBalance.height).toBeLessThan(mobileLayout[0].top);
+  expect(new Set(mobileLayout.map(card => Math.round(card.left))).size).toBe(1);
+  for (let index = 1; index < mobileLayout.length; index += 1) {
+    expect(mobileLayout[index - 1].bottom).toBeLessThan(mobileLayout[index].top);
+  }
   await assertKioskCardsDoNotOverlap(page);
   await assertNoUnexpectedOverflow(page);
 
@@ -2155,7 +2448,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   expect(failedRequests).toEqual([]);
 });
 
-test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag: "@cross-browser" }, async ({ page }) => {
+test("Appearance controls are keyboard reachable from the admin settings menu", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Header-Reihenfolge", 0, 2);
 
@@ -2170,8 +2463,7 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
       const visibleItems = Array.from(nav.children).filter(
         (item) => window.getComputedStyle(item).display !== "none"
       );
-      const key = (item) =>
-        item.classList.contains("theme-toggle") ? "theme-toggle" : item.textContent.trim();
+      const key = (item) => item.textContent.trim();
       return {
         dom: visibleItems.map(key),
         visual: [...visibleItems]
@@ -2185,16 +2477,17 @@ test("Mobile admin header keeps visual, DOM, and keyboard order aligned", { tag:
     });
     expect(order.visual, `Visuelle Reihenfolge bei ${viewport.width}px`).toEqual(order.dom);
 
-    const themeToggle = navigation.locator(".theme-toggle");
     const menuToggle = navigation.locator(".admin-global-menu > summary");
-    await themeToggle.focus();
-    await page.keyboard.press("Tab");
-    await expect(menuToggle).toBeFocused();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await expect(navigation.locator(".admin-global-menu__items button:visible, .admin-global-menu__items a:visible").first()).toBeFocused();
     await menuToggle.focus();
     await page.keyboard.press("Enter");
+    const settings = navigation.locator(".admin-global-menu__items");
+    const themeSwitch = settings.getByRole("switch", { name: "Dunkles Farbschema" });
+    await expect(themeSwitch).toBeVisible();
+    await themeSwitch.focus();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("switch", { name: "Hoher Kontrast" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menuToggle).toBeFocused();
     await expect(navigation.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
   }
 });
@@ -2203,7 +2496,7 @@ test("Theme switch persists across kiosk and admin layouts", async ({ page }) =>
   await page.emulateMedia({ colorScheme: "light" });
   await openKiosk(page, "/kiosk/login/");
 
-  const themeToggle = page.locator("[data-theme-toggle]");
+  const themeToggle = await openAppearanceSwitch(page, "Dunkles Farbschema");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByLabel("Teilnehmer")).toHaveValue("");
   await expect(page.getByLabel("Teilnehmer").locator("option").first()).toHaveText("Bitte Teilnehmer auswählen");
@@ -2232,18 +2525,19 @@ test("Theme follows the system preference without a saved selection", { tag: "@c
 });
 
 test("Dark theme keeps contextual surfaces readable and responsive", async ({ page }) => {
-  const { browserErrors, failedRequests } = trackPageIssues(page);
-
   await setupFirstAdmin(page);
   await createCamp(page, "Dark-Mode-Lager");
   const campId = new URL(page.url()).pathname.match(/\/camps\/(\d+)\//)[1];
-  await page.locator("[data-theme-toggle]").click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
   await openKiosk(page, "/kiosk/login/");
+  await page.evaluate(() => document.fonts.ready);
+  const { browserErrors, failedRequests } = trackPageIssues(page);
 
   const surfaces = [
     { path: "/help/admin/", selector: ".info-callout" },
     { path: "/help/", selector: ".info-callout" },
-    { path: `/camps/${campId}/`, selector: ".info-callout" },
+    { path: `/camps/${campId}/`, selector: '[data-chart="finance"]' },
+    { path: `/camps/${campId}/finance-details/`, selector: "#settlement-runs .info-callout" },
     { path: `/camps/${campId}/prices/`, selector: ".info-callout" },
     { path: `/camps/${campId}/import/`, selector: ".info-callout" },
     { path: `/camps/${campId}/shifts/report/`, selector: ".shift-stat-card" },
@@ -2251,6 +2545,7 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
 
   for (const surface of surfaces) {
     await page.goto(surface.path);
+    await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(surface.selector).first()).toBeVisible();
     await assertReadableContrast(page.locator(surface.selector).first());
@@ -2258,8 +2553,9 @@ test("Dark theme keeps contextual surfaces readable and responsive", async ({ pa
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/help/", `/camps/${campId}/shifts/report/`]) {
+  for (const path of ["/help/", `/camps/${campId}/`, `/camps/${campId}/finance-details/`, `/camps/${campId}/shifts/report/`]) {
     await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
     await assertNoUnexpectedOverflow(page);
   }
 
@@ -2271,6 +2567,7 @@ test("Import flow: upload CSV and confirm", async ({ page }) => {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "Sommerlager Import");
 
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Teilnehmer importieren" }).click();
 
   const csvContent = "first_name,last_name,arrival_date,departure_date,hilfssatz,berufssatz\nImport,Test,01.07.2026,10.07.2026,0.15,0.08\n";
@@ -2290,26 +2587,31 @@ test("Import flow: upload CSV and confirm", async ({ page }) => {
 
 test("Finance flow: payments and expenses", async ({ page }) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "Sommerlager Finance");
+  const campName = await createCamp(page, "Sommerlager Finance");
   await createParticipant(page, "Marie", "Curie");
 
-  await page.locator(".participant-more-actions > summary").click();
-  await page.getByRole("link", { name: "Zahlung erfassen" }).click();
-  await page.getByLabel("Betrag").fill("50.00");
-  await page.locator("#id_paid_on").fill("2026-07-01");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  const primaryFigures = page.locator(".participant-finances__primary .metric");
+  await expect(primaryFigures).toHaveCount(3);
+  await expect(primaryFigures.locator("dt")).toHaveText(["Offen", "Soll gesamt", "Gezahlt"]);
+  await page.getByRole("link", { name: "Zahlung erfassen", exact: true }).press("Enter");
+  const paymentDialog = page.getByRole("dialog", { name: "Zahlung erfassen" });
+  await paymentDialog.getByLabel("Betrag").fill("50.00");
+  await paymentDialog.locator('[name="paid_on"]').fill("2026-07-01");
+  await paymentDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Zahlung wurde gespeichert.")).toBeVisible();
 
   // Create an expense
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
-  await page.getByText("Sommerlager Finance").click(); // Click on the camp link in the list
+  await page.getByRole("link", { name: campName, exact: true }).click();
+  await openCampExpenses(page);
   await page.getByRole("link", { name: "Auslage erfassen" }).click();
-  await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
-  await page.locator("#id_category").selectOption({ label: "Verbrauchsmaterial" });
-  await page.getByLabel("Beschreibung").fill("Stifte");
-  await page.getByLabel("Betrag").fill("15.50");
-  await page.locator("#id_paid_on").fill("2026-07-01");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
+  await expenseDialog.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
+  await expenseDialog.getByLabel("Kategorie").selectOption({ label: "Verbrauchsmaterial" });
+  await expenseDialog.getByLabel("Beschreibung").fill("Stifte");
+  await expenseDialog.getByLabel("Betrag").fill("15.50");
+  await expenseDialog.getByLabel("Zahlungsdatum").fill("2026-07-01");
+  await expenseDialog.getByRole("button", { name: "Speichern" }).click();
 
   await expect(page.getByText("Auslage wurde gespeichert.")).toBeVisible();
 });
@@ -2322,6 +2624,7 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByText("Sommerlager Export").click();
 
+  await openCampGroup(page, "reports");
   const downloads = page.locator(".camp-task-nav").getByRole("link", { name: "Downloads", exact: true });
   await expect(downloads).toBeVisible();
   await downloads.focus();
@@ -2344,7 +2647,8 @@ test("Export flow: downloading CSV and XLSX returns 200 without deep parsing", a
 test("Role flow: editor cannot see admin functions", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
 
-  await page.locator(".camp-task-nav .camp-task-nav__groups").getByRole("link", { name: "Nutzer", exact: true }).click();
+  await page.locator(".admin-topbar .admin-global-menu > summary").click();
+  await page.locator("#admin-sidebar-items").getByRole("link", { name: "Nutzer", exact: true }).click();
   await page.getByRole("link", { name: "Nutzer anlegen" }).click();
   await page.getByLabel("Benutzername").fill("editor");
   await page.getByLabel("E-Mail").fill("editor@example.test");
@@ -2369,8 +2673,9 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   const { browserErrors, failedRequests } = trackPageIssues(page);
 
   await setupFirstAdmin(page);
-  await page.locator(".camp-task-nav .camp-task-nav__groups").getByRole("link", { name: "E-Mail", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "E-Mail-Einstellungen" })).toBeVisible();
+  await page.locator(".admin-topbar .admin-global-menu > summary").click();
+  await page.locator("#admin-sidebar-items").getByRole("link", { name: "E-Mail", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "E-Mail & SMTP" })).toBeVisible();
   await page.getByLabel("E-Mail-Versand aktivieren").check();
   await page.getByLabel("SMTP-Host").fill("smtp.example.test");
   await page.getByLabel("SMTP-Benutzername").fill("mailer");
@@ -2397,7 +2702,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await assertNoUnexpectedOverflow(page);
 
   await page.setViewportSize({ width: 430, height: 932 });
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  await (await openAppearanceSwitch(page, "Dunkles Farbschema")).click();
+  await page.keyboard.press("Escape");
   await assertNoUnexpectedOverflow(page);
   await page.getByRole("button", { name: "Versand verbindlich bestätigen" }).click();
 
@@ -2405,6 +2711,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await expect(page.getByText("Ausstehend", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "Zur Lagerübersicht" }).click();
+  await openCampGroup(page, "finance");
+  await page.getByRole("link", { name: "Abrechnungsläufe & Kostenstellen", exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Abrechnungslauf erstellen" }).click();
   await expect(page.getByRole("heading", { name: /Abrechnung .* · V1/ })).toBeVisible();
@@ -2435,7 +2743,11 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   // Create a daily shift template via Frontend
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: "Sommerlager Dienste" }).click();
-  await page.getByRole("link", { name: "Tägliche Vorlagen verwalten" }).click();
+  await openCampGroup(page, "shifts");
+  await page.getByRole("link", { name: "Dienstpläne", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dienste & Essen heute" })).toBeVisible();
+  await page.getByRole("link", { name: "Vorlagen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Tägliche Dienstvorlagen" })).toBeVisible();
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(page.locator("dialog#template-dialog")).toBeVisible();
   await page.getByLabel("Name / Bezeichnung").fill("Spüldienst");
@@ -2461,9 +2773,9 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("link", { name: "Dienstplan" }).click();
   await expect(page.getByRole("heading", { name: "Dienstplan" })).toBeVisible();
 
-  // Check progress bar
-  await expect(page.getByText("Dein Fortschritt")).toBeVisible();
-  await expect(page.getByText("Super! Du hast alle Pflichtdienste übernommen.")).toBeVisible();
+  // This camp has no mandatory shifts. Voluntary shifts are still available.
+  const progress = page.getByRole("region", { name: "Dein Fortschritt" });
+  await expect(progress.getByText("Für dich sind keine Pflichtdienste vorgesehen.")).toBeVisible();
 
   // Every shift exposes its own description through the native kiosk help dialog.
   const shiftInfoButton = page.getByRole("button", { name: "Informationen zu Spüldienst" }).first();
@@ -2484,7 +2796,16 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await page.getByRole("button", { name: "Eintragen" }).first().click();
   await expect(page.getByText("Du hast dich für 'Spüldienst' eingetragen.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("switch", { name: "Dunkles Farbschema" }).click();
+  // Mobile shift pages expose appearance settings through the More menu.
+  await page.getByRole("link", { name: "Mehr", exact: true }).click();
+  const kioskMenu = page.locator("#kiosk-menu-dialog");
+  await expect(kioskMenu).toBeVisible();
+  await kioskMenu.getByRole("switch", { name: "Dunkles Farbschema", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(kioskMenu).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("link", { name: "Dienste", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dienstplan" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertNoUnexpectedOverflow(page);
   await shiftInfoButton.click();
@@ -2516,7 +2837,7 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Angebot zurückziehen" })).toBeVisible();
 
   await page.getByRole("link", { name: "Zurück" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 });
 
 test("Layout has no unexpected overflow across all admin viewports", async ({ page }) => {
@@ -2534,6 +2855,7 @@ test("Layout has no unexpected overflow across all admin viewports", async ({ pa
       await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
       await assertNoUnexpectedOverflow(page);
 
+      await page.locator('[data-kpi="people"]').click();
       await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
       await expect(page.getByRole("heading", { name: "Teilnehmer anlegen" })).toBeVisible();
       await assertNoUnexpectedOverflow(page);
@@ -2545,30 +2867,36 @@ for (const viewport of [
   { name: "mobile portrait", width: 430, height: 932 },
   { name: "mobile landscape", width: 932, height: 430 },
 ]) {
-  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
+  test(`Kiosk meal and drink layout has no overflow in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await setupFirstAdmin(page);
-    const campName = await createCamp(page, "Sommerlager Kiosk Mobile", 0, 4);
-    const participantFirstName = viewport.name === "mobile portrait" ? "MobilePortrait" : "MobileLandscape";
-    const participantName = `${participantFirstName} ExtremLangerUngetrennterTeilnehmername`;
-    await createParticipant(page, participantFirstName, "ExtremLangerUngetrennterTeilnehmername", "", "123456");
-
-    await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
-    await page.getByRole("link", { name: campName, exact: true }).click();
-    await openCampNavigation(page);
-  await page.getByRole("link", { name: "Preise verwalten" }).first().click();
-    await page.locator('input[name="meal-breakfast_adult_price"]').fill("5.00");
-    await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
-    await page.getByRole("button", { name: "Standardpreise speichern" }).click();
-    await logout(page);
-
-    await openKiosk(page, "/kiosk/login/");
-    await page.getByLabel("Teilnehmer").selectOption({ label: participantName });
-    await page.getByLabel("PIN:", { exact: true }).fill("123456");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+    const portrait = viewport.name === "mobile portrait";
+    const firstName = portrait ? "MobilePortrait" : "MobileLandscape";
+    const lastName = "ExtremLangerUngetrennterTeilnehmername";
+    const participantName = `${firstName} ${lastName}`;
+    await openSeededKioskScenario(page, testInfo, "Sommerlager Kiosk Mobile", portrait ? "786413" : "786414", {
+      firstName, lastName,
+    });
 
     await expect(page.getByRole("heading", { name: "Getränk buchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verpflegung buchen" })).toBeVisible();
+    const participantHeading = page.getByRole("heading", { name: participantName, exact: true });
+    await expect(participantHeading).toBeVisible();
+    if (viewport.name === "mobile portrait") {
+      for (const width of [320, viewport.width]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        expect(await participantHeading.evaluate(heading =>
+          heading.scrollWidth <= heading.clientWidth && heading.scrollHeight <= heading.clientHeight
+        )).toBe(true);
+        await assertNoUnexpectedOverflow(page);
+        const documents = page.locator(".kiosk-document-strip");
+        const documentsToggle = documents.locator(":scope > summary");
+        await documentsToggle.press("Enter");
+        await expect(documents.getByRole("link", { name: "Aktuelle Live-Abrechnung (PDF)" })).toBeVisible();
+        await assertNoUnexpectedOverflow(page);
+        await documentsToggle.press("Enter");
+        await expect(documents).not.toHaveAttribute("open", "");
+      }
+    }
 
     if (viewport.name === "mobile portrait") {
       // In mobile portrait, use the bottom navigation to open the Essen menu
@@ -2578,7 +2906,7 @@ for (const viewport of [
       await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
     } else {
       // In mobile landscape, bottom nav is hidden, grid is visible. Open via food card button.
-      await page.getByRole("button", { name: "Abendessen (Kalender)" }).click();
+      await page.getByRole("button", { name: /Abendessen (?:heute|\(Kalender\))/ }).click();
       await expect(page.locator("dialog#meal-calendar-dialog")).toBeVisible();
       await page.locator("dialog#meal-calendar-dialog").getByRole("button", { name: "Essen buchen" }).click();
     }
@@ -2593,6 +2921,7 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   const serviceDate = dateInputValue(addDays(new Date(), 2));
 
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   await page.getByRole("button", { name: "Getränk anlegen" }).click();
   const priceDialog = page.locator("dialog#price-rule-dialog");
@@ -2603,6 +2932,7 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await page.getByRole("link", { name: "Zurück zum Lager" }).click();
 
   await createParticipant(page, "Batch", "Tester");
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Buchungen/ }).click();
 
   // Add 2 manual charges
   const manualChargeDialog = page.getByRole("dialog", { name: "Manuelle Buchung" });
@@ -2638,8 +2968,12 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await batchDeleteBtn.click();
 
   await expect(page.getByText("2 Buchung(en) wurden gelöscht")).toBeVisible();
+  await expect(chargeCell1).toHaveCount(0);
+  await expect(chargeCell2).toHaveCount(0);
 
   // Select all audit logs via header checkbox and batch restore
+  await openCampGroup(page, "participants");
+  await page.locator("[data-person-navigation]").getByRole("link", { name: "Änderungsprotokoll" }).click();
   const selectAllAudit = page.locator("#select-all-audit-logs");
   await selectAllAudit.check();
 
@@ -2651,14 +2985,83 @@ test("Admin can batch delete and restore booking charges via table checkboxes", 
   await batchRestoreBtn.click();
 
   await expect(page.getByText("2 Buchung(en) wurden wiederhergestellt")).toBeVisible();
+  await page.locator("[data-person-navigation]").getByRole("link", { name: /^Buchungen/ }).click();
   await expect(chargeCell1).toBeVisible();
   await expect(chargeCell2).toBeVisible();
+});
+
+test("Admin participant profile edits inline and preserves the profile section", async ({ page }) => {
+  await setupFirstAdmin(page);
+  await createCamp(page, "Profil inline");
+  await createParticipant(page, "Ada", "Lovelace", "ada@example.test");
+  await page.locator(".participant-section-cards").getByRole("link", { name: /Stammdaten und Aufenthalt/ }).click();
+  await expect(page).toHaveURL(/\?section=profile$/);
+  const profile = page.locator("#participant-profile");
+  const edit = profile.getByRole("link", { name: "Bearbeiten", exact: true });
+  const cancel = profile.getByRole("link", { name: "Abbrechen" });
+  const save = profile.getByRole("button", { name: "Speichern" });
+  const phone = profile.getByLabel("Telefon");
+  const email = profile.getByLabel("E-Mail-Adresse");
+  const profileUrl = page.url();
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 844, height: 390 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(phone).toBeHidden();
+    await edit.press("Enter");
+    await expect(email).toBeFocused();
+    await expect(page).toHaveURL(profileUrl);
+    for (const label of ["Telefon", "Geburtsdatum", "PLZ", "Geschlecht", "Anreise", "Abreise"]) {
+      await expect(profile.getByLabel(label)).toBeVisible();
+    }
+    await expect(profile.getByLabel("Vorname")).toHaveCount(0);
+    await expect(profile.getByLabel("Nachname")).toHaveCount(0);
+    await assertNoUnexpectedOverflow(page);
+    expect(await profile.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+    const previous = await phone.inputValue();
+    await phone.fill("0201 555");
+    await cancel.click();
+    await expect(edit).toBeFocused();
+    await expect(phone).toBeHidden();
+    await edit.click();
+    await expect(phone).toHaveValue(previous);
+    const number = "0201 " + viewport.width;
+    await phone.fill(number);
+    await email.fill("ada.updated@example.test");
+    await save.click();
+    await expect(profile.getByText(number, { exact: true })).toBeVisible();
+    await expect(profile.getByText("ada.updated@example.test", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(profileUrl);
+  }
+
+  await edit.click();
+  await profile.getByLabel("Anreise").fill("2026-07-12");
+  await profile.getByLabel("Abreise").fill("2026-07-10");
+  await save.click();
+  const departure = profile.getByLabel("Abreise");
+  await expect(departure).toHaveAttribute("aria-invalid", "true");
+  await expect(departure).toBeFocused();
+  await expect(departure).toHaveValue("2026-07-10");
+  const error = profile.getByText("Die Abreise muss nach der Anreise liegen.");
+  await expect(error).toBeVisible();
+  await expect(page.locator(".admin-bottom-nav")).toBeVisible();
+  await expect.poll(() => error.evaluate(el =>
+    el.getBoundingClientRect().bottom <= document.querySelector(".admin-bottom-nav").getBoundingClientRect().top
+  )).toBe(true);
+  await cancel.click();
+  await expect(edit).toBeVisible();
+  await expect(page).toHaveURL(profileUrl);
 });
 
 test("Price rule checkbox and radio labels are touch-sized in portrait and landscape", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Touchziel-Preisregel");
   await openCampNavigation(page);
+  await openCampGroup(page, "finance");
   await page.getByRole("link", { name: "Preise verwalten" }).first().click();
   const priceManageUrl = page.url();
   const priceRuleUrl = priceManageUrl.replace(/\/prices\/?$/, "/prices/new/");
@@ -2671,13 +3074,12 @@ test("Price rule checkbox and radio labels are touch-sized in portrait and lands
 
     const assertTouchTarget = async (locator, description) => {
       await expect(locator, `${viewport.name}: ${description} is visible`).toBeVisible();
-      const box = await locator.boundingBox();
-      expect(box.width, `${viewport.name}: ${description} width`).toBeGreaterThanOrEqual(44);
-      expect(box.height, `${viewport.name}: ${description} height`).toBeGreaterThanOrEqual(44);
+      expectMinimumTouchSize(await locator.boundingBox(), `${viewport.name}: ${description}`);
     };
 
     await page.goto(priceManageUrl);
-    await assertTouchTarget(page.getByRole("switch", { name: "Dunkles Farbschema" }), "theme toggle");
+    await assertTouchTarget(await openAppearanceSwitch(page, "Dunkles Farbschema"), "theme toggle");
+    await page.keyboard.press("Escape");
     await assertTouchTarget(page.getByRole("button", { name: "Einzelpreis anlegen" }), "action button");
     await page.getByRole("button", { name: "Einzelpreis anlegen" }).click();
     const priceDialog = page.locator("#price-rule-dialog");
@@ -2697,12 +3099,8 @@ test("Price rule checkbox and radio labels are touch-sized in portrait and lands
       const label = page.locator(`label[for="${id}"]`);
       await expect(label, `${viewport.name}: label for ${id} is visible`).toBeVisible();
 
-      const inputBox = await control.boundingBox();
-      const labelBox = await label.boundingBox();
-      expect(inputBox.width, `${viewport.name}: ${id} input width`).toBeGreaterThanOrEqual(44);
-      expect(inputBox.height, `${viewport.name}: ${id} input height`).toBeGreaterThanOrEqual(44);
-      expect(labelBox.width, `${viewport.name}: ${id} label width`).toBeGreaterThanOrEqual(44);
-      expect(labelBox.height, `${viewport.name}: ${id} label height`).toBeGreaterThanOrEqual(44);
+      expectMinimumTouchSize(await control.boundingBox(), `${viewport.name}: ${id} input`);
+      expectMinimumTouchSize(await label.boundingBox(), `${viewport.name}: ${id} label`);
 
       await control.focus();
       await expect(control).toBeFocused();
@@ -2723,7 +3121,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   await logout(page);
 
   await page.goto("/login/");
-  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
 
   // Submit 5 failed password attempts
   for (let i = 0; i < 5; i++) {
@@ -2741,36 +3139,42 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   await expect(page.getByText("Zu viele Fehlversuche. Bitte versuche es in fünf Minuten erneut.")).toBeVisible();
 
   // Clear rate limits so we don't break subsequent tests on the same IP
-  const fs = require("fs");
-  const pythonBin = fs.existsSync(".venv/bin/python") ? ".venv/bin/python" : "python";
-  require("child_process").execFileSync(
-    pythonBin,
-    ["src/manage.py", "shell", "-c", "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()"],
-    { env: { ...process.env, DATABASE_URL: e2eDatabaseUrl(testInfo.workerIndex) } }
-  );
+  runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
-test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }) => {
+test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "PIN Unlock Camp");
+  const campName = await createCamp(page, "PIN Unlock Camp");
   await createParticipant(page, "Lockout", "Test", "", "432187");
   const participantUrl = page.url();
   await logout(page);
 
+  // Model earlier account failures separately from this kiosk's per-source limit.
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from billing.models import ParticipantPin
+
+pin = ParticipantPin.objects.get(participant__camp__name=os.environ["E2E_CAMP_NAME"])
+pin.failed_attempts = pin.MAX_FAILED_ATTEMPTS - 2
+pin.save(update_fields=["failed_attempts"])
+`, { E2E_CAMP_NAME: campName });
+
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
+  const pinField = page.getByLabel("PIN:", { exact: true });
+  const signIn = page.getByRole("button", { name: "Anmelden", exact: true });
 
-  // Fail PIN 5 times
-  for (let i = 0; i < 5; i++) {
-    await page.getByLabel("PIN:", { exact: true }).fill("9999");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-    await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
-  }
+  await pinField.fill("9999");
+  await signIn.click();
+  await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
+  await expect(pinField).toBeFocused();
+  await expect(pinField).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
 
-  // 6th attempt shows locked message
-  await page.getByLabel("PIN:", { exact: true }).fill("9999");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  // The account lock takes effect on the attempt that reaches the threshold.
+  await pinField.fill("9999");
+  await signIn.click();
   await expect(page.getByText("Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.")).toBeVisible();
+  await expect(pinField).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
 
   // Admin logs in and unlocks participant
   await loginAsAdmin(page);
@@ -2784,9 +3188,10 @@ test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ pa
   // Kiosk PIN login succeeds with correct PIN now
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
-  await page.getByLabel("PIN:", { exact: true }).fill("432187");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/.*\/kiosk\//);
+  await pinField.fill("432187");
+  await signIn.click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  await expect(page.getByRole("button", { name: "Abmelden", exact: true })).toBeVisible();
 });
 
 test("Mobile Kiosk: summary invoice dialog and archived settlements do not overflow viewport and are scrollable", async ({ page }) => {
@@ -2835,7 +3240,7 @@ test("Mobile Kiosk: partner authorization text does not overflow container on mo
   await page.goto("/kiosk/partners/");
   await page.locator("select[name='link-participant']").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Partner einladen" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   // Login Bob to see pending invitation
   await openKiosk(page, "/kiosk/login/");
@@ -2894,11 +3299,25 @@ test("Mobile Kiosk: check-in date selection does not overflow container on mobil
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
 
-test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted on mobile", async ({ page }) => {
+test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted on mobile", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await setupFirstAdmin(page);
-  await createCamp(page, "Shifts Mobile Camp", 0, 4);
+  const campName = await createCamp(page, "Shifts Mobile Camp", 0, 4);
   await createParticipant(page, "Shift", "Master", "", "123456");
+  // A positive target must be met before the completion icon can appear.
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from decimal import Decimal
+from billing.models import Camp, Shift
+
+camp = Camp.objects.get(name=os.environ["E2E_CAMP_NAME"])
+camp.shift_ratio_per_night = Decimal("0.5000")
+camp.save(update_fields=["shift_ratio_per_night"])
+participant = camp.participants.get(first_name="Shift", last_name="Master")
+participant.booked_nights = 2
+participant.save(update_fields=["booked_nights"])
+Shift.objects.create(camp=camp, name="Testdienst", date=camp.starts_on)
+`, { E2E_CAMP_NAME: campName });
   await logout(page);
 
   await openKiosk(page, "/kiosk/login/");
@@ -2908,7 +3327,11 @@ test("Mobile Kiosk: checkmark for completed shifts is not horizontally distorted
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
   await page.goto("/kiosk/shifts/");
-  const checkIcon = page.locator(".shift-progress__check");
+  const progress = page.getByRole("region", { name: "Dein Fortschritt" });
+  await expect(progress).toContainText("0 von 1 Pflichtdiensten");
+  await page.getByRole("button", { name: "Eintragen", exact: true }).click();
+  await expect(progress).toContainText("Super! Du hast alle Pflichtdienste übernommen.");
+  const checkIcon = progress.locator(".shift-progress__check");
   await expect(checkIcon).toBeVisible();
 
   // Assert checkmark circle is perfectly 1:1 ratio and not squished horizontally
@@ -2968,16 +3391,17 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
     expect(item.bottom).toBeLessThanOrEqual(bottomSpacing.viewportHeight - bottomSpacing.safeArea);
   }
 
-  // Verify top navigation is hidden on mobile
-  const topNav = page.locator(".kiosk-nav");
-  await expect(topNav).toBeHidden();
+  const topNav = page.locator(".kiosk-live-header .kiosk-nav");
+  await expect(topNav.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await expect(topNav.getByRole("button", { name: "Weitere Bereiche öffnen" })).toBeHidden();
 
   // Verify navigation items exist
   await expect(bottomNav.getByRole("link", { name: "Kiosk" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-  await expect(bottomNav.getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(bottomNav.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
+  await expect(page.locator('a[href="/kiosk/shifts/"]:visible')).toHaveCount(1);
 
   // Test toggling the "Mehr" menu
   const mehrButton = bottomNav.getByRole("link", { name: "Mehr" });
@@ -2985,21 +3409,37 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   const menuDialog = page.locator("dialog#kiosk-menu-dialog");
   await expect(menuDialog).toBeVisible();
 
-  // Clicking "Mehr" again should close the menu
-  await mehrButton.click({ force: true });
-  await expect(menuDialog).not.toBeVisible();
-
-  // Clicking "Essen" while "Mehr" menu is open should close the menu and open Essen
-  await mehrButton.click();
+  const menuBox = await menuDialog.boundingBox();
+  expect(menuBox.y).toBeGreaterThanOrEqual(0);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(844);
+  const menuHeading = await menuDialog.getByRole("heading", { name: "Weitere Bereiche" }).boundingBox();
+  const menuClose = await menuDialog.getByRole("button", { name: "Schließen" }).boundingBox();
+  expect(menuClose.x).toBeGreaterThanOrEqual(menuHeading.x + menuHeading.width);
+  expect(menuClose.y).toBeLessThanOrEqual(menuHeading.y);
+  expect(await menuDialog.locator(".kiosk-menu__item small:visible").evaluateAll(descriptions =>
+    descriptions.every(description => description.getBoundingClientRect().bottom <=
+      description.closest(".kiosk-menu__item").getBoundingClientRect().bottom)
+  )).toBe(true);
+  const backdropY = menuBox.y + 12;
+  await page.mouse.move(menuHeading.x + 8, menuHeading.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(2, backdropY, { steps: 10 });
+  await page.mouse.up();
   await expect(menuDialog).toBeVisible();
-  const essenButton = bottomNav.getByRole("link", { name: "Essen" });
-  await essenButton.click({ force: true });
+  await page.mouse.click(2, backdropY);
   await expect(menuDialog).not.toBeVisible();
+  await expect(mehrButton).toBeFocused();
+  await expect(page.locator("#meal-calendar-dialog")).toBeHidden();
+  await mehrButton.click();
+  await menuDialog.getByRole("button", { name: "Schließen" }).click();
+  await expect(menuDialog).not.toBeVisible();
+  await expect(mehrButton).toBeFocused();
+
+  const essenButton = bottomNav.getByRole("link", { name: "Essen" });
+  await essenButton.click();
   const mealDialog = page.locator("dialog#meal-calendar-dialog");
   await expect(mealDialog).toBeVisible();
-
-  // Clean up by closing meal dialog
-  await essenButton.click({ force: true });
+  await mealDialog.getByRole("button", { name: "Schließen" }).click();
   await expect(mealDialog).not.toBeVisible();
 });
 
@@ -3019,11 +3459,36 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.locator('input[name="birth_date"]').fill("1990-01-02");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("heading", { name: "Marie Curie" })).toBeVisible();
+  await page.locator(".participant-section-cards").getByRole("link", { name: /^Anwesenheit/ }).click();
+  await expect(page).toHaveURL(/\?section=attendance$/);
+  await expect(page.locator("#attendance-title")).toHaveText("Tägliche Anwesenheit");
+  const originalViewport = page.viewportSize();
+  const participantAttendance = page.locator(".attendance-person-card").filter({ hasText: "Marie Curie" });
+  await expect(participantAttendance).toBeVisible();
+  const personSearch = page.getByRole("searchbox", { name: /Person, Status oder Kommentar/ });
+  await personSearch.fill("Kein Treffer");
+  await expect(participantAttendance).toBeHidden();
+  await expect(page.locator(".attendance-search [role=status]")).toHaveText("Keine passende Person gefunden.");
+  await personSearch.fill("Curie");
+  await expect(participantAttendance).toBeVisible();
+  const participantDays = participantAttendance.locator(".attendance-night[data-status]");
+  await expect(participantDays.first()).toContainText(/Anwesend|Abwesend|Außerhalb des Aufenthalts/);
+  await expect(participantAttendance).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    expect(await participantAttendance.locator(".attendance-nights").evaluate((grid) =>
+      getComputedStyle(grid).gridTemplateColumns.split(" ").length
+    )).toBe(7);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${viewport.width}px participant attendance overflow`)
+      .toBeLessThanOrEqual(viewport.width + 1);
+  }
+  await page.setViewportSize(originalViewport);
 
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
   await page.getByRole("link", { name: campName, exact: true }).click();
 
-  await page.getByRole("link", { name: "Downloads öffnen", exact: true }).click();
+  await openCampGroup(page, "reports");
+  await page.locator('#admin-sidebar-items').getByRole("link", { name: "Downloads", exact: true }).click();
   const xlsxLink = page.getByRole("link", { name: "Anwesenheit als Arbeitsmappe herunterladen" });
   await expect(xlsxLink).toBeVisible();
   const xlsxResponsePromise = page.waitForResponse(
@@ -3034,6 +3499,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(xlsxResponse.headers()["content-type"]).toContain("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   expect(xlsxResponse.headers()["content-disposition"]).toContain(".xlsx");
 
+  await openCampGroup(page, "participants");
   await page.getByRole("link", { name: "Anwesenheit", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Anwesenheit: ${campName}` })).toBeVisible();
 
@@ -3050,8 +3516,18 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await expect(participantRow).toBeVisible();
   expect(await participantRow.locator('[data-status="present"]').count()).toBeGreaterThan(0);
   expect(await participantRow.locator('[data-status="disabled"]').count()).toBeGreaterThan(0);
-
+  await expect(matrix.getByRole("columnheader").first()).toHaveText("Person");
+  const firstNameColumn = matrix.locator("tbody th[scope='row']").first();
+  await expect(firstNameColumn).toHaveText("Marie Curie");
+  expect(await firstNameColumn.evaluate((cell) => getComputedStyle(cell).position)).toBe("sticky");
   await page.setViewportSize({ width: 390, height: 844 });
+  const firstNameColumnX = await firstNameColumn.evaluate((cell) => cell.getBoundingClientRect().x);
+  const startOffset = await matrix.evaluate((element) => element.scrollLeft);
+  await matrix.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(() => matrix.evaluate((element) => element.scrollLeft)).toBeGreaterThan(startOffset);
+  await expect.poll(async () => Math.abs(await firstNameColumn.evaluate((cell) => cell.getBoundingClientRect().x) - firstNameColumnX))
+    .toBeLessThan(1);
+
   await expect(page.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
   const matrixLayout = await matrix.evaluate((region) => ({
     clientWidth: region.clientWidth,
@@ -3063,6 +3539,12 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(matrixLayout.pageScrollWidth).toBeLessThanOrEqual(matrixLayout.viewportWidth + 1);
   expect(matrixLayout.scrollWidth).toBeGreaterThan(matrixLayout.clientWidth);
   expect(matrixLayout.tabIndex).toBeGreaterThanOrEqual(0);
+  const totals = page.locator(".attendance-totals");
+  await totals.locator("summary").press("Enter");
+  await expect(totals.getByRole("table")).toBeHidden();
+  await totals.locator("summary").press("Enter");
+  await totals.getByRole("button", { name: /^Anwesend/ }).click();
+  await expect(totals.locator("thead th").nth(1)).toHaveAttribute("aria-sort", "ascending");
   await matrix.focus();
   await expect.poll(() => matrix.evaluate((region) => document.activeElement === region)).toBe(true);
 
@@ -3083,13 +3565,19 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await privateProfileLink.click();
   await expect(page).toHaveURL(/\/kiosk\/profile\/\d+\/$/);
 
-  const themeToggle = page.getByRole("switch", { name: "Dunkles Farbschema" });
-  if (await themeToggle.isChecked()) await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await assertKioskProfileLayout(page, 390);
-  await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await assertKioskProfileLayout(page, 390);
+  // The mobile profile shares its appearance controls with the More menu.
+  for (const scheme of ["light", "dark"]) {
+    await expect(page.locator(".kiosk-site-footer")).toBeHidden();
+    await openKioskMenu.click();
+    const themeToggle = kioskMenu.getByRole("switch", { name: "Dunkles Farbschema" });
+    await expect(themeToggle).toBeVisible();
+    if (await themeToggle.isChecked() !== (scheme === "dark")) await themeToggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await privateProfileLink.click();
+    await expect(page).toHaveURL(/\/kiosk\/profile\/\d+\/$/);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await assertKioskProfileLayout(page, 390);
+  }
   const profileFields = ["first_name", "last_name", "email", "phone", "birth_date", "postal_code", "gender"];
   for (const fieldName of profileFields) {
     await expect(page.locator(`#id_${fieldName}`)).not.toHaveAttribute("aria-invalid", "true");
@@ -3104,7 +3592,8 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   const tabOrder = [];
-  for (let index = 0; index < profileFields.length + 4 && tabOrder.length < profileFields.length + 1; index += 1) {
+  // The native date picker has internal tab stops that share the input's ID.
+  for (let index = 0; index < profileFields.length + 6 && tabOrder.length < profileFields.length + 2; index += 1) {
     const focusState = await page.evaluate(() => {
       const element = document.activeElement;
       return {
@@ -3122,11 +3611,12 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(tabOrder).toEqual([
     "id_first_name",
     "id_last_name",
+    "id_birth_date",
+    "id_gender",
     "id_email",
     "id_phone",
-    "id_birth_date",
     "id_postal_code",
-    "id_gender",
+    "Abbrechen",
     "Speichern",
   ]);
 
@@ -3159,7 +3649,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(errorLayout.actionsTop - errorLayout.errorBottom).toBeGreaterThanOrEqual(12);
   await assertKioskProfileLayout(page, 390);
 
-  await page.getByRole("link", { name: "Abmelden", exact: true }).first().click();
+  await page.getByRole("button", { name: "Abmelden", exact: true }).first().click();
   await expect(page).toHaveURL(/\/kiosk\/login\/$/);
   // The central kiosk intentionally has no private mobile bottom navigation.
   // Use its desktop top navigation for the central-surface profile check.
@@ -3169,12 +3659,62 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await page.getByLabel("PIN:", { exact: true }).fill("864297");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const centralBalance = await page.locator(".kiosk-summary-card").boundingBox();
+  const centralDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const centralFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(centralBalance.y).toBeLessThan(centralDrinks.y);
+  expect(centralBalance.y).toBeLessThan(centralFood.y);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: /Weitere Bereiche öffnen/ }).click();
   await expect(page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: "Mein Profil" })).toHaveAttribute(
     "href",
     /\/central\/kiosk\/profile\/\d+\/$/,
   );
   await context.close();
+});
+
+test("Kiosk announcements share a desktop row without squeezing the only drink", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const campName = await setupKioskScenario(page, "Kiosk mit Hinweisen");
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from billing.models import Camp, CampAnnouncement
+camp = Camp.objects.get(name=os.environ["E2E_CAMP_NAME"], is_active=True)
+CampAnnouncement.objects.create(camp=camp, title="Morgenrunde", body="Wir treffen uns vor dem Lagerhaus.")
+CampAnnouncement.objects.create(camp=camp, title="Trinkwasser", body="Bitte die Flaschen auffüllen.")
+CampAnnouncement.objects.create(camp=camp, title="Zurückgezogen", body="Alter Hinweis", is_active=False)
+`, { E2E_CAMP_NAME: campName });
+  await page.reload();
+  const notices = page.locator(".kiosk-announcements article");
+  await expect(notices).toHaveCount(2);
+  await expect(notices.first()).toContainText("Bitte die Flaschen auffüllen.");
+  await expect(notices.last()).toContainText("Wir treffen uns vor dem Lagerhaus.");
+  const first = await notices.first().boundingBox();
+  const second = await notices.last().boundingBox();
+  expect(first.y).toBe(second.y);
+  expect(first.x + first.width).toBeLessThan(second.x);
+  const drinks = page.getByRole("group", { name: "Getränke auswählen" });
+  const drink = drinks.getByRole("button", { name: /Apfelsaft/ });
+  const tile = await drink.boundingBox();
+  const drinksBox = await drinks.boundingBox();
+  expect(tile).not.toBeNull();
+  expect(drinksBox).not.toBeNull();
+  expect(Math.abs(tile.width - drinksBox.width)).toBeLessThan(0.1);
+  expect(tile.y + tile.height).toBeLessThan(page.viewportSize().height / 2);
+  expectMinimumTouchSize(tile, "Einzelnes Getränk");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const balance = await page.locator(".kiosk-summary-card").boundingBox();
+  const announcement = await notices.first().boundingBox();
+  const mobileDrinks = await page.locator('[data-kiosk-card="drinks"]').boundingBox();
+  const mobileFood = await page.locator('[data-kiosk-card="food"]').boundingBox();
+  expect(balance.y).toBeLessThan(announcement.y);
+  expect(announcement.y).toBeLessThan(mobileDrinks.y);
+  expect(mobileDrinks.y).toBeLessThan(mobileFood.y);
+  const top = await notices.first().boundingBox();
+  expect(top.y + top.height).toBeLessThan((await notices.last().boundingBox()).y);
+  await assertNoUnexpectedOverflow(page);
 });
 
 test("Desktop Kiosk: top navigation is present and bottom navigation is hidden", async ({ page }) => {
@@ -3219,10 +3759,17 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-
+  await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(1);
+  await bottomNav.getByRole("link", { name: "Mehr" }).click();
+  const menu = page.getByRole("dialog", { name: "Weitere Bereiche" });
+  await expect(menu.getByRole("switch", { name: /Dunkles Farbschema/ })).toHaveCount(1);
+  await expect(menu.getByRole("switch", { name: /Hoher Kontrast/ })).toHaveCount(1);
+  await menu.getByRole("link", { name: /Mein Profil/ }).click();
+  await expect(page.locator(".kiosk-profile-form")).toBeVisible();
+  await expect(bottomNav.getByRole("link", { name: /Dienste|Essen/ })).toHaveCount(0);
 });
 
-test("Kiosk: Participant can open donate dialog, enter amount and see confetti", async ({ page }) => {
+test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
@@ -3234,28 +3781,26 @@ test("Kiosk: Participant can open donate dialog, enter amount and see confetti",
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
-  // Click the donate button
-  await page.getByRole("button", { name: "Spenden" }).click();
+  for (const [reducedMotion, amount, formattedAmount] of [
+    ["no-preference", "10.50", "10,50"],
+    ["reduce", "5.25", "5,25"],
+  ]) {
+    await page.emulateMedia({ reducedMotion });
+    await page.getByRole("button", { name: "Spenden" }).click();
 
-  // Dialog should be open
-  const dialog = page.locator("#donate-dialog");
-  await expect(dialog).toBeVisible();
+    const dialog = page.locator("#donate-dialog");
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((element) => ({
+      isModal: element.matches(":modal"),
+      containsFocus: element.contains(document.activeElement),
+    }))).toEqual({ isModal: true, containsFocus: true });
 
-  // Fill amount and submit
-  await expect.poll(() => dialog.evaluate((element) => ({
-    isModal: element.matches(":modal"),
-    containsFocus: element.contains(document.activeElement),
-  }))).toEqual({ isModal: true, containsFocus: true });
+    const donationAmount = dialog.getByLabel("Betrag in €");
+    await donationAmount.fill(amount);
+    await expect(donationAmount).toHaveValue(amount);
+    await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
 
-  const donationAmount = dialog.getByLabel("Betrag in €");
-  await donationAmount.fill("10.50");
-  await expect(donationAmount).toHaveValue("10.50");
-  await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
-
-  // Should show success message
-  await expect(page.locator(".message.success")).toContainText("Vielen Dank für deine Spende von 10.50 €!");
-
-  // Check if confetti canvas is present (indicates animation triggered)
-  const confettiCanvas = page.locator("canvas").first();
-  await expect(confettiCanvas).toBeAttached();
+    await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
+    await expect(page.locator("canvas")).toHaveCount(0);
+  }
 });

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load billing_format %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/kjfp-layout.css' %}">{% endblock %}
 {% block title %}KJFP-Export &amp; Vorab-Prüfung · {{ camp.name }} ({{ camp.year }}){% endblock %}
 {% block content %}
-  <div class="camp-overview">
-    <header class="toolbar">
+  <div class="camp-overview kjfp-layout">
+    <header class="toolbar kjfp-layout__heading">
       <div>
         <h1>KJFP-Export &amp; Vorab-Prüfung</h1>
         <p>
@@ -11,14 +12,13 @@
           ({{ report.measure_days }} Veranstaltungstage · {{ report.measure_kind_label }})
         </p>
       </div>
-      <div class="actions">
-        <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Übersicht</a>
+      <div class="actions kjfp-layout__download">
         <a class="button button-secondary" href="{% url 'camp-kjfp-workbook' camp.pk %}">Excel-Arbeitsmappe (.xlsx)</a>
         <a class="button" href="{% url 'camp-kjfp-bundle' camp.pk %}">KJFP-Paket herunterladen (.zip)</a>
       </div>
     </header>
 
-    <dl class="metrics" aria-label="KJFP-Kennzahlen">
+    <dl class="metrics kjfp-layout__metrics" aria-label="KJFP-Kennzahlen">
       <div class="metric">
         <dt>Förderfähige TN (6–20 J.)</dt>
         <dd><strong>{{ report.eligible_participant_count }} <span>von {{ report.total_people_count }}</span></strong></dd>
@@ -37,7 +37,7 @@
       </div>
     </dl>
 
-    <section id="kjfp-checks" class="panel stack" aria-labelledby="kjfp-checks-title">
+    <section id="kjfp-checks" class="stack" aria-labelledby="kjfp-checks-title">
       <div class="toolbar compact-toolbar">
         <div>
           <h2 id="kjfp-checks-title">Vorab-Prüfung (Plausibilität)</h2>
@@ -55,18 +55,14 @@
         </section>
       {% endif %}
 
-      <div class="kiosk-stack">
+      <div class="kjfp-layout__checks">
         {% for check in report.checks %}
-          <div class="kiosk-list-row">
-            <div class="kiosk-list-row__content">
-              <strong>{{ check.title }}</strong>
-              <span>{{ check.detail }}</span>
-            </div>
-            <div class="kiosk-list-row__actions">
-              <span class="status-badge status-badge--{{ check.level }}">
-                {% if check.level == "ok" %}OK{% elif check.level == "warning" %}Prüfen{% else %}Hinweis{% endif %}
-              </span>
-            </div>
+          <div class="kjfp-layout__check">
+            <span class="status-badge status-badge--{{ check.level }}">
+              {% if check.level == "ok" %}OK{% elif check.level == "warning" %}Prüfen{% else %}Hinweis{% endif %}
+            </span>
+            <strong>{{ check.title }}</strong>
+            <span class="kjfp-layout__check-detail">{{ check.detail }}</span>
           </div>
         {% empty %}
           <p class="hint">Keine Prüfpunkte vorhanden.</p>
@@ -74,7 +70,7 @@
       </div>
     </section>
 
-    <section id="kjfp-costs" class="panel stack" aria-labelledby="kjfp-costs-title">
+    <section id="kjfp-costs" class="stack" aria-labelledby="kjfp-costs-title">
       <div class="toolbar compact-toolbar">
         <div>
           <h2 id="kjfp-costs-title">Kostennachweis &amp; Finanzierung</h2>
@@ -82,6 +78,9 @@
         </div>
       </div>
 
+      <div class="kjfp-layout__costs">
+        <section class="stack">
+          <h3>Kostennachweis nach Kategorien</h3>
       <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="KJFP-Ausgabenkategorien">
         <table class="responsive-record-table" role="table">
           <thead role="rowgroup">
@@ -111,6 +110,9 @@
         </table>
       </div>
 
+        </section>
+        <section class="stack">
+          <h3>Zuschussberechnung</h3>
       <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Finanzierungs- und Zuschussberechnung">
         <table class="responsive-record-table" role="table">
           <thead role="rowgroup">
@@ -161,6 +163,8 @@
         Feste Teilnahmegebühren aller Personen (inkl. Leitung/Begleitung/nicht förderfähiger Altersgruppen): {{ report.all_fixed_fees_due|money_eur }} ·
         Getränke (nicht in der Teilnahmegebühr enthalten): {{ report.drinks_total_info|money_eur }}.
         Weitere öffentliche Mittel (Kommune/Land) können im Blatt <em>Übersicht &amp; Nachweis</em> der Excel-Arbeitsmappe direkt eingetragen werden.
+      </div>
+        </section>
       </div>
     </section>
 

@@ -4,7 +4,7 @@
   <section class="kiosk-maintenance">
     <article class="panel kiosk-maintenance__notice" aria-labelledby="maintenance-title">
       <div class="kiosk-card__header-main">
-        <span class="kiosk-card__eyebrow">Wartung</span>
+        <span class="kiosk-card__eyebrow">Wartung · Gesperrt</span>
         <h1 id="maintenance-title">Kiosk vorübergehend geschlossen</h1>
         {% if maintenance_message %}
           <p>{{ maintenance_message|linebreaksbr }}</p>
@@ -15,6 +15,10 @@
           <p>Voraussichtliches Ende: <time datetime="{{ maintenance_until|date:'c' }}">{{ maintenance_until|date:"j. F Y, H:i" }} Uhr</time></p>
         {% endif %}
         <p>Die Lagerleitung gibt den Kiosk nach Abschluss der Wartung wieder frei.</p>
+      </div>
+      <div class="form-actions">
+        <a class="button button-primary" href="{{ kiosk_urls.home }}">Status prüfen</a>
+        <a class="button button-secondary" href="{{ kiosk_urls.login }}">Zur Anmeldung</a>
       </div>
     </article>
   </section>

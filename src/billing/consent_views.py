@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .consent_access_gate import participant_consent_is_pending
 from .consent_answers import bound_consent_form_values
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import get_consent_requirements
@@ -332,7 +333,9 @@ def consent_menu(request: HttpRequest, kiosk_mode: str, settings_page: bool = Fa
     context = {
         **_kiosk_context(kiosk_mode, camp=camp),
         "participant": participant,
-        "subject": member or participant,
+        "subject": subject,
+        "kiosk_actor": subject,
+        "consent_blocks_home": not settings_page and participant_consent_is_pending(subject),
         "compact": bool(profile and profile.compact),
         "large_text": bool(profile and profile.large_text),
     }

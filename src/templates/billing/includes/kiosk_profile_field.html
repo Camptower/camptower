@@ -1,0 +1,9 @@
+<div class="form-group kiosk-profile-form__field{% if field.errors %} has-error{% endif %}" data-profile-field="{{ field.name }}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% if field.errors %}
+    <div id="{{ field.id_for_label }}_error" class="helptext error">
+      {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
+    </div>
+  {% endif %}
+</div>

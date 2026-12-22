@@ -38,6 +38,8 @@ CONSENT_ACCESS_ROUTES = frozenset(
         "kiosk-access",
         "central-kiosk-access",
         "kiosk-pin-recovery-request",
+        "kiosk-pin-recovery-sent",
+        "kiosk-pin-recovery-confirm",
         "central-kiosk-pin-recovery-request",
         "central-kiosk-pin-recovery-sent",
         "central-kiosk-pin-recovery-confirm",
@@ -89,6 +91,8 @@ def restricted_kiosk_response(request: HttpRequest, route_name: str | None) -> H
     if not participant_consent_is_pending(subject):
         return None
     if route_name in CONSENT_ACCESS_ROUTES:
+        # The home menu cannot supply links while required rules block it.
+        request.kiosk_consent_pending = True  # type: ignore[attr-defined]
         return None
     if route_name in {"kiosk-home", "central-kiosk-home"} and request.method == "POST":
         if request.POST.get("action") == "pin_change":

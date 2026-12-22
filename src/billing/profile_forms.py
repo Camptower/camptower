@@ -18,6 +18,11 @@ class _ProfileForm(forms.ModelForm):
     class Meta:
         fields = PROFILE_FIELDS
         labels = {
+            "first_name": "Vorname",
+            "last_name": "Nachname",
+            "email": "E-Mail",
+            "phone": "Telefon",
+            "birth_date": "Geburtsdatum",
             "postal_code": "PLZ",
             "gender": "Geschlecht",
         }

@@ -1703,7 +1703,7 @@ def test_self_registration_notifies_opted_in_admin_after_commit(
     assert message.category == "enrollments_admin"
     assert message.title == "Neue Registrierungsanfrage"
     assert message.body == "Lukas Neumann wartet für Sommerlager auf Freigabe."
-    assert message.target_url == f"/camps/{camp.pk}/#pending-registrations"
+    assert message.target_url == f"/camps/{camp.pk}/registrations/"
     assert message.dedupe_key == f"participant-registration:{participant.pk}:pending"
 
 

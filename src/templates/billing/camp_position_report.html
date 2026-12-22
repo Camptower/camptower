@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% load billing_format %}
+{% block title %}Positionsauswertung{% endblock %}
 {% block content %}
-  <div class="toolbar">
+<div class="position-report stack">
+  <div class="page-heading">
     <div>
       <h1>Positionsauswertung</h1>
       <p>{{ camp }}</p>
@@ -23,116 +25,125 @@
   <section class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
-        <h2>Buchungen je Artikel</h2>
+        <h2 id="position-articles">Buchungen je Artikel</h2>
         <p>Aktive Buchungen dieses Lagers, gruppiert nach Art und Beschreibung. Gelöschte Buchungen sind nicht enthalten.</p>
       </div>
     </div>
-    <table class="responsive-record-table" data-sortable data-filterable>
-      <thead>
-        <tr>
-          <th>Art</th><th>Beschreibung</th><th data-sort-type="number">Buchungen</th><th data-sort-type="number">Menge</th><th data-sort-type="number">Summe</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for article in report.articles %}
+    <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-articles" tabindex="0">
+      <table class="finance-table" data-sortable data-filterable>
+        <thead>
           <tr>
-            <td data-label="Art">{{ article.kind_label }}</td>
-            <td data-label="Beschreibung">{{ article.description }}</td>
-            <td data-label="Buchungen">{{ article.booking_count }}</td>
-            <td data-label="Menge">{{ article.quantity_total }}</td>
-            <td data-label="Summe">{{ article.gross_total|money_eur }}</td>
+            <th scope="col">Art</th><th scope="col">Beschreibung</th><th scope="col" class="finance-amount" data-sort-type="number">Buchungen</th><th scope="col" class="finance-amount" data-sort-type="number">Menge</th><th scope="col" class="finance-amount" data-sort-type="number">Summe</th>
           </tr>
-        {% empty %}
-          <tr><td colspan="5">Keine Buchungen in diesem Lager erfasst.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for article in report.articles %}
+            <tr>
+              <td data-label="Art">{{ article.kind_label }}</td>
+              <td data-label="Beschreibung">{{ article.description }}</td>
+              <td class="finance-amount" data-label="Buchungen">{{ article.booking_count }}</td>
+              <td class="finance-amount" data-label="Menge">{{ article.quantity_total }}</td>
+              <td class="finance-amount" data-label="Summe">{{ article.gross_total|money_eur }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">Keine Buchungen in diesem Lager erfasst.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
-        <h2>Mahlzeiten gesamt</h2>
+        <h2 id="position-meals">Mahlzeiten gesamt</h2>
         <p>Aktive Essensbuchungen über den gesamten Lagerzeitraum. Zurückgenommene Buchungen sind nicht enthalten.</p>
       </div>
     </div>
-    <table class="responsive-record-table" data-sortable>
-      <thead>
-        <tr>
-          <th>Mahlzeit</th>
-          {% for variant_label in report.meals.0.variant_counts.keys %}
-            <th data-sort-type="number">{{ variant_label }}</th>
-          {% endfor %}
-          <th data-sort-type="number">Gesamt</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for meal in report.meals %}
+    <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-meals" tabindex="0">
+      <table class="finance-table" data-sortable>
+        <thead>
           <tr>
-            <td data-label="Mahlzeit">{{ meal.meal_label }}</td>
-            {% for variant_label, count in meal.variant_counts.items %}
-              <td data-label="{{ variant_label }}">{{ count }}</td>
+            <th scope="col">Mahlzeit</th>
+            {% for variant_label in report.meals.0.variant_counts.keys %}
+              <th scope="col" class="finance-amount" data-sort-type="number">{{ variant_label }}</th>
             {% endfor %}
-            <td data-label="Gesamt">{{ meal.total }}</td>
+            <th scope="col" class="finance-amount" data-sort-type="number">Gesamt</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for meal in report.meals %}
+            <tr>
+              <td data-label="Mahlzeit">{{ meal.meal_label }}</td>
+              {% for variant_label, count in meal.variant_counts.items %}
+                <td class="finance-amount" data-label="{{ variant_label }}">{{ count }}</td>
+              {% endfor %}
+              <td class="finance-amount" data-label="Gesamt">{{ meal.total }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
-        <h2>Anwesenheit pro Tag</h2>
+        <h2 id="position-attendance">Anwesenheit pro Tag</h2>
         <p>Personen, deren An- und Abreise den jeweiligen Tag einschließt. Familienmitglieder zählen einzeln.</p>
       </div>
     </div>
-    <table class="responsive-record-table" data-sortable>
-      <thead>
-        <tr>
-          <th data-sort-type="date">Tag</th><th data-sort-type="number">Zahlungskonten</th><th data-sort-type="number">Familienmitglieder</th><th data-sort-type="number">Personen gesamt</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for day in report.attendance_days %}
+    <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-attendance" tabindex="0">
+      <table class="finance-table" data-sortable>
+        <thead>
           <tr>
-            <td data-label="Tag">{{ day.day|date:"d.m.Y" }}</td>
-            <td data-label="Zahlungskonten">{{ day.participant_count }}</td>
-            <td data-label="Familienmitglieder">{{ day.family_member_count }}</td>
-            <td data-label="Personen gesamt">{{ day.total }}</td>
+            <th scope="col" data-sort-type="date">Tag</th><th scope="col" class="finance-amount" data-sort-type="number">Zahlungskonten</th><th scope="col" class="finance-amount" data-sort-type="number">Familienmitglieder</th><th scope="col" class="finance-amount" data-sort-type="number">Personen gesamt</th>
           </tr>
-        {% empty %}
-          <tr><td colspan="4">Keine Lagertage hinterlegt.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for day in report.attendance_days %}
+            <tr>
+              <td data-label="Tag">{{ day.day|date:"d.m.Y" }}</td>
+              <td class="finance-amount" data-label="Zahlungskonten">{{ day.participant_count }}</td>
+              <td class="finance-amount" data-label="Familienmitglieder">{{ day.family_member_count }}</td>
+              <td class="finance-amount" data-label="Personen gesamt">{{ day.total }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">Keine Lagertage hinterlegt.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="panel stack">
     <div class="toolbar compact-toolbar">
       <div>
-        <h2>Anwesenheitstage gesamt</h2>
+        <h2 id="position-nights">Anwesenheitstage gesamt</h2>
         <p>Übernachtungen je Person aufsummiert. Zahlungskonten zählen tatsächliche Nächte, ersatzweise die gebuchten.</p>
       </div>
     </div>
-    <table class="responsive-record-table">
-      <thead>
-        <tr><th>Gruppe</th><th>Übernachtungen</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td data-label="Gruppe">Zahlungskonten</td>
-          <td data-label="Übernachtungen">{{ report.participant_nights }}</td>
-        </tr>
-        <tr>
-          <td data-label="Gruppe">Familienmitglieder</td>
-          <td data-label="Übernachtungen">{{ report.family_member_nights }}</td>
-        </tr>
-        <tr>
-          <td data-label="Gruppe"><strong>Gesamt</strong></td>
-          <td data-label="Übernachtungen"><strong>{{ report.person_nights }}</strong></td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-nights" tabindex="0">
+      <table class="finance-table">
+        <thead>
+          <tr><th scope="col">Gruppe</th><th scope="col" class="finance-amount">Übernachtungen</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-label="Gruppe">Zahlungskonten</td>
+            <td class="finance-amount" data-label="Übernachtungen">{{ report.participant_nights }}</td>
+          </tr>
+          <tr>
+            <td data-label="Gruppe">Familienmitglieder</td>
+            <td class="finance-amount" data-label="Übernachtungen">{{ report.family_member_nights }}</td>
+          </tr>
+          <tr>
+            <td data-label="Gruppe"><strong>Gesamt</strong></td>
+            <td class="finance-amount" data-label="Übernachtungen"><strong>{{ report.person_nights }}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
+</div>
 {% endblock %}

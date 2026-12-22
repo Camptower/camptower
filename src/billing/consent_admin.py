@@ -1,7 +1,7 @@
 """Camp rule versions and authenticated access to their PDF attachments."""
 
 import re
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from django import forms
 from django.contrib import messages
@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import BooleanField, Exists, ExpressionWrapper, Max, OuterRef, Q, Subquery
+from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Q, QuerySet, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -43,7 +43,33 @@ from .permissions import admin_required, is_admin
 from .profile_views import _active_identity
 from .upload_validation import validate_document_bytes
 
+if TYPE_CHECKING:
+    from django_stubs_ext import WithAnnotations
+
 MAX_PDF_BYTES = 10 * 1024 * 1024
+
+
+class _ReviewVersion(TypedDict):
+    is_current: bool
+
+
+def camp_consent_review_submissions(camp: Camp) -> "QuerySet[WithAnnotations[ConsentSubmission, _ReviewVersion]]":
+    """Select the latest revision per profile and definition and flag current versions.
+
+    Both the review page and its navigation badge use this query so stale
+    revisions and submissions for superseded published rules are treated alike.
+    """
+    latest_submission = (
+        ConsentSubmission.objects.filter(profile_id=OuterRef("profile_id"), definition_id=OuterRef("definition_id"))
+        .order_by("-revision")
+        .values("pk")[:1]
+    )
+    newer_version = CampConsentDefinitionVersion.objects.filter(
+        camp=camp, key=OuterRef("definition__key"), status="published", version__gt=OuterRef("definition__version")
+    )
+    return ConsentSubmission.objects.filter(definition__camp=camp, pk=Subquery(latest_submission)).annotate(
+        is_current=~Exists(newer_version)
+    )
 
 
 def _submission_answer_fields(submission: ConsentSubmission) -> list[dict[str, str]]:
@@ -259,7 +285,12 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
         and "edit" not in request.GET
         and ({"status", "page", "history", "history_page"} & request.GET.keys())
     ):
-        return redirect(f"{reverse('consent-submissions', args=[camp_id])}?{request.GET.urlencode()}")
+        submission_state = {
+            key: request.GET[key]
+            for key in ("status", "page", "history", "history_page", "position", "reviewed")
+            if key in request.GET
+        }
+        return redirect(reverse("consent-submissions", args=[camp.pk], query=submission_state))
 
     selected_version = request.POST.get("version") if request.method == "POST" else request.GET.get("edit")
     editing = None
@@ -310,7 +341,7 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
                 editing.form_schema = fields
                 editing.save(update_fields=["form_schema", "updated_at"])
                 messages.success(request, "Reihenfolge der Formularfelder gespeichert.")
-                return redirect(f"{request.path}?edit={editing.pk}")
+                return redirect(reverse("consent-rules-manage", args=[camp.pk], query={"edit": editing.pk}))
             if request.POST.get("action") == "publish":
                 value = request.POST.get("version", "")
                 if not value.isascii() or not value.isdigit() or len(value) > 18:
@@ -382,17 +413,9 @@ def rules_manage(request: HttpRequest, camp_id: int) -> HttpResponse:
 def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
     """List current submissions and load their historical attempts only on demand."""
     camp = get_object_or_404(Camp, pk=camp_id)
-    latest_submission = (
-        ConsentSubmission.objects.filter(profile_id=OuterRef("profile_id"), definition_id=OuterRef("definition_id"))
-        .order_by("-revision")
-        .values("pk")[:1]
-    )
-    newer_version = CampConsentDefinitionVersion.objects.filter(
-        camp=camp, key=OuterRef("definition__key"), status="published", version__gt=OuterRef("definition__version")
-    )
     pending_filter = request.GET.get("status", "")
     submissions = (
-        ConsentSubmission.objects.filter(definition__camp=camp, pk=Subquery(latest_submission))
+        camp_consent_review_submissions(camp)
         .select_related(
             "profile__participant",
             "profile__family_member",
@@ -402,12 +425,17 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
             "guardian_signer_contact",
         )
         .defer("definition__pdf_data", "attachment_data")
-        .annotate(
-            is_current=~Exists(newer_version),
-            has_pdf=ExpressionWrapper(Q(definition__pdf_data__isnull=False), output_field=BooleanField()),
-        )
+        .annotate(has_pdf=ExpressionWrapper(Q(definition__pdf_data__isnull=False), output_field=BooleanField()))
         .order_by("status", "-submitted_at", "pk")
     )
+    status_totals = submissions.filter(is_current=True).aggregate(
+        submitted=Count("pk", filter=Q(status="submitted")),
+        approved=Count("pk", filter=Q(status="approved")),
+        rejected=Count("pk", filter=Q(status="rejected")),
+    )
+    status_totals["contacts"] = ConsentGuardianContact.objects.filter(
+        Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
+    ).count()
     if pending_filter in ("submitted", "approved", "rejected"):
         submissions = submissions.filter(status=pending_filter)
     prior_attempts = ConsentSubmission.objects.filter(
@@ -418,6 +446,12 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
     submissions = submissions.annotate(has_history=Exists(prior_attempts))
     page_obj = Paginator(submissions, 50).get_page(request.GET.get("page"))
     rows = list(page_obj.object_list)
+    resume_position = request.GET.get("position", "")
+    resume_id = request.GET.get("reviewed", "")
+    resume_submission_id = None
+    if rows and re.fullmatch(r"[0-9]{1,2}", resume_position):
+        fallback = rows[min(int(resume_position), len(rows) - 1)]
+        resume_submission_id = next((row.pk for row in rows if str(row.pk) == resume_id), fallback.pk)
     history_page = None
     history_for_id = None
     raw_history_id = request.GET.get("history", "")
@@ -454,6 +488,8 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
             "history_page": history_page,
             "history_for_id": history_for_id,
             "status_filter": pending_filter,
+            "resume_submission_id": resume_submission_id,
+            "status_totals": status_totals,
         },
     )
 
@@ -680,6 +716,14 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
 
             schedule_return_notice(item)
     messages.success(request, "Prüfentscheidung gespeichert.")
+    return_page = request.POST.get("return_page", "")
+    return_position = request.POST.get("return_position", "")
+    if re.fullmatch(r"[1-9][0-9]{0,8}", return_page) and re.fullmatch(r"[0-9]{1,2}", return_position):
+        query = {"page": return_page, "reviewed": str(submission_id), "position": return_position}
+        return_status = request.POST.get("return_status", "")
+        if return_status in {"submitted", "approved", "rejected"}:
+            query["status"] = return_status
+        return redirect(reverse("consent-submissions", args=[camp_id], query=query))
     return redirect("consent-submissions", camp_id=camp_id)
 
 

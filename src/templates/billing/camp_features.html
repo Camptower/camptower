@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}"><script src="{% static 'billing/camp-feature-switch.js' %}" defer></script>{% endblock %}
+{% block title %}Nutzerfunktionen{% endblock %}
+{% block content %}
+  <div class="camp-settings">
+    {% include "includes/camp_switch_forms.html" %}
+    <header class="camp-settings__heading">
+      <p class="camp-settings__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
+      <h1>Nutzerfunktionen</h1>
+      <p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p>
+    </header>
+    <div class="camp-settings__switch-status" role="status" aria-live="polite" aria-atomic="true" data-camp-switch-status></div>
+    <section class="camp-feature-columns" aria-label="Nutzerfunktionen" id="camp-feature-controls-title">
+      {% for title, switches in feature_groups %}
+        <section class="panel camp-settings__card" aria-labelledby="features-{{ forloop.counter }}">
+          <h2 id="features-{{ forloop.counter }}">{{ title }}</h2>
+          <div class="camp-settings__features">
+            {% for switch in switches %}
+              {% include "includes/camp_switch_toggle.html" %}
+              {% if switch.key == "kjfp" %}
+                <p class="hint">Steuert die KJFP-Prüfung, Rollenfelder und Downloads. Gespeicherte Angaben bleiben erhalten.</p>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </section>
+    {% include "includes/camp_switch_dialog.html" %}
+  </div>
+{% endblock %}

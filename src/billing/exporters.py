@@ -580,7 +580,7 @@ def _draw_invoice_footer(pdf) -> None:
     pdf.setStrokeColorRGB(0, 0, 0)
     pdf.setFont("Helvetica", 8)
     pdf.setFillColorRGB(*PDF_TEXT_MUTED)
-    pdf.drawString(50, footer_y, "Erstellt mit der Fliegerlagerabrechnung | Luftsportfreunde Wesel-Rheinhausen e.V.")
+    pdf.drawString(50, footer_y, "Erstellt mit CampTower")
     pdf.drawRightString(width - 50, footer_y, f"Seite {pdf.getPageNumber()}")
     pdf.setFillColorRGB(*PDF_TEXT_DARK)
 
@@ -591,7 +591,7 @@ def _draw_page_framework(pdf, document_context, subtitle, participant_name, *, c
     if continuation:
         pdf.setFillColorRGB(*PDF_TEXT_MUTED)
         pdf.setFont("Helvetica-Bold", 8)
-        pdf.drawString(50, height - 43, "LUFTSPORTFREUNDE WESEL-RHEINHAUSEN E.V.")
+        pdf.drawString(50, height - 43, "CampTower")
         pdf.setFillColorRGB(*PDF_BRAND_BLUE)
         pdf.drawRightString(width - 50, height - 43, "EINZELABRECHNUNG - FORTSETZUNG")
         pdf.setStrokeColorRGB(*PDF_BRAND_BLUE)
@@ -625,7 +625,7 @@ def _draw_page_framework(pdf, document_context, subtitle, participant_name, *, c
         pdf.setFillColorRGB(*PDF_TEXT_DARK)
         y = height - 112
     else:
-        logo_path = settings.BASE_DIR / "static" / "billing" / "logo.jpg"
+        logo_path = settings.BASE_DIR / "static" / "billing" / "icons" / "camptower-icon-192.png"
         if logo_path.exists():
             pdf.drawImage(
                 str(logo_path),
@@ -640,22 +640,11 @@ def _draw_page_framework(pdf, document_context, subtitle, participant_name, *, c
 
         pdf.setFillColorRGB(*PDF_TEXT_DARK)
         pdf.setFont("Helvetica-Bold", 10)
-        pdf.drawRightString(width - 50, height - 52, "LUFTSPORTFREUNDE WESEL-RHEINHAUSEN E.V.")
-        pdf.setFillColorRGB(*PDF_TEXT_MUTED)
-        pdf.setFont("Helvetica", 9)
-        pdf.drawRightString(width - 50, height - 68, "Postfach 100240 | 46462 Wesel")
+        pdf.drawRightString(width - 50, height - 52, "CampTower")
         pdf.setStrokeColorRGB(*PDF_BRAND_BLUE)
         pdf.setLineWidth(1.5)
         pdf.line(145, height - 82, width - 50, height - 82)
         pdf.setLineWidth(1)
-
-        pdf.setFillColorRGB(*PDF_TEXT_MUTED)
-        pdf.setFont("Helvetica", 7)
-        pdf.drawString(
-            50,
-            height - 145,
-            "Luftsportfreunde Wesel-Rheinhausen e.V. | Postfach 100240 | 46462 Wesel",
-        )
 
         pdf.setFillColorRGB(*PDF_BRAND_BLUE)
         pdf.setFont("Helvetica-Bold", 8)

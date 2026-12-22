@@ -1,11 +1,109 @@
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from django.utils import timezone
 
+from billing.models import Participant
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
-from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
+from tests.factories import CampFactory, ChargeFactory, ParticipantFactory, SuperUserFactory, UserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_participant_views_keep_archive_and_pin_status_scoped(client, admin):
+    camp = CampFactory()
+    active = ParticipantFactory(camp=camp, first_name="Mara", last_name="Beispiel")
+    archived = ParticipantFactory(camp=camp, first_name="Timo", last_name="Archiv", archived_at=timezone.now())
+    ParticipantFactory(camp=camp, first_name="Ada", last_name="Anfrage", status=Participant.Status.PENDING_APPROVAL)
+    user = SuperUserFactory() if admin else UserFactory()
+    if not admin:
+        user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(user)
+    url = reverse("camp-detail", args=[camp.pk])
+
+    response = client.get(url, {"bereich": "teilnehmende"})
+    assert response.status_code == 200
+    assert response.context["pending_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [active.pk]
+    assert (b">Kiosk-PIN</th>" in response.content) is admin
+    assert archived.full_name not in response.content.decode()
+
+    empty_cancelled_response = client.get(
+        reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "storniert"}
+    )
+    assert 'status=storniert" aria-current="page">Storniert (0)' in empty_cancelled_response.content.decode()
+    assert empty_cancelled_response.context["rows"] == []
+
+    archived_response = client.get(url, {"bereich": "teilnehmende", "status": "archiv"})
+    assert archived.full_name in archived_response.content.decode()
+    assert active.full_name not in archived_response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+@pytest.mark.parametrize("status", [Participant.Status.PENDING_APPROVAL, Participant.Status.CANCELLED])
+def test_open_balance_filter_matches_overview_for_pending_or_cancelled_participant(client, admin, status):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp, status=status)
+    ChargeFactory(participant=participant, unit_price=Decimal("10.00"))
+    user = SuperUserFactory() if admin else UserFactory()
+    if not admin:
+        user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(user)
+
+    overview = client.get(reverse("camp-detail", args=[camp.pk]))
+    response = client.get(reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "offen"})
+
+    assert overview.context["finances"]["open"] == Decimal("10.00")
+    assert response.context["open_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [participant.pk]
+
+
+@pytest.mark.django_db
+def test_participant_status_tabs_match_dashboard_and_keep_cancelled_people_findable(client):
+    camp = CampFactory()
+    enrolled = ParticipantFactory(camp=camp, status=Participant.Status.ACTIVE)
+    ParticipantFactory(camp=camp, status=Participant.Status.PENDING_APPROVAL)
+    cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
+    editor = UserFactory()
+    editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(editor)
+    url = reverse("camp-detail", args=[camp.pk])
+
+    dashboard = client.get(url)
+    response = client.get(url, {"bereich": "teilnehmende"})
+    html = response.content.decode()
+
+    assert dashboard.context["dashboard"]["participants"]["count"] == 1
+    assert response.context["active_count"] == 1
+    assert [row.participant.pk for row in response.context["rows"]] == [enrolled.pk]
+    assert response.context["pending_count"] == 1
+    assert response.context["cancelled_count"] == 1
+    assert "Storniert (1)" in html
+    cancelled_response = client.get(url, {"bereich": "teilnehmende", "status": "storniert"})
+    assert [row.participant.pk for row in cancelled_response.context["rows"]] == [cancelled.pk]
+
+
+@pytest.mark.django_db
+def test_cancelled_tab_remains_available_when_every_participant_is_cancelled(client):
+    camp = CampFactory()
+    cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
+    editor = UserFactory()
+    editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
+    client.force_login(editor)
+
+    response = client.get(reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende"})
+
+    assert response.context["active_count"] == 0
+    assert response.context["cancelled_count"] == 1
+    assert "Storniert (1)" in response.content.decode()
+    cancelled_response = client.get(
+        reverse("camp-detail", args=[camp.pk]), {"bereich": "teilnehmende", "status": "storniert"}
+    )
+    assert [row.participant.pk for row in cancelled_response.context["rows"]] == [cancelled.pk]
 
 
 @pytest.mark.django_db
@@ -46,8 +144,11 @@ def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gate
     assert b'class="camp-task-nav"' in response.content
     assert b"Teilnehmende" in response.content
     assert b"Finanzen" in response.content
-    assert b"Teilnehmer anlegen" in response.content
-    assert b"Lager bearbeiten" in response.content
+    assert b"Teilnehmer anlegen" not in response.content
+    participant_list_url = f"{reverse('camp-detail', args=[camp.pk])}?bereich=teilnehmende"
+    assert f'href="{participant_list_url}"'.encode() in response.content
+    assert b"Teilnehmer anlegen" in client.get(participant_list_url).content
+    assert b"Lagerdaten &amp; Einstellungen" not in response.content
     assert b"Anwesenheitsmappe" not in response.content
     assert "Essensübersicht".encode() in response.content
     assert b"Berichte und Downloads" in response.content
@@ -84,15 +185,15 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     url = reverse("camp-kjfp-export", args=[camp.pk])
-    link = f'<a href="{url}">KJFP-Export öffnen</a>'
+    link = f'<a data-kjfp-navigation data-nav-icon="archive" href="{url}">KJFP-Export</a>'
 
     if role == "editor":
         assert url not in sidebar
     else:
         assert sidebar.count(url) == 1
-        reports = sidebar.split("<h2>Berichte und Downloads</h2>", 1)[1].split("</section>", 1)[0]
+        reports = sidebar.split('data-camp-nav-group="reports"', 1)[1].split("</details>", 1)[0]
         assert link in reports
 
 
@@ -109,13 +210,13 @@ def test_camp_task_navigation_links_global_legal_settings_for_admins(client, rol
     response = client.get(reverse("camp-detail", args=[camp.pk]))
 
     assert response.status_code == 200
-    sidebar = response.content.decode().split('class="camp-task-nav"', 1)[1].split("</details>", 1)[0]
-    url = reverse("legal-page-settings")
+    sidebar = response.content.decode().split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+    url = f"{reverse('legal-page-settings')}?lager={camp.pk}"
     if role == "editor":
         assert url not in sidebar
     else:
-        section = sidebar.split("<h2>Einstellungen</h2>", 1)[1].split("</section>", 1)[0]
-        assert f'<a href="{url}">Rechtliches verwalten</a>' in section
+        section = sidebar.split('data-camp-nav-group="settings"', 1)[1].split("</details>", 1)[0]
+        assert f'<a data-nav-icon="rules" href="{url}">Rechtliches verwalten</a>' in section
 
 
 @pytest.mark.django_db
@@ -152,7 +253,7 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
 
     overview = client.get(reverse("camp-detail", args=[camp.pk]))
     assert overview.status_code == 200
-    assert overview.content.count(f'href="{url}"'.encode()) == 2
+    assert f'href="{url}"'.encode() in overview.content
     for route_name in route_names:
         assert reverse(route_name, args=[camp.pk]).encode() not in overview.content
 
@@ -171,21 +272,45 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert content.count('aria-current="page"') == 1
-    for section_id in (
-        "participant-profile",
-        "participant-accounting",
-        "participant-bookings",
-        "participant-family",
-        "participant-snapshots",
-        "participant-audit",
-    ):
-        assert f'id="{section_id}"' in content
-        assert f'href="#{section_id}"' in content
+
+    def check_current_page(markup):
+        # The breadcrumb and the sidebar are distinct navigation landmarks.
+        breadcrumb = markup.split('class="camp-context-nav"', 1)[1].split("</nav>", 1)[0]
+        sidebar = markup.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
+        assert breadcrumb.count('aria-current="location"') == 1
+        assert markup.count('aria-current="page"') == 1
+        assert sidebar.count('aria-current="page"') == 1
+
+    check_current_page(content)
+    base = reverse("participant-detail", args=[participant.pk])
     assert "Weitere Aktionen" in content
-    assert "Stammdaten und Aufenthalt" in content
-    assert "01.06.2026" in content
-    assert "08.06.2026" in content
+    assert 'id="participant-accounting"' in content
+    for section in (
+        "profile",
+        "bookings",
+        "payments",
+        "payment-log",
+        "automatic",
+        "payouts",
+        "family",
+        "attendance",
+        "snapshots",
+        "audit",
+    ):
+        href = f"{base}?section={section}"
+        target = "attendance-title" if section == "attendance" else f"participant-{section}"
+        assert f'href="{href}"' in content
+        assert f'id="{target}"' not in content
+        subpage = client.get(href)
+        assert subpage.status_code == 200
+        html = subpage.content.decode()
+        check_current_page(html)
+        assert f'href="{href}" aria-current="page"' in html
+        assert f'id="{target}"' in html
+        if section == "profile":
+            assert "Stammdaten" in html
+            assert "01.06.2026" in html
+            assert "08.06.2026" in html
 
 
 @pytest.mark.django_db
@@ -218,7 +343,7 @@ def test_camp_sidebar_rules_link_preserves_access_and_marks_current_page(client,
     client.force_login(user)
     path = reverse("consent-rules-manage", args=[camp.pk])
     overview = client.get(reverse("camp-detail", args=[camp.pk])).content.decode()
-    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</details>", 1)[0]
+    sidebar = overview.split('id="admin-sidebar-items"', 1)[1].split("</nav>", 1)[0]
     assert (f'href="{path}"' in sidebar) == (role != "editor")
     response = client.get(path)
     if role != "editor":

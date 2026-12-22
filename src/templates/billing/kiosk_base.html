@@ -2,112 +2,107 @@
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
+    {% include "includes/local_live_ui.html" %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>
-    <link rel="icon" type="image/png" href="{{ pwa_icon_url }}">
+    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
     <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <script src="{% static 'billing/theme.js' %}?v=1"></script>
+    <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/kiosk-shell-layout.css' %}">
+    <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
+    {% block extra_styles %}{% endblock %}
   </head>
-  <body class="kiosk-shell">
+  <body class="kiosk-shell{% if kiosk_mode == "central" %} kiosk-shell--central{% endif %}{% if participant %} kiosk-shell--signed-in{% endif %}">
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
-    <header class="topbar kiosk-topbar">
+    {% block site_header %}<header class="topbar kiosk-topbar">
       <div class="kiosk-topbar__brand">
         <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}">
-          <img src="{% static 'billing/logo.jpg' %}" alt="Luftsportfreunde Wesel-Rheinhausen e.V.">
+          <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
           <span class="kiosk-brand__copy">
-            <span class="kiosk-brand__label">Kiosk</span>
-            {% if participant %}
-              <span class="kiosk-brand__context">
-                <span id="kiosk-greeting">Hallo</span> <strong>{{ participant.first_name }}</strong>
-                <script nonce="{{ request.csp_nonce }}">
-                  (function() {
-                    const greetings = ["Hallo", "Moin", "Servus", "Willkommen", "Hey", "Gude", "Grüß dich"];
-                    document.getElementById("kiosk-greeting").innerText = greetings[Math.floor(Math.random() * greetings.length)];
-                  })();
-                </script>
-              </span>
+            {% if kiosk_access_prompt %}
+              <span class="kiosk-brand__label">CampTower</span>
+              <span class="kiosk-brand__context">Lagerzugang</span>
+            {% else %}
+              <span class="kiosk-brand__label">Kiosk</span>
             {% endif %}
           </span>
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
       <div class="kiosk-header-actions">
+        {% block kiosk_install %}
         {% if kiosk_mode == "private" and not kiosk_access_prompt %}
           <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
         {% endif %}
-        {% if kiosk_autologout %}
-          <div
-            class="kiosk-timer"
-            aria-live="polite"
-            aria-atomic="true"
-            data-kiosk-countdown-root
-            data-timeout-ms="120000"
-          >
-            <span class="kiosk-timer__label">Abmeldung in</span>
-            <strong class="kiosk-timer__value" data-kiosk-countdown>02:00</strong>
-          </div>
-        {% endif %}
-        {% if participant and kiosk_features.consent and not kiosk_access_prompt %}
-          <a href="{{ kiosk_urls.consent }}" class="button button-secondary kiosk-consent-nav-link">Lagerregeln und Unterlagen</a>
-        {% endif %}
+        {% endblock %}
+        {% include "includes/kiosk_countdown.html" %}
         <nav class="kiosk-nav">
           {% block kiosk_nav %}{% endblock %}
         </nav>
       </div>
-    </header>
+    </header>{% endblock %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
       {% for message in messages %}
-        <section class="message {{ message.tags }}" role="status">{{ message }}</section>
+        {% if message.extra_tags == "kiosk-checkin-error" %}
+          <section class="message {{ message.tags }}" role="alert">
+            <strong>Check-in konnte nicht gespeichert werden</strong>
+            <p>{{ message }}</p>
+          </section>
+        {% else %}
+          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
+        {% endif %}
       {% endfor %}
       {% block content %}{% endblock %}
     </main>
-    <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' %} kiosk-site-footer--mobile-nav{% endif %}">
+    <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
       <span>Built with love by Jan Sellerbeck 🦫</span>
-      <nav aria-label="Rechtliches">
-        {% if kiosk_mode == "central" %}
-          <a href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">Impressum</a>
-          <a href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">Datenschutz</a>
-        {% else %}
-          <a href="{% url 'kiosk-legal-page' page_slug='impressum' %}">Impressum</a>
-          <a href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">Datenschutz</a>
-        {% endif %}
-      </nav>
+      {% block kiosk_legal_footer %}
+        <nav aria-label="Rechtliches">
+          {% if kiosk_mode == "central" %}
+            <a href="{% url 'central-kiosk-legal-page' page_slug='impressum' %}">Impressum</a>
+            <a href="{% url 'central-kiosk-legal-page' page_slug='datenschutz' %}">Datenschutz</a>
+          {% else %}
+            <a href="{% url 'kiosk-legal-page' page_slug='impressum' %}">Impressum</a>
+            <a href="{% url 'kiosk-legal-page' page_slug='datenschutz' %}">Datenschutz</a>
+          {% endif %}
+        </nav>
+      {% endblock %}
+      {% block kiosk_footer_options %}{% endblock %}
     </footer>
-    {% if participant and kiosk_mode == "private" %}
+    {% if participant and kiosk_mode == "private" and not request.kiosk_consent_pending %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">
-        <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' and not request.path|slice:'-5:' == '#essen' and not request.path|slice:'-5:' == '#menu' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🏠</span>
+        <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
+          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 8 6-5 6 5v6H9v-4H7v4H2z"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Kiosk</span>
         </a>
-        {% if kiosk_features.shifts and not is_pre_camp and not is_post_camp %}
-          <a href="{{ kiosk_urls.shifts }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-shifts' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-shifts' %} aria-current="page"{% endif %}>
-            <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">📋</span>
-            <span class="kiosk-mobile-bottom-nav__label">Dienste</span>
-          </a>
-        {% endif %}
         {% if kiosk_features.meals and not is_pre_camp and not is_post_camp %}
           <a href="{{ kiosk_urls.home }}#essen" class="kiosk-mobile-bottom-nav__item">
-            <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🍽️</span>
+            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2v5m3-5v5M3 6c0 2 3 2 3 0M4.5 8v6m7-12c-2 1-2 4-2 6h2v6"/></svg>
             <span class="kiosk-mobile-bottom-nav__label">Essen</span>
           </a>
         {% endif %}
+        {% if kiosk_features.shifts and not is_pre_camp and not is_post_camp %}
+          <a href="{{ kiosk_urls.shifts }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-shifts' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-shifts' %} aria-current="page"{% endif %}>
+            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3V2m6 1V2M2 5h12M2 3h12v11H2zm2 7 2 2 5-5"/></svg>
+            <span class="kiosk-mobile-bottom-nav__label">Dienste</span>
+          </a>
+        {% endif %}
         <a href="{{ kiosk_urls.home }}#menu" class="kiosk-mobile-bottom-nav__item">
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">☰</span>
+          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
           <span class="kiosk-mobile-bottom-nav__label">Mehr</span>
-        </a>
-        <a href="{{ kiosk_urls.logout }}" class="kiosk-mobile-bottom-nav__item">
-          <span class="kiosk-mobile-bottom-nav__icon" aria-hidden="true">🚪</span>
-          <span class="kiosk-mobile-bottom-nav__label">Abmelden</span>
         </a>
       </nav>
     {% endif %}
+    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+      {% csrf_token %}
+    </form>
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -116,13 +111,15 @@
     {% if kiosk_autologout %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
-          const logoutUrl = "{{ kiosk_urls.logout|escapejs }}";
+          const logoutForm = document.getElementById("kiosk-logout-form");
           const timerRoot = document.querySelector("[data-kiosk-countdown-root]");
           const timerValue = document.querySelector("[data-kiosk-countdown]");
+          const timerAnnouncer = document.querySelector("[data-kiosk-countdown-announcer]");
           const timeoutMs = Number(timerRoot?.dataset.timeoutMs || "120000");
           let deadline = Date.now() + timeoutMs;
           let timeoutId;
           let intervalId;
+          let announcedWarningLevel = 0;
 
           const formatRemaining = (remainingMs) => {
             const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -140,14 +137,23 @@
             timerValue.textContent = formatRemaining(remainingMs);
             timerRoot.classList.toggle("is-urgent", remainingMs <= 30000);
             timerRoot.classList.toggle("is-critical", remainingMs <= 10000);
+            const warningLevel = remainingMs <= 10000 ? 2 : remainingMs <= 30000 ? 1 : 0;
+            if (timerAnnouncer && remainingMs > 0 && warningLevel > announcedWarningLevel) {
+              announcedWarningLevel = warningLevel;
+              const seconds = Math.ceil(remainingMs / 1000);
+              const remaining = seconds === 1 ? "einer Sekunde" : `${seconds} Sekunden`;
+              timerAnnouncer.textContent = `Automatische Abmeldung in ${remaining}. Eine Eingabe setzt die Zeit zurück.`;
+            }
           };
 
           const resetTimeout = () => {
             window.clearTimeout(timeoutId);
             window.clearInterval(intervalId);
+            announcedWarningLevel = 0;
+            if (timerAnnouncer?.textContent) timerAnnouncer.textContent = "";
             deadline = Date.now() + timeoutMs;
             timeoutId = window.setTimeout(() => {
-              window.location.href = logoutUrl;
+              logoutForm?.requestSubmit();
             }, timeoutMs);
             updateTimer();
             intervalId = window.setInterval(updateTimer, 1000);
@@ -157,18 +163,60 @@
             window.addEventListener(eventName, resetTimeout, { passive: true });
           });
           document.addEventListener("visibilitychange", () => {
-            if (!document.hidden) {
+            if (!document.hidden && !document.body.hidden) {
               resetTimeout();
+            }
+          });
+          window.addEventListener("pagehide", (event) => {
+            if (event.persisted) {
+              window.clearTimeout(timeoutId);
+              window.clearInterval(intervalId);
             }
           });
           resetTimeout();
         })();
       </script>
     {% endif %}
+    {% if participant %}
+      <script nonce="{{ request.csp_nonce }}">
+        (() => {
+          const hideSignedInContent = () => {
+            document.body.hidden = true;
+          };
+
+          window.addEventListener("pagehide", (event) => {
+            if (event.persisted) {
+              hideSignedInContent();
+            }
+          });
+
+          window.addEventListener("pageshow", (event) => {
+            if (event.persisted) {
+              hideSignedInContent();
+              window.location.reload();
+            }
+          });
+        })();
+      </script>
+    {% endif %}
+    <script nonce="{{ request.csp_nonce }}">
+      document.addEventListener("DOMContentLoaded", () => {
+        const invalidField = document.querySelector(
+          '.kiosk-profile-form [aria-invalid="true"], .kiosk-expense-request__form [aria-invalid="true"]'
+        );
+        if (invalidField) {
+          invalidField.focus({ preventScroll: true });
+          invalidField.scrollIntoView({ block: "center", inline: "nearest" });
+        }
+      }, { once: true });
+    </script>
     <dialog id="kiosk-help-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
       <form method="dialog" class="dialog-heading">
-        <h2 id="kiosk-help-title">Kurzhilfe</h2>
-        <button class="button button-secondary">Schließen</button>
+        <div>
+          <h2 id="kiosk-help-title">Kurzhilfe</h2>
+          <p class="dialog-heading__meta" id="kiosk-help-meta" hidden></p>
+        </div>
+        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
       <div id="kiosk-help-content" class="kiosk-dialog-help">
       </div>
@@ -198,6 +246,7 @@
 
         const show = (dialog, focusTarget) => {
           if (!dialog || dialog.open) return;
+          dialog.dispatchEvent(new Event("kiosk:dialog-opening"));
           dialog.showModal();
           window.requestAnimationFrame(() => {
             if (dialog.open) {
@@ -333,12 +382,15 @@
       })();
 
       document.addEventListener("click", (e) => {
-        const btn = e.target.closest(".kiosk-help-button");
+        const btn = e.target.closest("button[data-help-text]");
         if (btn) {
           const dialog = document.getElementById("kiosk-help-dialog");
           const content = document.getElementById("kiosk-help-content");
           const title = document.getElementById("kiosk-help-title");
           title.textContent = btn.dataset.helpTitle || "Kurzhilfe";
+          const meta = document.getElementById("kiosk-help-meta");
+          meta.textContent = btn.dataset.helpMeta || "";
+          meta.hidden = !btn.dataset.helpMeta;
           content.textContent = btn.dataset.helpText;
           window.kioskDialogs.open(dialog, btn);
         }

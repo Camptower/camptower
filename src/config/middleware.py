@@ -8,6 +8,29 @@ from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from config.sso import validate_authelia_email_header
 
 
+class LocalTestNoStoreMiddleware:
+    """Keep the dedicated local test server's HTML and assets fresh."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        static_asset = request.path.startswith(settings.STATIC_URL)
+        if static_asset:
+            request.META.pop("HTTP_IF_NONE_MATCH", None)
+            request.META.pop("HTTP_IF_MODIFIED_SINCE", None)
+        response = self.get_response(request)
+        if (
+            response.get("Content-Type", "").startswith(("text/html", "application/manifest+json"))
+            or static_asset
+            or request.path in {"/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"}
+        ):
+            response["Cache-Control"] = "no-store"
+            for header in ("ETag", "Last-Modified", "Expires"):
+                response.headers.pop(header, None)
+        return response
+
+
 class AutheliaSSOMiddleware:
     """Create a Django session from a trusted Authelia email header when enabled."""
 

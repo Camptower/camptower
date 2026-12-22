@@ -1,0 +1,1 @@
+Im lokalen Testmodus lassen sich die synthetischen Zugangsdaten direkt an der Anmeldung für Verwaltung, privaten Kiosk und zentralen Kiosk kopieren. Die Anleitung nennt Rollen, Namen und den Anmeldeweg.

@@ -43,6 +43,11 @@ Web-App zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfre
 
 ![Kiosk-Dienstplan mit Pflichtdienst-Fortschritt, Tauschangeboten und offenen Diensten](docs/images/kiosk-shift-planning.png)
 
+## Lokale Testinstanz
+
+Mit `./scripts/start-testinstanz.sh` startet die lokale Demo unter `http://localhost:8000`.
+Die [Testkonten mit Namen, Passwörtern und Kiosk-PINs](docs/README.md#lokale-testkonten) gelten ausschließlich für diese Testinstanz.
+
 ## Lokale Entwicklung
 
 ```bash
@@ -55,7 +60,7 @@ python src/manage.py migrate
 python src/manage.py runserver
 ```
 
-Beim ersten Aufruf der Weboberfläche führt die App durch die Ersteinrichtung und legt den ersten Admin-Benutzer an.
+Das erste Administratorkonto mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](deploy/README.md#ersteinrichtung).
 
 ## Docker
 

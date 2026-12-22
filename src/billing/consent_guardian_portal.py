@@ -14,7 +14,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
+from .consent_answers import bound_consent_form_values
+from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access, guardian_link_is_valid
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import current_guardian_submission
 from .consent_uploads import (
@@ -38,7 +39,12 @@ PENDING_LINK_SESSION_KEY = "consent_guardian_pending_link"
 
 class GuardianCodeForm(forms.Form):
     ticket_id = forms.UUIDField(label="Einladung")
-    code = forms.RegexField(label="Einmalcode", regex=r"\A[0-9]{8}\Z", max_length=8)
+    code = forms.RegexField(
+        label="Einmalcode",
+        regex=r"\A[0-9]{8}\Z",
+        max_length=8,
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
 
 
 def _secure(response: HttpResponse) -> HttpResponse:
@@ -80,6 +86,8 @@ def guardian_link_redemption(request: HttpRequest, ticket_id: UUID, token: str) 
     # because they would serialize the pending bearer token into the browser.
     if settings.SESSION_ENGINE == "django.contrib.sessions.backends.signed_cookies":
         return redirect("consent-guardian-code")
+    if not guardian_link_is_valid(ticket_id, token):
+        return _secure(redirect("consent-guardian-code"))
     request.session[PENDING_LINK_SESSION_KEY] = {"ticket_id": str(ticket_id), "token": token}
     response = HttpResponse(status=303)
     response["Location"] = "/guardian/access/confirm/"
@@ -176,23 +184,33 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
     ):
         request.session.pop(GRANT_SESSION_KEY, None)
         return redirect("consent-guardian-code")
+    return _render_guardian_portal(request, contact, definition)
+
+
+def _render_guardian_portal(
+    request: HttpRequest,
+    contact: ConsentGuardianContact,
+    definition: CampConsentDefinitionVersion,
+    *,
+    field_errors: dict[str, list[str]] | None = None,
+) -> HttpResponse:
+    """Render the portal after its contact and definition scope have been validated."""
     submissions = ConsentSubmission.objects.filter(profile=contact.profile, definition=definition)
     latest_submission = submissions.defer("attachment_data").order_by("-revision").first()
     visible_submission = current_guardian_submission(submissions)
     same_contact_submission = bool(visible_submission and visible_submission.guardian_contact_id == contact.pk)
     submitted_answers = visible_submission.answers if same_contact_submission and visible_submission is not None else {}
+    form_values = {}
+    if field_errors is not None:
+        form_values = bound_consent_form_values(definition, request.POST)
+    elif visible_submission is not None and visible_submission.status == ConsentSubmission.Status.REJECTED:
+        form_values = submitted_answers
+    errors = field_errors or {}
     form_fields = [
         {
             "field": field,
-            "value": (
-                submitted_answers.get(field["key"], "")
-                if (
-                    same_contact_submission
-                    and visible_submission is not None
-                    and visible_submission.status == ConsentSubmission.Status.REJECTED
-                )
-                else ""
-            ),
+            "value": form_values.get(field["key"], ""),
+            "errors": errors.get(field["key"], []),
         }
         for field in definition.form_schema
     ]
@@ -221,15 +239,18 @@ def guardian_portal(request: HttpRequest) -> HttpResponse:
         {
             "contact": contact,
             "definition": definition,
-            "subject": participant or family_member,
+            "subject": contact.profile.participant or contact.profile.family_member,
             "submission": visible_submission,
             "same_contact_submission": same_contact_submission,
             "can_submit": visible_submission is None or visible_submission.status == ConsentSubmission.Status.REJECTED,
             "previous_submission": latest_submission.pk if latest_submission else 0,
             "form_fields": form_fields,
+            "form_errors": errors,
+            "accepted": field_errors is not None and request.POST.get("accept") == "yes",
             "submitted_fields": submitted_fields,
             "attachment_label": attachment_label,
         },
+        status=422 if field_errors is not None else 200,
     )
     response = _secure(response)
     # This page posts CSRF-protected forms. strict-origin retains browser Origin
@@ -385,13 +406,13 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
         if error.category in ("unsupported-upload", "mixed"):
             return HttpResponseBadRequest("Reiche entweder die Online-Antworten oder eine Unterlage ein.")
         if error.category in ("missing-upload", "invalid-upload"):
-            messages.error(request, "Die Datei konnte nicht als erlaubte Unterlage geprüft werden.")
-            return redirect("consent-guardian-portal")
+            return _render_guardian_portal(
+                request, contact, definition, field_errors={"attachment": ["Bitte wähle die Datei erneut aus."]}
+            )
         if error.category == "mode":
             return HttpResponseBadRequest("Diese Erklärung kann nicht online eingereicht werden.")
         if error.category == "answers":
-            messages.error(request, "Bitte prüfe die erforderlichen Angaben.")
-            return redirect("consent-guardian-portal")
+            return _render_guardian_portal(request, contact, definition, field_errors=error.message_dict)
         return HttpResponseBadRequest("Diese Erklärung kann nicht eingereicht werden.")
 
     answers = payload.answers

@@ -115,3 +115,32 @@ def test_lifecycle_cleanup_failure_is_nonzero(tmp_path: Path) -> None:
     result = _run_lifecycle(tmp_path, "cleanup", 'if [ "$1" = inspect ]; then exit 0; fi; exit 42')
 
     assert result.returncode != 0
+
+
+def test_lifecycle_prepare_seeds_only_the_isolated_container_and_checks_target(tmp_path: Path) -> None:
+    (tmp_path / "state").write_text("camptower\n", encoding="utf-8")
+    docker_log = tmp_path / "docker.log"
+    curl_log = tmp_path / "curl.log"
+    os.environ["DAST_DOCKER_LOG"] = str(docker_log)
+    os.environ["DAST_CURL_LOG"] = str(curl_log)
+    try:
+        prepared = _run_lifecycle(
+            tmp_path,
+            "prepare",
+            'printf "%s\\n" "$*" >> "$DAST_DOCKER_LOG"',
+            'printf "%s\\n" "$*" >> "$DAST_CURL_LOG"',
+        )
+        assert prepared.returncode == 0
+        assert "exec camptower python manage.py seed_local_test_db" in docker_log.read_text(encoding="utf-8")
+        assert "http://127.0.0.1:8000/" in curl_log.read_text(encoding="utf-8")
+
+        unavailable = _run_lifecycle(
+            tmp_path,
+            "prepare",
+            'printf "%s\\n" "$*" >> "$DAST_DOCKER_LOG"',
+            "exit 22",
+        )
+        assert unavailable.returncode != 0
+    finally:
+        os.environ.pop("DAST_DOCKER_LOG", None)
+        os.environ.pop("DAST_CURL_LOG", None)

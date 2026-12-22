@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load billing_format static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-expenses.css' %}"><script src="{% static 'billing/camp-expenses.js' %}" defer></script>{% endblock %}
+{% block title %}Gemeinschaftsausgaben · {{ camp.name }}{% endblock %}
+{% block content %}
+  <div class="camp-expenses-page">
+    <header class="toolbar camp-expenses-page__heading">
+      <div>
+        <p class="camp-expenses-page__eyebrow">{{ camp.name }} · {{ camp.year }}</p>
+        <h1>Gemeinschafts<wbr>ausgaben</h1>
+        <p>Eingereichte Kassenbons prüfen und verwalten.</p>
+      </div>
+      <a class="button" href="{% url 'expense-create' camp.pk %}" data-edit-dialog="Auslage erfassen" aria-haspopup="dialog">Auslage erfassen</a>
+    </header>
+    <nav class="camp-expenses-page__sections" aria-label="Gemeinschaftsausgaben">
+      <a href="#pending-expenses">Ausstehend ({{ pending_expenses|length }})</a>
+      <a href="#approved-expenses">Genehmigt ({{ approved_expenses|length }})</a>
+    </nav>
+    <div class="camp-expenses-page__tables">
+  <section class="panel stack finance-table-section" id="pending-expenses">
+    <div class="finance-table-heading"><h2>Ausstehende Gemeinschafts<wbr>ausgaben</h2></div>
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Ausstehende Gemeinschaftsausgaben"><table class="responsive-record-table pending-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Ausstehende Ausgaben suchen" data-filter-placeholder="Ausstehend suchen …">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-sort-type="date">Datum</th><th scope="col" role="columnheader">Person</th><th scope="col" role="columnheader">Beschreibung</th><th scope="col" role="columnheader" data-sort-type="number">Betrag</th><th scope="col" role="columnheader" data-sort="none">Beleg</th><th scope="col" role="columnheader" data-sort="none">Aktionen</th></tr></thead>
+      <tbody role="rowgroup">
+        {% for expense in pending_expenses %}
+          <tr role="row">
+            <td role="cell" data-label="Datum"><span class="responsive-record-table__label" aria-hidden="true">Datum</span>{{ expense.paid_on|default:expense.created_at|date:"d.m.Y" }}</td>
+            <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{{ expense.participant.first_name }} {{ expense.participant.last_name }}</td>
+            <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description }}</td>
+            <td role="cell" data-label="Betrag" class="finance-amount" data-sort-value="{{ expense.amount }}"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
+            <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
+              {% if expense.receipt %}
+                {% include "includes/expense_receipt_link.html" %}
+              {% else %}
+                Kein Beleg vorhanden
+              {% endif %}
+            </td>
+            <td role="cell" data-label="Aktionen" class="responsive-record-table__actions"><span class="responsive-record-table__label" aria-hidden="true">Aktionen</span>
+              <div class="row-actions">
+                <a href="{% url 'shared-expense-approve' expense.pk %}" class="button button-small">Genehmigen &amp; Umlegen</a>
+                <button type="button" class="button button-small button-danger" data-open-reject-dialog data-expense-id="{{ expense.pk }}" data-expense-desc="{{ expense.description }}" data-reject-url="{% url 'shared-expense-reject' expense.pk %}">Ablehnen</button>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">Keine ausstehenden Gemeinschaftsausgaben.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel stack finance-table-section" id="approved-expenses">
+    <div class="finance-table-heading"><h2>Genehmigte Gemeinschafts<wbr>ausgaben</h2></div>
+    <div class="admin-table-scroll responsive-record-viewport" role="region" tabindex="0" aria-label="Genehmigte Gemeinschaftsausgaben"><table class="responsive-record-table approved-expense-table finance-table" role="table" data-sortable data-filterable data-filter-label="Genehmigte Ausgaben suchen" data-filter-placeholder="Genehmigt suchen …">
+      <thead role="rowgroup">
+        <tr>
+          <th scope="col" role="columnheader" data-sort-type="date">Genehmigt am</th>
+          <th scope="col" role="columnheader">Person</th>
+          <th scope="col" role="columnheader">Beschreibung</th>
+          <th scope="col" role="columnheader">Kategorie</th>
+          <th scope="col" role="columnheader" data-sort-type="number">Betrag</th>
+          <th scope="col" role="columnheader">Umlage</th>
+          <th scope="col" role="columnheader">Genehmiger</th>
+          <th scope="col" role="columnheader" data-sort="none">Beleg</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for expense in approved_expenses %}
+          <tr role="row">
+            <td role="cell" data-label="Genehmigt am"><span class="responsive-record-table__label" aria-hidden="true">Genehmigt am</span>{% if expense.approved_at %}{{ expense.approved_at|date:"d.m.Y H:i" }}{% else %}Nicht angegeben{% endif %}</td>
+            <td role="cell" data-label="Person"><span class="responsive-record-table__label" aria-hidden="true">Person</span>{% if expense.participant %}{{ expense.participant.first_name }} {{ expense.participant.last_name }}{% else %}Keine Person angegeben{% endif %}</td>
+            <td role="cell" data-label="Beschreibung"><span class="responsive-record-table__label" aria-hidden="true">Beschreibung</span>{{ expense.description|default:"Keine Beschreibung angegeben" }}</td>
+            <td role="cell" data-label="Kategorie" class="expense-category"><span class="responsive-record-table__label" aria-hidden="true">Kategorie</span>{{ expense.category|default:"Keine Kategorie angegeben" }}</td>
+            <td role="cell" data-label="Betrag" class="finance-amount" data-sort-value="{{ expense.amount }}"><span class="responsive-record-table__label" aria-hidden="true">Betrag</span>{{ expense.amount|money_eur }}</td>
+            <td role="cell" data-label="Umlage"><span class="responsive-record-table__label" aria-hidden="true">Umlage</span>{{ expense.get_allocation_method_display }}</td>
+            <td role="cell" data-label="Genehmiger"><span class="responsive-record-table__label" aria-hidden="true">Genehmiger</span>{% if expense.approved_by %}{{ expense.approved_by.get_full_name|default:expense.approved_by.username }}{% else %}Kein Genehmiger angegeben{% endif %}</td>
+            <td role="cell" data-label="Beleg"><span class="responsive-record-table__label" aria-hidden="true">Beleg</span>
+              {% if expense.receipt and expense.receipt_storage_available %}
+                {% include "includes/expense_receipt_link.html" %}
+              {% elif expense.receipt %}
+                Beleg nicht verfügbar
+              {% else %}
+                Kein Beleg vorhanden
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr role="row"><td role="cell" colspan="8">Keine genehmigten Gemeinschaftsausgaben vorhanden.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+    </div>
+  <dialog id="reject-dialog" closedby="any" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="reject-dialog-title">
+    <form method="dialog" class="dialog-heading">
+      <h2 id="reject-dialog-title">Antrag ablehnen</h2>
+      <button class="button button-secondary">Abbrechen</button>
+    </form>
+    <form method="post" id="reject-form" class="form-grid">
+      {% csrf_token %}
+      <p class="hint" id="reject-expense-desc"></p>
+      <p class="dialog-field">
+        <label for="rejection-reason">Begründung (Pflichtfeld)</label>
+        <textarea id="rejection-reason" name="rejection_reason" required rows="3" placeholder="Warum wird dieser Antrag abgelehnt?"></textarea>
+      </p>
+      <div class="form-actions">
+        <button type="submit" class="button-danger">Antrag endgültig ablehnen</button>
+      </div>
+    </form>
+  </dialog>
+  </div>
+{% endblock %}

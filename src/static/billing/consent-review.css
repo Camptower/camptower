@@ -1,4 +1,4 @@
-/* Stitch leadership reference: node_10419971919089171800. */
+/* Stitch leadership references: node_10419971919089171800 and node_2258941356605568230. */
 .consent-review { display: grid; gap: 1.25rem; min-width: 0; }
 .consent-review-item { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow-wrap: anywhere; }
 .consent-review-heading, .consent-review-actions, .consent-review-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
@@ -11,7 +11,77 @@
 .consent-review-signature { margin: 1rem 0; }
 .consent-review-signature canvas { display: block; width: min(100%, 600px); height: auto; border: 1px solid var(--line); background: white; }
 .consent-review-signature figcaption { margin-bottom: .5rem; }
+.consent-review-queue .consent-review-heading p { margin: 0; }
+.consent-review-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+}
+.consent-review-facts dt { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.consent-review-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.consent-review-disclosure > summary {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+  color: var(--accent);
+}
 @media (max-width: 600px) {
   .consent-review-filter, .consent-review-actions { align-items: stretch; flex-direction: column; }
   .consent-review-item { padding: .85rem; }
+  .consent-review-disclosure > summary { text-align: center; }
+}
+
+.consent-review .consent-review-page-heading {
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+
+.consent-review-page-heading :is(h1, p) {
+  margin: 0;
+}
+
+.consent-review-page-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.consent-review .consent-review-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.consent-review-metrics .metric {
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.consent-review-metrics .metric strong {
+  font: 700 1.5rem/1.2 "Spline Sans Mono", ui-monospace, monospace;
+}
+
+.consent-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+@media (max-width: 700px) {
+  .consent-review .consent-review-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.consent-review .card > p > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }

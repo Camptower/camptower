@@ -12,6 +12,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BASE_DIR.parent
 
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
+LOCAL_TEST_INSTANCE = DEBUG and os.getenv("CAMPTOWER_LOCAL_TEST_INSTANCE") == "1"
+LOCAL_TEST_LIVE_UI = LOCAL_TEST_INSTANCE and os.getenv("CAMPTOWER_LOCAL_TEST_LIVE_UI") == "1"
+FIRST_ADMIN_SETUP_TOKEN = os.getenv("FIRST_ADMIN_SETUP_TOKEN", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-change-me")
 if not DEBUG and (SECRET_KEY == "dev-only-change-me" or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must contain at least 50 characters when DJANGO_DEBUG=0.")
@@ -65,6 +68,9 @@ KIOSK_ACCESS_MAX_ATTEMPTS = 5
 KIOSK_ACCESS_ATTEMPT_WINDOW = 5 * 60
 KIOSK_REGISTRATION_MAX_ATTEMPTS = 10
 KIOSK_REGISTRATION_ATTEMPT_WINDOW = 15 * 60
+KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS = 3
+KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS = 20
+KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW = 5 * 60
 ACCOUNT_RECOVERY_MAX_REQUESTS = 5
 ACCOUNT_RECOVERY_MAX_REQUESTS_PER_IDENTIFIER = ACCOUNT_RECOVERY_MAX_REQUESTS
 ACCOUNT_RECOVERY_MAX_IDENTIFIER_BUCKETS = 10_000
@@ -122,6 +128,20 @@ FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
 CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES = int(os.getenv("CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES", str(512 * 1024 * 1024)))
 if CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES <= 0:
     raise ImproperlyConfigured("CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES must be positive.")
+EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = int(os.getenv("EXPENSE_RECEIPT_CAMP_QUOTA_BYTES", str(512 * 1024 * 1024)))
+EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES = int(
+    os.getenv("EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES", str(64 * 1024 * 1024))
+)
+EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT = int(os.getenv("EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT", "100"))
+KIOSK_EXPENSE_PENDING_REQUEST_LIMIT = int(os.getenv("KIOSK_EXPENSE_PENDING_REQUEST_LIMIT", "25"))
+for quota_setting_name in (
+    "EXPENSE_RECEIPT_CAMP_QUOTA_BYTES",
+    "EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES",
+    "EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT",
+    "KIOSK_EXPENSE_PENDING_REQUEST_LIMIT",
+):
+    if globals()[quota_setting_name] <= 0:
+        raise ImproperlyConfigured(f"{quota_setting_name} must be positive.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -147,6 +167,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if LOCAL_TEST_LIVE_UI:
+    MIDDLEWARE.insert(0, "config.middleware.LocalTestNoStoreMiddleware")
 
 LOGGING = {
     "version": 1,
@@ -226,6 +248,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 LANGUAGE_CODE = "de-de"
+FORMAT_MODULE_PATH = "config.formats"
 TIME_ZONE = "Europe/Berlin"
 USE_I18N = True
 USE_TZ = True
@@ -243,6 +266,8 @@ STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else 
 # wildcard CORS header for CDN use, which is unnecessary here and weakens the
 # same-origin policy enforced by SecurityHeadersMiddleware.
 WHITENOISE_ALLOW_ALL_ORIGINS = False
+if LOCAL_TEST_LIVE_UI:
+    WHITENOISE_USE_FINDERS = True
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {

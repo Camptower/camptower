@@ -1,29 +1,54 @@
 {% extends "base.html" %}
+{% load billing_format %}
 {% block content %}
-  <section class="panel">
-    <h1>{{ title }}</h1>
-    <form method="post" class="form-grid" enctype="multipart/form-data">
-      {% csrf_token %}
-      <p>
-        {{ form.allocation_method.errors }}
-        {{ form.allocation_method.label_tag }}
-        {{ form.allocation_method }}
-      </p>
-      <p>
-        {{ form.cost_center.errors }}
-        {{ form.cost_center.label_tag }}
-        {{ form.cost_center }}
-      </p>
-      <fieldset class="checkbox-form-field">
-        {{ form.participant_ids.errors }}
-        <legend>{{ form.participant_ids.label }}</legend>
-        {{ form.participant_ids }}
-      </fieldset>
-      <div class="form-actions">
-        <button type="submit">Speichern</button>
-      </div>
-    </form>
-  </section>
+  <header class="page-heading">
+    <div><h1>{{ title }}</h1><p>{{ camp }}</p></div>
+  </header>
+  <div class="admin-detail-grid">
+    <section class="panel stack" aria-labelledby="expense-summary">
+      <h2 id="expense-summary">Auslagendetails</h2>
+      <dl class="admin-detail-facts">
+        <div><dt>Betrag</dt><dd>{{ expense.amount|money_eur }}</dd></div>
+        <div><dt>Kategorie</dt><dd>{{ expense.category }}</dd></div>
+        {% if expense.participant %}<div><dt>Vorgestreckt von</dt><dd>{{ expense.participant.full_name }}</dd></div>{% endif %}
+        {% if expense.paid_on %}<div><dt>Bezahlt am</dt><dd>{{ expense.paid_on|date:"d.m.Y" }}</dd></div>{% endif %}
+      </dl>
+      {% if expense.receipt and expense.receipt_storage_available %}
+        <a class="button button-secondary" href="{% url 'expense-receipt' expense.pk %}" target="_blank" rel="noopener"
+          {% if expense.receipt_preview_kind == "pdf" %}data-pdf-preview="true"{% elif expense.receipt_preview_kind == "image" %}data-receipt-preview="image" data-receipt-alt="{{ expense.receipt_preview_alt }}" aria-haspopup="dialog"{% endif %}>Beleg ansehen</a>
+      {% elif expense.receipt %}
+        <p class="hint">Belegdatei ist nicht verfügbar.</p>
+      {% else %}
+        <p class="hint">Kein Beleg vorhanden.</p>
+      {% endif %}
+    </section>
+    <section class="panel stack" aria-labelledby="expense-allocation">
+      <h2 id="expense-allocation">Auslage umlegen</h2>
+      <form method="post" class="form-grid">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <p>
+          {{ form.allocation_method.errors }}
+          {{ form.allocation_method.label_tag }}
+          {{ form.allocation_method }}
+        </p>
+        <p>
+          {{ form.cost_center.errors }}
+          {{ form.cost_center.label_tag }}
+          {{ form.cost_center }}
+        </p>
+        <fieldset class="checkbox-form-field">
+          <legend>{{ form.participant_ids.label }}</legend>
+          {{ form.participant_ids.errors }}
+          {{ form.participant_ids }}
+        </fieldset>
+        <div class="form-actions">
+          <a class="button button-secondary" href="{{ cancel_url }}">Abbrechen</a>
+          <button type="submit">Speichern</button>
+        </div>
+      </form>
+    </section>
+  </div>
   <script nonce="{{ request.csp_nonce }}">
     document.addEventListener("DOMContentLoaded", () => {
       const methodSelect = document.getElementById("id_allocation_method");
@@ -33,10 +58,10 @@
       function updateVisibility() {
         const val = methodSelect.value;
         if (participantWrapper) {
-          participantWrapper.style.display = (val === "selected") ? "" : "none";
+          participantWrapper.hidden = val !== "selected";
         }
         if (costCenterWrapper) {
-          costCenterWrapper.style.display = (val === "cost_center") ? "block" : "none";
+          costCenterWrapper.hidden = val !== "cost_center";
         }
       }
 

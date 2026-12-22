@@ -1,6 +1,9 @@
 "use strict";
 
-const ADMIN_ICON_PATH = "/static/billing/icons/admin-icon-192.png";
+const ADMIN_ICON_PATHS = new Set([
+  "/static/billing/icons/admin-icon-192.png",
+  "/static/billing/icons/camptower-icon-192.png",
+]);
 const ABORTED_FAILURE_TEXT_PATTERNS = ["NS_BINDING_ABORTED", "ERR_ABORTED"];
 const ADMIN_MOBILE_CANCELLED_FAILURE_TEXT = "Load request cancelled";
 const LOCAL_REQUEST_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -12,7 +15,7 @@ const PWA_MANIFEST_PATHS = new Set([
 const NAVIGATION_CANCELLED_ASSET_PATHS = new Set([
   "/static/billing/pwa.js?v=3",
   "/static/billing/app-v8.css",
-  "/static/billing/theme.js?v=2",
+  "/static/billing/theme.js?v=4",
 ]);
 const ADMIN_MOBILE_CANCELLED_PATHS = new Set([
   "/service-worker.js",
@@ -59,7 +62,7 @@ function isBenignPageRequestFailure(details) {
   if (!url || !hasKnownAbortedFailure(details.errorText)) {
     return false;
   }
-  if (!url.search && (url.pathname === ADMIN_ICON_PATH || PWA_MANIFEST_PATHS.has(url.pathname))) {
+  if (!url.search && (ADMIN_ICON_PATHS.has(url.pathname) || PWA_MANIFEST_PATHS.has(url.pathname))) {
     return true;
   }
   return (
