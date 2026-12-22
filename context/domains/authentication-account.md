@@ -11,3 +11,11 @@ Die Stammdaten im privaten und zentralen Teilnehmer-Kiosk verwenden dasselbe [Pr
 - **Ersteinrichtung** erfolgt lokal über `createsuperuser`. Die optionale Browser-Einrichtung verlangt einen vom Betreiber gesetzten Einrichtungscode und eine leere Benutzertabelle. [Betrieb](../../deploy/README.md#ersteinrichtung) und [Tests](../../tests/test_setup_flow.py).
 
 Die persönliche Kiosk-Anmeldung reserviert vor der PIN-Prüfung ein Datenbankkontingent je pseudonymisierter Quelle und je Kombination aus Quelle und Ziel. In fünf Minuten sind drei Versuche je Kombination und zwanzig je Quelle zulässig. Erfolge geben nur ihre eigene Reservierung frei. Das Modell sperrt weiterhin nach fünf Fehlversuchen unabhängig von der Quelle. Bei gemeinsam genutzten IP-Adressen kann die Begrenzung mehrere Geräte betreffen. Nur ausdrücklich konfigurierte Proxies dürfen die Quelladresse setzen.
+
+Die öffentliche [Passkey-Challenge-Ausgabe](../../src/billing/passkey_views.py) reserviert vor dem Schreiben der
+anonymen Session ein persistentes [globales und quellgebundenes Kontingent](../../src/billing/passkey_security.py).
+In fünf Minuten sind zehn Ausgaben je pseudonymisierter Quelle und 1.000 anwendungsweit zulässig. Anonyme
+Challenge-Sessions laufen nach fünf Minuten ab; erfolgreiche Anmeldungen und bestehende authentifizierte Sessions
+behalten ihre normale Laufzeit.
+Die [Regressionen](../../tests/test_passkeys.py) belegen die Kontingente, die Speichergrenze und beide
+Session-Laufzeiten als Quellassertionen.

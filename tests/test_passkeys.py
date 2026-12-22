@@ -8,6 +8,7 @@ import pytest
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, override_settings
@@ -233,6 +234,73 @@ def test_passkey_option_endpoints_enforce_methods_and_registration_login(client)
 
 @PASSKEY_SETTINGS
 @pytest.mark.django_db
+def test_authentication_options_bounds_cookie_less_sessions_per_client(settings):
+    settings.PASSKEY_AUTHENTICATION_CLIENT_MAX_REQUESTS = 2
+    settings.PASSKEY_AUTHENTICATION_GLOBAL_MAX_REQUESTS = 100
+    settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS = 300
+
+    responses = [
+        Client().post(
+            "/passkeys/authentication/options/",
+            REMOTE_ADDR="192.0.2.40",
+        )
+        for _ in range(3)
+    ]
+
+    assert [response.status_code for response in responses] == [200, 200, 429]
+    assert responses[-1].json() == {
+        "error": "Zu viele Passkey-Anfragen. Bitte versuche es später erneut."
+    }
+    assert responses[-1]["Retry-After"] == "300"
+    assert Session.objects.count() == 2
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
+def test_authentication_options_global_budget_precedes_new_client_state(settings):
+    settings.PASSKEY_AUTHENTICATION_CLIENT_MAX_REQUESTS = 10
+    settings.PASSKEY_AUTHENTICATION_GLOBAL_MAX_REQUESTS = 2
+    settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS = 300
+    attempt_model = apps.get_model("billing", "PasskeyAuthenticationAttempt")
+
+    responses = [
+        Client().post(
+            "/passkeys/authentication/options/",
+            REMOTE_ADDR=f"192.0.2.{index}",
+        )
+        for index in range(1, 4)
+    ]
+
+    assert [response.status_code for response in responses] == [200, 200, 429]
+    assert Session.objects.count() == 2
+    assert attempt_model.objects.count() == 3
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
+def test_authentication_options_use_short_anonymous_session_expiry(client, settings):
+    settings.PASSKEY_ANONYMOUS_SESSION_TTL_SECONDS = 300
+
+    response = client.post("/passkeys/authentication/options/")
+
+    assert response.status_code == 200
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == "300"
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
+def test_authentication_options_preserve_authenticated_session_expiry(client, settings):
+    user = UserFactory()
+    client.force_login(user)
+
+    response = client.post("/passkeys/authentication/options/")
+
+    assert response.status_code == 200
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == str(settings.SESSION_COOKIE_AGE)
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
 def test_registration_verify_endpoint_persists_the_authenticated_users_passkey(client, monkeypatch, caplog):
     passkeys = importlib.import_module("billing.passkeys")
     caplog.set_level(logging.INFO, logger="billing.passkey_views")
@@ -296,6 +364,7 @@ def test_authentication_verify_endpoint_creates_a_django_session(client, monkeyp
         "challenge": "YXV0aGVudGljYXRpb24tY2hhbGxlbmdl",
         "created_at": int(time.time()),
     }
+    session.set_expiry(300)
     session.save()
     monkeypatch.setattr(
         passkeys,
@@ -322,6 +391,7 @@ def test_authentication_verify_endpoint_creates_a_django_session(client, monkeyp
     assert response.status_code == 200
     assert response.json() == {"redirect": "/camps/"}
     assert int(client.session[SESSION_KEY]) == user.pk
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == str(settings.SESSION_COOKIE_AGE)
 
 
 @PASSKEY_SETTINGS
