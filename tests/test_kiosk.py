@@ -543,7 +543,7 @@ def test_kiosk_home_renders_own_pin_change_dialog(kiosk_client):
 
 
 @pytest.mark.django_db
-def test_kiosk_pin_change_rejects_when_locked_out(kiosk_client):
+def test_kiosk_pin_change_accepts_valid_current_pin_when_locked_out(kiosk_client):
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     participant.pin.set_pin("2468")
     participant.pin.failed_attempts = participant.pin.MAX_FAILED_ATTEMPTS
@@ -564,14 +564,16 @@ def test_kiosk_pin_change_rejects_when_locked_out(kiosk_client):
         },
     )
 
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == reverse("kiosk-login")
     participant.pin.refresh_from_db()
-    assert participant.pin.check_pin("864297") is False
+    assert participant.pin.is_locked is False
+    assert participant.pin.check_pin("864297") is True
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
 
 
 @pytest.mark.django_db
-def test_kiosk_pin_change_causes_lockout(kiosk_client):
+def test_kiosk_pin_change_lockout_allows_valid_current_pin(kiosk_client):
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     participant.pin.set_pin("2468")
     participant.pin.save()
@@ -594,7 +596,6 @@ def test_kiosk_pin_change_causes_lockout(kiosk_client):
     participant.pin.refresh_from_db()
     assert participant.pin.is_locked is True
 
-    # Submitting with correct current_pin now still fails
     response = kiosk_client.post(
         reverse("kiosk-home"),
         {
@@ -604,8 +605,11 @@ def test_kiosk_pin_change_causes_lockout(kiosk_client):
             "pin-pin_repeat": "864297",
         },
     )
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == reverse("kiosk-login")
+    participant.pin.refresh_from_db()
+    assert participant.pin.is_locked is False
+    assert participant.pin.check_pin("864297") is True
 
 
 @pytest.mark.django_db
@@ -707,23 +711,97 @@ def test_kiosk_login_rejects_invalid_pin_for_existing_pin(kiosk_client):
 
 
 @pytest.mark.django_db
-def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client):
+def test_kiosk_login_allows_correct_pin_after_other_client_locks_target(kiosk_client):
     participant = ParticipantFactory(first_name="Grace", last_name="Hopper")
     participant.pin.set_pin("1234")
     participant.pin.save()
+    attacker_client = kiosk_client.__class__(REMOTE_ADDR="192.0.2.10")
 
     for _ in range(participant.pin.MAX_FAILED_ATTEMPTS):
-        kiosk_client.post(reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"})
+        attacker_client.post(
+            reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"}
+        )
 
     participant.pin.refresh_from_db()
+    blocked_response = attacker_client.post(
+        reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "1234"}
+    )
     response = kiosk_client.post(
         reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "1234"}
     )
 
-    assert participant.pin.is_locked is True
-    assert response.status_code == 200
-    assert b"Zu viele Fehlversuche" in response.content
-    assert KIOSK_PARTICIPANT_SESSION_KEY not in kiosk_client.session
+    assert blocked_response.status_code == 200
+    assert b"Zu viele Fehlversuche" in blocked_response.content
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in attacker_client.session
+    assert response.status_code == 302
+    assert response["Location"] == reverse("kiosk-home")
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participant.pk
+    participant.pin.refresh_from_db()
+    assert participant.pin.is_locked is False
+    assert participant.pin.failed_attempts == 0
+
+
+@pytest.mark.django_db
+def test_kiosk_login_allows_companion_pin_after_other_client_locks_target(kiosk_client):
+    participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
+    companion = ParticipantFamilyMember.objects.create(
+        guardian=participant,
+        first_name="Grace",
+        last_name="Hopper",
+        role=ParticipantFamilyMember.Role.COMPANION,
+    )
+    companion.pin.set_pin("1234")
+    companion.pin.save()
+    attacker_client = kiosk_client.__class__(REMOTE_ADDR="192.0.2.10")
+
+    for _ in range(companion.pin.MAX_FAILED_ATTEMPTS):
+        attacker_client.post(reverse("kiosk-login"), {"participant": f"family-{companion.pk}", "pin": "9999"})
+
+    companion.pin.refresh_from_db()
+    assert companion.pin.is_locked is True
+
+    response = kiosk_client.post(
+        reverse("kiosk-login"), {"participant": f"family-{companion.pk}", "pin": "1234"}
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse("kiosk-home")
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participant.pk
+    assert kiosk_client.session[KIOSK_FAMILY_MEMBER_SESSION_KEY] == companion.pk
+    companion.pin.refresh_from_db()
+    assert companion.pin.is_locked is False
+    assert companion.pin.failed_attempts == 0
+
+
+@pytest.mark.django_db
+def test_kiosk_login_limits_one_source_across_multiple_targets(kiosk_client, settings):
+    settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS = 3
+    participants = [
+        ParticipantFactory(first_name=f"Target{index}", last_name="Person") for index in range(4)
+    ]
+    for participant in participants:
+        participant.pin.set_pin("2468")
+        participant.pin.save()
+    attacker_client = kiosk_client.__class__(REMOTE_ADDR="192.0.2.10")
+
+    for participant in participants[:3]:
+        response = attacker_client.post(
+            reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"}
+        )
+        assert response.status_code == 200
+
+    blocked_response = attacker_client.post(
+        reverse("kiosk-login"), {"participant": f"participant-{participants[3].pk}", "pin": "2468"}
+    )
+    legitimate_response = kiosk_client.post(
+        reverse("kiosk-login"), {"participant": f"participant-{participants[3].pk}", "pin": "2468"}
+    )
+
+    assert blocked_response.status_code == 200
+    assert b"Zu viele Fehlversuche" in blocked_response.content
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in attacker_client.session
+    assert legitimate_response.status_code == 302
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participants[3].pk
 
 
 @pytest.mark.django_db
