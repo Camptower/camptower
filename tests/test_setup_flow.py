@@ -1,6 +1,9 @@
+import secrets
+
 import pytest
 from django.contrib.auth.models import Group, User
 from django.contrib.staticfiles import finders
+from django.test import Client
 from django.urls import reverse
 
 from billing.models import FirstAdminBootstrapLock
@@ -8,8 +11,52 @@ from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import UserFactory
 
 
+@pytest.fixture
+def setup_token(settings):
+    settings.FIRST_ADMIN_SETUP_TOKEN = secrets.token_urlsafe(32)
+    return settings.FIRST_ADMIN_SETUP_TOKEN
+
+
 @pytest.mark.django_db
-def test_login_redirects_to_setup_before_first_user(client):
+@pytest.mark.parametrize("configured", ["", "too-short", " " * 40])
+def test_browser_setup_closed_without_operator_configuration(client, settings, configured):
+    settings.FIRST_ADMIN_SETUP_TOKEN = configured
+    assert client.get(reverse("login")).status_code == 200
+    assert client.get(reverse("setup")).status_code == 403
+    assert client.post(reverse("setup"), {"setup_token": configured}).status_code == 403
+    assert not User.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("submitted", ["", "invalid", "ü" * 36])
+def test_setup_requires_operator_token_and_never_redisplays_it(client, setup_token, submitted):
+    response = client.post(
+        reverse("setup"),
+        {
+            "username": "setup-test",
+            "email": "setup@example.test",
+            "password1": "strong-test-pass-123",
+            "password2": "strong-test-pass-123",
+            "setup_token": submitted,
+        },
+    )
+    assert response.status_code == 200
+    assert "setup_token" in response.context["form"].errors
+    assert setup_token not in response.content.decode()
+    assert not User.objects.exists()
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_setup_token_is_never_echoed_and_csrf_is_required(setup_token, client):
+    response = client.post(reverse("setup"), {"setup_token": setup_token})
+    assert setup_token not in response.content.decode()
+    assert Client(enforce_csrf_checks=True).post(reverse("setup"), {"setup_token": setup_token}).status_code == 403
+    assert not User.objects.exists()
+
+
+@pytest.mark.django_db
+def test_login_redirects_to_setup_before_first_user(client, setup_token):
     response = client.get(reverse("login"))
 
     assert response.status_code == 302
@@ -17,10 +64,11 @@ def test_login_redirects_to_setup_before_first_user(client):
 
 
 @pytest.mark.django_db
-def test_setup_creates_first_admin_and_logs_in(client):
+def test_setup_creates_first_admin_and_logs_in(client, setup_token):
     response = client.post(
         reverse("setup"),
         {
+            "setup_token": setup_token,
             "username": "admin",
             "email": "admin@example.org",
             "password1": "strong-test-pass-123",
@@ -43,12 +91,13 @@ def test_setup_creates_first_admin_and_logs_in(client):
 
 
 @pytest.mark.django_db
-def test_setup_recreates_missing_bootstrap_lock_after_data_reset(client):
+def test_setup_recreates_missing_bootstrap_lock_after_data_reset(client, setup_token):
     FirstAdminBootstrapLock.objects.all().delete()
 
     response = client.post(
         reverse("setup"),
         {
+            "setup_token": setup_token,
             "username": "admin-after-reset",
             "email": "admin-after-reset@example.org",
             "password1": "strong-test-pass-123",
@@ -63,10 +112,11 @@ def test_setup_recreates_missing_bootstrap_lock_after_data_reset(client):
 
 
 @pytest.mark.django_db
-def test_setup_form_escapes_rejected_user_input(client):
+def test_setup_form_escapes_rejected_user_input(client, setup_token):
     response = client.post(
         reverse("setup"),
         {
+            "setup_token": setup_token,
             "username": '"><script>alert(1)</script>',
             "email": "not-an-email",
             "password1": "strong-test-pass-123",
@@ -99,7 +149,7 @@ def test_setup_is_disabled_after_user_exists(client):
 
 
 @pytest.mark.django_db
-def test_first_admin_setup_rechecks_user_table_inside_bootstrap_transaction(client, monkeypatch):
+def test_first_admin_setup_rechecks_user_table_inside_bootstrap_transaction(client, setup_token, monkeypatch):
     real_exists = User.objects.exists
     injected_competing_user = False
 
@@ -115,6 +165,7 @@ def test_first_admin_setup_rechecks_user_table_inside_bootstrap_transaction(clie
     response = client.post(
         reverse("setup"),
         {
+            "setup_token": setup_token,
             "username": "second-admin",
             "email": "second@example.org",
             "password1": "strong-test-pass-123",

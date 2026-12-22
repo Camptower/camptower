@@ -35,7 +35,7 @@ npm install
 python src/manage.py migrate
 python src/manage.py bootstrap_roles
 python src/manage.py runserver</code></pre>
-        <p>Beim ersten Aufruf führt die App durch die Ersteinrichtung und legt den ersten Admin an.</p>
+        <p>Das erste Administratorkonto lokal mit <code>docker compose exec app python manage.py createsuperuser</code> anlegen. Für die Einrichtung im Browser ist ein eigener Einrichtungscode erforderlich.</p>
       </section>
 
       <section>

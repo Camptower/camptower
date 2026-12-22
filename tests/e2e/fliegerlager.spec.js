@@ -1,5 +1,5 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { runDjangoShell, expect, test } = require("./fixtures");
+const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -342,6 +342,7 @@ if not users.filter(email__iexact="admin@example.test").exists():
   await page.locator("#id_email").fill("admin@example.test");
   await page.locator("#id_password1").fill("strong-test-pass-123");
   await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
 
   await expect(page).toHaveURL(/\/camps\/?$/);
@@ -594,7 +595,7 @@ test("Mobile checkbox errors stay below the control row", async ({ page }, testI
   await expect(saveRequest).toBeInViewport();
   await saveRequest.click();
   await expect(page.getByText("Antrag auf Gemeinschaftsausgabe eingereicht.")).toBeVisible();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
   await openCampExpenses(page);
@@ -750,7 +751,7 @@ test("Pre-camp kiosk stays compact and exposes preparation areas with check-in",
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   await expect(page.locator("[data-pre-camp-overview]")).toBeVisible();
-  await expect(page.locator(".kiosk-live-header").getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(page.locator(".kiosk-live-header").getByRole("button", { name: "Abmelden" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
   await expect(page.locator('[data-kiosk-card="check-in"]')).toBeVisible();
   await expect(page.locator("[data-kiosk-card]")).toHaveCount(1);
@@ -1968,7 +1969,7 @@ test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   await page.locator("dialog#quick-dialog").getByRole("button", { name: "1x" }).click();
   await expect(page.getByText("Apfelsaft gebucht.")).toBeVisible();
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeHidden();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
   await expect(page).toHaveURL(/.*\/kiosk\/login\//);
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
@@ -2211,7 +2212,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   await page.locator("dialog#kiosk-menu-dialog").getByRole("link", { name: /Partner & Aktivitäten/ }).click();
   await page.getByLabel("Teilnehmer einladen").selectOption({ label: "Grace Hopper" });
   await page.getByRole("button", { name: "Partner einladen" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Grace Hopper" });
@@ -2231,7 +2232,7 @@ test("Partner meal retraction requires explicit confirmation", async ({ page }) 
   await graceMealDialog.getByRole("button", { name: "Essensanmeldung speichern" }).click();
   await expect(page.getByText("Essensanmeldung wurde für 1 Tag und 1 Person gespeichert.")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Ada Lovelace" });
@@ -2313,7 +2314,7 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.getByLabel("Zahlungsdatum").fill(dateInputValue(new Date()));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Antrag auf Gemeinschaftsausgabe eingereicht.")).toBeVisible();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   await loginAsAdmin(page);
   await page.getByRole("link", { name: campName, exact: true }).click();
@@ -2836,7 +2837,7 @@ test("Daily shift template and kiosk shift flow", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Angebot zurückziehen" })).toBeVisible();
 
   await page.getByRole("link", { name: "Zurück" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 });
 
 test("Layout has no unexpected overflow across all admin viewports", async ({ page }) => {
@@ -3141,31 +3142,39 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
-test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }) => {
+test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "PIN Unlock Camp");
+  const campName = await createCamp(page, "PIN Unlock Camp");
   await createParticipant(page, "Lockout", "Test", "", "432187");
   const participantUrl = page.url();
   await logout(page);
 
+  // Model earlier account failures separately from this kiosk's per-source limit.
+  runDjangoShell(testInfo.workerIndex, `
+import os
+from billing.models import ParticipantPin
+
+pin = ParticipantPin.objects.get(participant__camp__name=os.environ["E2E_CAMP_NAME"])
+pin.failed_attempts = pin.MAX_FAILED_ATTEMPTS - 2
+pin.save(update_fields=["failed_attempts"])
+`, { E2E_CAMP_NAME: campName });
+
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
+  const pinField = page.getByLabel("PIN:", { exact: true });
+  const signIn = page.getByRole("button", { name: "Anmelden", exact: true });
 
-  // Fail PIN 5 times
-  for (let i = 0; i < 5; i++) {
-    await page.getByLabel("PIN:", { exact: true }).fill("9999");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-    await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
-    await expect(page.getByLabel("PIN:", { exact: true })).toBeFocused();
-    await expect(page.getByLabel("PIN:", { exact: true })).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
-  }
+  await pinField.fill("9999");
+  await signIn.click();
+  await expect(page.getByText("Teilnehmer oder PIN ist ungültig.")).toBeVisible();
+  await expect(pinField).toBeFocused();
+  await expect(pinField).toHaveAccessibleDescription("Teilnehmer oder PIN ist ungültig.");
 
-  // 6th attempt shows locked message
-  await page.getByLabel("PIN:", { exact: true }).fill("9999");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  // The account lock takes effect on the attempt that reaches the threshold.
+  await pinField.fill("9999");
+  await signIn.click();
   await expect(page.getByText("Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.")).toBeVisible();
-
-  await expect(page.getByLabel("PIN:", { exact: true })).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
+  await expect(pinField).not.toHaveAttribute("aria-describedby", "kiosk-pin-login-errors");
 
   // Admin logs in and unlocks participant
   await loginAsAdmin(page);
@@ -3179,9 +3188,10 @@ test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ pa
   // Kiosk PIN login succeeds with correct PIN now
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Lockout Test" });
-  await page.getByLabel("PIN:", { exact: true }).fill("432187");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/.*\/kiosk\//);
+  await pinField.fill("432187");
+  await signIn.click();
+  await expect(page).toHaveURL(/\/kiosk\/$/);
+  await expect(page.getByRole("button", { name: "Abmelden", exact: true })).toBeVisible();
 });
 
 test("Mobile Kiosk: summary invoice dialog and archived settlements do not overflow viewport and are scrollable", async ({ page }) => {
@@ -3230,7 +3240,7 @@ test("Mobile Kiosk: partner authorization text does not overflow container on mo
   await page.goto("/kiosk/partners/");
   await page.locator("select[name='link-participant']").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Partner einladen" }).click();
-  await page.getByRole("link", { name: "Abmelden" }).first().click();
+  await page.getByRole("button", { name: "Abmelden" }).first().click();
 
   // Login Bob to see pending invitation
   await openKiosk(page, "/kiosk/login/");
@@ -3382,7 +3392,7 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   }
 
   const topNav = page.locator(".kiosk-live-header .kiosk-nav");
-  await expect(topNav.getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(topNav.getByRole("button", { name: "Abmelden" })).toBeVisible();
   await expect(topNav.getByRole("button", { name: "Weitere Bereiche öffnen" })).toBeHidden();
 
   // Verify navigation items exist
@@ -3390,7 +3400,7 @@ test("Mobile Kiosk: fixed bottom navigation bar is present and functional on mob
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toBeVisible();
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-  await expect(bottomNav.getByRole("link", { name: "Abmelden" })).toHaveCount(0);
+  await expect(bottomNav.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
   await expect(page.locator('a[href="/kiosk/shifts/"]:visible')).toHaveCount(1);
 
   // Test toggling the "Mehr" menu
@@ -3639,7 +3649,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   expect(errorLayout.actionsTop - errorLayout.errorBottom).toBeGreaterThanOrEqual(12);
   await assertKioskProfileLayout(page, 390);
 
-  await page.getByRole("link", { name: "Abmelden", exact: true }).first().click();
+  await page.getByRole("button", { name: "Abmelden", exact: true }).first().click();
   await expect(page).toHaveURL(/\/kiosk\/login\/$/);
   // The central kiosk intentionally has no private mobile bottom navigation.
   // Use its desktop top navigation for the central-surface profile check.
@@ -3746,7 +3756,7 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: "Dienste" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Essen" })).toHaveCount(0);
   await expect(bottomNav.getByRole("link", { name: "Mehr" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abmelden" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(1);
   await bottomNav.getByRole("link", { name: "Mehr" }).click();
   const menu = page.getByRole("dialog", { name: "Weitere Bereiche" });
   await expect(menu.getByRole("switch", { name: /Dunkles Farbschema/ })).toHaveCount(1);

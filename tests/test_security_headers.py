@@ -52,7 +52,7 @@ def test_whitenoise_does_not_add_wildcard_cors_header():
 
 @pytest.mark.django_db
 def test_flash_messages_remain_server_side(kiosk_client):
-    response = kiosk_client.get(reverse("kiosk-logout"))
+    response = kiosk_client.post(reverse("kiosk-logout"))
 
     assert response.status_code == 302
     assert "messages" not in response.cookies

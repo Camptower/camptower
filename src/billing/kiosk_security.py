@@ -45,6 +45,21 @@ def kiosk_client_key(request: HttpRequest) -> str:
     ).hexdigest()
 
 
+def _kiosk_personal_pin_attempt_keys(client_key: str, target_token: str) -> tuple[str, str]:
+    """Return opaque source and source-target rate-limit keys."""
+    source_digest = salted_hmac(
+        "billing.kiosk-personal-pin-source.v1",
+        client_key,
+        algorithm="sha256",
+    ).hexdigest()
+    target_digest = salted_hmac(
+        "billing.kiosk-personal-pin-target.v1",
+        f"{client_key}:{target_token}",
+        algorithm="sha256",
+    ).hexdigest()
+    return f"kiosk-pin-source:{source_digest}", f"kiosk-pin-target:{target_digest}"
+
+
 def _recent_attempts(values: Any, *, cutoff: float) -> list[float]:
     """Return well-formed timestamps inside the configured sliding window."""
     if not isinstance(values, list):
@@ -54,6 +69,58 @@ def _recent_attempts(values: Any, *, cutoff: float) -> list[float]:
         for value in values
         if isinstance(value, (int, float)) and not isinstance(value, bool) and float(value) >= cutoff
     ]
+
+
+def reserve_kiosk_personal_pin_attempt(client_key: str, target_token: str) -> float | None:
+    """Reserve one source-bound PIN attempt, returning its marker when allowed."""
+    from .models import LoginAttempt
+
+    now = timezone.now()
+    window_seconds = settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW
+    cutoff = now.timestamp() - window_seconds
+    source_key, target_key = _kiosk_personal_pin_attempt_keys(client_key, target_token)
+    limits = {
+        source_key: settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS,
+        target_key: settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS,
+    }
+    LoginAttempt.objects.filter(
+        client_key__startswith="kiosk-pin-",
+        updated_at__lt=now - timedelta(seconds=window_seconds),
+    ).delete()
+
+    with transaction.atomic():
+        # Always acquire the source before its target. A concurrent success
+        # can remove an empty row, so lock during the lookup itself.
+        reservations = []
+        for key, limit in limits.items():
+            attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(client_key=key)
+            recent = _recent_attempts(attempt.failure_timestamps, cutoff=cutoff)
+            if len(recent) >= limit:
+                return None
+            reservations.append((attempt, recent))
+
+        marker = now.timestamp()
+        for attempt, recent in reservations:
+            attempt.failure_timestamps = [*recent, marker]
+            attempt.save(update_fields=["failure_timestamps", "updated_at"])
+        return marker
+
+
+def release_kiosk_personal_pin_attempt(client_key: str, target_token: str, marker: float) -> None:
+    """Remove one successful PIN attempt from source and source-target buckets."""
+
+    source_key, target_key = _kiosk_personal_pin_attempt_keys(client_key, target_token)
+    cutoff = timezone.now().timestamp() - settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW
+    with transaction.atomic():
+        for attempt in _locked_login_attempts([source_key, target_key], create_missing=False):
+            recent_attempts = _recent_attempts(attempt.failure_timestamps, cutoff=cutoff)
+            if marker in recent_attempts:
+                recent_attempts.remove(marker)
+            if recent_attempts:
+                attempt.failure_timestamps = recent_attempts
+                attempt.save(update_fields=["failure_timestamps", "updated_at"])
+            else:
+                attempt.delete()
 
 
 def consume_kiosk_registration_attempt(request: HttpRequest, access: CampKioskAccess) -> bool:

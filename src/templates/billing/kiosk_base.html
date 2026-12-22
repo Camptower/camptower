@@ -100,6 +100,9 @@
         </a>
       </nav>
     {% endif %}
+    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+      {% csrf_token %}
+    </form>
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -108,7 +111,7 @@
     {% if kiosk_autologout %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
-          const logoutUrl = "{{ kiosk_urls.logout|escapejs }}";
+          const logoutForm = document.getElementById("kiosk-logout-form");
           const timerRoot = document.querySelector("[data-kiosk-countdown-root]");
           const timerValue = document.querySelector("[data-kiosk-countdown]");
           const timerAnnouncer = document.querySelector("[data-kiosk-countdown-announcer]");
@@ -150,7 +153,7 @@
             if (timerAnnouncer?.textContent) timerAnnouncer.textContent = "";
             deadline = Date.now() + timeoutMs;
             timeoutId = window.setTimeout(() => {
-              window.location.href = logoutUrl;
+              logoutForm?.requestSubmit();
             }, timeoutMs);
             updateTimer();
             intervalId = window.setInterval(updateTimer, 1000);

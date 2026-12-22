@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openCampKioskAccessSettings } = require("./kioskAccess");
 
 test("maintenance shows the public notice instead of either kiosk login until manual release", { tag: "@cross-browser" }, async ({ page, browser, baseURL }, testInfo) => {
@@ -13,6 +13,7 @@ test("maintenance shows the public notice instead of either kiosk login until ma
     await page.locator("#id_email").fill("admin@example.test");
     await page.locator("#id_password1").fill("strong-test-pass-123");
     await page.locator("#id_password2").fill("strong-test-pass-123");
+    await fillSetupToken(page);
     await page.getByRole("button", { name: "Admin anlegen" }).click();
   }
   await expect(page).toHaveURL(/\/camps\/$/);

@@ -157,6 +157,37 @@ def _aware_now(now: datetime | None) -> datetime:
     return current
 
 
+def guardian_link_is_valid(ticket_id: UUID, token: object, *, now: datetime | None = None) -> bool:
+    """Return whether a link credential currently identifies a usable guardian ticket."""
+    if not isinstance(token, str) or not _secret_has_expected_format("link", token):
+        return False
+    current = _aware_now(now)
+    ticket = (
+        ConsentGuardianInvite.objects.select_related(
+            "contact__profile__participant",
+            "contact__profile__family_member__guardian",
+            "definition__camp",
+        )
+        .filter(
+            pk=ticket_id,
+            consumed_at__isnull=True,
+            revoked_at__isnull=True,
+            invalidated_at__isnull=True,
+            expires_at__gt=current,
+            failed_attempts__lt=ConsentGuardianInvite.MAX_FAILED_ATTEMPTS,
+        )
+        .first()
+    )
+    if ticket is None:
+        return False
+    try:
+        camp_id = _validate_scope(ticket.contact, ticket.definition, ticket.definition.camp)
+    except ValidationError:
+        return False
+    candidate = _digest(ticket, camp_id, ticket.contact.profile_id, "link", token)
+    return secrets.compare_digest(candidate, ticket.link_digest)
+
+
 def issue_guardian_access(
     contact: ConsentGuardianContact,
     definition: CampConsentDefinitionVersion,

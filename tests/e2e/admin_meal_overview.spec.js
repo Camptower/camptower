@@ -1,5 +1,5 @@
 const { openCampGroup } = require("./kioskAccess");
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
@@ -67,6 +67,7 @@ async function setupFirstAdmin(page) {
   await page.locator("#id_email").fill("admin@example.test");
   await page.locator("#id_password1").fill("strong-test-pass-123");
   await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
 }
 
@@ -258,7 +259,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
     await expect(mealCalendarDialog).toBeVisible();
     await mealCalendarDialog.getByRole("button", { name: "Schließen" }).click();
     await expect(mealCalendarDialog).toBeHidden();
-    await kioskPage.getByRole("link", { name: "Abmelden" }).first().click();
+    await kioskPage.getByRole("button", { name: "Abmelden" }).first().click();
     await expect(kioskPage).toHaveURL(/\/kiosk\/login\/?$/);
 
     assertAdminPageClean();

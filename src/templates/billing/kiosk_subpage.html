@@ -19,9 +19,9 @@
     <nav class="kiosk-nav" aria-label="Kiosk">
       {% include "includes/kiosk_countdown.html" %}
       {% if not consent_blocks_home %}
-      <a class="button button-secondary" href="{{ kiosk_urls.logout }}" aria-label="Abmelden" title="Abmelden">
+      <button class="button button-secondary" type="submit" form="kiosk-logout-form" aria-label="Abmelden" title="Abmelden">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></svg>
-      </a>
+      </button>
       {% endif %}
     </nav>
   </header>

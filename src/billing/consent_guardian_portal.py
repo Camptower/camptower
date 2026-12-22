@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .consent_answers import bound_consent_form_values
-from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access
+from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access, guardian_link_is_valid
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import current_guardian_submission
 from .consent_uploads import (
@@ -86,6 +86,8 @@ def guardian_link_redemption(request: HttpRequest, ticket_id: UUID, token: str) 
     # because they would serialize the pending bearer token into the browser.
     if settings.SESSION_ENGINE == "django.contrib.sessions.backends.signed_cookies":
         return redirect("consent-guardian-code")
+    if not guardian_link_is_valid(ticket_id, token):
+        return _secure(redirect("consent-guardian-code"))
     request.session[PENDING_LINK_SESSION_KEY] = {"ticket_id": str(ticket_id), "token": token}
     response = HttpResponse(status=303)
     response["Location"] = "/guardian/access/confirm/"

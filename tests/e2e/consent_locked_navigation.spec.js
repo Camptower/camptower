@@ -45,7 +45,7 @@ print(f"{participant.pk} {rule.pk}")
       await consentLink.click();
       await expect(page).toHaveURL(new RegExp(`${prefix}/consent/$`));
       await expect(page.getByRole("navigation", { name: "Mobile Navigation" })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Abmelden und zur Anmeldung" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Abmelden und zur Anmeldung" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Impressum", exact: true })).toBeVisible();
       await expect(page.getByLabel("Darstellungseinstellungen", { exact: true })).toBeVisible();
       await page.getByRole("link", { name: "Datenschutz", exact: true }).click();

@@ -1,4 +1,4 @@
-const { expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 
 async function setupFirstAdmin(page) {
@@ -14,6 +14,7 @@ async function setupFirstAdmin(page) {
   await page.locator("#id_email").fill("admin@example.test");
   await page.locator("#id_password1").fill("strong-test-pass-123");
   await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
   await expect(page).toHaveURL(/\/camps\/$/);
 }
@@ -195,8 +196,8 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await menu.getByRole("link", { name: /Mein Profil/ }).click();
   await expect(page.locator(".kiosk-profile-form")).toBeVisible();
   await expect(page.locator(".kiosk-site-footer")).toBeHidden();
-  await expect(page.getByRole("link", { name: "Abmelden", exact: true })).toHaveCount(1);
-  await expect(page.locator(".kiosk-live-header").getByRole("link", { name: "Abmelden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abmelden", exact: true })).toHaveCount(1);
+  await expect(page.locator(".kiosk-live-header").getByRole("button", { name: "Abmelden" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Installieren" })).toHaveCount(0);
   await expect(page.locator(".appearance-popover > summary")).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -219,7 +220,7 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
   await page.setViewportSize({ width: 768, height: 844 });
-  await expect(page.getByRole("link", { name: "Abmelden", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abmelden", exact: true })).toBeVisible();
   await page.locator(".kiosk-page").evaluate((content) => { content.style.minHeight = "1600px"; });
   await page.evaluate(() => window.scrollTo(0, 360));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
@@ -234,7 +235,7 @@ test("private and central kiosk menus link to the same protected legal pages", {
   await page.locator("#kiosk-menu-dialog").getByRole("link", { name: /^Hilfe/ }).click();
   const helpBack = page.getByRole("link", { name: "Zurück zum Kiosk" });
   await expect(helpBack).toHaveAttribute("href", "/central/kiosk/");
-  await expect(page.getByRole("link", { name: "Abmelden" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(1);
   await helpBack.click();
   await expect(page).toHaveURL(/\/central\/kiosk\/$/);
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();

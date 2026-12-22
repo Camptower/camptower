@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any, cast
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm, UserCreationForm
 from django.core.exceptions import ValidationError
@@ -10,9 +11,11 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.formats import number_format
 
 from .feature_controls import CAMP_CONSENT_HELP, FEATURE_LABELS, feature_states, suppress_disabled_camp_features
+from .kiosk_security import release_kiosk_personal_pin_attempt, reserve_kiosk_personal_pin_attempt
 from .models import (
     Camp,
     CampFeatureOverride,
@@ -165,7 +168,8 @@ def validate_receipt_upload(
     if not upload:
         return upload
 
-    read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    data = read_validated_receipt_upload(upload, max_bytes=max_bytes, allowed_extensions=allowed_extensions)
+    upload._validated_receipt_size = len(data)
     return upload
 
 
@@ -303,6 +307,15 @@ class LegalPageContentForm(forms.ModelForm):
 
 
 class FirstAdminSetupForm(UserCreationForm):
+    """Require an operator-provided secret for the first browser enrollment."""
+
+    setup_token = forms.CharField(
+        label="Einrichtungscode",
+        strip=False,
+        max_length=128,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+    )
+
     username = forms.CharField(label="Benutzername")
     email = forms.EmailField(label="E-Mail-Adresse", required=True)
     password1 = forms.CharField(
@@ -315,6 +328,20 @@ class FirstAdminSetupForm(UserCreationForm):
     class Meta:
         model = get_user_model()
         fields = ["username", "email"]
+
+    @staticmethod
+    def enabled() -> bool:
+        """Disable web setup unless an operator configures a dedicated token."""
+        token: str = settings.FIRST_ADMIN_SETUP_TOKEN
+        return 32 <= len(token) <= 128 and token.isascii() and token.isprintable() and " " not in token
+
+    def clean_setup_token(self) -> str:
+        """Verify possession without retaining the submitted token in cleaned data."""
+        if not self.enabled() or not constant_time_compare(
+            self.cleaned_data["setup_token"], settings.FIRST_ADMIN_SETUP_TOKEN
+        ):
+            raise ValidationError("Der Einrichtungscode ist ungültig.", code="invalid_setup_token")
+        return ""
 
     def save(self, commit: bool = True) -> Any:
         user = super().save(commit=False)
@@ -1285,10 +1312,12 @@ class KioskLoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "inputmode": "numeric"}),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, kiosk_client_key: str = "", **kwargs):
         super().__init__(*args, **kwargs)
+        self.kiosk_client_key = kiosk_client_key
         self.login_targets = self._login_targets()
-        self.fields["participant"].choices = [
+        participant_field = cast(forms.ChoiceField, self.fields["participant"])
+        participant_field.choices = [
             ("", "Bitte Teilnehmer auswählen"),
             *((target["token"], target["label"]) for target in self.login_targets),
         ]
@@ -1345,9 +1374,39 @@ class KioskLoginForm(forms.Form):
     def _target_for_token(self, token: str) -> dict[str, Any] | None:
         return next((target for target in self.login_targets if target["token"] == token), None)
 
+    def _validate_target_pin(
+        self,
+        pin_record: ParticipantPin | ParticipantFamilyMemberPin,
+        target_token: str,
+        raw_pin: str | None,
+    ) -> None:
+        if not raw_pin:
+            return
+
+        attempt_marker = None
+        if self.kiosk_client_key:
+            attempt_marker = reserve_kiosk_personal_pin_attempt(self.kiosk_client_key, target_token)
+            if attempt_marker is None:
+                raise forms.ValidationError(
+                    "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.",
+                    code="pin_locked",
+                )
+
+        if pin_record.check_pin(raw_pin):
+            if self.kiosk_client_key and attempt_marker is not None:
+                release_kiosk_personal_pin_attempt(self.kiosk_client_key, target_token, attempt_marker)
+            return
+        if pin_record.is_locked:
+            raise forms.ValidationError(
+                "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.",
+                code="pin_locked",
+            )
+        raise forms.ValidationError("Teilnehmer oder PIN ist ungültig.", code="invalid_pin")
+
     def clean(self):
         cleaned_data = super().clean()
-        target = self._target_for_token(cleaned_data.get("participant", ""))
+        target_token = cleaned_data.get("participant", "")
+        target = self._target_for_token(target_token)
         pin = cleaned_data.get("pin")
         if target:
             participant = target["participant"]
@@ -1362,12 +1421,7 @@ class KioskLoginForm(forms.Form):
                         "Die PIN muss zuerst durch den zugehörigen Teilnehmer gesetzt werden.",
                         code="missing_pin",
                     )
-                if family_pin.is_locked:
-                    raise forms.ValidationError(
-                        "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.", code="pin_locked"
-                    )
-                if pin and not family_pin.check_pin(pin):
-                    raise forms.ValidationError("Teilnehmer oder PIN ist ungültig.", code="invalid_pin")
+                self._validate_target_pin(family_pin, target_token, pin)
                 cleaned_data["participant"] = participant
                 cleaned_data["family_member"] = family_member
                 return cleaned_data
@@ -1380,12 +1434,7 @@ class KioskLoginForm(forms.Form):
                     "Die PIN muss zuerst von der Lagerleitung gesetzt werden.",
                     code="missing_pin",
                 )
-            if participant_pin.is_locked:
-                raise forms.ValidationError(
-                    "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.", code="pin_locked"
-                )
-            if pin and not participant_pin.check_pin(pin):
-                raise forms.ValidationError("Teilnehmer oder PIN ist ungültig.", code="invalid_pin")
+            self._validate_target_pin(participant_pin, target_token, pin)
             cleaned_data["participant"] = participant
             cleaned_data["family_member"] = None
         return cleaned_data

@@ -25,6 +25,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.dateparse import parse_date
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 
 from .attendance import (
@@ -117,6 +119,7 @@ from .kiosk_security import (
     clear_login_rate_limit,
     consume_kiosk_registration_attempt,
     is_login_locked_out,
+    kiosk_client_key,
     kiosk_pin_fingerprint,
 )
 from .models import (
@@ -181,7 +184,10 @@ from .roles import (
     user_role,
 )
 from .services import (
+    ExpensePendingRequestLimitExceeded,
+    ExpenseReceiptQuotaExceeded,
     ExpenseReceiptStorageError,
+    ParticipantRegistrationConflict,
     add_shift_assignment,
     admin_interface_contacts,
     calculate_camp_settlements,
@@ -202,6 +208,7 @@ from .services import (
     kiosk_charge_audit_snapshot,
     kiosk_meal_signup_audit_snapshot,
     lock_camp_price_rules_for_update,
+    locked_pending_participant_registration,
     meal_booking_state,
     meal_change_lock_message,
     meal_order_for_date,
@@ -987,7 +994,7 @@ def deployment_daily_backup_settings(request: HttpRequest) -> HttpResponse:
 
 class FirstLaunchLoginView(LoginView):
     def dispatch(self, request, *args, **kwargs):
-        if not User.objects.exists():
+        if FirstAdminSetupForm.enabled() and not User.objects.exists():
             return redirect("setup")
         return super().dispatch(request, *args, **kwargs)
 
@@ -998,9 +1005,14 @@ class FirstLaunchLoginView(LoginView):
         return context
 
 
+@never_cache
+@sensitive_post_parameters("setup_token", "password1", "password2")
 def setup_first_admin(request):
     if User.objects.exists():
         return redirect("camp-list" if request.user.is_authenticated else "login")
+
+    if not FirstAdminSetupForm.enabled():
+        return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
 
     form = FirstAdminSetupForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -1421,43 +1433,50 @@ def camp_registrations(request, camp_id):
 @require_POST
 def approve_participant_registration(request, camp_id, participant_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    participant = get_object_or_404(
-        Participant.objects.select_related("pin"),
+    get_object_or_404(
+        Participant,
         pk=participant_id,
         camp=camp,
         status=Participant.Status.PENDING_APPROVAL,
         archived_at__isnull=True,
     )
-    pin_record = getattr(participant, "pin", None)
-    if pin_record is None or pin_record.must_set_pin or not pin_record.pin_hash:
+    try:
+        with locked_pending_participant_registration(camp_id=camp.pk, participant_id=participant_id) as participant:
+            pin_record = getattr(participant, "pin", None)
+            if pin_record is None or pin_record.must_set_pin or not pin_record.pin_hash:
+                messages.error(
+                    request,
+                    "Vor der Freigabe muss für den Teilnehmer eine PIN gesetzt sein.",
+                )
+                return redirect("camp-registrations", camp_id=camp.pk)
+
+            form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
+            if not form.is_valid():
+                messages.error(
+                    request,
+                    "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
+                )
+                return redirect("camp-registrations", camp_id=camp.pk)
+
+            participant = form.save(commit=False)
+            participant.status = Participant.Status.REGISTERED
+            participant.save(
+                update_fields=[
+                    "is_child",
+                    "is_youth_group",
+                    "is_companion",
+                    "hilfssatz",
+                    "berufssatz",
+                    "status",
+                    "updated_at",
+                ]
+            )
+    except ParticipantRegistrationConflict:
         messages.error(
             request,
-            "Vor der Freigabe muss für den Teilnehmer eine PIN gesetzt sein.",
+            "Die Registrierungsanfrage wurde zwischenzeitlich bearbeitet. Bitte lade die Seite neu.",
         )
         return redirect("camp-registrations", camp_id=camp.pk)
-
-    form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
-    if not form.is_valid():
-        messages.error(
-            request,
-            "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
-        )
-        return redirect("camp-registrations", camp_id=camp.pk)
-
-    with transaction.atomic():
-        participant = form.save(commit=False)
-        participant.status = Participant.Status.REGISTERED
-        participant.save(
-            update_fields=[
-                "is_child",
-                "is_youth_group",
-                "is_companion",
-                "hilfssatz",
-                "berufssatz",
-                "status",
-                "updated_at",
-            ]
-        )
     messages.success(
         request,
         f"Die Registrierung von {participant.full_name} wurde erfolgreich freigegeben. "
@@ -1480,7 +1499,18 @@ def reject_participant_registration(request, camp_id, participant_id):
     name = participant.full_name
     from .consent_retention import delete_participant_with_consent_data
 
-    delete_participant_with_consent_data(participant, camp_id=camp.pk)
+    try:
+        delete_participant_with_consent_data(
+            participant,
+            camp_id=camp.pk,
+            require_pending_registration=True,
+        )
+    except ParticipantRegistrationConflict:
+        messages.error(
+            request,
+            "Die Registrierungsanfrage wurde zwischenzeitlich bearbeitet. Bitte lade die Seite neu.",
+        )
+        return redirect("camp-registrations", camp_id=camp.pk)
     messages.info(request, f"Die Registrierungsanfrage von {name} wurde abgelehnt und entfernt.")
     return redirect("camp-registrations", camp_id=camp.pk)
 
@@ -2783,8 +2813,12 @@ def shared_expense_reject(request, expense_id):
     rejection_reason = request.POST.get("rejection_reason", "").strip()
     from .services import reject_shared_expense
 
-    reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
-    messages.success(request, f"Antrag abgelehnt: {expense.description}")
+    try:
+        reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
+    except (ValidationError, Expense.DoesNotExist):
+        messages.error(request, "Die Ausgabe wurde zwischenzeitlich bearbeitet. Bitte prüfe den aktuellen Stand.")
+    else:
+        messages.success(request, f"Antrag abgelehnt: {expense.description}")
     return redirect("camp-expenses", camp_id=expense.camp.pk)
 
 
@@ -3059,7 +3093,7 @@ def kiosk_login(request, kiosk_mode="private"):
         request.session.pop(KIOSK_PARTICIPANT_SESSION_KEY, None)
         request.session.pop(KIOSK_FAMILY_MEMBER_SESSION_KEY, None)
 
-    form = KioskLoginForm(request.POST or None)
+    form = KioskLoginForm(request.POST or None, kiosk_client_key=kiosk_client_key(request))
     if request.method == "POST" and form.is_valid():
         request.session.cycle_key()
         request.session[KIOSK_PARTICIPANT_SESSION_KEY] = form.cleaned_data["participant"].pk
@@ -3158,6 +3192,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
     )
 
 
+@require_POST
 def kiosk_logout(request, kiosk_mode="private"):
     """Clear the active kiosk identity while preserving the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)
@@ -6078,12 +6113,19 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
                 expense.camp = locked_camp
                 expense.participant = participant
                 expense.reimbursable = True
-                save_expense(expense)
+                save_expense(expense, enforce_kiosk_limits=True)
                 transaction.on_commit(
                     lambda expense_id=expense.pk: notify_expense_submitted(
                         Expense.objects.select_related("participant").get(pk=expense_id)
                     )
                 )
+        except ExpenseReceiptQuotaExceeded:
+            form.add_error(
+                "receipt",
+                "Das Speicherlimit für Rechnungsbelege ist erreicht. Bitte wende dich an die Lagerleitung.",
+            )
+        except ExpensePendingRequestLimitExceeded:
+            form.add_error(None, "Du hast bereits zu viele offene Anträge. Bitte warte auf die Bearbeitung.")
         except ExpenseReceiptStorageError:
             form.add_error("receipt", "Der Rechnungsbeleg konnte nicht gespeichert werden.")
         else:

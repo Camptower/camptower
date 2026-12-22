@@ -1,6 +1,7 @@
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -8,6 +9,7 @@ from functools import partial
 from typing import Any, TypedDict, cast
 from uuid import UUID
 
+from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Max, Prefetch, Q, Sum
@@ -49,6 +51,34 @@ _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
 ZERO = Decimal("0.00")
 
 _SHIFT_IDENTITY_TOKEN = re.compile(r"^(participant|family)-([1-9][0-9]*)$")
+
+
+class ParticipantRegistrationConflict(Exception):
+    """Report that another request completed a pending registration transition."""
+
+
+@contextmanager
+def locked_pending_participant_registration(*, camp_id: int, participant_id: int) -> Iterator[Participant]:
+    """Lock a camp and one still-pending registration for a terminal transition.
+
+    Raises:
+        ParticipantRegistrationConflict: If the registration is no longer pending and unarchived.
+    """
+    with transaction.atomic():
+        Camp.objects.select_for_update().get(pk=camp_id)
+        participant = (
+            Participant.objects.select_for_update()
+            .filter(
+                pk=participant_id,
+                camp_id=camp_id,
+                status=Participant.Status.PENDING_APPROVAL,
+                archived_at__isnull=True,
+            )
+            .first()
+        )
+        if participant is None:
+            raise ParticipantRegistrationConflict
+        yield participant
 
 
 def _lock_shift_assignment_identity(
@@ -285,14 +315,87 @@ class ExpenseReceiptStorageError(RuntimeError):
     """Report a receipt storage failure without exposing backend details to users."""
 
 
-def save_expense(expense: Expense) -> None:
+class ExpenseReceiptQuotaExceeded(RuntimeError):
+    """Report that a kiosk receipt would exceed a cumulative storage budget."""
+
+
+class ExpensePendingRequestLimitExceeded(RuntimeError):
+    """Report that a participant already has the maximum pending kiosk requests."""
+
+
+def _incoming_expense_receipt_size(expense: Expense) -> int:
+    """Return the validated byte length for a new receipt without reading storage."""
+    receipt = expense.receipt
+    if not receipt:
+        return 0
+    if getattr(receipt, "_committed", True):
+        return int(expense.receipt_size)
+    validated_size = getattr(receipt.file, "_validated_receipt_size", None)
+    size = validated_size if validated_size is not None else receipt.size
+    if not isinstance(size, int) or size < 0:
+        raise ValueError("Expense receipt size must be a non-negative integer.")
+    return size
+
+
+def _enforce_kiosk_expense_limits(expense: Expense, incoming_receipt_size: int) -> None:
+    """Enforce participant and camp limits while the caller holds the camp row lock."""
+    if not connection.in_atomic_block:
+        raise RuntimeError("Kiosk expense limits must be checked inside the camp transaction.")
+    if expense.camp_id is None or expense.participant_id is None:
+        raise ValueError("Kiosk expenses require a camp and participant before quota enforcement.")
+
+    if connection.vendor == "sqlite":
+        updated = Camp.objects.filter(pk=expense.camp_id).update(is_active=F("is_active"))
+        if not updated:
+            raise Camp.DoesNotExist
+
+    camp_expenses = Expense.objects.filter(camp_id=expense.camp_id)
+    pending_count = camp_expenses.filter(
+        participant_id=expense.participant_id,
+        status=Expense.Status.PENDING,
+    ).count()
+    if pending_count >= settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT:
+        raise ExpensePendingRequestLimitExceeded
+
+    if incoming_receipt_size == 0:
+        return
+
+    receipt_present = Q(receipt__isnull=False) & ~Q(receipt="")
+    participant_receipt = Q(participant_id=expense.participant_id) & receipt_present
+    usage = camp_expenses.aggregate(
+        camp_bytes=Sum("receipt_size"),
+        participant_bytes=Sum("receipt_size", filter=Q(participant_id=expense.participant_id)),
+        participant_count=Count("pk", filter=participant_receipt),
+    )
+    camp_bytes = int(usage["camp_bytes"] or 0)
+    participant_bytes = int(usage["participant_bytes"] or 0)
+    participant_count = int(usage["participant_count"] or 0)
+    if (
+        camp_bytes + incoming_receipt_size > settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES
+        or participant_bytes + incoming_receipt_size > settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES
+        or participant_count >= settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT
+    ):
+        raise ExpenseReceiptQuotaExceeded
+
+
+def save_expense(expense: Expense, *, enforce_kiosk_limits: bool = False) -> None:
     """Save an expense and normalize failures while persisting a new receipt.
 
+    Args:
+        expense: The validated expense awaiting persistence.
+        enforce_kiosk_limits: Whether to enforce low-trust kiosk allocation limits.
+
     Raises:
+        ExpensePendingRequestLimitExceeded: If the participant has too many open requests.
+        ExpenseReceiptQuotaExceeded: If a receipt would exceed its byte or file-count budget.
         ExpenseReceiptStorageError: If the attached, uncommitted receipt cannot
             be written to the configured storage.
         OSError: If an unrelated storage-level error occurs.
     """
+    incoming_receipt_size = _incoming_expense_receipt_size(expense)
+    if enforce_kiosk_limits:
+        _enforce_kiosk_expense_limits(expense, incoming_receipt_size)
+    expense.receipt_size = incoming_receipt_size
     try:
         expense.save()
     except OSError as error:
@@ -2619,6 +2722,10 @@ def approve_shared_expense(
     Raises:
         ValidationError: If the expense is no longer pending or its allocation has no participants.
     """
+    # Settlement creation holds this lock while reading every component of its
+    # immutable snapshot. Keep the same Camp-first order so approval cannot
+    # commit allocations and reimbursement state between those reads.
+    Camp.objects.select_for_update().get(pk=expense.camp_id)
     locked_expense = Expense.objects.select_for_update().get(pk=expense.pk)
     if locked_expense.status != Expense.Status.PENDING:
         raise ValidationError("Nur ausstehende Ausgaben können genehmigt werden.")
@@ -2679,14 +2786,29 @@ def approve_shared_expense(
 
 @transaction.atomic
 def reject_shared_expense(expense: Expense, rejected_by: Any, rejection_reason: str = "") -> None:
-    if expense.status != Expense.Status.PENDING:
+    """Reject a pending shared expense after locking its current database state.
+
+    Args:
+        expense: Expense requested for rejection.
+        rejected_by: User rejecting the expense.
+        rejection_reason: Explanation shown to the participant.
+
+    Raises:
+        ValidationError: If the expense is no longer pending.
+    """
+    locked_expense = Expense.objects.select_for_update().get(pk=expense.pk)
+    if locked_expense.status != Expense.Status.PENDING:
         raise ValidationError("Nur ausstehende Ausgaben können abgelehnt werden.")
-    expense.status = Expense.Status.REJECTED
-    expense.approved_by = rejected_by
-    expense.approved_at = timezone.now()
-    expense.rejection_reason = rejection_reason
-    expense.save(update_fields=["status", "approved_by", "approved_at", "rejection_reason"])
-    transaction.on_commit(partial(_notify_expense_status_by_id, expense.pk))
+    locked_expense.status = Expense.Status.REJECTED
+    locked_expense.approved_by = rejected_by
+    locked_expense.approved_at = timezone.now()
+    locked_expense.rejection_reason = rejection_reason
+    locked_expense.save(update_fields=["status", "approved_by", "approved_at", "rejection_reason"])
+    expense.status = locked_expense.status
+    expense.approved_by = locked_expense.approved_by
+    expense.approved_at = locked_expense.approved_at
+    expense.rejection_reason = locked_expense.rejection_reason
+    transaction.on_commit(partial(_notify_expense_status_by_id, locked_expense.pk))
 
 
 def _notify_expense_status_by_id(expense_id: int) -> None:
