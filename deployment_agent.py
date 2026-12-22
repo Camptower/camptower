@@ -13,6 +13,7 @@ import math
 import os
 import re
 import secrets
+import socket
 import ssl
 import struct
 import subprocess
@@ -3439,6 +3440,61 @@ class RequestHandler(BaseHTTPRequestHandler):
     """HTTP handler for the internal deployment agent API."""
 
     server_version = "CampTowerDeploymentAgent/2"
+    _header_read_complete: threading.Event | None = None
+    _header_deadline_timer: threading.Timer | None = None
+
+    def handle_one_request(self) -> None:
+        """Handle one request with an absolute deadline for parsing its headers."""
+        header_read_complete = threading.Event()
+        header_deadline = time.monotonic() + AGENT_READ_TIMEOUT_SECONDS
+        deadline_timer = threading.Timer(
+            AGENT_READ_TIMEOUT_SECONDS,
+            self._expire_incomplete_headers,
+            args=(header_read_complete, header_deadline),
+        )
+        deadline_timer.daemon = True
+        self._header_read_complete = header_read_complete
+        self._header_deadline_timer = deadline_timer
+        deadline_timer.start()
+        try:
+            super().handle_one_request()
+        finally:
+            header_read_complete.set()
+            deadline_timer.cancel()
+            if self._header_read_complete is header_read_complete:
+                self._header_read_complete = None
+                self._header_deadline_timer = None
+
+    def parse_request(self) -> bool:
+        """Parse the request and stop the absolute header deadline afterward."""
+        try:
+            return super().parse_request()
+        finally:
+            self._mark_header_read_complete()
+
+    def _mark_header_read_complete(self) -> None:
+        header_read_complete = self._header_read_complete
+        if header_read_complete is not None:
+            header_read_complete.set()
+        deadline_timer = self._header_deadline_timer
+        if deadline_timer is not None:
+            deadline_timer.cancel()
+
+    def _expire_incomplete_headers(
+        self,
+        header_read_complete: threading.Event,
+        header_deadline: float,
+    ) -> None:
+        remaining = header_deadline - time.monotonic()
+        if remaining > 0 and header_read_complete.wait(remaining):
+            return
+        if header_read_complete.is_set():
+            return
+        self.close_connection = True
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
     def log_message(self, message: str, *args: Any) -> None:
         logger.info("%s - %s", self.address_string(), message % args)

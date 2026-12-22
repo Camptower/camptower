@@ -1263,7 +1263,7 @@ def test_perform_update_does_not_rollback_when_backup_lock_is_busy(monkeypatch):
     assert states[-1]["update_available"] is False
 
 
-def test_incomplete_headers_timeout_and_release_server_slot(monkeypatch):
+def test_slow_incomplete_headers_hit_absolute_deadline_and_release_server_slot(monkeypatch):
     monkeypatch.setattr(deployment_agent, "AGENT_READ_TIMEOUT_SECONDS", 0.05)
     server = deployment_agent.BoundedThreadingHTTPServer(
         ("127.0.0.1", 0), deployment_agent.RequestHandler, max_concurrent_requests=1
@@ -1273,7 +1273,13 @@ def test_incomplete_headers_timeout_and_release_server_slot(monkeypatch):
     try:
         partial = socket.create_connection(server.server_address)
         partial.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n")
-        time.sleep(0.15)
+        drip_until = time.monotonic() + 0.15
+        while time.monotonic() < drip_until:
+            try:
+                partial.sendall(b"a")
+            except OSError:
+                break
+            time.sleep(0.01)
 
         with socket.create_connection(server.server_address, timeout=1) as healthy:
             healthy.sendall(
