@@ -163,7 +163,12 @@ def login_user_key(username: str) -> str:
 
 
 def check_login_rate_limit(request: HttpRequest, username: str = "") -> bool:
-    """Return True if the client IP and username are allowed to attempt a login."""
+    """Return True if the client source is allowed to attempt a login.
+
+    ``username`` remains part of the public helper contract because callers also
+    record identity-level failure signals, but those attacker-controlled signals
+    must not prevent a clean source from presenting valid credentials.
+    """
     from .models import LoginAttempt
 
     now = timezone.now()
@@ -175,16 +180,6 @@ def check_login_rate_limit(request: HttpRequest, username: str = "") -> bool:
         recent_ip_failures = _recent_attempts(ip_attempt.failure_timestamps, cutoff=cutoff)
         if len(recent_ip_failures) >= 5:
             return False
-
-    if username:
-        user_key_hash = login_user_key(username)
-        if user_key_hash:
-            user_key = f"user:{user_key_hash}"
-            user_attempt = LoginAttempt.objects.filter(client_key=user_key).first()
-            if user_attempt:
-                recent_user_failures = _recent_attempts(user_attempt.failure_timestamps, cutoff=cutoff)
-                if len(recent_user_failures) >= 5:
-                    return False
 
     return True
 
