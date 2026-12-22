@@ -66,17 +66,52 @@ Die vollständigen Compose- und Portainer-Konfigurationshinweise stehen in [depl
 ### 3.2 Minimaler sicherer Rollback-Pfad
 
 - **Fall A — Migrationen rückwärtskompatibel (Image-only-Rollback):**
-  - `APP_IMAGE` (und bei Bedarf `UPDATER_IMAGE`) auf den vorher dokumentierten unveränderlichen `repo@sha256:...`-Digest zurücksetzen und den Stack neu bereitstellen.
-  - Anschließend `/healthz/` und Logs verifizieren. Hinweis: Der Update-Agent rollt das App-Image bei fehlgeschlagenem Healthcheck automatisch auf den gespeicherten Digest zurück, führt jedoch **keinen** automatischen Datenbank-Rollback aus.
-- **Fall B — Irreversible oder fehlgeschlagene Migration (Wartungsfenster mit DB-Restore):**
+  - `APP_IMAGE` (und bei Bedarf `UPDATER_IMAGE`) auf den vorher dokumentierten unveränderlichen `repo@sha256:...`-Digest zurücksetzen (in Portainer: Stack-Umgebungsvariablen aktualisieren und den Stack neu bereitstellen; per Compose-CLI: Images ziehen und Container gezielt neu erstellen):
   ```bash
-  docker compose stop app
-  RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz
-  # APP_IMAGE (und ggf. UPDATER_IMAGE) auf den vorherigen unveränderlichen Digest setzen
-  docker compose start app
+  # 1. APP_IMAGE (und ggf. UPDATER_IMAGE) auf den dokumentierten repo@sha256:... Rollback-Digest setzen
+  docker compose pull app
+  docker compose up -d --force-recreate --no-deps app
+  # 2. Warten, bis `docker compose ps` den Dienst `app` als `healthy` meldet
+  #    (`up -d` kehrt zurück, bevor `app-entrypoint.sh` migrate/bootstrap_roles/collectstatic beendet)
   curl -fsS http://127.0.0.1:8000/healthz/
+  docker image inspect "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q app)")" --format '{{json .RepoDigests}}'
+  # 3. Optional, falls UPDATER_IMAGE zurückgesetzt wurde (vor daily-settlement-backup, wegen depends_on: updater healthy):
+  docker compose pull updater
+  docker compose up -d --force-recreate updater
+  # 4. APP_IMAGE-basierte Worker auf denselben Rollback-Digest neu erstellen
+  docker compose pull daily-settlement-backup push-worker email-worker account-recovery-worker
+  docker compose up -d --force-recreate daily-settlement-backup push-worker email-worker account-recovery-worker
+  # Optional, falls Profil consent-notices aktiv ist:
+  docker compose --profile consent-notices pull consent-publication-notice-worker
+  docker compose --profile consent-notices up -d --force-recreate consent-publication-notice-worker
   ```
-  `scripts/postgres-restore.sh` lehnt fehlende Argumente, Pfad-Traversal, fehlende Backup-Dateien und fehlendes `RESTORE_CONFIRM=YES` mit Exit-Code `2` ab.
+  - Anschließend `docker compose ps` und `docker compose logs --tail=200 app updater db` prüfen. Hinweis: Der Update-Agent rollt das App-Image bei fehlgeschlagenem Healthcheck automatisch auf den gespeicherten Digest zurück, führt jedoch **keinen** automatischen Datenbank-Rollback aus.
+- **Fall B — Irreversible oder fehlgeschlagene Migration (Wartungsfenster mit DB-Restore):**
+  - Alle laufenden Container mit PostgreSQL-Verbindung (`app`, `updater` sowie die fünf `APP_IMAGE`-basierten Worker; der One-Shot-Service `storage-migrate` läuft nicht dauerhaft) stoppen, dabei `db` für den Restore laufen lassen:
+  ```bash
+  # 1. App, Updater und alle fünf APP_IMAGE-Worker stoppen (db bleibt für den Restore aktiv)
+  docker compose --profile consent-notices stop app updater daily-settlement-backup push-worker email-worker account-recovery-worker consent-publication-notice-worker
+  # 2. Gesichertes Backup in die laufende Datenbank zurückspielen
+  RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz
+  # 3. APP_IMAGE (und ggf. UPDATER_IMAGE) in .env / Umgebung auf den dokumentierten repo@sha256:... Rollback-Digest setzen
+  docker compose pull app
+  docker compose up -d --force-recreate --no-deps app
+  # 4. Warten, bis `docker compose ps` den Dienst `app` als `healthy` meldet
+  #    (`up -d` kehrt zurück, bevor `app-entrypoint.sh` migrate/bootstrap_roles/collectstatic beendet),
+  #    dann Healthcheck und laufenden App-Image-Digest prüfen
+  curl -fsS http://127.0.0.1:8000/healthz/
+  docker image inspect "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q app)")" --format '{{json .RepoDigests}}'
+  # 5. Updater (bei geändertem UPDATER_IMAGE vorab ziehen) und App-Worker auf den Rollback-Digest neu erstellen
+  docker compose pull updater
+  docker compose up -d --force-recreate updater daily-settlement-backup push-worker email-worker account-recovery-worker
+  # Optional, falls Profil consent-notices aktiv ist:
+  docker compose --profile consent-notices up -d --force-recreate consent-publication-notice-worker
+  docker compose ps
+  docker compose logs --tail=200 app updater db
+  ```
+  - **Wichtig — niemals `docker compose start app` nach einem DB-Restore verwenden:** `docker compose start app` startet lediglich den bestehenden Container des fehlgeschlagenen Releases neu und ignoriert das aktualisierte `APP_IMAGE`. Da `docker/app-entrypoint.sh` beim Start `python manage.py migrate --noinput` ausführt, kann das sofort wieder die irreversible Migration auf die wiederhergestellte Datenbank anwenden. (Hinweis: `consent-publication-notice-worker` nutzt ebenfalls den Standard-App-Entrypoint und muss bei aktivem Profil ebenfalls über `--force-recreate` neu erstellt werden.)
+  - **Portainer-Hinweis:** Bei Portainer-Stacks nach dem DB-Restore `APP_IMAGE` (und ggf. `UPDATER_IMAGE`) auf den unveränderlichen `repo@sha256:...`-Rollback-Digest setzen und den Stack vollständig neu deployen (statt gestoppte Container nur neu zu starten).
+  - `scripts/postgres-restore.sh` lehnt fehlende Argumente, Pfad-Traversal, fehlende Backup-Dateien und fehlendes `RESTORE_CONFIRM=YES` mit Exit-Code `2` ab.
 
 ### 3.3 Abgrenzung: Automatisierte Vertragstests vs. offener Staging-Drill
 

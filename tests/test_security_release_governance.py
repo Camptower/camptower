@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import gzip
+import json
 import os
 import re
 import stat
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -675,3 +677,628 @@ def test_release_security_doc_contract() -> None:
         assert not pattern.search(text), (
             f"Forbidden internal/personal ID pattern {pattern.pattern!r} in docs/release-security.md"
         )
+
+
+def _extract_markdown_section(text: str, heading: str, next_heading: str) -> str:
+    """Return the markdown text starting at ``heading`` up to ``next_heading``."""
+    start = text.index(heading)
+    end = text.index(next_heading, start + len(heading))
+    return text[start:end]
+
+
+def _extract_bash_blocks(markdown_section: str) -> list[str]:
+    """Return all fenced ``bash`` code blocks inside ``markdown_section``."""
+    return re.findall(r"```bash\n(.*?)```", markdown_section, flags=re.DOTALL)
+
+
+def _non_comment_shell_lines(bash_block: str) -> list[str]:
+    """Return non-empty, non-comment command lines from a fenced bash block."""
+    joined: list[str] = []
+    buffer = ""
+    for raw_line in bash_block.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            if buffer:
+                joined.append(buffer.strip())
+                buffer = ""
+            continue
+        if stripped.endswith("\\"):
+            buffer += stripped[:-1].rstrip() + " "
+        else:
+            buffer += stripped
+            joined.append(buffer.strip())
+            buffer = ""
+    if buffer:
+        joined.append(buffer.strip())
+    return joined
+
+
+def _app_image_worker_services(compose_path: Path) -> list[str]:
+    """Return all long-running ``APP_IMAGE``-based worker services declared in ``compose_path``."""
+    compose = _load_yaml_base(compose_path)
+    services = compose["services"]
+    assert isinstance(services, dict), f"Expected services mapping in {compose_path}"
+    workers: list[str] = []
+    for name, config in services.items():
+        if name in {"app", "storage-migrate"}:
+            continue
+        if isinstance(config, dict) and "${APP_IMAGE" in str(config.get("image", "")):
+            workers.append(str(name))
+    return workers
+
+
+FORBIDDEN_COMPOSE_START = re.compile(r"\bdocker[- ]compose\b.*\bstart\b")
+
+
+def _find_line_index(lines: list[str], description: str, needle: str, start: int = 0) -> int:
+    """Return the first index >= ``start`` where ``needle`` appears in ``lines``."""
+    for idx in range(start, len(lines)):
+        if needle in lines[idx]:
+            return idx
+    raise AssertionError(f"Expected {description!r} ({needle!r}) after index {start} in bash lines: {lines!r}")
+
+
+def _assert_no_compose_start(commands: list[list[str]]) -> None:
+    """Assert no recorded docker CLI invocation ran ``docker compose start``."""
+    for argv in commands:
+        if argv[:1] != ["compose"]:
+            continue
+        args = argv[1:]
+        while len(args) >= 2 and args[0] == "--profile":
+            args = args[2:]
+        assert not (args and args[0] == "start"), f"Unexpected docker compose start command recorded: {argv!r}"
+
+
+def test_release_security_rollback_paths_recreate_containers_and_never_use_compose_start() -> None:
+    """Both rollback paths must pull and force-recreate containers instead of running ``docker compose start``."""
+    entrypoint_text = (REPO_ROOT / "docker" / "app-entrypoint.sh").read_text(encoding="utf-8")
+    assert "python manage.py migrate --noinput" in entrypoint_text
+
+    expected_workers = {
+        "daily-settlement-backup",
+        "push-worker",
+        "email-worker",
+        "account-recovery-worker",
+        "consent-publication-notice-worker",
+    }
+    compose_path = REPO_ROOT / "docker-compose.yml"
+    example_compose_path = REPO_ROOT / "deploy" / "docker-compose.example.yml"
+    workers = _app_image_worker_services(compose_path)
+    example_workers = _app_image_worker_services(example_compose_path)
+    assert set(workers) == expected_workers, f"Unexpected APP_IMAGE worker services in docker-compose.yml: {workers!r}"
+    assert set(example_workers) == expected_workers, (
+        f"Unexpected APP_IMAGE worker services in deploy/docker-compose.example.yml: {example_workers!r}"
+    )
+
+    for path in (compose_path, example_compose_path):
+        compose_data = _load_yaml_base(path)
+        consent_worker = compose_data["services"]["consent-publication-notice-worker"]
+        assert "entrypoint" not in consent_worker, (
+            f"{path.name}: consent-publication-notice-worker unexpectedly overrides entrypoint"
+        )
+
+    doc_text = (REPO_ROOT / "docs" / "release-security.md").read_text(encoding="utf-8")
+    section = _extract_markdown_section(
+        doc_text,
+        "### 3.2 Minimaler sicherer Rollback-Pfad",
+        "### 3.3",
+    )
+
+    for block in _extract_bash_blocks(section):
+        for command_line in _non_comment_shell_lines(block):
+            assert not FORBIDDEN_COMPOSE_START.search(command_line), (
+                f"Rollback bash block must never use docker compose start: {command_line!r}"
+            )
+
+    fall_b_marker = "- **Fall B"
+    assert "- **Fall A" in section, "Missing Fall A in section 3.2"
+    assert fall_b_marker in section, "Missing Fall B in section 3.2"
+    fall_a, fall_b = section.split(fall_b_marker, 1)
+
+    # Fall A: strict ordering on non-comment executable bash lines + Portainer guidance.
+    assert "APP_IMAGE" in fall_a
+    assert "UPDATER_IMAGE" in fall_a
+    assert "repo@sha256:" in fall_a
+    assert "Portainer" in fall_a and "neu bereitstellen" in fall_a
+
+    fall_a_lines = [line for block in _extract_bash_blocks(fall_a) for line in _non_comment_shell_lines(block)]
+    a_pull_app = _find_line_index(fall_a_lines, "Fall A pull app", "docker compose pull app")
+    a_recreate_app = _find_line_index(
+        fall_a_lines,
+        "Fall A force-recreate app",
+        "docker compose up -d --force-recreate --no-deps app",
+        a_pull_app + 1,
+    )
+    a_healthz = _find_line_index(
+        fall_a_lines,
+        "Fall A healthz check",
+        "curl -fsS http://127.0.0.1:8000/healthz/",
+        a_recreate_app + 1,
+    )
+    a_inspect = _find_line_index(fall_a_lines, "Fall A image inspect", "docker image inspect", a_healthz + 1)
+    assert "RepoDigests" in fall_a_lines[a_inspect]
+    a_pull_updater = _find_line_index(fall_a_lines, "Fall A pull updater", "docker compose pull updater", a_inspect + 1)
+    a_recreate_updater = _find_line_index(
+        fall_a_lines,
+        "Fall A force-recreate updater",
+        "docker compose up -d --force-recreate updater",
+        a_pull_updater + 1,
+    )
+    a_recreate_workers = [
+        (idx, line)
+        for idx, line in enumerate(fall_a_lines)
+        if idx > a_recreate_updater and "docker compose" in line and "up -d --force-recreate" in line
+    ]
+    a_recreate_tokens = " ".join(line for _, line in a_recreate_workers).split()
+    for required_worker in workers:
+        assert required_worker in a_recreate_tokens, (
+            f"Fall A must recreate worker {required_worker!r}: {a_recreate_workers!r}"
+        )
+    a_daily_idx = next(idx for idx, line in a_recreate_workers if "daily-settlement-backup" in line.split())
+    assert a_recreate_updater < a_daily_idx, (
+        "Fall A must recreate updater before daily-settlement-backup (depends_on updater healthy)"
+    )
+    a_consent_lines = [line for _, line in a_recreate_workers if "consent-publication-notice-worker" in line.split()]
+    assert a_consent_lines and all("--profile consent-notices" in line for line in a_consent_lines), (
+        f"Fall A recreate line for consent-publication-notice-worker must pass --profile consent-notices: "
+        f"{a_consent_lines!r}"
+    )
+
+    # Fall B: strict ordering on non-comment executable bash lines + warning + Portainer guidance.
+    assert "Portainer" in fall_b and "neu deployen" in fall_b
+    fall_b_lines = [line for block in _extract_bash_blocks(fall_b) for line in _non_comment_shell_lines(block)]
+
+    b_stop = _find_line_index(fall_b_lines, "Fall B stop", " stop ")
+    stop_line = fall_b_lines[b_stop]
+    assert "docker compose" in stop_line
+    assert "--profile consent-notices" in stop_line, (
+        f"Fall B stop command must include '--profile consent-notices': {stop_line!r}"
+    )
+    stop_tokens = stop_line.split()
+    for required_service in ("app", "updater", *workers):
+        assert required_service in stop_tokens, f"Fall B stop command must stop {required_service!r}: {stop_line!r}"
+    assert "db" not in stop_tokens, "Fall B must keep 'db' running for postgres-restore.sh"
+
+    b_restore = _find_line_index(
+        fall_b_lines,
+        "Fall B DB restore",
+        "RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh",
+        b_stop + 1,
+    )
+    b_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", b_restore + 1)
+    b_recreate_app = _find_line_index(
+        fall_b_lines,
+        "Fall B force-recreate app",
+        "docker compose up -d --force-recreate --no-deps app",
+        b_pull_app + 1,
+    )
+    b_healthz = _find_line_index(
+        fall_b_lines,
+        "Fall B healthz check",
+        "curl -fsS http://127.0.0.1:8000/healthz/",
+        b_recreate_app + 1,
+    )
+    b_inspect = _find_line_index(fall_b_lines, "Fall B image inspect", "docker image inspect", b_healthz + 1)
+    assert "RepoDigests" in fall_b_lines[b_inspect]
+    b_pull_updater = _find_line_index(fall_b_lines, "Fall B pull updater", "docker compose pull updater", b_inspect + 1)
+    b_recreate_rest = _find_line_index(
+        fall_b_lines,
+        "Fall B force-recreate updater",
+        "docker compose up -d --force-recreate updater",
+        b_pull_updater + 1,
+    )
+
+    assert b_stop < b_restore < b_pull_app < b_recreate_app < b_healthz < b_inspect < b_pull_updater < b_recreate_rest
+
+    b_recreate_lines = [
+        line
+        for idx, line in enumerate(fall_b_lines)
+        if idx >= b_recreate_rest and "docker compose" in line and "up -d --force-recreate" in line
+    ]
+    b_recreate_tokens = " ".join(b_recreate_lines).split()
+    for required_service in ("updater", *workers):
+        assert required_service in b_recreate_tokens, (
+            f"Fall B must recreate {required_service!r} on rollback digest: {b_recreate_lines!r}"
+        )
+    b_consent_lines = [line for line in b_recreate_lines if "consent-publication-notice-worker" in line.split()]
+    assert b_consent_lines and all("--profile consent-notices" in line for line in b_consent_lines), (
+        f"Fall B recreate line for consent-publication-notice-worker must pass --profile consent-notices: "
+        f"{b_consent_lines!r}"
+    )
+
+    assert "APP_IMAGE" in fall_b and "repo@sha256:" in fall_b
+    assert "docker compose start app" in fall_b
+    assert "migrate --noinput" in fall_b
+    assert "docker/app-entrypoint.sh" in fall_b
+
+
+def _write_fake_docker_shim(
+    shim_path: Path,
+    state_path: Path,
+    failed_app_digest: str,
+    failed_updater_digest: str,
+) -> None:
+    """Write a deterministic fake ``docker`` CLI shim enforcing profile and pull preconditions."""
+    script = textwrap.dedent(
+        f"""\
+        #!{sys.executable}
+        from __future__ import annotations
+
+        import json
+        import os
+        import sys
+        from pathlib import Path
+
+        STATE_PATH = Path({str(state_path)!r})
+        FAILED_APP_DIGEST = {failed_app_digest!r}
+        FAILED_UPDATER_DIGEST = {failed_updater_digest!r}
+        PROFILED_SERVICES = {{"consent-publication-notice-worker": "consent-notices"}}
+
+
+        def load_state() -> dict:
+            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+
+
+        def save_state(state: dict) -> None:
+            STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+        def image_id_for(digest: str) -> str:
+            return "img-" + digest.split("sha256:")[-1][:16]
+
+
+        def target_image(service: str) -> str:
+            if service == "updater":
+                return os.environ.get("UPDATER_IMAGE", FAILED_UPDATER_DIGEST)
+            return os.environ.get("APP_IMAGE", FAILED_APP_DIGEST)
+
+
+        def check_profiles(services: list[str], profiles: list[str]) -> str | None:
+            for svc in services:
+                required = PROFILED_SERVICES.get(svc)
+                if required and required not in profiles:
+                    return f"Service {{svc!r}} requires --profile {{required}}"
+            return None
+
+
+        def main(argv: list[str]) -> int:
+            state = load_state()
+            state["commands"].append(argv)
+            if not argv:
+                save_state(state)
+                return 2
+
+            if argv[0] == "compose":
+                args = argv[1:]
+                profiles: list[str] = []
+                while len(args) >= 2 and args[0] == "--profile":
+                    profiles.append(args[1])
+                    args = args[2:]
+                if not args:
+                    save_state(state)
+                    return 2
+                subcmd = args[0]
+                rest = args[1:]
+
+                if subcmd == "stop":
+                    err = check_profiles(rest, profiles)
+                    if err:
+                        print(err, file=sys.stderr)
+                        save_state(state)
+                        return 1
+                    for svc in rest:
+                        if svc not in state["containers"]:
+                            print(f"No such container: {{svc}}", file=sys.stderr)
+                            save_state(state)
+                            return 1
+                        state["containers"][svc]["running"] = False
+                    save_state(state)
+                    return 0
+
+                if subcmd == "start":
+                    err = check_profiles(rest, profiles)
+                    if err:
+                        print(err, file=sys.stderr)
+                        save_state(state)
+                        return 1
+                    for svc in rest:
+                        if svc not in state["containers"]:
+                            print(f"No such container: {{svc}}", file=sys.stderr)
+                            save_state(state)
+                            return 1
+                        container = state["containers"][svc]
+                        container["running"] = True
+                        # Existing container keeps its image digest; failed app entrypoint reapplies migration.
+                        if svc == "app" and container["image"] == FAILED_APP_DIGEST:
+                            state["db_schema"] = "new-irreversible"
+                    save_state(state)
+                    return 0
+
+                if subcmd == "pull":
+                    err = check_profiles(rest, profiles)
+                    if err:
+                        print(err, file=sys.stderr)
+                        save_state(state)
+                        return 1
+                    for svc in rest:
+                        digest = target_image(svc)
+                        if digest not in state["pulled"]:
+                            state["pulled"].append(digest)
+                    save_state(state)
+                    return 0
+
+                if subcmd == "up":
+                    services = [arg for arg in rest if not arg.startswith("-")]
+                    err = check_profiles(services, profiles)
+                    if err:
+                        print(err, file=sys.stderr)
+                        save_state(state)
+                        return 1
+                    force = "--force-recreate" in rest
+                    for svc in services:
+                        digest = target_image(svc)
+                        if digest not in state["pulled"]:
+                            print(f"Image not pulled for {{svc}}: {{digest}}", file=sys.stderr)
+                            save_state(state)
+                            return 1
+                        container = state["containers"].get(svc)
+                        if container is None or force or container["image"] != digest:
+                            state["next_seq"] += 1
+                            img_id = image_id_for(digest)
+                            state["containers"][svc] = {{
+                                "id": f"cid-{{svc}}-{{state['next_seq']}}",
+                                "image": digest,
+                                "running": True,
+                                "image_id": img_id,
+                            }}
+                            state["image_digests"][img_id] = [digest]
+                        elif not container["running"]:
+                            container["running"] = True
+                        if svc == "app" and state["containers"][svc]["image"] == FAILED_APP_DIGEST:
+                            state["db_schema"] = "new-irreversible"
+                    save_state(state)
+                    return 0
+
+                if subcmd == "exec":
+                    if "-T" in rest and "db" in rest:
+                        state["db_schema"] = sys.stdin.read().strip()
+                        save_state(state)
+                        return 0
+                    save_state(state)
+                    return 2
+
+                if subcmd == "ps":
+                    if "-q" in rest:
+                        svc = rest[-1]
+                        container = state["containers"].get(svc)
+                        if container and container["running"]:
+                            print(container["id"])
+                        save_state(state)
+                        return 0
+                    save_state(state)
+                    return 0
+
+                save_state(state)
+                return 2
+
+            if argv[0] == "inspect" and "--format" in argv:
+                cid = argv[-1]
+                for container in state["containers"].values():
+                    if container["id"] == cid:
+                        print(container["image_id"])
+                        save_state(state)
+                        return 0
+                save_state(state)
+                return 1
+
+            if argv[0] == "image" and len(argv) >= 2 and argv[1] == "inspect":
+                img_id = argv[-1]
+                digests = state["image_digests"].get(img_id)
+                if digests is None:
+                    save_state(state)
+                    return 1
+                print(json.dumps(digests))
+                save_state(state)
+                return 0
+
+            save_state(state)
+            return 2
+
+
+        raise SystemExit(main(sys.argv[1:]))
+        """
+    )
+    shim_path.write_text(script, encoding="utf-8")
+    shim_path.chmod(shim_path.stat().st_mode | stat.S_IXUSR)
+
+
+def test_rollback_recreate_switches_image_while_compose_start_reapplies_failed_migration(tmp_path: Path) -> None:
+    """Contract simulation: ``compose start`` keeps the failed image and reapplies migration; recreate fixes both."""
+    failed_app = "ghcr.io/camptower/camptower@sha256:" + "a" * 64
+    rollback_app = "ghcr.io/camptower/camptower@sha256:" + "b" * 64
+    failed_updater = "ghcr.io/camptower/camptower-updater@sha256:" + "c" * 64
+    rollback_updater = "ghcr.io/camptower/camptower-updater@sha256:" + "d" * 64
+
+    workers = _app_image_worker_services(REPO_ROOT / "docker-compose.yml")
+    base_workers = [svc for svc in workers if svc != "consent-publication-notice-worker"]
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    with gzip.open(backup_dir / "valid.sql.gz", "wb") as handle:
+        handle.write(b"old-restored\n")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state_path = tmp_path / "docker-state.json"
+    _write_fake_docker_shim(bin_dir / "docker", state_path, failed_app, failed_updater)
+
+    def reset_state(db_schema: str = "new-irreversible") -> None:
+        containers: dict[str, dict[str, Any]] = {}
+        image_digests: dict[str, list[str]] = {}
+        for svc in ("app", *workers):
+            img_id = "img-" + failed_app.split("sha256:")[-1][:16]
+            containers[svc] = {"id": f"cid-{svc}-1", "image": failed_app, "running": True, "image_id": img_id}
+            image_digests[img_id] = [failed_app]
+        updater_img_id = "img-" + failed_updater.split("sha256:")[-1][:16]
+        containers["updater"] = {
+            "id": "cid-updater-1",
+            "image": failed_updater,
+            "running": True,
+            "image_id": updater_img_id,
+        }
+        image_digests[updater_img_id] = [failed_updater]
+        containers["db"] = {"id": "cid-db-1", "image": "postgres:16-alpine", "running": True, "image_id": "img-pg"}
+        image_digests["img-pg"] = ["postgres:16-alpine"]
+        state_path.write_text(
+            json.dumps(
+                {
+                    "db_schema": db_schema,
+                    "pulled": [failed_app, failed_updater],
+                    "containers": containers,
+                    "image_digests": image_digests,
+                    "next_seq": 1,
+                    "commands": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def run_cmd(
+        cmd: list[str],
+        extra_env: dict[str, str] | None = None,
+        *,
+        check: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        env = {
+            **os.environ,
+            "BACKUP_DIR": str(backup_dir),
+            "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+            **(extra_env or {}),
+        }
+        return subprocess.run(cmd, env=env, check=check, capture_output=True, text=True)
+
+    def running_repo_digests(service: str) -> list[str]:
+        cid = run_cmd(["docker", "compose", "ps", "-q", service]).stdout.strip()
+        assert cid, f"Expected running container for {service}"
+        img_id = run_cmd(["docker", "inspect", "--format", "{{.Image}}", cid]).stdout.strip()
+        raw = run_cmd(["docker", "image", "inspect", "--format", "{{json .RepoDigests}}", img_id]).stdout.strip()
+        parsed = json.loads(raw)
+        assert isinstance(parsed, list)
+        return [str(item) for item in parsed]
+
+    restore_script = str(REPO_ROOT / "scripts" / "postgres-restore.sh")
+
+    # 0. Shim preconditions: profile enforcement and pull-before-up enforcement.
+    reset_state("new-irreversible")
+    missing_profile = run_cmd(["docker", "compose", "stop", "consent-publication-notice-worker"], check=False)
+    assert missing_profile.returncode == 1
+    assert "--profile consent-notices" in missing_profile.stderr
+    unpulled_up = run_cmd(
+        ["docker", "compose", "up", "-d", "--force-recreate", "--no-deps", "app"],
+        {"APP_IMAGE": rollback_app},
+        check=False,
+    )
+    assert unpulled_up.returncode == 1
+    assert "not pulled" in unpulled_up.stderr
+
+    # 1. Negative control: docker compose start app ignores new APP_IMAGE and reapplies failed migration.
+    reset_state("new-irreversible")
+    run_cmd(["docker", "compose", "stop", "app"])
+    run_cmd(["bash", restore_script, "valid.sql.gz"], {"RESTORE_CONFIRM": "YES"})
+    assert json.loads(state_path.read_text(encoding="utf-8"))["db_schema"] == "old-restored"
+
+    run_cmd(["docker", "compose", "start", "app"], {"APP_IMAGE": rollback_app})
+    assert running_repo_digests("app") == [failed_app]
+    assert json.loads(state_path.read_text(encoding="utf-8"))["db_schema"] == "new-irreversible"
+
+    # 2. Fall A (image-only rollback): pull + --force-recreate switches app, updater, and all workers cleanly.
+    reset_state("old-restored")
+    fall_a_env = {"APP_IMAGE": rollback_app, "UPDATER_IMAGE": rollback_updater}
+    run_cmd(["docker", "compose", "pull", "app"], fall_a_env)
+    run_cmd(["docker", "compose", "up", "-d", "--force-recreate", "--no-deps", "app"], fall_a_env)
+    assert running_repo_digests("app") == [rollback_app]
+    run_cmd(["docker", "compose", "pull", "updater"], fall_a_env)
+    run_cmd(["docker", "compose", "up", "-d", "--force-recreate", "updater"], fall_a_env)
+    run_cmd(["docker", "compose", "pull", *base_workers], fall_a_env)
+    run_cmd(["docker", "compose", "up", "-d", "--force-recreate", *base_workers], fall_a_env)
+    run_cmd(
+        ["docker", "compose", "--profile", "consent-notices", "pull", "consent-publication-notice-worker"],
+        fall_a_env,
+    )
+    run_cmd(
+        [
+            "docker",
+            "compose",
+            "--profile",
+            "consent-notices",
+            "up",
+            "-d",
+            "--force-recreate",
+            "consent-publication-notice-worker",
+        ],
+        fall_a_env,
+    )
+    for svc in ("app", *workers):
+        assert running_repo_digests(svc) == [rollback_app]
+    assert running_repo_digests("updater") == [rollback_updater]
+    fall_a_commands = json.loads(state_path.read_text(encoding="utf-8"))["commands"]
+    _assert_no_compose_start(fall_a_commands)
+    assert ["compose", "pull", "app"] in fall_a_commands
+    assert ["compose", "pull", "updater"] in fall_a_commands
+    assert ["compose", "up", "-d", "--force-recreate", "--no-deps", "app"] in fall_a_commands
+    assert ["compose", "up", "-d", "--force-recreate", "updater"] in fall_a_commands
+
+    # 3. Fall B (irreversible migration rollback): stop all DB-connected app/updater/worker containers,
+    # restore DB with real postgres-restore.sh, pull & force-recreate app, verify digest, pull updater,
+    # then recreate updater and all workers.
+    reset_state("new-irreversible")
+    run_cmd(["docker", "compose", "--profile", "consent-notices", "stop", "app", "updater", *workers])
+    stopped_state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert stopped_state["containers"]["db"]["running"] is True
+    for svc in ("app", "updater", *workers):
+        assert stopped_state["containers"][svc]["running"] is False
+
+    run_cmd(["bash", restore_script, "valid.sql.gz"], {"RESTORE_CONFIRM": "YES"})
+    assert json.loads(state_path.read_text(encoding="utf-8"))["db_schema"] == "old-restored"
+
+    fall_b_env = {"APP_IMAGE": rollback_app, "UPDATER_IMAGE": rollback_updater}
+    run_cmd(["docker", "compose", "pull", "app"], fall_b_env)
+    run_cmd(["docker", "compose", "up", "-d", "--force-recreate", "--no-deps", "app"], fall_b_env)
+    assert running_repo_digests("app") == [rollback_app]
+    assert json.loads(state_path.read_text(encoding="utf-8"))["db_schema"] == "old-restored"
+
+    run_cmd(["docker", "compose", "pull", "updater"], fall_b_env)
+    run_cmd(["docker", "compose", "up", "-d", "--force-recreate", "updater", *base_workers], fall_b_env)
+    run_cmd(
+        [
+            "docker",
+            "compose",
+            "--profile",
+            "consent-notices",
+            "up",
+            "-d",
+            "--force-recreate",
+            "consent-publication-notice-worker",
+        ],
+        fall_b_env,
+    )
+    final_state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert final_state["db_schema"] == "old-restored"
+    for svc in ("app", *workers):
+        assert running_repo_digests(svc) == [rollback_app]
+    assert running_repo_digests("updater") == [rollback_updater]
+    fall_b_commands = final_state["commands"]
+    _assert_no_compose_start(fall_b_commands)
+    assert ["compose", "--profile", "consent-notices", "stop", "app", "updater", *workers] in fall_b_commands
+    assert ["compose", "pull", "app"] in fall_b_commands
+    assert ["compose", "pull", "updater"] in fall_b_commands
+    assert ["compose", "up", "-d", "--force-recreate", "--no-deps", "app"] in fall_b_commands
+    assert ["compose", "up", "-d", "--force-recreate", "updater", *base_workers] in fall_b_commands
+    assert [
+        "compose",
+        "--profile",
+        "consent-notices",
+        "up",
+        "-d",
+        "--force-recreate",
+        "consent-publication-notice-worker",
+    ] in fall_b_commands
