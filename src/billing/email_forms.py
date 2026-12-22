@@ -109,13 +109,15 @@ class SettlementEmailForm(ManualEmailContentForm):
 class EmailConfigurationForm(forms.ModelForm):
     """Edit the singleton SMTP configuration without exposing its stored password."""
 
+    CREDENTIAL_BOUND_FIELDS = ("host", "port", "username", "security")
+
     port = forms.IntegerField(label="SMTP-Port", min_value=1, max_value=65535)
     password = forms.CharField(
         label="SMTP-Passwort",
         required=False,
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="Leer lassen, um das gespeicherte Passwort beizubehalten.",
+        help_text="Leer lassen, um das gespeicherte Passwort bei unveränderten Verbindungsdaten beizubehalten.",
     )
     timeout = forms.IntegerField(label="Zeitlimit in Sekunden", min_value=1, max_value=60)
     test_recipient = forms.EmailField(
@@ -150,15 +152,25 @@ class EmailConfigurationForm(forms.ModelForm):
 
     def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean() or {}
+        password = cleaned_data.get("password")
+        endpoint_changed = any(
+            field_name in cleaned_data and cleaned_data[field_name] != getattr(self.instance, field_name)
+            for field_name in self.CREDENTIAL_BOUND_FIELDS
+        )
+        if not password and self.instance.password_encrypted and endpoint_changed:
+            self.add_error(
+                "password",
+                "Die SMTP-Verbindungsdaten wurden geändert. Bitte ein neues SMTP-Passwort eingeben.",
+            )
         if not cleaned_data.get("enabled"):
             return cleaned_data
         for field_name in ("host", "from_email"):
             if not cleaned_data.get(field_name):
                 self.add_error(field_name, "Dieses Feld ist bei aktiviertem Versand erforderlich.")
-        if not cleaned_data.get("password"):
+        if not password:
             if not self.instance.password_encrypted:
                 self.add_error("password", "Für den aktivierten Versand ist ein SMTP-Passwort erforderlich.")
-            else:
+            elif not endpoint_changed:
                 try:
                     self.instance.get_password()
                 except EmailCredentialError:
