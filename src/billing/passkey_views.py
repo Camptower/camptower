@@ -15,6 +15,11 @@ from django.views.decorators.http import require_POST
 from webauthn.helpers.exceptions import WebAuthnException
 
 from .models import PasskeyCredential
+from .passkey_security import (
+    consume_passkey_authentication_challenge_budget,
+    finish_challenge_session,
+    limit_anonymous_challenge_session,
+)
 from .passkeys import (
     PasskeyCeremonyError,
     begin_passkey_authentication,
@@ -76,6 +81,15 @@ def passkey_management(request: HttpRequest) -> HttpResponse:
 def passkey_authentication_options(request: HttpRequest) -> HttpResponse:
     """Return a discoverable-credential authentication challenge."""
     _require_passkeys_enabled()
+    if not consume_passkey_authentication_challenge_budget(request):
+        response = JsonResponse(
+            {"error": "Zu viele Passkey-Anfragen. Bitte versuche es später erneut."},
+            status=429,
+        )
+        response["Retry-After"] = str(max(1, int(settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS)))
+        return response
+    if not request.user.is_authenticated:
+        limit_anonymous_challenge_session(request.session)
     return HttpResponse(begin_passkey_authentication(request.session), content_type="application/json")
 
 
@@ -133,6 +147,7 @@ def passkey_authentication_verify(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "Anmeldung mit Passkey fehlgeschlagen."}, status=400)
 
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    finish_challenge_session(request.session)
     _audit_event(request, "passkey_authentication_succeeded", user_id=user.pk)
     requested_redirect = payload.get("next")
     redirect_url = resolve_url(settings.LOGIN_REDIRECT_URL)

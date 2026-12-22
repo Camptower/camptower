@@ -26,6 +26,11 @@ an RP-ID oder Domain trennen bestehende Credentials technisch von der Anwendung.
   Datenbank. Private Schlüssel verlassen den Authenticator nicht.
 - Der Signaturzähler wird mit einer Zeilensperre atomar aktualisiert. Inaktive Konten werden vor der Prüfung abgelehnt.
 - JSON-Endpunkte sind größenbegrenzt, CSRF-geschützt und liefern bei Anmeldefehlern keine kontenbezogenen Details.
+- Die öffentliche Challenge-Ausgabe reserviert vor dem Session-Schreibzugriff ein persistentes Kontingent. Pro
+  pseudonymisierter Quelladresse sind zehn, anwendungsweit 1.000 Ausgaben in fünf Minuten zulässig. Abgelehnte
+  Quellen erzeugen weder eine Challenge noch eine neue Session; anonyme Challenge-Sessions laufen nach fünf Minuten
+  ab. Eine erfolgreiche Anmeldung erhält danach die normale authentifizierte Session-Laufzeit. Bei gemeinsam
+  genutzten IP-Adressen kann die Quellbegrenzung mehrere Browser betreffen.
 - Nutzer können ausschließlich eigene Passkeys anzeigen und widerrufen.
 
 ## Recovery und Betrieb
