@@ -519,9 +519,7 @@ def test_admin_can_create_and_update_own_push_subscription(client):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("family_member", [False, True], ids=["participant", "family-member"])
-def test_private_kiosk_owner_cannot_exceed_push_device_limit_but_can_update_existing(
-    kiosk_client, family_member
-):
+def test_private_kiosk_owner_cannot_exceed_push_device_limit_but_can_update_existing(kiosk_client, family_member):
     participant = ParticipantFactory()
     identity = (
         ParticipantFamilyMemberFactory(guardian=participant, role=ParticipantFamilyMember.Role.COMPANION)
@@ -633,9 +631,10 @@ def test_private_kiosk_family_cannot_exceed_participant_push_device_limit(kiosk_
     )
 
     assert response.status_code == 201
-    assert PushSubscription.objects.filter(
-        Q(participant=participant) | Q(family_member__guardian=participant)
-    ).count() == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    assert (
+        PushSubscription.objects.filter(Q(participant=participant) | Q(family_member__guardian=participant)).count()
+        == MAX_PUSH_SUBSCRIPTIONS_PER_PARTICIPANT
+    )
 
 
 @pytest.mark.django_db
@@ -1189,8 +1188,7 @@ def test_information_batch_fanout_is_bounded_per_owner_and_participant(settings)
     ]
     owner_cases = [({"participant": guardian}, "guardian-information")]
     owner_cases.extend(
-        ({"family_member": companion}, f"companion-information-{index}")
-        for index, companion in enumerate(companions)
+        ({"family_member": companion}, f"companion-information-{index}") for index, companion in enumerate(companions)
     )
     for owner_values, endpoint_prefix in owner_cases:
         for index in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER + 2):

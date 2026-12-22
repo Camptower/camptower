@@ -164,8 +164,7 @@ def queue_participant_notification(
         [
             subscription
             for subscription in PushSubscription.objects.select_related("family_member").filter(
-                Q(participant=participant)
-                | Q(family_member__guardian=participant, family_member__is_active=True),
+                Q(participant=participant) | Q(family_member__guardian=participant, family_member__is_active=True),
                 is_active=True,
             )
             if category in subscription.categories
@@ -969,8 +968,7 @@ def queue_information_push_batch(
     camp = locked_camp
 
     subscriptions = PushSubscription.objects.select_related("family_member").filter(
-        Q(participant_id__in=p_ids)
-        | Q(family_member__guardian_id__in=p_ids, family_member__is_active=True),
+        Q(participant_id__in=p_ids) | Q(family_member__guardian_id__in=p_ids, family_member__is_active=True),
         is_active=True,
     )
 
