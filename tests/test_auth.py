@@ -36,7 +36,7 @@ def test_login_rate_limiting_blocks_after_max_attempts(client):
 
 
 @pytest.mark.django_db
-def test_login_rate_limiting_blocks_by_username_across_different_ips(client):
+def test_login_rate_limiting_allows_valid_password_after_distributed_username_failures(client):
     UserFactory(username="targetuser", password="valid-password")
 
     # 5 failed attempts across different IP addresses for the same username
@@ -48,18 +48,18 @@ def test_login_rate_limiting_blocks_by_username_across_different_ips(client):
         )
         assert response.status_code == 200
 
-    # Next attempt for targetuser from a brand new IP should still be blocked by username rate limit
+    # A clean source with valid credentials must not be blocked by attacker-controlled identity failures.
     response = client.post(
         "/login/",
         {"username": "targetuser", "password": "valid-password"},
         REMOTE_ADDR="10.0.0.99",
     )
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == "/camps/"
 
 
 @pytest.mark.django_db
-def test_login_rate_limiting_username_is_case_insensitive(client):
+def test_login_rate_limiting_allows_case_variant_from_clean_source(client):
     UserFactory(username="AliceAdmin", password="valid-password")
 
     # 5 failed attempts with mixed case username
@@ -71,14 +71,14 @@ def test_login_rate_limiting_username_is_case_insensitive(client):
         )
         assert response.status_code == 200
 
-    # Attempt with lowercase username from a different IP should still be blocked
+    # Identity normalization must not let distributed failures hard-block a valid login.
     response = client.post(
         "/login/",
         {"username": "aliceadmin", "password": "valid-password"},
         REMOTE_ADDR="10.0.0.1",
     )
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == "/camps/"
 
 
 @pytest.mark.django_db
@@ -187,7 +187,7 @@ def test_empty_form_fields_do_not_increment_failures(client):
 
 
 @pytest.mark.django_db
-def test_login_rate_limiting_whitespace_normalized(client):
+def test_login_rate_limiting_allows_normalized_username_from_clean_source(client):
     UserFactory(username="spaceuser", password="valid-password")
 
     # 5 failed attempts with trailing/leading spaces in username
@@ -198,18 +198,18 @@ def test_login_rate_limiting_whitespace_normalized(client):
             REMOTE_ADDR="192.168.2.1",
         )
 
-    # Attempt with clean username from another IP should still be blocked
+    # Whitespace normalization must not let identity failures block a clean source.
     response = client.post(
         "/login/",
         {"username": "spaceuser", "password": "valid-password"},
         REMOTE_ADDR="10.0.0.50",
     )
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == "/camps/"
 
 
 @pytest.mark.django_db
-def test_login_rate_limiting_with_email_address(client):
+def test_login_rate_limiting_allows_valid_email_password_after_distributed_failures(client):
     UserFactory(username="emailuser", email="emailuser@example.org", password="valid-password")
 
     # 5 failed attempts using email address
@@ -220,14 +220,14 @@ def test_login_rate_limiting_with_email_address(client):
             REMOTE_ADDR=f"10.1.1.{i + 1}",
         )
 
-    # 6th attempt with email address should be blocked
+    # Email identity failures from other sources must not block valid credentials.
     response = client.post(
         "/login/",
         {"username": "emailuser@example.org", "password": "valid-password"},
         REMOTE_ADDR="10.1.1.99",
     )
-    assert response.status_code == 200
-    assert "Zu viele Fehlversuche" in response.content.decode("utf-8")
+    assert response.status_code == 302
+    assert response.url == "/camps/"
 
 
 @pytest.mark.django_db
