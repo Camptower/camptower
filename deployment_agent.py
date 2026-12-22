@@ -3494,6 +3494,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         try:
             self.connection.shutdown(socket.SHUT_RDWR)
         except OSError:
+            # The peer may have closed the socket already. The request thread still performs cleanup.
             pass
 
     def log_message(self, message: str, *args: Any) -> None:
