@@ -15,7 +15,11 @@ from django.views.decorators.http import require_POST
 from webauthn.helpers.exceptions import WebAuthnException
 
 from .models import PasskeyCredential
-from .passkey_security import consume_passkey_authentication_challenge_budget
+from .passkey_security import (
+    consume_passkey_authentication_challenge_budget,
+    finish_challenge_session,
+    limit_anonymous_challenge_session,
+)
 from .passkeys import (
     PasskeyCeremonyError,
     begin_passkey_authentication,
@@ -85,7 +89,7 @@ def passkey_authentication_options(request: HttpRequest) -> HttpResponse:
         response["Retry-After"] = str(max(1, int(settings.PASSKEY_AUTHENTICATION_REQUEST_WINDOW_SECONDS)))
         return response
     if not request.user.is_authenticated:
-        request.session.set_expiry(max(1, int(settings.PASSKEY_ANONYMOUS_SESSION_TTL_SECONDS)))
+        limit_anonymous_challenge_session(request.session)
     return HttpResponse(begin_passkey_authentication(request.session), content_type="application/json")
 
 
@@ -132,7 +136,6 @@ def passkey_registration_verify(request: HttpRequest) -> JsonResponse:
 def passkey_authentication_verify(request: HttpRequest) -> JsonResponse:
     """Verify a passkey assertion and create a Django login session."""
     _require_passkeys_enabled()
-    was_authenticated = request.user.is_authenticated
     try:
         payload = _json_request_body(request)
         credential_data = payload.get("credential")
@@ -144,8 +147,7 @@ def passkey_authentication_verify(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "Anmeldung mit Passkey fehlgeschlagen."}, status=400)
 
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    if not was_authenticated:
-        request.session.set_expiry(None)
+    finish_challenge_session(request.session)
     _audit_event(request, "passkey_authentication_succeeded", user_id=user.pk)
     requested_redirect = payload.get("next")
     redirect_url = resolve_url(settings.LOGIN_REDIRECT_URL)

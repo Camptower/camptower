@@ -287,6 +287,55 @@ def test_authentication_options_use_short_anonymous_session_expiry(client, setti
 
 @PASSKEY_SETTINGS
 @pytest.mark.django_db
+def test_password_login_after_cancelled_passkey_challenge_restores_default_expiry(client, settings):
+    user = UserFactory(username="passkey-cancel-user", password="valid-password")
+    challenge_response = client.post("/passkeys/authentication/options/")
+    assert challenge_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == 300
+
+    login_response = client.post("/login/", {"username": user.username, "password": "valid-password"})
+
+    assert login_response.status_code == 302
+    assert int(client.session[SESSION_KEY]) == user.pk
+    assert "passkey_authentication_challenge" not in client.session
+    assert login_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == settings.SESSION_COOKIE_AGE
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
+def test_failed_password_login_preserves_short_passkey_expiry(client, settings):
+    user = UserFactory(username="passkey-failed-user", password="valid-password")
+    challenge_response = client.post("/passkeys/authentication/options/")
+    assert challenge_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == 300
+
+    login_response = client.post("/login/", {"username": user.username, "password": "wrong-password"})
+
+    assert login_response.status_code == 200
+    assert client.session.get_expiry_age() == 300
+    assert SESSION_KEY not in client.session
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
+@pytest.mark.parametrize(("expiry", "repeat_ttl"), [(120, 300), (300, 300), (900, 300), (900, 180)])
+def test_password_login_after_passkey_challenge_preserves_custom_expiry(client, settings, expiry, repeat_ttl):
+    user = UserFactory(username="passkey-custom-expiry-user", password="valid-password")
+    session = client.session
+    session.set_expiry(expiry)
+    session.save()
+    challenge_response = client.post("/passkeys/authentication/options/")
+    assert challenge_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == min(expiry, 300)
+    settings.PASSKEY_ANONYMOUS_SESSION_TTL_SECONDS = repeat_ttl
+    repeated_challenge_response = client.post("/passkeys/authentication/options/")
+    assert repeated_challenge_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == min(expiry, repeat_ttl)
+
+    login_response = client.post("/login/", {"username": user.username, "password": "valid-password"})
+
+    assert login_response.status_code == 302
+    assert login_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == expiry
+
+
+@PASSKEY_SETTINGS
+@pytest.mark.django_db
 def test_authentication_options_preserve_authenticated_session_expiry(client, settings):
     user = UserFactory()
     client.force_login(user)
@@ -347,7 +396,8 @@ def test_registration_verify_endpoint_persists_the_authenticated_users_passkey(c
 
 @PASSKEY_SETTINGS
 @pytest.mark.django_db
-def test_authentication_verify_endpoint_creates_a_django_session(client, monkeypatch):
+@pytest.mark.parametrize("preexisting_expiry", [None, 900])
+def test_authentication_verify_endpoint_creates_a_django_session(client, monkeypatch, settings, preexisting_expiry):
     passkeys = importlib.import_module("billing.passkeys")
     credential_model = apps.get_model("billing", "PasskeyCredential")
     user = UserFactory()
@@ -357,13 +407,12 @@ def test_authentication_verify_endpoint_creates_a_django_session(client, monkeyp
         credential_id=b"login-credential",
         public_key=b"login-public-key",
     )
-    session = client.session
-    session[passkeys.AUTHENTICATION_CHALLENGE_SESSION_KEY] = {
-        "challenge": "YXV0aGVudGljYXRpb24tY2hhbGxlbmdl",
-        "created_at": int(time.time()),
-    }
-    session.set_expiry(300)
-    session.save()
+    if preexisting_expiry is not None:
+        session = client.session
+        session.set_expiry(preexisting_expiry)
+        session.save()
+    options_response = client.post("/passkeys/authentication/options/")
+    assert options_response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == 300
     monkeypatch.setattr(
         passkeys,
         "verify_authentication_response",
@@ -389,7 +438,8 @@ def test_authentication_verify_endpoint_creates_a_django_session(client, monkeyp
     assert response.status_code == 200
     assert response.json() == {"redirect": "/camps/"}
     assert int(client.session[SESSION_KEY]) == user.pk
-    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == settings.SESSION_COOKIE_AGE
+    expected_expiry = preexisting_expiry or settings.SESSION_COOKIE_AGE
+    assert response.cookies[settings.SESSION_COOKIE_NAME]["max-age"] == expected_expiry
 
 
 @PASSKEY_SETTINGS
