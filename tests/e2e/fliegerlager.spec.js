@@ -3674,7 +3674,7 @@ test("Issues #417/#461/#505/#506: Admin attendance matrix/export and accessible 
   await context.close();
 });
 
-test("Kiosk announcements share a desktop row without squeezing the only drink", async ({ page }, testInfo) => {
+test("Kiosk announcements share a desktop row without squeezing the only drink", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const campName = await setupKioskScenario(page, "Kiosk mit Hinweisen");
   runDjangoShell(testInfo.workerIndex, `
@@ -3697,7 +3697,10 @@ CampAnnouncement.objects.create(camp=camp, title="Zurückgezogen", body="Alter H
   const drinks = page.getByRole("group", { name: "Getränke auswählen" });
   const drink = drinks.getByRole("button", { name: /Apfelsaft/ });
   const tile = await drink.boundingBox();
-  expect(tile.width).toBe((await drinks.boundingBox()).width);
+  const drinksBox = await drinks.boundingBox();
+  expect(tile).not.toBeNull();
+  expect(drinksBox).not.toBeNull();
+  expect(Math.abs(tile.width - drinksBox.width)).toBeLessThan(0.1);
   expect(tile.y + tile.height).toBeLessThan(page.viewportSize().height / 2);
   expectMinimumTouchSize(tile, "Einzelnes Getränk");
 

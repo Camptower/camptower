@@ -163,11 +163,39 @@
             window.addEventListener(eventName, resetTimeout, { passive: true });
           });
           document.addEventListener("visibilitychange", () => {
-            if (!document.hidden) {
+            if (!document.hidden && !document.body.hidden) {
               resetTimeout();
             }
           });
+          window.addEventListener("pagehide", (event) => {
+            if (event.persisted) {
+              window.clearTimeout(timeoutId);
+              window.clearInterval(intervalId);
+            }
+          });
           resetTimeout();
+        })();
+      </script>
+    {% endif %}
+    {% if participant %}
+      <script nonce="{{ request.csp_nonce }}">
+        (() => {
+          const hideSignedInContent = () => {
+            document.body.hidden = true;
+          };
+
+          window.addEventListener("pagehide", (event) => {
+            if (event.persisted) {
+              hideSignedInContent();
+            }
+          });
+
+          window.addEventListener("pageshow", (event) => {
+            if (event.persisted) {
+              hideSignedInContent();
+              window.location.reload();
+            }
+          });
         })();
       </script>
     {% endif %}
