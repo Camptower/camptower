@@ -123,6 +123,7 @@ from .kiosk_security import (
     kiosk_client_key,
     kiosk_pin_fingerprint,
 )
+from .limit_settings import LimitsForm
 from .models import (
     AccountRecoveryToken,
     AttendanceDay,
@@ -148,6 +149,7 @@ from .models import (
     PaymentAuditLog,
     PriceRule,
     PushSubscription,
+    RuntimeLimits,
     Settlement,
     SettlementRun,
     Shift,
@@ -185,6 +187,7 @@ from .roles import (
     set_user_role,
     user_role,
 )
+from .runtime_limits import save_limits
 from .services import (
     ExpensePendingRequestLimitExceeded,
     ExpenseReceiptQuotaExceeded,
@@ -996,7 +999,7 @@ def deployment_daily_backup_settings(request: HttpRequest) -> HttpResponse:
 
 class FirstLaunchLoginView(LoginView):
     def dispatch(self, request, *args, **kwargs):
-        if FirstAdminSetupForm.enabled() and not User.objects.exists():
+        if FirstAdminSetupForm.enabled() and not _setup_complete():
             return redirect("setup")
         return super().dispatch(request, *args, **kwargs)
 
@@ -1013,32 +1016,39 @@ class FirstLaunchLoginView(LoginView):
         return context
 
 
+def _setup_complete() -> bool:
+    """Keep enrollment closed even if the last account is subsequently removed."""
+    return User.objects.exists() or RuntimeLimits.objects.exists()
+
+
 @never_cache
-@sensitive_post_parameters("setup_token", "password1", "password2")
+@sensitive_post_parameters()
 def setup_first_admin(request):
-    if User.objects.exists():
+    if _setup_complete():
         return redirect("camp-list" if request.user.is_authenticated else "login")
 
     if not FirstAdminSetupForm.enabled():
         return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
 
-    form = FirstAdminSetupForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    form = FirstAdminSetupForm(request.POST if request.method == "POST" else None)
+    limits_form = LimitsForm(request, enrollment=form)
+    if form.is_valid() and limits_form.is_valid():
         user = None
         with transaction.atomic():
             FirstAdminBootstrapLock.objects.select_for_update().get_or_create(pk=1)
-            if User.objects.exists():
+            if _setup_complete():
                 form.add_error(None, "Die Ersteinrichtung wurde bereits abgeschlossen.")
             else:
                 admin_group, _editor_group, _huebers_group = bootstrap_default_roles()
                 user = form.save()
                 user.groups.add(admin_group)
+                save_limits(values=limits_form.limits(), actor_id=user.pk, source="setup", expected_revision=0)
         if user is not None:
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, "Erster Admin-Benutzer wurde angelegt.")
             return redirect("camp-list")
 
-    return render(request, "billing/setup.html", {"form": form})
+    return render(request, "billing/setup.html", {"form": form, "limits_form": limits_form})
 
 
 def _is_application_admin_account(user: Any) -> bool:

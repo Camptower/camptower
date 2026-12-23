@@ -11,6 +11,7 @@ ADMIN_SECTIONS = {
     "camp-create": "camp-list",
     "admin-guide": "",
     "deployment-update": "",
+    "limit-settings": "",
     "preorder-settings": "",
     "passkey-manage": "",
     "own-profile": "own-profile",

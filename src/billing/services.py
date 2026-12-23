@@ -9,7 +9,6 @@ from functools import partial
 from typing import Any, TypedDict, cast
 from uuid import UUID
 
-from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Max, Prefetch, Q, Sum
@@ -45,6 +44,7 @@ from .models import (
     validate_credit_payout_metadata,
 )
 from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP, is_admin
+from .runtime_limits import current_limits
 
 _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
 
@@ -349,12 +349,13 @@ def _enforce_kiosk_expense_limits(expense: Expense, incoming_receipt_size: int) 
         if not updated:
             raise Camp.DoesNotExist
 
+    limits = current_limits()
     camp_expenses = Expense.objects.filter(camp_id=expense.camp_id)
     pending_count = camp_expenses.filter(
         participant_id=expense.participant_id,
         status=Expense.Status.PENDING,
     ).count()
-    if pending_count >= settings.KIOSK_EXPENSE_PENDING_REQUEST_LIMIT:
+    if pending_count >= limits.pending_count:
         raise ExpensePendingRequestLimitExceeded
 
     if incoming_receipt_size == 0:
@@ -371,9 +372,9 @@ def _enforce_kiosk_expense_limits(expense: Expense, incoming_receipt_size: int) 
     participant_bytes = int(usage["participant_bytes"] or 0)
     participant_count = int(usage["participant_count"] or 0)
     if (
-        camp_bytes + incoming_receipt_size > settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES
-        or participant_bytes + incoming_receipt_size > settings.EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES
-        or participant_count >= settings.EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT
+        camp_bytes + incoming_receipt_size > limits.camp_bytes
+        or participant_bytes + incoming_receipt_size > limits.person_bytes
+        or participant_count >= limits.receipt_count
     ):
         raise ExpenseReceiptQuotaExceeded
 

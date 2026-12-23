@@ -46,6 +46,39 @@ class FirstAdminBootstrapLock(models.Model):
         return "Sperre für Ersteinrichtung"
 
 
+class RuntimeLimits(models.Model):
+    """Immutable audited revision of non-secret runtime allocation limits."""
+
+    class Source(models.TextChoices):
+        SETUP = "setup", "Ersteinrichtung"
+        ADMIN = "admin", "Verwaltung"
+        IMPORT = "import", "Import"
+
+    id = models.AutoField(primary_key=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    actor_id = models.PositiveBigIntegerField(null=True, blank=True)
+    source = models.CharField(max_length=8, choices=Source.choices)
+    consent_bytes = models.PositiveBigIntegerField()
+    camp_bytes = models.PositiveBigIntegerField()
+    person_bytes = models.PositiveBigIntegerField()
+    receipt_count = models.PositiveIntegerField()
+    pending_count = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["-pk"]
+        default_permissions = ()
+        verbose_name = "Laufzeitlimits"
+        verbose_name_plural = "Laufzeitlimits"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValueError("Runtime limit revisions are immutable.")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Laufzeitlimits #{self.pk or 'neu'}"
+
+
 class LocalSeedOwnership(models.Model):
     """Mark one row as owned by a named deterministic local seed."""
 

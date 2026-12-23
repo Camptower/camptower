@@ -67,6 +67,7 @@
                 </details>
               {% endif %}
               {% if user.is_superuser %}
+                <a data-nav-icon="settings" class="button button-secondary nav-link{% if route == 'limit-settings' %} is-active{% endif %}" href="{% url 'limit-settings' %}"{% if route == 'limit-settings' %} aria-current="page"{% endif %}>Speicher und Kiosk</a>
                 <a data-nav-icon="download" class="button button-secondary nav-link{% if request.resolver_match.url_name == 'deployment-update' %} is-active{% endif %}" href="{% url 'deployment-update' %}"{% if request.resolver_match.url_name == 'deployment-update' %} aria-current="page"{% endif %}>Updates</a>
               {% endif %}
 

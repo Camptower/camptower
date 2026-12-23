@@ -1,0 +1,100 @@
+/* Shared enrollment and operator forms, following the Stitch two-column grids. */
+body:has(.limits-setup) > .page > .admin-content {
+  width: min(100%, 42rem);
+  min-width: 0;
+}
+
+.limits-setup,
+.limits-setup .login-card__form,
+.limits-grid,
+.limits-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.limits-grid > div,
+.limits-form .panel > div {
+  display: grid;
+  align-content: end;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.limits-grid label,
+.limits-form label {
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.limits-grid input,
+.limits-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.limits-wide {
+  grid-column: 1 / -1;
+}
+
+.limits-options {
+  padding: .5rem 1rem 1rem;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.limits-options summary {
+  min-height: 44px;
+  padding-block: .75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.limits-options[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.limits-options p,
+.limits-form p {
+  color: var(--muted);
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+
+.limits-form {
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.admin-shell .limits-form > .panel {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.limits-setup .limits-options > p {
+  margin-block: 1rem;
+}
+
+.limits-form button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.limits-history {
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 42rem) {
+  .limits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 75rem) {
+  .limits-form {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22.5rem);
+  }
+}
