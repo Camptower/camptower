@@ -8,19 +8,22 @@
   </div>
   <section class="panel" aria-labelledby="email-change-form-heading">
     <h2 id="email-change-form-heading" class="own-profile-section-heading">Neue Adresse anfordern</h2>
-    <dl class="own-profile-account-email">
-      <dt>Aktuelle Anmelde-E-Mail-Adresse</dt>
-      <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+    <dl class="own-profile-account-email own-profile-account-email--with-badge">
+      <div>
+        <dt>Aktuelle Anmelde-E-Mail-Adresse</dt>
+        <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+      </div>
+      {% if user.email %}
+        <span class="email-change-badge email-change-badge--ok">Aktiv</span>
+      {% endif %}
     </dl>
 
     {% if pending_request %}
-      <div class="email-change-banner email-change-banner--warning" role="status">
+      <div class="email-change-banner email-change-banner--warning email-change-banner--split" role="status">
         <p>
           <span class="email-change-badge email-change-badge--warning">Ausstehend</span>
           Bestätigungslink vorgemerkt für <strong>{{ pending_request.new_email }}</strong>. Bis zur Bestätigung bleibt deine bisherige Adresse aktiv.
         </p>
-      </div>
-      <div class="email-change-actions email-change-pending-actions">
         <form method="post" action="{% url 'account-email-change-cancel' %}">
           {% csrf_token %}
           <button class="button button-secondary email-change-action email-change-danger" type="submit">Anfrage abbrechen</button>
@@ -66,7 +69,11 @@
           <p class="email-change-banner email-change-banner--info" role="status" data-passkey-status hidden></p>
         </div>
       {% endif %}
-      <div class="email-change-actions">
+      <div class="email-change-banner email-change-banner--info email-change-security-note">
+        <p>Sicherheitshinweis: Deine bisherige Anmelde-E-Mail-Adresse{% if user.email %} (<strong>{{ user.email }}</strong>){% endif %} bleibt bis zur Bestätigung aktiv und erhält nach erfolgreicher Umstellung eine Benachrichtigung.</p>
+      </div>
+      <div class="email-change-actions email-change-footer-actions">
+        <a class="email-change-back-link" href="{% url 'own-profile' %}">Zurück zum Profil</a>
         <button class="button button-primary email-change-submit" type="submit">Bestätigungslink senden</button>
       </div>
     </form>
