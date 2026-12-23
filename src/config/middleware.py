@@ -52,6 +52,12 @@ class AutheliaSSOMiddleware:
         if user is None:
             return HttpResponseForbidden(self.invalid_identity_message)
 
+        if user.is_active:
+            from billing.models import UserProfile
+
+            if not UserProfile.objects.filter(user=user, external_identity_managed=True).exists():
+                UserProfile.objects.update_or_create(user=user, defaults={"external_identity_managed": True})
+
         if not request.user.is_authenticated or request.user.pk != user.pk:
             login(request, user)
         return self.get_response(request)

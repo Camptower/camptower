@@ -24,6 +24,7 @@ Unterstuetzte Umgebungsvariablen:
 - `KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES`: exakte direkte Proxy-IP-Adressen, die `X-Forwarded-For` mit genau einer Client-IP ersetzen dürfen.
 - `AUTHELIA_SSO_ENABLED`: `1` aktiviert Trusted-Header-SSO fuer bereits bestehende aktive Django-Konten; Default `0`.
 - `AUTHELIA_SSO_EMAIL_HEADER`: vom kontrollierten Proxy gesetzter E-Mail-Header; Default `Remote-Email`.
+- `AUTHELIA_SSO_ACCOUNT_URL`: optionale HTTPS-URL zur Kontoverwaltung des externen Identitätsanbieters (ohne Zugangsdaten, Fragment oder Steuerzeichen; HTTP nur im Debug-Modus für `localhost`/`127.0.0.1`).
 - `PASSKEY_ENABLED`: `1` aktiviert WebAuthn-Registrierung und Passkey-Login; Default `0`.
 - `PASSKEY_RP_ID`: öffentlicher Domainname ohne Schema oder Port; IP-Adressen sind nicht zulässig.
 - `PASSKEY_RP_NAME`: Anzeigename der WebAuthn Relying Party.

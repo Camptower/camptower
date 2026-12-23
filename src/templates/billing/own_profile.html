@@ -31,6 +31,54 @@
       </div>
     </form>
   </section>
+  <section class="panel" aria-labelledby="own-login-email-heading">
+    <h2 id="own-login-email-heading" class="own-profile-section-heading">Anmelde-E-Mail</h2>
+    <dl class="own-profile-account-email">
+      <dt>Aktuelle Anmelde-E-Mail-Adresse</dt>
+      <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+    </dl>
+    {% if login_email_eligibility.external_managed %}
+      <div class="email-change-banner email-change-banner--warning" role="status">
+        <p>Diese Anmelde-E-Mail-Adresse wird über deinen externen Identitätsanbieter (Authelia / SSO) verwaltet und kann nicht lokal geändert werden.</p>
+      </div>
+      {% if login_email_eligibility.idp_account_url %}
+        <div class="email-change-actions">
+          <a class="button button-secondary email-change-action" href="{{ login_email_eligibility.idp_account_url }}" rel="noopener noreferrer">Zum Identitätsanbieter</a>
+        </div>
+      {% endif %}
+    {% else %}
+      {% if login_email_failed_delivery %}
+        <div class="email-change-banner email-change-banner--error" role="alert">
+          <p>Die Zustellung des letzten Bestätigungslinks ist fehlgeschlagen. Deine Anmelde-E-Mail-Adresse wurde nicht geändert.</p>
+        </div>
+      {% endif %}
+      {% if login_email_pending_request %}
+        <div class="email-change-banner email-change-banner--warning" role="status">
+          <p>
+            <span class="email-change-badge email-change-badge--warning">Ausstehend</span>
+            Bestätigungslink vorgemerkt für <strong>{{ login_email_pending_request.new_email }}</strong>. Bis zur Bestätigung bleibt deine bisherige Adresse aktiv.
+          </p>
+        </div>
+        <div class="email-change-actions">
+          {% if login_email_eligibility.allowed %}
+            <a class="button button-secondary email-change-action" href="{% url 'account-email-change' %}">Anmelde-E-Mail ändern</a>
+          {% endif %}
+          <form method="post" action="{% url 'account-email-change-cancel' %}">
+            {% csrf_token %}
+            <button class="button button-secondary email-change-action email-change-danger" type="submit">Anfrage abbrechen</button>
+          </form>
+        </div>
+      {% elif login_email_eligibility.allowed %}
+        <div class="email-change-actions">
+          <a class="button button-secondary email-change-action" href="{% url 'account-email-change' %}">Anmelde-E-Mail ändern</a>
+        </div>
+      {% elif login_email_eligibility.reason == "email_delivery_unavailable" %}
+        <p class="hint">Der E-Mail-Versand ist derzeit nicht verfügbar. Die Anmelde-E-Mail-Adresse kann aktuell nicht geändert werden.</p>
+      {% elif login_email_eligibility.reason == "no_local_factor" %}
+        <p class="hint">Für eine lokale Änderung wird ein nutzbares Passwort oder ein Passkey benötigt.</p>
+      {% endif %}
+    {% endif %}
+  </section>
   {% if web_push_enabled %}
     <div class="panel">
       {% include "billing/includes/notification_settings_content.html" with embedded_profile=True %}

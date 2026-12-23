@@ -51,12 +51,13 @@ python src/manage.py runserver</code></pre>
           <li><code>KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES</code>: exakte direkte Proxy-IP-Adressen, die <code>X-Forwarded-For</code> mit genau einer Client-IP ersetzen dürfen.</li>
           <li><code>AUTHELIA_SSO_ENABLED=1</code>: aktiviert optional Trusted-Header-SSO für vorhandene aktive Django-Konten.</li>
           <li><code>AUTHELIA_SSO_EMAIL_HEADER</code>: vom Proxy neu gesetzter E-Mail-Header, standardmäßig <code>Remote-Email</code>.</li>
+          <li><code>AUTHELIA_SSO_ACCOUNT_URL</code>: optionale HTTPS-URL zur Kontoverwaltung des externen Identitätsanbieters (ohne Zugangsdaten/Fragment; HTTP nur im Debug-Modus für <code>localhost</code>/<code>127.0.0.1</code>).</li>
           <li><code>DJANGO_HSTS_SECONDS</code>: HSTS erst nach verifiziertem HTTPS-Betrieb schrittweise aktivieren.</li>
           <li><code>DATABASE_URL</code>: Datenbank-URL; Docker nutzt PostgreSQL, E2E nutzt SQLite.</li>
           <li><code>UPDATE_AGENT_TOKEN</code>: separates langes Secret für die interne Update-API.</li>
           <li><code>APP_IMAGE</code>: freigegebenes GHCR-App-Image, standardmäßig <code>prod</code> (<code>ghcr.io/camptower/camptower:prod</code>).</li>
         </ul>
-        <p>Für eine gerätegetrennte Lager-PIN-Drosselung muss der kontrollierte Reverse Proxy jeden eingehenden <code>X-Forwarded-For</code>-Header entfernen und ihn mit genau einer Client-IP ersetzen; seine im App-Container sichtbare Quell-IP wird explizit über <code>KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES</code> freigegeben. Bei aktiviertem Authelia-SSO darf Port 8000 nicht direkt erreichbar sein. Der Proxy muss außerdem jeden clientseitigen Identitätsheader entfernen und <code>Remote-Email</code> ausschließlich aus Authelias Forward-Auth-Antwort setzen. Django erstellt keine Konten und übernimmt keine Authelia-Gruppen; die bestehenden Rollen bleiben maßgeblich.</p>
+        <p>Für eine gerätegetrennte Lager-PIN-Drosselung muss der kontrollierte Reverse Proxy jeden eingehenden <code>X-Forwarded-For</code>-Header entfernen und ihn mit genau einer Client-IP ersetzen; seine im App-Container sichtbare Quell-IP wird explizit über <code>KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES</code> freigegeben. Bei aktiviertem Authelia-SSO darf Port 8000 nicht direkt erreichbar sein. Der Proxy muss außerdem jeden clientseitigen Identitätsheader entfernen und <code>Remote-Email</code> ausschließlich aus Authelias Forward-Auth-Antwort setzen. Django erstellt keine Konten und übernimmt keine Authelia-Gruppen; die bestehenden Rollen bleiben maßgeblich. Extern verwaltete Konten (einschließlich früher per Authelia angemeldeter Benutzer) können ihre Anmelde-E-Mail-Adresse nicht lokal ändern.</p>
       </section>
 
       <section>

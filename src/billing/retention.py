@@ -18,6 +18,9 @@ from .models import (
     AttendanceDay,
     EmailBatch,
     EmailDelivery,
+    LoginEmailChangeAttempt,
+    LoginEmailChangeLock,
+    LoginEmailChangeRequest,
     Participant,
     ParticipantBookingLink,
     ParticipantFamilyMember,
@@ -50,6 +53,7 @@ class SensitiveRecordsCleanupResult:
     deleted_email_batches: int = 0
     deleted_recovery_tokens: int = 0
     deleted_recovery_requests: int = 0
+    deleted_email_change_requests: int = 0
     deleted_archived_push_subscriptions: int = 0
     expired_sessions_found: int = 0
     sessions_cleared: bool = False
@@ -223,6 +227,34 @@ def cleanup_sensitive_records(
             )
         )
     )
+    email_change_candidates = (
+        LoginEmailChangeRequest.objects.annotate(
+            has_active_email=Exists(
+                EmailDelivery.objects.filter(
+                    login_email_change_id=OuterRef("pk"),
+                    status__in=[EmailDelivery.Status.PENDING, EmailDelivery.Status.PROCESSING],
+                )
+            ),
+        )
+        .filter(has_active_email=False)
+        .filter(
+            Q(used_at__isnull=False)
+            | Q(cancelled_at__isnull=False)
+            | Q(expires_at__lte=cleanup_time)
+            | Q(
+                token_digest__isnull=True,
+                expires_at__isnull=True,
+                updated_at__lt=cleanup_time - RECOVERY_ARTIFACT_RETENTION,
+            )
+        )
+    )
+    attempt_window = max(
+        int(getattr(settings, "ACCOUNT_EMAIL_CHANGE_REQUEST_WINDOW_SECONDS", 900)),
+        int(getattr(settings, "ACCOUNT_EMAIL_CHANGE_REAUTH_WINDOW_SECONDS", 300)),
+    )
+    stale_email_change_attempts_qs = LoginEmailChangeAttempt.objects.filter(
+        updated_at__lt=cleanup_time - timedelta(seconds=attempt_window)
+    )
     request_cutoff = cleanup_time - timedelta(hours=effective_ttl_hours)
     stale_requests_qs = AccountRecoveryDeliveryRequest.objects.filter(created_at__lte=request_cutoff)
     archived_subscriptions_qs = PushSubscription.objects.filter(
@@ -242,6 +274,7 @@ def cleanup_sensitive_records(
             deleted_email_batches=email_result.deleted_batches,
             deleted_recovery_tokens=recovery_token_candidates.count(),
             deleted_recovery_requests=stale_requests_qs.count(),
+            deleted_email_change_requests=email_change_candidates.count(),
             deleted_archived_push_subscriptions=archived_subscriptions_qs.count(),
             expired_sessions_found=expired_sessions_found,
             sessions_cleared=False,
@@ -249,11 +282,23 @@ def cleanup_sensitive_records(
     else:
         sessions_cleared = False
         with transaction.atomic():
+            LoginEmailChangeLock.objects.get_or_create(pk=1)
+            LoginEmailChangeLock.objects.select_for_update().get(pk=1)
             email_result = cleanup_email_deliveries(
                 now=cleanup_time,
                 retention_days=effective_email_days,
                 dry_run=False,
             )
+            email_change_ids = list(
+                email_change_candidates.order_by("pk").select_for_update().values_list("pk", flat=True)
+            )
+            if email_change_ids:
+                LoginEmailChangeRequest.objects.filter(pk__in=email_change_ids).delete()
+            EmailBatch.objects.filter(
+                kind=EmailBatch.Kind.EMAIL_CHANGE,
+                deliveries__isnull=True,
+            ).delete()
+            stale_email_change_attempts_qs.delete()
             recovery_ids = list(
                 recovery_token_candidates.order_by("pk").select_for_update().values_list("pk", flat=True)
             )
@@ -278,6 +323,7 @@ def cleanup_sensitive_records(
             deleted_email_batches=email_result.deleted_batches,
             deleted_recovery_tokens=len(recovery_ids),
             deleted_recovery_requests=len(stale_request_ids),
+            deleted_email_change_requests=len(email_change_ids),
             deleted_archived_push_subscriptions=deleted_archived_push_subscriptions,
             expired_sessions_found=expired_sessions_found,
             sessions_cleared=sessions_cleared,
@@ -292,6 +338,7 @@ def cleanup_sensitive_records(
             "deleted_email_batches": result.deleted_email_batches,
             "deleted_recovery_tokens": result.deleted_recovery_tokens,
             "deleted_recovery_requests": result.deleted_recovery_requests,
+            "deleted_email_change_requests": result.deleted_email_change_requests,
             "deleted_archived_push_subscriptions": result.deleted_archived_push_subscriptions,
             "expired_sessions_found": result.expired_sessions_found,
             "sessions_cleared": result.sessions_cleared,

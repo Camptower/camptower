@@ -24,3 +24,26 @@ Challenge-Sessions laufen nach spätestens fünf Minuten ab. Nach erfolgreicher 
 abgebrochenen Passkey-Dialog. Ein falsches Passwort hebt die Begrenzung nicht auf.
 Die [Regressionen](../../tests/test_passkeys.py) belegen die Kontingente, die Speichergrenze und beide
 Session-Laufzeiten als Quellassertionen.
+
+- **Selbstbediente Änderung der Anmelde-E-Mail-Adresse (Issue #784):** Der [Workflow](../../src/billing/login_email_change.py)
+  erlaubt ausschließlich aktiven, lokal verwalteten Konten mit nutzbarem SMTP und frischer Re-Authentifizierung
+  (aktuelles Passwort oder einmaliger Passkey-Nachweis via [passkeys.py](../../src/billing/passkeys.py), 5 Min. gültig)
+  die Änderung ihrer Login-Adresse über `/account/email/`. Die Stammdaten-Sektion im [Profil](../../src/templates/billing/own_profile.html)
+  bleibt unverändert ohne E-Mail-Eingabefeld; eine eigene Sektion verlinkt auf die Änderung, zeigt ausstehende
+  Bestätigungen oder Zustellfehler und bietet Abbrechen (`/account/email/cancel/`).
+- **Extern verwaltete Konten (Fail-Closed):** Bei aktiviertem `AUTHELIA_SSO_ENABLED`, aktiver
+  `AutheliaEmailBackend`-Session oder gesetztem `UserProfile.external_identity_managed` (dauerhaft durch
+  [AutheliaSSOMiddleware](../../src/config/middleware.py) gesetzt, auch nach späterer SSO-Deaktivierung) werden alle
+  lokalen Endpunkte mit 403 blockiert. Das Profil zeigt stattdessen den IdP-Hinweis und optional die validierte
+  `AUTHELIA_SSO_ACCOUNT_URL` ([sso.py](../../src/config/sso.py)).
+- **Outbox, Token-Aktivierung und Bestätigung:** Anfragen speichern bis zur Zustellung nur den Platzhalter
+  `LOGIN_EMAIL_CHANGE_TOKEN`; der deterministische HMAC-Token wird erst in `_send_delivery` abgeleitet und nur als
+  SHA-256-Digest gespeichert ([email_delivery.py](../../src/billing/email_delivery.py)). Private System-E-Mails der Art
+  `email_change` sind in [email_views.py](../../src/billing/email_views.py) vollständig verborgen und werden durch
+  [retention.py](../../src/billing/retention.py) bereinigt. Die Bestätigung (`/account/email/confirm/<token>/`)
+  setzt stets `Cache-Control: no-store` und `Referrer-Policy: strict-origin`, mutiert niemals per GET, prüft
+  CSRF, `account_state_fingerprint` sowie case-insensitive E-Mail-/Benutzernamen-Konflikte unter globaler Sperre
+  (`LoginEmailChangeLock`), invalidiert offene `USER_PASSWORD`-Recovery-Tokens, benachrichtigt die alte Adresse und
+  rotiert bei eingeloggtem Zielkonto den Session-Key.
+  [Regressionen](../../tests/test_login_email_change.py) und [E2E](../../tests/e2e/login_email_change.spec.js).
+  Hinweis: `gunicorn_logging.redact_recovery_secrets` schwärzt `/account/email/confirm/<token>` in Access- und Fehlerlogs.

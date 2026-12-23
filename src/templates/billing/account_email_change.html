@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Anmelde-E-Mail ändern | CampTower{% endblock %}
+{% block content %}
+<div class="own-profile-content email-change-page">
+  <div class="toolbar own-profile-toolbar">
+    <div><h1>Anmelde-E-Mail ändern</h1></div>
+    <a class="button button-secondary email-change-action" href="{% url 'own-profile' %}">Zurück zum Profil</a>
+  </div>
+  <section class="panel" aria-labelledby="email-change-form-heading">
+    <h2 id="email-change-form-heading" class="own-profile-section-heading">Neue Adresse anfordern</h2>
+    <dl class="own-profile-account-email">
+      <dt>Aktuelle Anmelde-E-Mail-Adresse</dt>
+      <dd>{{ user.email|default:"Nicht hinterlegt" }}</dd>
+    </dl>
+
+    {% if pending_request %}
+      <div class="email-change-banner email-change-banner--warning" role="status">
+        <p>
+          <span class="email-change-badge email-change-badge--warning">Ausstehend</span>
+          Bestätigungslink vorgemerkt für <strong>{{ pending_request.new_email }}</strong>. Bis zur Bestätigung bleibt deine bisherige Adresse aktiv.
+        </p>
+      </div>
+      <div class="email-change-actions email-change-pending-actions">
+        <form method="post" action="{% url 'account-email-change-cancel' %}">
+          {% csrf_token %}
+          <button class="button button-secondary email-change-action email-change-danger" type="submit">Anfrage abbrechen</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if form.errors %}
+      <div class="email-change-banner email-change-banner--error" role="alert">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+        {% for field in form %}
+          {% for error in field.errors %}
+            <p>{{ field.label }}: {{ error }}</p>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="email-change-form">
+      {% csrf_token %}
+      <div class="email-change-field">
+        <label for="{{ form.new_email.id_for_label }}">{{ form.new_email.label }}</label>
+        {{ form.new_email }}
+      </div>
+      {% if eligibility.can_reauth_password %}
+        <div class="email-change-field">
+          <label for="{{ form.current_password.id_for_label }}">{{ form.current_password.label }}</label>
+          {{ form.current_password }}
+        </div>
+      {% endif %}
+      {% if eligibility.can_reauth_passkey %}
+        <div class="email-change-passkey-box">
+          <p class="hint">Alternativ kannst du diese Änderung mit einem gespeicherten Passkey bestätigen.</p>
+          <button
+            class="button button-secondary email-change-action"
+            type="button"
+            data-email-change-passkey-reauth
+            data-options-url="{% url 'account-email-change-passkey-options' %}"
+            data-verify-url="{% url 'account-email-change-passkey-verify' %}"
+          >Mit Passkey bestätigen</button>
+          <p class="email-change-banner email-change-banner--info" role="status" data-passkey-status hidden></p>
+        </div>
+      {% endif %}
+      <div class="email-change-actions">
+        <button class="button button-primary email-change-submit" type="submit">Bestätigungslink senden</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+{% block site_header %}{% endblock %}
+{% block title %}E-Mail-Änderung bestätigen | CampTower{% endblock %}
+{% block extra_styles %}{% if not user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}{% endblock %}
+{% block content %}
+  <section class="login-card system-form-card email-change-confirm-card">
+    {% include "includes/system_form_heading.html" with heading="Anmelde-E-Mail bestätigen" only %}
+    <dl class="own-profile-account-email">
+      <dt>Bisherige E-Mail-Adresse</dt>
+      <dd>{{ change_request.previous_email|default:"Nicht hinterlegt" }}</dd>
+    </dl>
+    <dl class="own-profile-account-email">
+      <dt>Neue E-Mail-Adresse</dt>
+      <dd>{{ change_request.new_email }}</dd>
+    </dl>
+    <p class="hint">Erst mit deiner Bestätigung wird deine Anmelde-E-Mail-Adresse umgestellt.</p>
+    <form method="post" class="login-card__form">
+      {% csrf_token %}
+      <div class="form-actions">
+        <button type="submit" class="button button-primary email-change-submit">Änderung bestätigen</button>
+      </div>
+    </form>
+    <footer class="login-card__footer">
+      <nav aria-label="Weitere Optionen">
+        {% if user.is_authenticated %}
+          <a href="{% url 'own-profile' %}">Zurück zum Profil</a>
+        {% else %}
+          <a href="{% url 'login' %}">Zum Login</a>
+        {% endif %}
+      </nav>
+    </footer>
+    <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
+  </section>
+{% endblock %}
