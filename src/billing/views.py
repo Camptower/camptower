@@ -3101,7 +3101,11 @@ def kiosk_login(request, kiosk_mode="private"):
         request.session.pop(KIOSK_PARTICIPANT_SESSION_KEY, None)
         request.session.pop(KIOSK_FAMILY_MEMBER_SESSION_KEY, None)
 
-    form = KioskLoginForm(request.POST or None, kiosk_client_key=kiosk_client_key(request))
+    form = KioskLoginForm(
+        request.POST or None,
+        kiosk_client_key=kiosk_client_key(request),
+        kiosk_grant_key=getattr(request, "kiosk_grant_key", ""),
+    )
     if request.method == "POST" and form.is_valid():
         request.session.cycle_key()
         request.session[KIOSK_PARTICIPANT_SESSION_KEY] = form.cleaned_data["participant"].pk

@@ -1,5 +1,5 @@
 const { openCampGroup } = require("./kioskAccess");
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { fillSetupToken, expect, test, waitForPageFonts } = require("./fixtures");
 const { configureCampKioskAccess, openKiosk } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
@@ -47,19 +47,14 @@ test("date helpers use the Europe/Berlin calendar date", () => {
   expect(germanDateValue(instant)).toBe("18.08.2026");
 });
 
-async function loginAsAdmin(page) {
-  await page.goto("/login/");
-  if (page.url().includes("/login")) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_password").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  }
-}
-
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
-    await loginAsAdmin(page);
+    // The setup redirect has already loaded the login form.
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await waitForPageFonts(page, /\/login\/$/);
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
@@ -90,6 +85,7 @@ test("meal overview highlights separate breakfast and dinner totals before daily
 async function createMealScenario(page, campName = `Detail-Lager ${Date.now()}`) {
   const startDate = new Date();
   const endDate = addDays(startDate, 2);
+  await waitForPageFonts(page, /\/camps\/$/);
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   await page.getByLabel("Name").fill(campName);
   await page.getByLabel("Jahr").fill(dateInputValue(startDate).slice(0, 4));
@@ -102,8 +98,12 @@ async function createMealScenario(page, campName = `Detail-Lager ${Date.now()}`)
   await page.locator('input[name="meal-breakfast_adult_price"]').fill("5.00");
   await page.locator('input[name="meal-dinner_adult_price"]').fill("7.00");
   await page.getByRole("button", { name: "Standardpreise speichern" }).click();
+  await expect(page.getByText("Standardpreise für Verpflegung wurden gespeichert.")).toBeVisible();
+  await waitForPageFonts(page, /\/prices\/$/);
   await page.getByRole("link", { name: "Fliegerlager-Abrechnung" }).click();
+  await waitForPageFonts(page, /\/camps\/$/);
   await page.getByRole("link", { name: campName, exact: true }).click();
+  await waitForPageFonts(page, /\/camps\/\d+\/$/);
   return { campName, bookingDate: addDays(startDate, 1) };
 }
 
@@ -223,6 +223,7 @@ test("persisted breakfast and dinner bookings retain accessible mobile details f
 
   try {
     await page.locator('[data-kpi="people"]').click();
+    await waitForPageFonts(page, url => url.searchParams.get("bereich") === "teilnehmende");
     await page.getByRole("link", { name: "Teilnehmer anlegen" }).click();
     await page.getByLabel("Vorname").fill("Alexandra");
     await page.getByLabel("Nachname").fill(longName);

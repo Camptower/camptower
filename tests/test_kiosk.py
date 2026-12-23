@@ -1003,6 +1003,36 @@ def test_kiosk_login_locks_pin_after_repeated_failures(kiosk_client, settings):
 
 
 @pytest.mark.django_db
+def test_kiosk_login_limits_one_source_across_multiple_targets(kiosk_client, settings):
+    settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS = 3
+    camp = CampFactory(is_active=True)
+    participants = [ParticipantFactory(camp=camp) for _ in range(4)]
+    for participant in participants:
+        participant.pin.set_pin("2468")
+        participant.pin.save()
+    attacker_client = kiosk_client.__class__(REMOTE_ADDR="192.0.2.10")
+
+    for participant in participants[:3]:
+        response = attacker_client.post(
+            reverse("kiosk-login"), {"participant": f"participant-{participant.pk}", "pin": "9999"}
+        )
+        assert response.status_code == 200
+
+    blocked_response = attacker_client.post(
+        reverse("kiosk-login"), {"participant": f"participant-{participants[3].pk}", "pin": "2468"}
+    )
+    legitimate_response = kiosk_client.post(
+        reverse("kiosk-login"), {"participant": f"participant-{participants[3].pk}", "pin": "2468"}
+    )
+
+    assert blocked_response.status_code == 200
+    assert b"Zu viele Fehlversuche" in blocked_response.content
+    assert KIOSK_PARTICIPANT_SESSION_KEY not in attacker_client.session
+    assert legitimate_response.status_code == 302
+    assert kiosk_client.session[KIOSK_PARTICIPANT_SESSION_KEY] == participants[3].pk
+
+
+@pytest.mark.django_db
 def test_kiosk_login_links_to_admin_interface(kiosk_client):
     response = kiosk_client.get(reverse("kiosk-login"))
 

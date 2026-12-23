@@ -71,31 +71,39 @@ def _recent_attempts(values: Any, *, cutoff: float) -> list[float]:
     ]
 
 
-def reserve_kiosk_personal_pin_attempt(client_key: str, target_token: str) -> float | None:
+def _personal_pin_limits(client_key: str, target_token: str, grant_key: str) -> dict[str, int]:
+    """Keep the network limits independent of the optional signed camp grant."""
+    limits = {}
+    for source in (client_key, f"grant:{grant_key}") if grant_key else (client_key,):
+        source_key, target_key = _kiosk_personal_pin_attempt_keys(source, target_token)
+        limits[source_key] = settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS
+        limits[target_key] = settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS
+    return limits
+
+
+def reserve_kiosk_personal_pin_attempt(client_key: str, target_token: str, *, grant_key: str = "") -> float | None:
     """Reserve one source-bound PIN attempt, returning its marker when allowed."""
     from .models import LoginAttempt
 
     now = timezone.now()
     window_seconds = settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW
     cutoff = now.timestamp() - window_seconds
-    source_key, target_key = _kiosk_personal_pin_attempt_keys(client_key, target_token)
-    limits = {
-        source_key: settings.KIOSK_PERSONAL_PIN_SOURCE_MAX_ATTEMPTS,
-        target_key: settings.KIOSK_PERSONAL_PIN_TARGET_MAX_ATTEMPTS,
-    }
+    limits = _personal_pin_limits(client_key, target_token, grant_key)
     LoginAttempt.objects.filter(
         client_key__startswith="kiosk-pin-",
         updated_at__lt=now - timedelta(seconds=window_seconds),
     ).delete()
 
     with transaction.atomic():
-        # Always acquire the source before its target. A concurrent success
+        # Use the same lock order as release. A concurrent success
         # can remove an empty row, so lock during the lookup itself.
         reservations = []
-        for key, limit in limits.items():
+        for key, limit in sorted(limits.items()):
             attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(client_key=key)
             recent = _recent_attempts(attempt.failure_timestamps, cutoff=cutoff)
             if len(recent) >= limit:
+                # Discard any empty rows created before finding a full bucket.
+                transaction.set_rollback(True)
                 return None
             reservations.append((attempt, recent))
 
@@ -106,13 +114,15 @@ def reserve_kiosk_personal_pin_attempt(client_key: str, target_token: str) -> fl
         return marker
 
 
-def release_kiosk_personal_pin_attempt(client_key: str, target_token: str, marker: float) -> None:
+def release_kiosk_personal_pin_attempt(
+    client_key: str, target_token: str, marker: float, *, grant_key: str = ""
+) -> None:
     """Remove one successful PIN attempt from source and source-target buckets."""
 
-    source_key, target_key = _kiosk_personal_pin_attempt_keys(client_key, target_token)
+    limits = _personal_pin_limits(client_key, target_token, grant_key)
     cutoff = timezone.now().timestamp() - settings.KIOSK_PERSONAL_PIN_ATTEMPT_WINDOW
     with transaction.atomic():
-        for attempt in _locked_login_attempts([source_key, target_key], create_missing=False):
+        for attempt in _locked_login_attempts(list(limits), create_missing=False):
             recent_attempts = _recent_attempts(attempt.failure_timestamps, cutoff=cutoff)
             if marker in recent_attempts:
                 recent_attempts.remove(marker)

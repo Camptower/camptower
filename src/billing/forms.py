@@ -1312,9 +1312,10 @@ class KioskLoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "inputmode": "numeric"}),
     )
 
-    def __init__(self, *args, kiosk_client_key: str = "", **kwargs):
+    def __init__(self, *args, kiosk_client_key: str = "", kiosk_grant_key: str = "", **kwargs):
         super().__init__(*args, **kwargs)
         self.kiosk_client_key = kiosk_client_key
+        self.kiosk_grant_key = kiosk_grant_key
         self.login_targets = self._login_targets()
         participant_field = cast(forms.ChoiceField, self.fields["participant"])
         participant_field.choices = [
@@ -1385,7 +1386,9 @@ class KioskLoginForm(forms.Form):
 
         attempt_marker = None
         if self.kiosk_client_key:
-            attempt_marker = reserve_kiosk_personal_pin_attempt(self.kiosk_client_key, target_token)
+            attempt_marker = reserve_kiosk_personal_pin_attempt(
+                self.kiosk_client_key, target_token, grant_key=self.kiosk_grant_key
+            )
             if attempt_marker is None:
                 raise forms.ValidationError(
                     "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.",
@@ -1394,7 +1397,9 @@ class KioskLoginForm(forms.Form):
 
         if pin_record.check_pin(raw_pin):
             if self.kiosk_client_key and attempt_marker is not None:
-                release_kiosk_personal_pin_attempt(self.kiosk_client_key, target_token, attempt_marker)
+                release_kiosk_personal_pin_attempt(
+                    self.kiosk_client_key, target_token, attempt_marker, grant_key=self.kiosk_grant_key
+                )
             return
         if pin_record.is_locked:
             raise forms.ValidationError(
@@ -1512,13 +1517,14 @@ class KioskPinChangeForm(forms.Form):
 
         current_pin_is_valid = False
         if current_pin:
-            if self.pin_record.is_locked:
-                self.add_error(
-                    "current_pin",
-                    "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.",
-                )
-            elif not self.pin_record.check_pin(current_pin):
-                self.add_error("current_pin", "Die aktuelle PIN ist nicht korrekt.")
+            if not self.pin_record.check_pin(current_pin):
+                if self.pin_record.is_locked:
+                    self.add_error(
+                        "current_pin",
+                        "Zu viele Fehlversuche. Bitte warte fünf Minuten und versuche es erneut.",
+                    )
+                else:
+                    self.add_error("current_pin", "Die aktuelle PIN ist nicht korrekt.")
             else:
                 current_pin_is_valid = True
 

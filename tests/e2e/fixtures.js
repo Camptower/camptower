@@ -138,6 +138,17 @@ const test = base.extend({
   }
 });
 
+// WebKit can cancel a late font request when the next navigation starts.
+async function waitForPageFonts(page, url) {
+  await page.waitForURL(url, { waitUntil: "load" });
+  await page.evaluate(async () => {
+    // Force the first layout to discover fonts before reading the ready promise.
+    document.body.getBoundingClientRect();
+    await document.fonts.ready;
+  });
+}
+
+exports.waitForPageFonts = waitForPageFonts;
 exports.test = test;
 exports.expect = expect;
 exports.runDjangoShell = runDjangoShell;
