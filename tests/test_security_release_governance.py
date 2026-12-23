@@ -782,7 +782,260 @@ def _app_image_worker_services(compose_path: Path) -> list[str]:
     return workers
 
 
+def _shell_statements(bash_block: str) -> list[str]:
+    """Parse a fenced bash block into logical non-comment statements.
+
+    Preserves embedded newlines and ``#`` characters inside single-quoted
+    strings (such as inline ``python3 -c '...'`` snippets), strips bash
+    comments outside quotes, and keeps multi-line backslash continuations and
+    ``$(...)`` command substitutions grouped as a single statement.
+    """
+    statements: list[str] = []
+    buffer_lines: list[str] = []
+    in_single = False
+    in_double = False
+    subst_depth = 0
+    continued_backslash = False
+
+    def flush() -> None:
+        nonlocal buffer_lines
+        joined = "\n".join(buffer_lines).strip()
+        if joined:
+            statements.append(joined)
+        buffer_lines = []
+
+    for raw_line in bash_block.splitlines():
+        if not in_single:
+            stripped = raw_line.strip()
+            if not stripped or (stripped.startswith("#") and not in_double and subst_depth == 0):
+                if buffer_lines and not continued_backslash and not in_double and subst_depth == 0:
+                    flush()
+                continue
+            source_line = stripped
+        else:
+            source_line = raw_line
+
+        kept_chars: list[str] = []
+        j = 0
+        line_escaped = False
+        while j < len(source_line):
+            ch = source_line[j]
+            if in_single:
+                kept_chars.append(ch)
+                if ch == "'":
+                    in_single = False
+                j += 1
+                continue
+            if line_escaped:
+                line_escaped = False
+                kept_chars.append(ch)
+            elif ch == "\\":
+                line_escaped = True
+                kept_chars.append(ch)
+            elif ch == "'" and not in_double:
+                in_single = True
+                kept_chars.append(ch)
+            elif ch == '"':
+                in_double = not in_double
+                kept_chars.append(ch)
+            elif ch == "$" and j + 1 < len(source_line) and source_line[j + 1] == "(":
+                subst_depth += 1
+                kept_chars.append("$(")
+                j += 1
+            elif ch == ")" and subst_depth > 0:
+                subst_depth -= 1
+                kept_chars.append(ch)
+            elif ch == "#" and not in_double and (j == 0 or source_line[j - 1].isspace()):
+                break
+            else:
+                kept_chars.append(ch)
+            j += 1
+
+        line_text = "".join(kept_chars) if in_single else "".join(kept_chars).rstrip()
+        if not line_text and not in_single:
+            continue
+        if not in_single and line_escaped and line_text.endswith("\\"):
+            line_text = line_text[:-1].rstrip()
+            continued_backslash = True
+        else:
+            continued_backslash = False
+
+        buffer_lines.append(line_text)
+        if not in_single and not in_double and subst_depth == 0 and not continued_backslash:
+            flush()
+
+    if buffer_lines:
+        flush()
+    return statements
+
+
 FORBIDDEN_COMPOSE_START = re.compile(r"\bdocker[- ]compose\b.*\bstart\b")
+FORBIDDEN_ENV_SOURCE = re.compile(r"(?:^|[;&|]\s*)(?:source|\.)\s+\S*\.env\b|\bexport\s+\$\(")
+FORBIDDEN_CHMOD = re.compile(r"\bchmod\b")
+
+
+def _extract_fall_b_block() -> tuple[str, str]:
+    """Return ``(fall_b_markdown, fall_b_bash_block)`` from ``docs/release-security.md`` section 3.2."""
+    doc_text = (REPO_ROOT / "docs" / "release-security.md").read_text(encoding="utf-8")
+    section = _extract_markdown_section(
+        doc_text,
+        "### 3.2 Minimaler sicherer Rollback-Pfad",
+        "### 3.3",
+    )
+    fall_b_marker = "- **Fall B"
+    assert fall_b_marker in section, "Missing Fall B in section 3.2"
+    _fall_a, fall_b = section.split(fall_b_marker, 1)
+    blocks = _extract_bash_blocks(fall_b)
+    assert len(blocks) == 1, f"Expected exactly 1 fenced bash block in Fall B, found {len(blocks)}"
+    return fall_b, blocks[0]
+
+
+def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -> dict[str, int]:
+    """Validate Fall B subshell guard, forbidden constructs, and exact executable ordering."""
+    syntax = subprocess.run(["bash", "-n"], input=fall_b_block, check=False, capture_output=True, text=True)
+    assert syntax.returncode == 0, f"Fall B bash block failed syntax check: {syntax.stderr}"
+
+    assert fall_b_lines[0] == "(", f"Fall B must open with a subshell '(': {fall_b_lines[:3]!r}"
+    assert fall_b_lines[-1] == ")", f"Fall B must close with a subshell ')': {fall_b_lines[-3:]!r}"
+    assert fall_b_lines[1] == "set -euo pipefail", (
+        f"Fall B subshell must start with 'set -euo pipefail': {fall_b_lines[:3]!r}"
+    )
+
+    for line in fall_b_lines:
+        assert not FORBIDDEN_COMPOSE_START.search(line), f"Fall B must never use docker compose start: {line!r}"
+        assert not FORBIDDEN_ENV_SOURCE.search(line), f"Fall B must never source .env or export $(...): {line!r}"
+        assert "PERSISTENCE_DIR" not in line, (
+            f"Fall B must derive BACKUP_HOST_DIR from compose config, not PERSISTENCE_DIR: {line!r}"
+        )
+        assert not FORBIDDEN_CHMOD.search(line), f"Fall B must never weaken permissions with chmod: {line!r}"
+        if "docker compose config" in line:
+            assert "python3" in line, (
+                f"Fall B must pipe docker compose config through python3 and never dump full config: {line!r}"
+            )
+
+    idx_compose_config = _find_line_index(
+        fall_b_lines,
+        "Fall B compose config JSON",
+        "docker compose config --format json",
+    )
+    config_stmt = fall_b_lines[idx_compose_config]
+    for token in ("python3", "services", "updater", "volumes", '"bind"', '"/backups"', "len(mounts) != 1"):
+        assert token in config_stmt, f"Fall B compose config derivation missing {token!r}: {config_stmt!r}"
+
+    idx_preflight_dir = _find_line_index(
+        fall_b_lines,
+        "Fall B preflight backup dir",
+        'test -d "${BACKUP_HOST_DIR}"',
+        idx_compose_config + 1,
+    )
+    idx_preflight_file = _find_line_index(
+        fall_b_lines,
+        "Fall B preflight backup file",
+        'test -f "${BACKUP_HOST_DIR}/${BACKUP_FILE}"',
+        idx_preflight_dir + 1,
+    )
+    idx_stop = _find_line_index(
+        fall_b_lines,
+        "Fall B stop",
+        "docker compose --profile consent-notices stop",
+        idx_preflight_file + 1,
+    )
+    idx_trap = _find_line_index(
+        fall_b_lines,
+        "Fall B cleanup trap before decrypt",
+        "trap 'rm -f -- \"${RESTORE_TMP_PATH}\"' EXIT",
+        idx_stop + 1,
+    )
+    idx_decrypt = _find_line_index(
+        fall_b_lines,
+        "Fall B decrypt-backup",
+        "docker compose run --rm --no-deps updater python /opt/updater/deployment_agent.py decrypt-backup",
+        idx_trap + 1,
+    )
+    idx_restore = _find_line_index(
+        fall_b_lines,
+        "Fall B DB restore",
+        'BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh',
+        idx_decrypt + 1,
+    )
+    idx_cleanup = _find_line_index(
+        fall_b_lines,
+        "Fall B plaintext cleanup",
+        'rm -f -- "${RESTORE_TMP_PATH}"',
+        idx_restore + 1,
+    )
+    idx_untrap = _find_line_index(fall_b_lines, "Fall B clear EXIT trap", "trap - EXIT", idx_cleanup + 1)
+    idx_export_app = _find_line_index(
+        fall_b_lines,
+        "Fall B export APP_IMAGE",
+        'export APP_IMAGE="${ROLLBACK_APP_IMAGE}"',
+        idx_untrap + 1,
+    )
+    idx_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", idx_export_app + 1)
+    idx_recreate_app = _find_line_index(
+        fall_b_lines,
+        "Fall B force-recreate app",
+        "docker compose up -d --force-recreate --no-deps app",
+        idx_pull_app + 1,
+    )
+    idx_healthz = _find_line_index(
+        fall_b_lines,
+        "Fall B healthz check",
+        "curl -fsS http://127.0.0.1:8000/healthz/",
+        idx_recreate_app + 1,
+    )
+    idx_inspect = _find_line_index(fall_b_lines, "Fall B image inspect", "docker image inspect", idx_healthz + 1)
+    assert "RepoDigests" in fall_b_lines[idx_inspect]
+    idx_pull_updater = _find_line_index(
+        fall_b_lines,
+        "Fall B pull updater",
+        "docker compose pull updater",
+        idx_inspect + 1,
+    )
+    idx_recreate_updater = _find_line_index(
+        fall_b_lines,
+        "Fall B force-recreate updater",
+        "docker compose up -d --force-recreate updater",
+        idx_pull_updater + 1,
+    )
+
+    assert (
+        idx_compose_config
+        < idx_preflight_dir
+        < idx_preflight_file
+        < idx_stop
+        < idx_trap
+        < idx_decrypt
+        < idx_restore
+        < idx_cleanup
+        < idx_untrap
+        < idx_export_app
+        < idx_pull_app
+        < idx_recreate_app
+        < idx_healthz
+        < idx_inspect
+        < idx_pull_updater
+        < idx_recreate_updater
+    )
+
+    return {
+        "compose_config": idx_compose_config,
+        "preflight_dir": idx_preflight_dir,
+        "preflight_file": idx_preflight_file,
+        "stop": idx_stop,
+        "trap": idx_trap,
+        "decrypt": idx_decrypt,
+        "restore": idx_restore,
+        "cleanup": idx_cleanup,
+        "untrap": idx_untrap,
+        "export_app": idx_export_app,
+        "pull_app": idx_pull_app,
+        "recreate_app": idx_recreate_app,
+        "healthz": idx_healthz,
+        "inspect": idx_inspect,
+        "pull_updater": idx_pull_updater,
+        "recreate_updater": idx_recreate_updater,
+    }
 
 
 def _find_line_index(lines: list[str], description: str, needle: str, start: int = 0) -> int:
@@ -840,7 +1093,7 @@ def test_release_security_rollback_paths_recreate_containers_and_never_use_compo
     )
 
     for block in _extract_bash_blocks(section):
-        for command_line in _non_comment_shell_lines(block):
+        for command_line in _shell_statements(block):
             assert not FORBIDDEN_COMPOSE_START.search(command_line), (
                 f"Rollback bash block must never use docker compose start: {command_line!r}"
             )
@@ -899,12 +1152,14 @@ def test_release_security_rollback_paths_recreate_containers_and_never_use_compo
         f"{a_consent_lines!r}"
     )
 
-    # Fall B: strict ordering on non-comment executable bash lines + warning + Portainer guidance.
+    # Fall B: subshell-guarded safe execution, strict ordering on executable statements, warning & Portainer guidance.
     assert "Portainer" in fall_b and "neu deployen" in fall_b
-    fall_b_lines = [line for block in _extract_bash_blocks(fall_b) for line in _non_comment_shell_lines(block)]
+    fall_b_blocks = _extract_bash_blocks(fall_b)
+    assert len(fall_b_blocks) == 1, f"Expected exactly 1 fenced bash block in Fall B, found {len(fall_b_blocks)}"
+    fall_b_lines = _shell_statements(fall_b_blocks[0])
+    indices = _assert_fall_b_safe_statements(fall_b_blocks[0], fall_b_lines)
 
-    b_stop = _find_line_index(fall_b_lines, "Fall B stop", " stop ")
-    stop_line = fall_b_lines[b_stop]
+    stop_line = fall_b_lines[indices["stop"]]
     assert "docker compose" in stop_line
     assert "--profile consent-notices" in stop_line, (
         f"Fall B stop command must include '--profile consent-notices': {stop_line!r}"
@@ -914,40 +1169,7 @@ def test_release_security_rollback_paths_recreate_containers_and_never_use_compo
         assert required_service in stop_tokens, f"Fall B stop command must stop {required_service!r}: {stop_line!r}"
     assert "db" not in stop_tokens, "Fall B must keep 'db' running for postgres-restore.sh"
 
-    b_restore = _find_line_index(
-        fall_b_lines,
-        "Fall B DB restore",
-        "./scripts/postgres-restore.sh",
-        b_stop + 1,
-    )
-    assert "RESTORE_CONFIRM=YES" in fall_b_lines[b_restore], (
-        f"Fall B DB restore command must set RESTORE_CONFIRM=YES: {fall_b_lines[b_restore]!r}"
-    )
-    b_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", b_restore + 1)
-    b_recreate_app = _find_line_index(
-        fall_b_lines,
-        "Fall B force-recreate app",
-        "docker compose up -d --force-recreate --no-deps app",
-        b_pull_app + 1,
-    )
-    b_healthz = _find_line_index(
-        fall_b_lines,
-        "Fall B healthz check",
-        "curl -fsS http://127.0.0.1:8000/healthz/",
-        b_recreate_app + 1,
-    )
-    b_inspect = _find_line_index(fall_b_lines, "Fall B image inspect", "docker image inspect", b_healthz + 1)
-    assert "RepoDigests" in fall_b_lines[b_inspect]
-    b_pull_updater = _find_line_index(fall_b_lines, "Fall B pull updater", "docker compose pull updater", b_inspect + 1)
-    b_recreate_rest = _find_line_index(
-        fall_b_lines,
-        "Fall B force-recreate updater",
-        "docker compose up -d --force-recreate updater",
-        b_pull_updater + 1,
-    )
-
-    assert b_stop < b_restore < b_pull_app < b_recreate_app < b_healthz < b_inspect < b_pull_updater < b_recreate_rest
-
+    b_recreate_rest = indices["recreate_updater"]
     b_recreate_lines = [
         line
         for idx, line in enumerate(fall_b_lines)
@@ -975,8 +1197,12 @@ def _write_fake_docker_shim(
     state_path: Path,
     failed_app_digest: str,
     failed_updater_digest: str,
+    *,
+    real_docker: str | None = None,
+    crypto_python: str | None = None,
+    agent_script: Path | None = None,
 ) -> None:
-    """Write a deterministic fake ``docker`` CLI shim enforcing profile and pull preconditions."""
+    """Write a deterministic fake (or hybrid) ``docker`` CLI shim enforcing profile and pull preconditions."""
     script = textwrap.dedent(
         f"""\
         #!{sys.executable}
@@ -984,12 +1210,16 @@ def _write_fake_docker_shim(
 
         import json
         import os
+        import subprocess
         import sys
         from pathlib import Path
 
         STATE_PATH = Path({str(state_path)!r})
         FAILED_APP_DIGEST = {failed_app_digest!r}
         FAILED_UPDATER_DIGEST = {failed_updater_digest!r}
+        REAL_DOCKER = {real_docker!r}
+        CRYPTO_PYTHON = {crypto_python!r}
+        AGENT_SCRIPT = {str(agent_script) if agent_script is not None else None!r}
         PROFILED_SERVICES = {{"consent-publication-notice-worker": "consent-notices"}}
 
 
@@ -1019,6 +1249,67 @@ def _write_fake_docker_shim(
             return None
 
 
+        def read_env_value(key: str) -> str:
+            env_files_raw = os.environ.get("COMPOSE_ENV_FILES", ".env")
+            env_paths = [Path(part.strip()) for part in env_files_raw.split(",") if part.strip()]
+            value = ""
+            for env_path in env_paths:
+                if not env_path.is_file():
+                    continue
+                for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                    line = raw_line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    lhs, rhs = line.split("=", 1)
+                    if lhs.strip() != key:
+                        continue
+                    val = rhs.strip()
+                    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                        val = val[1:-1]
+                    value = val
+            return value
+
+
+        def resolve_updater_backups_host_dir() -> Path:
+            assert REAL_DOCKER is not None
+            proc = subprocess.run(
+                [REAL_DOCKER, "compose", "config", "--format", "json"],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(proc.stderr or "docker compose config failed")
+            data = json.loads(proc.stdout)
+            mounts = [
+                v.get("source", "")
+                for v in data.get("services", {{}}).get("updater", {{}}).get("volumes", [])
+                if v.get("type") == "bind" and v.get("target") == "/backups" and v.get("source")
+            ]
+            if len(mounts) != 1:
+                raise RuntimeError(f"Expected exactly 1 bind mount for updater:/backups, found {{len(mounts)}}")
+            return Path(mounts[0])
+
+
+        def positional_args_skipping_format(args: list[str]) -> list[str]:
+            positional: list[str] = []
+            idx = 0
+            while idx < len(args):
+                token = args[idx]
+                if token in ("--format", "-f"):
+                    idx += 2
+                    continue
+                if token.startswith("--format="):
+                    idx += 1
+                    continue
+                if token.startswith("-"):
+                    idx += 1
+                    continue
+                positional.append(token)
+                idx += 1
+            return positional
+
+
         def main(argv: list[str]) -> int:
             state = load_state()
             state["commands"].append(argv)
@@ -1037,6 +1328,60 @@ def _write_fake_docker_shim(
                     return 2
                 subcmd = args[0]
                 rest = args[1:]
+
+                if subcmd == "config" and REAL_DOCKER is not None:
+                    save_state(state)
+                    os.execv(REAL_DOCKER, [REAL_DOCKER, *argv])
+
+                if (
+                    subcmd == "run"
+                    and REAL_DOCKER is not None
+                    and CRYPTO_PYTHON is not None
+                    and AGENT_SCRIPT is not None
+                ):
+                    expected_prefix = [
+                        "--rm",
+                        "--no-deps",
+                        "updater",
+                        "python",
+                        "/opt/updater/deployment_agent.py",
+                        "decrypt-backup",
+                    ]
+                    if rest[: len(expected_prefix)] != expected_prefix:
+                        print(f"Unexpected docker compose run args: {{rest!r}}", file=sys.stderr)
+                        save_state(state)
+                        return 2
+                    cli_args = rest[len(expected_prefix) :]
+                    host_backups = resolve_updater_backups_host_dir()
+                    mapped_args: list[str] = []
+                    idx = 0
+                    while idx < len(cli_args):
+                        tok = cli_args[idx]
+                        if tok in ("--input", "--output") and idx + 1 < len(cli_args):
+                            container_path = cli_args[idx + 1]
+                            if not container_path.startswith("/backups/"):
+                                print(f"Unsupported container backup path: {{container_path!r}}", file=sys.stderr)
+                                save_state(state)
+                                return 2
+                            rel = container_path[len("/backups/") :]
+                            if not rel or "/" in rel or rel in (".", ".."):
+                                print(f"Invalid container backup filename: {{rel!r}}", file=sys.stderr)
+                                save_state(state)
+                                return 2
+                            mapped_args.extend([tok, str(host_backups / rel)])
+                            idx += 2
+                        else:
+                            mapped_args.append(tok)
+                            idx += 1
+                    backup_key = read_env_value("BACKUP_ENCRYPTION_KEY")
+                    decrypt_env = {{**os.environ, "BACKUP_ENCRYPTION_KEY": backup_key}}
+                    save_state(state)
+                    proc = subprocess.run(
+                        [CRYPTO_PYTHON, AGENT_SCRIPT, "decrypt-backup", *mapped_args],
+                        env=decrypt_env,
+                        check=False,
+                    )
+                    return proc.returncode
 
                 if subcmd == "stop":
                     err = check_profiles(rest, profiles)
@@ -1119,6 +1464,10 @@ def _write_fake_docker_shim(
 
                 if subcmd == "exec":
                     if "-T" in rest and "db" in rest:
+                        if os.environ.get("FAIL_RESTORE") == "1":
+                            print("Synthetic restore failure", file=sys.stderr)
+                            save_state(state)
+                            return 1
                         state["db_schema"] = sys.stdin.read().strip()
                         save_state(state)
                         return 0
@@ -1133,14 +1482,25 @@ def _write_fake_docker_shim(
                             print(container["id"])
                         save_state(state)
                         return 0
+                    for svc, info in state["containers"].items():
+                        status = "running" if info["running"] else "exited"
+                        print(f"{{svc}} {{status}} {{info['image']}}")
+                    save_state(state)
+                    return 0
+
+                if subcmd == "logs":
                     save_state(state)
                     return 0
 
                 save_state(state)
                 return 2
 
-            if argv[0] == "inspect" and "--format" in argv:
-                cid = argv[-1]
+            if argv[0] == "inspect" and ("--format" in argv or "-f" in argv):
+                targets = positional_args_skipping_format(argv[1:])
+                if not targets:
+                    save_state(state)
+                    return 1
+                cid = targets[-1]
                 for container in state["containers"].values():
                     if container["id"] == cid:
                         print(container["image_id"])
@@ -1150,7 +1510,11 @@ def _write_fake_docker_shim(
                 return 1
 
             if argv[0] == "image" and len(argv) >= 2 and argv[1] == "inspect":
-                img_id = argv[-1]
+                targets = positional_args_skipping_format(argv[2:])
+                if not targets:
+                    save_state(state)
+                    return 1
+                img_id = targets[-1]
                 digests = state["image_digests"].get(img_id)
                 if digests is None:
                     save_state(state)
@@ -1161,6 +1525,39 @@ def _write_fake_docker_shim(
 
             save_state(state)
             return 2
+
+
+        raise SystemExit(main(sys.argv[1:]))
+        """
+    )
+    shim_path.write_text(script, encoding="utf-8")
+    shim_path.chmod(shim_path.stat().st_mode | stat.S_IXUSR)
+
+
+def _write_fake_curl_shim(shim_path: Path, state_path: Path) -> None:
+    """Write a deterministic fake ``curl`` shim that succeeds only when ``app`` is running."""
+    script = textwrap.dedent(
+        f"""\
+        #!{sys.executable}
+        from __future__ import annotations
+
+        import json
+        import sys
+        from pathlib import Path
+
+        STATE_PATH = Path({str(state_path)!r})
+
+
+        def main(argv: list[str]) -> int:
+            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            urls = [arg for arg in argv if not arg.startswith("-")]
+            state.setdefault("curl_urls", []).extend(urls)
+            STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+            if state["containers"].get("app", {{}}).get("running"):
+                print("ok")
+                return 0
+            print("connection refused", file=sys.stderr)
+            return 7
 
 
         raise SystemExit(main(sys.argv[1:]))
@@ -1390,62 +1787,43 @@ def test_release_security_documents_encrypted_backup_decrypt_and_cleanup() -> No
     section_3_1 = _extract_markdown_section(doc_text, "### 3.1 Minimaler sicherer Update-Pfad", "### 3.2")
     assert "BACKUP_ENCRYPTION_KEY" in section_3_1
     assert ".sql.gz.enc" in section_3_1
+    assert "updater:/backups" in section_3_1
+    assert "docker compose config --format json" in section_3_1
+    assert "decrypt-backup" in section_3_1
 
-    section_3_2 = _extract_markdown_section(doc_text, "### 3.2 Minimaler sicherer Rollback-Pfad", "### 3.3")
-    fall_b_marker = "- **Fall B"
-    assert fall_b_marker in section_3_2, "Missing Fall B in section 3.2"
-    _fall_a, fall_b = section_3_2.split(fall_b_marker, 1)
-
+    fall_b, fall_b_block = _extract_fall_b_block()
     assert "BACKUP_ENCRYPTION_KEY" in fall_b
     assert "0600" in fall_b
     assert "--force" in fall_b
-    assert "${PERSISTENCE_DIR:-./data}/backups" in fall_b
+    assert "10001:10001" in fall_b
     assert ".sql.gz.enc" in fall_b
+    assert "docker compose config --format json" in fall_b
+    assert "COMPOSE_PROJECT_NAME" in fall_b
+    assert "COMPOSE_FILE" in fall_b
+    assert "COMPOSE_ENV_FILES" in fall_b
 
-    fall_b_lines = [line for block in _extract_bash_blocks(fall_b) for line in _non_comment_shell_lines(block)]
+    fall_b_lines = _shell_statements(fall_b_block)
+    indices = _assert_fall_b_safe_statements(fall_b_block, fall_b_lines)
 
-    b_stop = _find_line_index(fall_b_lines, "Fall B stop", " stop ")
-    assert "docker compose" in fall_b_lines[b_stop]
-
-    b_decrypt = _find_line_index(fall_b_lines, "Fall B decrypt-backup", "decrypt-backup", b_stop + 1)
-    decrypt_line = fall_b_lines[b_decrypt]
+    decrypt_line = fall_b_lines[indices["decrypt"]]
     assert "docker compose run --rm --no-deps updater" in decrypt_line
     assert "python /opt/updater/deployment_agent.py decrypt-backup" in decrypt_line
-    assert "--input" in decrypt_line
-    assert "--output" in decrypt_line
-    assert ".sql.gz.enc" in decrypt_line
+    assert '--input "/backups/${BACKUP_FILE}"' in decrypt_line
+    assert '--output "/backups/${RESTORE_TMP}"' in decrypt_line
     assert "BACKUP_ENCRYPTION_KEY" not in decrypt_line, "BACKUP_ENCRYPTION_KEY must not be passed on the CLI"
 
-    b_trap = _find_line_index(fall_b_lines, "Fall B cleanup trap", "trap ", b_decrypt + 1)
-    trap_line = fall_b_lines[b_trap]
-    assert "rm -f" in trap_line
+    trap_line = fall_b_lines[indices["trap"]]
+    assert 'rm -f -- "${RESTORE_TMP_PATH}"' in trap_line
     assert "EXIT" in trap_line
-    assert "restore-tmp.sql.gz" in trap_line
 
-    b_restore = _find_line_index(fall_b_lines, "Fall B DB restore", "./scripts/postgres-restore.sh", b_trap + 1)
-    restore_line = fall_b_lines[b_restore]
+    restore_line = fall_b_lines[indices["restore"]]
+    assert 'BACKUP_DIR="${BACKUP_HOST_DIR}"' in restore_line
     assert "RESTORE_CONFIRM=YES" in restore_line
-    assert "BACKUP_DIR=" in restore_line
-    assert "restore-tmp.sql.gz" in restore_line
+    assert '"${RESTORE_TMP}"' in restore_line
 
-    prior_lines = "\n".join(fall_b_lines[: b_restore + 1])
-    assert "${PERSISTENCE_DIR:-./data}/backups" in prior_lines, (
-        "Fall B must align BACKUP_DIR with ${PERSISTENCE_DIR:-./data}/backups before calling postgres-restore.sh"
-    )
-
-    b_cleanup = _find_line_index(fall_b_lines, "Fall B plaintext cleanup", "rm -f", b_restore + 1)
-    cleanup_line = fall_b_lines[b_cleanup]
-    assert "restore-tmp.sql.gz" in cleanup_line
+    cleanup_line = fall_b_lines[indices["cleanup"]]
+    assert "RESTORE_TMP_PATH" in cleanup_line
     assert ".sql.gz.enc" not in cleanup_line, "Cleanup must preserve the encrypted .sql.gz.enc archive"
-
-    b_pull_app = _find_line_index(fall_b_lines, "Fall B pull app", "docker compose pull app", b_cleanup + 1)
-    b_recreate_app = _find_line_index(
-        fall_b_lines,
-        "Fall B force-recreate app",
-        "docker compose up -d --force-recreate --no-deps app",
-        b_pull_app + 1,
-    )
-    assert b_stop < b_decrypt < b_trap < b_restore < b_cleanup < b_pull_app < b_recreate_app
 
     section_6_4 = _extract_markdown_section(doc_text, "### 6.4 Security-Ausnahmenregister", "## 7.")
     assert ".trivyignore" in section_6_4
@@ -1456,20 +1834,8 @@ def test_release_security_documents_encrypted_backup_decrypt_and_cleanup() -> No
     assert "expired_at" in section_6_4
 
 
-def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) -> None:
-    """Encrypted ``.sql.gz.enc`` fails direct restore, decrypts cleanly with 0600, restores, and cleans up."""
-    crypto_python = _python_with_cryptography()
-    dummy_key = "synthetic-test-backup-key-32-bytes-ok!"
-    wrong_key = "synthetic-wrong-backup-key-32-bytes-x!"
-    expected_sql = "SELECT 'encrypted-rollback-ok';\n"
-
-    backup_dir = tmp_path / "backups"
-    backup_dir.mkdir()
-    enc_path = backup_dir / "pre-update.sql.gz.enc"
-    dec_path = backup_dir / "restore-tmp.sql.gz"
-    agent_script = REPO_ROOT / "deployment_agent.py"
-    restore_script = REPO_ROOT / "scripts" / "postgres-restore.sh"
-
+def _encrypt_synthetic_backup(crypto_python: str, target: Path, payload: str, key: str) -> bytes:
+    """Encrypt a synthetic gzipped SQL payload using ``deployment_agent.encrypt_backup_stream``."""
     encrypt_snippet = textwrap.dedent(
         """\
         import gzip
@@ -1490,11 +1856,11 @@ def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) ->
     existing_pythonpath = os.environ.get("PYTHONPATH")
     encrypt_env = {
         **os.environ,
-        "BACKUP_ENCRYPTION_KEY": dummy_key,
+        "BACKUP_ENCRYPTION_KEY": key,
         "PYTHONPATH": (f"{REPO_ROOT}{os.pathsep}{existing_pythonpath}" if existing_pythonpath else str(REPO_ROOT)),
     }
     encrypt_result = subprocess.run(
-        [crypto_python, "-c", encrypt_snippet, str(enc_path), expected_sql],
+        [crypto_python, "-c", encrypt_snippet, str(target), payload],
         env=encrypt_env,
         cwd=REPO_ROOT,
         check=False,
@@ -1502,8 +1868,26 @@ def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) ->
         text=True,
     )
     assert encrypt_result.returncode == 0, encrypt_result.stderr
-    enc_bytes = enc_path.read_bytes()
+    enc_bytes = target.read_bytes()
     assert enc_bytes
+    return enc_bytes
+
+
+def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) -> None:
+    """Encrypted ``.sql.gz.enc`` fails direct restore, decrypts cleanly with 0600, restores, and cleans up."""
+    crypto_python = _python_with_cryptography()
+    dummy_key = "synthetic-test-backup-key-32-bytes-ok!"
+    wrong_key = "synthetic-wrong-backup-key-32-bytes-x!"
+    expected_sql = "SELECT 'encrypted-rollback-ok';\n"
+
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    enc_path = backup_dir / "pre-update.sql.gz.enc"
+    dec_path = backup_dir / "restore-tmp.sql.gz"
+    agent_script = REPO_ROOT / "deployment_agent.py"
+    restore_script = REPO_ROOT / "scripts" / "postgres-restore.sh"
+
+    enc_bytes = _encrypt_synthetic_backup(crypto_python, enc_path, expected_sql, dummy_key)
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -1604,3 +1988,240 @@ def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) ->
     assert not dec_path.exists()
     assert enc_path.exists()
     assert enc_path.read_bytes() == enc_bytes
+
+
+def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failure_cleanup_and_success(
+    tmp_path: Path,
+) -> None:
+    """Execute the actual Fall B runbook block across preflight, failure-trap, and happy-path scenarios."""
+    real_docker = shutil.which("docker")
+    assert real_docker is not None, "Real docker binary with Compose support is required for Fall B E2E test"
+    crypto_python = _python_with_cryptography()
+
+    _fall_b_md, raw_fall_b_block = _extract_fall_b_block()
+    backup_placeholder = 'BACKUP_FILE="fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz.enc"'
+    image_placeholder = 'ROLLBACK_APP_IMAGE="ghcr.io/camptower/camptower@sha256:<rollback-app-digest>"'
+    assert raw_fall_b_block.count(backup_placeholder) == 1
+    assert raw_fall_b_block.count(image_placeholder) == 1
+
+    failed_app = "ghcr.io/camptower/camptower@sha256:" + "a" * 64
+    rollback_app = "ghcr.io/camptower/camptower@sha256:" + "b" * 64
+    failed_updater = "ghcr.io/camptower/camptower-updater@sha256:" + "c" * 64
+    dummy_key = "synthetic-fall-b-backup-key-32-bytes-ok!"
+    wrong_key = "synthetic-fall-b-wrong-key-32-bytes-bad!"
+    synthetic_pg_password = "synthetic-pg-password-must-not-leak!"
+    synthetic_django_secret = "synthetic-django-secret-must-not-leak-0123456789abcdef!"
+    secrets_to_check = (dummy_key, wrong_key, synthetic_pg_password, synthetic_django_secret)
+
+    deploy_dir = tmp_path / "deploy"
+    deploy_dir.mkdir()
+    shutil.copy2(REPO_ROOT / "docker-compose.yml", deploy_dir / "docker-compose.yml")
+    scripts_dir = deploy_dir / "scripts"
+    scripts_dir.mkdir()
+    restore_target = scripts_dir / "postgres-restore.sh"
+    shutil.copy2(REPO_ROOT / "scripts" / "postgres-restore.sh", restore_target)
+    restore_target.chmod(restore_target.stat().st_mode | stat.S_IXUSR)
+
+    # Non-bind override compose file (named volume for updater:/backups) for scenario 2.
+    compose_raw = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    updater_vols = list(compose_raw["services"]["updater"]["volumes"])
+    compose_raw["services"]["updater"]["volumes"] = [
+        "updater_backups:/backups" if str(entry).endswith(":/backups") else entry for entry in updater_vols
+    ]
+    compose_raw.setdefault("volumes", {})["updater_backups"] = {}
+    nonbind_compose = deploy_dir / "docker-compose.nonbind.yml"
+    nonbind_compose.write_text(yaml.safe_dump(compose_raw, sort_keys=False), encoding="utf-8")
+
+    custom_persist = tmp_path / "custom-persist"
+    custom_backups = custom_persist / "backups"
+    custom_backups.mkdir(parents=True, mode=0o700)
+    custom_backups.chmod(0o700)
+    canary_path = tmp_path / "env-was-sourced-canary"
+
+    enc_path = custom_backups / "pre-update.sql.gz.enc"
+    enc_bytes = _encrypt_synthetic_backup(crypto_python, enc_path, "old-restored\n", dummy_key)
+
+    def write_env_file(*, backup_key: str) -> None:
+        env_lines: list[str] = []
+        for raw_line in (REPO_ROOT / "deploy" / ".env.example").read_text(encoding="utf-8").splitlines():
+            if raw_line.startswith("PERSISTENCE_DIR="):
+                env_lines.append(f"PERSISTENCE_DIR={custom_persist}")
+            elif raw_line.startswith("BACKUP_ENCRYPTION_KEY="):
+                env_lines.append(f"BACKUP_ENCRYPTION_KEY={backup_key}")
+            elif raw_line.startswith("POSTGRES_PASSWORD="):
+                env_lines.append(f"POSTGRES_PASSWORD={synthetic_pg_password}")
+            elif raw_line.startswith("DATABASE_URL="):
+                env_lines.append(f"DATABASE_URL=postgres://fliegerlager:{synthetic_pg_password}@db:5432/fliegerlager")
+            elif raw_line.startswith("DJANGO_SECRET_KEY="):
+                env_lines.append(f"DJANGO_SECRET_KEY={synthetic_django_secret}")
+            else:
+                env_lines.append(raw_line)
+        env_lines.append(f"CANARY_NOT_SHELL=$(touch {canary_path})")
+        (deploy_dir / ".env").write_text("\n".join(env_lines) + "\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    state_path = tmp_path / "docker-state.json"
+    _write_fake_docker_shim(
+        bin_dir / "docker",
+        state_path,
+        failed_app,
+        failed_updater,
+        real_docker=real_docker,
+        crypto_python=crypto_python,
+        agent_script=REPO_ROOT / "deployment_agent.py",
+    )
+    _write_fake_curl_shim(bin_dir / "curl", state_path)
+
+    workers = _app_image_worker_services(REPO_ROOT / "docker-compose.yml")
+
+    def reset_state() -> None:
+        containers: dict[str, dict[str, Any]] = {}
+        image_digests: dict[str, list[str]] = {}
+        failed_app_img = "img-" + failed_app.split("sha256:")[-1][:16]
+        for svc in ("app", *workers):
+            containers[svc] = {"id": f"cid-{svc}-1", "image": failed_app, "running": True, "image_id": failed_app_img}
+        image_digests[failed_app_img] = [failed_app]
+        failed_updater_img = "img-" + failed_updater.split("sha256:")[-1][:16]
+        containers["updater"] = {
+            "id": "cid-updater-1",
+            "image": failed_updater,
+            "running": True,
+            "image_id": failed_updater_img,
+        }
+        image_digests[failed_updater_img] = [failed_updater]
+        containers["db"] = {"id": "cid-db-1", "image": "postgres:16-alpine", "running": True, "image_id": "img-pg"}
+        image_digests["img-pg"] = ["postgres:16-alpine"]
+        state_path.write_text(
+            json.dumps(
+                {
+                    "db_schema": "new-irreversible",
+                    "pulled": [failed_app, failed_updater],
+                    "containers": containers,
+                    "image_digests": image_digests,
+                    "next_seq": 1,
+                    "commands": [],
+                    "curl_urls": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def render_fall_b(backup_filename: str) -> str:
+        return raw_fall_b_block.replace(backup_placeholder, f'BACKUP_FILE="{backup_filename}"', 1).replace(
+            image_placeholder,
+            f'ROLLBACK_APP_IMAGE="{rollback_app}"',
+            1,
+        )
+
+    def run_fall_b(
+        backup_filename: str,
+        *,
+        interactive: bool = False,
+        extra_env: dict[str, str] | None = None,
+    ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any]]:
+        env = {
+            **os.environ,
+            "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+            "HOME": str(fake_home),
+            "HISTFILE": "/dev/null",
+            "COMPOSE_PROJECT_NAME": "fallb-e2e-test",
+            **(extra_env or {}),
+        }
+        for key in ("PERSISTENCE_DIR", "BACKUP_ENCRYPTION_KEY", "APP_IMAGE", "UPDATER_IMAGE", "BACKUP_DIR"):
+            env.pop(key, None)
+        env.pop("RESTORE_CONFIRM", None)
+        cmd = ["bash", "-i"] if interactive else ["bash"]
+        proc = subprocess.run(
+            cmd,
+            input=render_fall_b(backup_filename),
+            cwd=deploy_dir,
+            env=env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        combined_output = proc.stdout + proc.stderr
+        for secret in secrets_to_check:
+            assert secret not in combined_output, "Synthetic .env secret leaked into Fall B output"
+        for argv in state["commands"]:
+            joined = " ".join(argv)
+            for secret in secrets_to_check:
+                assert secret not in joined, "Synthetic .env secret passed on docker CLI"
+        assert not canary_path.exists(), ".env was executed as shell code!"
+        assert enc_path.exists() and enc_path.read_bytes() == enc_bytes
+        return proc, state
+
+    def compose_subcommands(commands: list[list[str]]) -> list[str]:
+        found: list[str] = []
+        for argv in commands:
+            if argv[:1] != ["compose"]:
+                continue
+            args = argv[1:]
+            while len(args) >= 2 and args[0] == "--profile":
+                args = args[2:]
+            if args:
+                found.append(args[0])
+        return found
+
+    # 1. Missing backup file aborts BEFORE downtime (zero stop/run/exec/pull/up/start).
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc1, state1 = run_fall_b("missing.sql.gz.enc")
+    assert proc1.returncode != 0
+    subcmds1 = compose_subcommands(state1["commands"])
+    assert "config" in subcmds1
+    assert not (set(subcmds1) & {"stop", "run", "exec", "pull", "up", "start"}), f"Unexpected commands: {subcmds1!r}"
+    for info in state1["containers"].values():
+        assert info["running"] is True
+
+    # 2. Non-bind (named volume) updater:/backups mount aborts BEFORE downtime.
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc2, state2 = run_fall_b("pre-update.sql.gz.enc", extra_env={"COMPOSE_FILE": nonbind_compose.name})
+    assert proc2.returncode != 0
+    subcmds2 = compose_subcommands(state2["commands"])
+    assert "config" in subcmds2
+    assert not (set(subcmds2) & {"stop", "run", "exec", "pull", "up", "start"}), f"Unexpected commands: {subcmds2!r}"
+    for info in state2["containers"].values():
+        assert info["running"] is True
+
+    # 3. Deliberately failed restore inside interactive bash (`bash -i`): trap deletes plaintext & aborts recreate.
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc3, state3 = run_fall_b("pre-update.sql.gz.enc", interactive=True, extra_env={"FAIL_RESTORE": "1"})
+    assert proc3.returncode != 0
+    subcmds3 = compose_subcommands(state3["commands"])
+    assert "run" in subcmds3 and "exec" in subcmds3
+    assert not (set(subcmds3) & {"pull", "up", "start"}), f"Unexpected recreate after failed restore: {subcmds3!r}"
+    assert not (custom_backups / "restore-tmp.sql.gz").exists(), "EXIT trap did not remove restore-tmp.sql.gz"
+    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+
+    # 4. Deliberately failed decrypt-backup (wrong key in .env) inside interactive bash (`bash -i`).
+    write_env_file(backup_key=wrong_key)
+    reset_state()
+    proc4, state4 = run_fall_b("pre-update.sql.gz.enc", interactive=True)
+    assert proc4.returncode != 0
+    subcmds4 = compose_subcommands(state4["commands"])
+    assert "run" in subcmds4
+    assert not (set(subcmds4) & {"exec", "pull", "up", "start"}), f"Unexpected steps after failed decrypt: {subcmds4!r}"
+    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+
+    # 5. Happy path with non-standard PERSISTENCE_DIR ONLY in .env.
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc5, state5 = run_fall_b("pre-update.sql.gz.enc")
+    assert proc5.returncode == 0, f"stdout={proc5.stdout}\nstderr={proc5.stderr}"
+    assert state5["db_schema"] == "old-restored"
+    for svc in ("app", *workers):
+        assert state5["containers"][svc]["image"] == rollback_app
+        assert state5["containers"][svc]["running"] is True
+    assert state5["containers"]["updater"]["running"] is True
+    assert rollback_app in proc5.stdout, f"Expected RepoDigests output containing {rollback_app}: {proc5.stdout!r}"
+    assert "http://127.0.0.1:8000/healthz/" in state5["curl_urls"]
+    _assert_no_compose_start(state5["commands"])
+    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+    assert not (deploy_dir / "data").exists(), "Fall B unexpectedly fell back to ./data"
