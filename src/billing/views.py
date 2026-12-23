@@ -123,7 +123,6 @@ from .kiosk_security import (
     kiosk_client_key,
     kiosk_pin_fingerprint,
 )
-from .limit_settings import LimitsForm
 from .models import (
     AccountRecoveryToken,
     AttendanceDay,
@@ -187,7 +186,7 @@ from .roles import (
     set_user_role,
     user_role,
 )
-from .runtime_limits import save_limits
+from .runtime_limits import environment_limits, save_limits, validated_values
 from .services import (
     ExpensePendingRequestLimitExceeded,
     ExpenseReceiptQuotaExceeded,
@@ -1031,8 +1030,16 @@ def setup_first_admin(request):
         return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
 
     form = FirstAdminSetupForm(request.POST if request.method == "POST" else None)
-    limits_form = LimitsForm(request, enrollment=form)
-    if form.is_valid() and limits_form.is_valid():
+    if form.is_valid():
+        allowed = {*form.fields, "csrfmiddlewaretoken"}
+        if request.FILES or any(key not in allowed or len(request.POST.getlist(key)) != 1 for key in request.POST):
+            form.add_error(None, "Das Formular enthält unbekannte oder doppelte Felder.")
+        try:
+            defaults = validated_values(environment_limits())
+        except ValueError:
+            form.add_error(None, "Die Betriebsgrenzen müssen vor der Einrichtung korrigiert werden.")
+        if form.errors:
+            return render(request, "billing/setup.html", {"form": form})
         user = None
         with transaction.atomic():
             FirstAdminBootstrapLock.objects.select_for_update().get_or_create(pk=1)
@@ -1042,13 +1049,13 @@ def setup_first_admin(request):
                 admin_group, _editor_group, _huebers_group = bootstrap_default_roles()
                 user = form.save()
                 user.groups.add(admin_group)
-                save_limits(values=limits_form.limits(), actor_id=user.pk, source="setup", expected_revision=0)
+                save_limits(values=defaults, actor_id=user.pk, source="setup", expected_revision=0)
         if user is not None:
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, "Erster Admin-Benutzer wurde angelegt.")
             return redirect("camp-list")
 
-    return render(request, "billing/setup.html", {"form": form, "limits_form": limits_form})
+    return render(request, "billing/setup.html", {"form": form})
 
 
 def _is_application_admin_account(user: Any) -> bool:

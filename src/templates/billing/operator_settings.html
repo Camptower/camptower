@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Betreiberbereich · CampTower{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>Betreiberbereich</h1>
+      <p>Technische Einstellungen für diese Installation.</p>
+    </div>
+  </div>
+  <div class="operator-overview">
+    <section class="panel" aria-labelledby="features-title">
+      <h2 id="features-title">Konfiguration und Integrationen</h2>
+      <dl class="operator-features">
+        {% for name, enabled in features %}
+          <div><dt>{{ name }}</dt><dd><span class="status-badge">{{ enabled|yesno:"Aktiv,Aus" }}</span></dd></div>
+        {% endfor %}
+      </dl>
+      <p>Stand beim Start der Anwendung. Änderungen erfordern einen Neustart.</p>
+    </section>
+    <section class="panel" aria-labelledby="maintenance-title">
+      <h2 id="maintenance-title">Status und Wartung</h2>
+      <a class="button button-secondary" href="{% url 'deployment-update' %}">Updates und Sicherungen</a>
+    </section>
+    <details class="limits-options">
+      <summary>Erweitert</summary>
+      <a class="button button-secondary" href="{% url 'limit-settings' %}">Speicher und Kiosk</a>
+    </details>
+  </div>
+{% endblock %}

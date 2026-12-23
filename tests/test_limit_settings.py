@@ -15,7 +15,7 @@ from tests.factories import SuperUserFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
-VALUES = {"consent_bytes": 1001, "camp_bytes": 999, "person_bytes": 333, "receipt_count": 3, "pending_count": 2}
+VALUES = {"consent_mib": 1001, "camp_mib": 999, "person_mib": 333, "receipt_count": 3, "pending_count": 2}
 
 
 @pytest.fixture
@@ -39,17 +39,17 @@ def operator(client):
     return user, {**VALUES, "revision": 0, "current_password": password}
 
 
-def test_setup_persists_overrides_and_omitted_environment_once(client, enrollment, settings):
+def test_setup_uses_deployment_defaults_without_prompts(client, enrollment, settings):
     settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 99123
     url = reverse("setup")
     page = client.get(url).content.decode()
-    assert "Speicher und Kiosk" in page
+    assert "Speicher und Kiosk" not in page
     assert "99123" not in page
-    assert all(f'name="{name}"' in page for name in VALUES)
-    assert client.post(url, {**enrollment, "person_bytes": 721, "camp_bytes": ""}).status_code == 302
+    assert all(f'name="{name}"' not in page for name in VALUES)
+    assert client.post(url, enrollment).status_code == 302
     limits = RuntimeLimits.objects.get()
     assert (limits.source, limits.actor_id) == ("setup", User.objects.get().pk)
-    assert (limits.camp_bytes, limits.person_bytes) == (99123, 721)
+    assert (limits.camp_bytes, limits.person_bytes) == (99123, 64 * 1024**2)
     assert client.get(url).url == reverse("camp-list")
     User.objects.all().delete()
     assert client.get(url).url == reverse("login")
@@ -58,18 +58,21 @@ def test_setup_persists_overrides_and_omitted_environment_once(client, enrollmen
     assert not User.objects.exists()
 
 
-@pytest.mark.parametrize("extra", [{"person_bytes": 0}, {"pending_count": -1}, {"DATABASE_URL": "bad"}])
+@pytest.mark.parametrize(
+    "extra",
+    [{"person_bytes": 721}, {"person_mib": 721}, {"person_mib": 0}, {"pending_count": -1}, {"DATABASE_URL": "bad"}],
+)
 def test_bad_limit_rejects_entire_enrollment(client, enrollment, extra):
     response = client.post(reverse("setup"), {**enrollment, **extra})
     assert response.status_code == 200
-    assert b"<details open" in response.content
+    assert response.context["form"].non_field_errors()
     assert enrollment["setup_token"] not in response.content.decode()
     assert not User.objects.exists()
     assert not RuntimeLimits.objects.exists()
 
 
 def test_bad_enrollment_token_never_writes_limits(client, enrollment):
-    response = client.post(reverse("setup"), {**enrollment, **VALUES, "setup_token": "invalid"})
+    response = client.post(reverse("setup"), {**enrollment, "setup_token": "invalid"})
     assert response.status_code == 200
     assert not User.objects.exists()
     assert not RuntimeLimits.objects.exists()
@@ -91,7 +94,7 @@ def test_limits_denied_outside_operator_role(client, role):
 def test_operator_requires_csrf_password_and_fresh_revision(client, operator, caplog):
     user, payload = operator
     url = reverse("limit-settings")
-    assert f'href="{url}"' in client.get(reverse("camp-list")).content.decode()
+    assert f'href="{url}"' in client.get(reverse("operator-settings")).content.decode()
     page = client.get(url)
     assert "no-store" in page["Cache-Control"]
     assert 'autocomplete="current-password"' in page.content.decode()
@@ -122,9 +125,12 @@ def test_operator_requires_csrf_password_and_fresh_revision(client, operator, ca
 @pytest.mark.parametrize(
     "extra",
     [
-        {"camp_bytes": "nan"},
-        {"consent_bytes": 2**63},
-        {"person_bytes": 0},
+        {"camp_bytes": 1024},
+        {"camp_mib": "nan"},
+        {"camp_mib": "0.1"},
+        {"camp_mib": "1e9999999"},
+        {"consent_mib": 2**63},
+        {"person_mib": 0},
         {"pending_count": 2**31},
         {"receipt_count": [1, 2]},
         {"revision": ""},
@@ -161,6 +167,65 @@ def test_unrepresentable_environment_default_fails_enrollment_safely(client, enr
     settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 2**63
     response = client.post(reverse("setup"), enrollment)
     assert response.status_code == 200
-    assert "camp_bytes" in response.context["limits_form"].errors
+    assert response.context["form"].non_field_errors()
     assert not User.objects.exists()
-    assert client.post(reverse("setup"), {**enrollment, "camp_bytes": 4000}).status_code == 302
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = 4000
+    assert client.post(reverse("setup"), enrollment).status_code == 302
+
+
+@pytest.mark.parametrize("size", [1, 99123, 2**63 - 1])
+def test_odd_byte_values_round_trip_without_rounding(client, operator, settings, size):
+    from decimal import Decimal, localcontext
+
+    settings.EXPENSE_RECEIPT_CAMP_QUOTA_BYTES = size
+    _, payload = operator
+    url = reverse("limit-settings")
+    with localcontext() as ctx:
+        ctx.prec = 50
+        exact = format(Decimal(size) / 1048576, "f")
+    assert f'value="{exact}"' in client.get(url).content.decode()
+    assert client.post(url, {**payload, "camp_mib": exact.replace(".", ","), "person_mib": "1.5"}).url == url
+    saved = RuntimeLimits.objects.get()
+    assert (saved.camp_bytes, saved.person_bytes) == (size, 1572864)
+    assert f"{exact} MiB" in client.get(url).content.decode()
+
+
+@pytest.mark.parametrize("role", [None, ADMIN_GROUP, EDITOR_GROUP, "inactive"])
+def test_operator_routes_reject_unauthorized_read_and_write(client, role):
+    if role == "inactive":
+        client.force_login(SuperUserFactory(is_active=False))
+    elif role:
+        user = UserFactory()
+        user.groups.add(Group.objects.get_or_create(name=role)[0])
+        client.force_login(user)
+    assert reverse("operator-settings") not in client.get(reverse("camp-list")).content.decode()
+    for route in (
+        "operator-settings",
+        "limit-settings",
+        "deployment-update",
+        "deployment-update-status-json",
+        "deployment-update-check",
+        "deployment-update-install",
+        "deployment-daily-backup-settings",
+    ):
+        url = reverse(route)
+        for method in (client.get, client.post):
+            assert method(url).url == f"{reverse('login')}?next={url}"
+
+
+def test_operator_overview_is_read_only_and_never_returns_credentials(client, operator, settings):
+    marker = secrets.token_urlsafe(24)
+    settings.UPDATE_AGENT_TOKEN = marker
+    settings.WEB_PUSH_VAPID_PRIVATE_KEY = marker
+    settings.FIRST_ADMIN_SETUP_TOKEN = marker
+    url = reverse("operator-settings")
+    menu = client.get(reverse("camp-list")).content.decode()
+    assert url in menu and reverse("limit-settings") not in menu
+    response = client.get(url)
+    html = response.content.decode()
+    assert "no-store" in response["Cache-Control"]
+    assert marker not in html
+    assert "Konfiguration und Integrationen" in html and "Status und Wartung" in html
+    assert reverse("deployment-update") in html
+    assert "Erweitert" in html and reverse("limit-settings") in html
+    assert client.post(url, {"PASSKEY_ENABLED": "1"}).status_code == 405

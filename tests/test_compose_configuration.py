@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DJANGO_ALLOWED_HOSTS = "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+DEFAULT_DJANGO_ALLOWED_HOSTS = "${DJANGO_ALLOWED_HOSTS:-}"
 APP_IMAGE_EXPRESSION = "${APP_IMAGE:-ghcr.io/camptower/camptower:prod}"
 
 FORBIDDEN_NON_UPDATER_ENVIRONMENT_KEYS = {
@@ -84,6 +84,14 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "WEB_PUSH_WORKER_INTERVAL_SECONDS",
     },
     "email-worker": {
+        "ACCOUNT_RECOVERY_PUBLIC_ORIGIN",
+        "DATABASE_URL",
+        "DJANGO_ALLOWED_HOSTS",
+        "DJANGO_DB_SSL_REQUIRE",
+        "DJANGO_DEBUG",
+        "DJANGO_SECRET_KEY",
+    },
+    "consent-publication-notice-worker": {
         "ACCOUNT_RECOVERY_PUBLIC_ORIGIN",
         "DATABASE_URL",
         "DJANGO_ALLOWED_HOSTS",

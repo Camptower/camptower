@@ -1,38 +1,40 @@
-# Ersteinrichtung und Speichergrenzen
+# Ersteinrichtung und Betreiberbereich
 
 [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544)
-verwendet DESIGN_V2. Die vier zusätzlichen Entwürfe basieren auf dem Projekt-
-Designsystem, der Ersteinrichtung `node_2837921004550265924` und der
-E-Mail-Verwaltung `node_12691118945870223961`. Vorhandene Screens blieben erhalten.
-Die Tabelle verbindet die gerenderten hellen Stitch-Exporte und die zugehörigen
-HTML-Dateien im Projekt mit den Aufnahmen der App. Für Dunkel wurde das
-vorhandene CampTower-Farbschema der App geprüft.
+verwendet DESIGN_V2. Die sechs neuen Ansichten und die zugehörigen HTML-Exporte
+ergänzen die bisherigen Entwürfe. Ausgangspunkte waren das Designsystem,
+die Ersteinrichtung und die bestehende Verwaltungsansicht. Die folgende
+Tabelle nennt die Abmessungen der gerenderten hellen Stitch-Exporte und
+verlinkt die Browserbilder der Umsetzung.
 
-| Route und Zustand | Stitch-Screen und gerenderter Export | App im Browser |
+| Route und Zustand | Stitch-Screen und HTML | Umsetzung |
 | --- | --- | --- |
-| `/setup/`, Grenzen aufgeklappt, Desktop | `node_14476265148164742805` · `AuthErsteinrichtungSpeicherDesktop.html` · 1280 × 1024 | [Hell](setup-desktop-light.png) · [Dunkel](setup-desktop-dark.png) |
-| `/setup/`, Grenzen aufgeklappt, Mobil | `node_9132699333228653555` · `AuthErsteinrichtungSpeicherMobil.html` · 390 × 1235 | [Hell](setup-mobile-light.png) · [Dunkel](setup-mobile-dark.png) |
-| `/settings/limits/`, Superuser, Desktop | `node_17345126885887347656` · `AdminSpeicherUndKioskDesktop.html` · 1280 × 1024 | [Hell](admin-desktop-light.png) · [Dunkel](admin-desktop-dark.png) |
-| `/settings/limits/`, Superuser, Mobil | `node_13601336293307480535` · `AdminSpeicherUndKioskMobil.html` · 390 × 979 | [Hell](admin-mobile-light.png) · [Dunkel](admin-mobile-dark.png) |
+| `/setup/`, maskierte Eingaben, Desktop | `node_10078568656566937240` · `AuthErsteinrichtungDesktop.html` · 1280 × 1024 | [Hell](setup-desktop-light.png) · [Dunkel](setup-desktop-dark.png) |
+| `/setup/`, maskierte Eingaben, Mobil | `node_18432077003518549496` · `AuthErsteinrichtungMobil.html` · 390 × 884 | [Hell](setup-mobile-light.png) · [Dunkel](setup-mobile-dark.png) |
+| `/settings/operator/`, Erweitert offen, Desktop | `node_16305078166634572449` · `AdminBetreiberbereichDesktop.html` · 1280 × 1024 | [Hell](operator-desktop-light.png) · [Dunkel](operator-desktop-dark.png) |
+| `/settings/operator/`, Erweitert offen, Mobil | `node_16409794931343619875` · `AdminBetreiberbereichMobil.html` · 390 × 884 | [Hell](operator-mobile-light.png) · [Dunkel](operator-mobile-dark.png) |
+| `/settings/limits/`, Standardwerte, Desktop | `node_5061393254799421167` · `AdminSpeicherUndKioskMibDesktop.html` · 1280 × 1024 | [Hell](admin-desktop-light.png) · [Dunkel](admin-desktop-dark.png) |
+| `/settings/limits/`, Standardwerte, Mobil | `node_13727242743944213168` · `AdminSpeicherUndKioskMibMobil.html` · 390 × 1011 | [Hell](admin-mobile-light.png) · [Dunkel](admin-mobile-dark.png) |
 
 **Browserprüfung.** Chromium mit PostgreSQL 17 und synthetischen Kontodaten.
-Die Viewports messen 1280 × 1024 und 390 × 844 CSS-Pixel. Die Aufnahmen zeigen
-den gesamten Formularbereich einschließlich des scrollbaren Inhalts. Der
-`src`-Baum des geprüften Stands hat die Git-ID
-`733ba6d2d30ca9f7c45e89df99cd677ad8fadde2`.
+Die Viewports messen 1280 × 1024 und 390 × 844 CSS-Pixel. Die Aufnahmen
+zeigen den gesamten Hauptbereich einschließlich des scrollbaren Inhalts.
+Geprüfter Git-Baum von `src` einschließlich der Konfigurationsdokumentation
+`7ab5355e4448e28e7834df316929b5762e3f0254`.
 
-Der Einstieg über `/login/` führte zur Ersteinrichtung. Der Abschnitt ließ
-sich mit der Eingabetaste schließen und öffnen. Nach dem Anlegen des Kontos
-führte das Einstellungsmenü zu den gespeicherten Werten. Die Änderung von 25
-auf 24 offene Anträge blieb gespeichert. Ein falsches Passwort führte zu
-einer Feldmeldung und einem leeren Passwortfeld. `/setup/` war danach gesperrt.
-Keine horizontale Überbreite, Browserfehler oder fehlgeschlagenen Requests
-in diesem Durchlauf.
+Über `/login/` öffnete sich die Ersteinrichtung ohne Ressourcenlimits.
+Nach der Anmeldung führte das Einstellungsmenü zum Betreiberbereich.
+Die Eingabetaste öffnete die erweiterten Optionen. Der Test speicherte
+24 statt 25 offener Anträge, prüfte die Fehlermeldung bei falschem Passwort
+und den gesperrten Erstzugang. Keine horizontale Überbreite, Browserfehler
+oder fehlgeschlagenen Anfragen in diesem Durchlauf. Weitere Tests in
+Chromium, Firefox und WebKit prüfen Tastaturbedienung, Fokus, Passwortfeld
+und die Erreichbarkeit der Aktion bei beiden Breiten und Farbschemata.
 
-**Umsetzung.** Das zweispaltige Raster der HTML-Exporte, der ausklappbare
-Bereich und die Bestätigungskarte verwenden die lokalen Schriften, Farben und
-Django-Felder. Mobil stehen die Eingaben untereinander. Der Einrichtungscode
-bleibt auch während der Eingabe maskiert. Die Verwaltung behält das vorhandene
-Menü und ergänzt die letzten fünf Änderungen. Im mobilen Stitch-Export
-überlagert die feste Fußnavigation einen Teil der Aktion. In der App liegt
-der Speichern-Button im normalen Seitenfluss. Die visuelle Freigabe steht aus.
+**Abweichungen.** Die App nutzt ihr bestehendes Kopfmenü und eine getrennte
+Navigation für den Betrieb. Die Formulare und die Statuszeilen übernehmen
+die Struktur der Exporte mit lokalen Komponenten. Die mobile Stitch-Ansicht
+der Limits verdeckt die Aktion teilweise mit der Fußnavigation. Die App
+belässt den Speichern-Button im normalen Seitenfluss und ergänzt die Historie.
+Die dunklen Ansichten verwenden das vorhandene Farbschema der App.
+Die visuelle Freigabe steht aus.

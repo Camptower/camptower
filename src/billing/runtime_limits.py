@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, localcontext
 from typing import Final
 
 from django.conf import settings
@@ -39,7 +40,14 @@ def current_limits() -> RuntimeLimits:
     return RuntimeLimits(**environment_limits())
 
 
-def _validated_values(values: dict[str, int]) -> dict[str, int]:
+def mib_text(size: int) -> str:
+    """Render even the largest PostgreSQL bigint without rounding a single byte."""
+    with localcontext() as context:
+        context.prec = 40
+        return format(Decimal(size) / 1048576, "f")
+
+
+def validated_values(values: dict[str, int]) -> dict[str, int]:
     if not isinstance(values, dict) or set(values) != set(LIMIT_FIELDS):
         raise ValueError("Exactly the supported runtime limit fields are required.")
     validated: dict[str, int] = {}
@@ -65,7 +73,7 @@ def save_limits(*, values: dict[str, int], actor_id: int | None, source: str, ex
         StaleLimits: The currently saved revision differs from ``expected_revision``.
         ValueError: A field, source, actor, or revision is invalid.
     """
-    validated = _validated_values(values)
+    validated = validated_values(values)
     if source not in RuntimeLimits.Source.values:
         raise ValueError("Unsupported runtime limit source.")
     if actor_id is not None and (isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0):

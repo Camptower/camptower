@@ -1,6 +1,6 @@
 /* Shared enrollment and operator forms, following the Stitch two-column grids. */
 body:has(.limits-setup) > .page > .admin-content {
-  width: min(100%, 42rem);
+  width: min(100%, 32rem);
   min-width: 0;
 }
 
@@ -74,10 +74,6 @@ body:has(.limits-setup) > .page > .admin-content {
   margin-top: 0;
 }
 
-.limits-setup .limits-options > p {
-  margin-block: 1rem;
-}
-
 .limits-form button {
   width: 100%;
   min-height: 44px;
@@ -97,4 +93,69 @@ body:has(.limits-setup) > .page > .admin-content {
   .limits-form {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 22.5rem);
   }
+}
+
+.operator-overview {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 56rem;
+}
+
+.admin-shell .operator-overview > .panel,
+.operator-overview > .limits-options {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.operator-overview h2,
+.operator-overview > .limits-options summary {
+  margin: 0;
+  padding: 1rem;
+  background: var(--panel-soft);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.operator-features {
+  margin: 0;
+}
+
+.operator-features > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .75rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.operator-features dd {
+  margin: 0;
+}
+
+.operator-overview p {
+  margin: .5rem 1rem 1rem;
+  font-size: .9375rem;
+  color: var(--muted);
+}
+
+.admin-shell .operator-overview a.button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1rem;
+  border: none;
+  border-radius: 0;
+}
+
+.operator-overview a.button::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
 }

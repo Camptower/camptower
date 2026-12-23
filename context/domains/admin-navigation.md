@@ -21,9 +21,10 @@ Unter „Lager“ führen eigene Einträge zu den Lagerdaten, den vier Gruppen d
 ### Speicher und Kiosk
 
 Der [vorhandene Assistent](../../src/billing/views.py) speichert die fünf
-optionalen Grenzen zusammen mit dem ersten Konto. Danach ist die Seite im
-Einstellungsmenü unter [Speicher und Kiosk](../../src/billing/limit_settings.py)
-nur für aktive Superuser erreichbar. Jede Änderung erfordert das aktuelle
+Grenzen automatisch zusammen mit dem ersten Konto. Die Übersicht unter
+Einstellungen → Betreiberbereich zeigt Integrationsschalter, verlinkt die
+bestehende Wartungsseite und führt über Erweitert zu [Speicher und Kiosk](../../src/billing/limit_settings.py)
+für aktive Superuser. Jede Änderung erfordert das aktuelle
 lokale Passwort. Die Admin-Gruppe reicht nicht aus. [Webtests](../../tests/test_limit_settings.py)
 prüfen Erstzugang, Rollen, SSO, CSRF und veraltete Formulare. Die
 [Betriebsanleitung](../../docs/runtime-settings.md) beschreibt den Übergang von

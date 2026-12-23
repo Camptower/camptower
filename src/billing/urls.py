@@ -168,6 +168,7 @@ urlpatterns = [
         passkey_views.passkey_delete,
         name="passkey-delete",
     ),
+    path("settings/operator/", limit_settings.operator_settings, name="operator-settings"),
     path("settings/limits/", limit_settings.limit_settings, name="limit-settings"),
     path("setup/", views.setup_first_admin, name="setup"),
     path("notifications/", notification_views.notification_settings, name="notification-settings"),

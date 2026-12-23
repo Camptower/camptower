@@ -27,14 +27,18 @@ def test_user_management_subpages_keep_settings_sidebar(client, role, route):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route", ["camp-list", "camp-create", "admin-guide", "deployment-update"])
+@pytest.mark.parametrize(
+    "route", ["camp-list", "camp-create", "admin-guide", "deployment-update", "operator-settings", "limit-settings"]
+)
 def test_global_admin_pages_keep_settings_sidebar(client, route):
     client.force_login(SuperUserFactory())
     response = client.get(reverse(route))
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert html.count('aria-label="Verwaltung"') == 1
+    operator = route in {"deployment-update", "operator-settings", "limit-settings"}
+    assert html.count('aria-label="Verwaltung"') == int(not operator)
+    assert html.count('aria-label="Betrieb"') == int(operator)
     assert 'aria-label="Lagerbereich"' not in html
 
 

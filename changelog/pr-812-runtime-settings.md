@@ -1,20 +1,20 @@
-# Speicher und Kiosk in Ersteinrichtung und Verwaltung
+# Schlanke Konfiguration und eigener Betreiberbereich
 
-Die Ersteinrichtung übernimmt jetzt die Grenzen für Einwilligungsanhänge,
-Belege und offene Kiosk-Anträge. Superuser ändern sie unter **Einstellungen →
-Speicher und Kiosk** mit ihrem aktuellen Passwort. Änderungen gelten ab der
-nächsten Prüfung und bleiben als Versionen nachvollziehbar.
+Die [Standardvorlage](../.env.example) enthält neun Pflichtwerte. Aus einer
+öffentlichen HTTPS-Adresse lassen sich die sicheren Web-Einstellungen ableiten.
+Bestehende explizite Hostlisten bleiben unterstützt. Die
+[Betriebsanleitung](../docs/runtime-settings.md) beschreibt Proxy, Portainer,
+optionale Integrationen und den Umstieg.
 
-- **Umstieg.** Bestehende Werte bleiben bis zur ersten Speicherung wirksam.
-  Der Befehl `import_runtime_limits` übernimmt sie einmalig. Die
-  [Betriebsanleitung](../docs/runtime-settings.md) erläutert die Reihenfolge.
-- **Dateien.** Das Modell in `billing/models.py`, Migration 0107 und
-  `runtime_limits.py` versorgen die Prüfungen in `consent_uploads.py` und
-  `services.py`. Assistent, Einstellungsmenü und Formulare verwenden
-  `limit_settings.py`, gemeinsame Templates und `limits.css`.
-- **Tests.** `test_runtime_limits.py`, `test_limit_settings.py` und
-  `e2e/limit_settings.spec.js` prüfen Übernahme, parallele Änderungen,
-  Berechtigungen, Eingaben, Passwortbestätigung und Navigation.
-- **Offen.** Die visuelle Abnahme der [Ansichten](../docs/design/stitch-review/limits-812/README.md)
-  steht aus. Anmeldedienste, Vertrauensanker, Schlüssel, Aufbewahrung und
-  Worker-Konfiguration bleiben unverändert.
+Die Ersteinrichtung fragt nur das erste Konto und den Einrichtungscode ab.
+Aktive Superuser finden unter **Einstellungen → Betreiberbereich** den Stand
+der Integrationen sowie Updates und Sicherungen. Unter **Erweitert → Speicher
+und Kiosk** bestätigen sie Änderungen mit ihrem lokalen Passwort. Vorhandene
+Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
+`import_runtime_limits` wirksam. Die Anzeige in MiB erhält einzelne Byte.
+
+- [Konfiguration](../src/config/settings.py), [Betreiberseiten](../src/billing/limit_settings.py)
+  und [Versionen](../src/billing/runtime_limits.py) ergänzen die Migration 0107.
+- [Starttests](../tests/test_canonical_origin.py), [Berechtigungstests](../tests/test_limit_settings.py)
+  und [Browsertests](../tests/e2e/limit_settings.spec.js) prüfen die Änderungen.
+- Die [visuelle Abnahme](../docs/design/stitch-review/limits-812/README.md) steht aus.

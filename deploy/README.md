@@ -9,12 +9,12 @@ cp .env.example .env
 mkdir -p /srv/fliegerlager
 ```
 
-In `.env` müssen mindestens `DJANGO_SECRET_KEY`, `UPDATE_AGENT_TOKEN`, `UPDATE_AGENT_URL`, `POSTGRES_PASSWORD`,
-`DATABASE_URL`, `DJANGO_ALLOWED_HOSTS`, `ACCOUNT_RECOVERY_PUBLIC_ORIGIN`, `CSRF_TRUSTED_ORIGINS`, `PORTAINER_URL`, `PORTAINER_API_KEY`,
-`PORTAINER_ENDPOINT_ID` und `PORTAINER_STACK_ID` angepasst werden. `POSTGRES_PASSWORD` und das Passwort innerhalb von
-`DATABASE_URL` müssen identisch sein.
+Die [neun Pflichtwerte und alle erweiterten Einstellungen](../docs/runtime-settings.md)
+sind getrennt beschrieben. Für den HTTPS-Proxy zusätzlich dessen direkte IP
+festlegen und für den GHCR-Katalog einen dedizierten Lesetoken bereitstellen.
+Die Portainer-Vorlage führt außerdem Image, Speicherort und Backup-Schlüssel auf.
 
-Pflichtvariablen für den Update-Agent:
+Konfiguration für den Update-Agent einschließlich Compose-Standardwerten
 
 - `UPDATE_AGENT_TOKEN`: internes Bearer-Token zwischen Django und Updater.
 - `UPDATE_AGENT_URL`: interne Django-Adresse des Updaters; im Compose-Beispiel `http://updater:8080`.
@@ -83,9 +83,10 @@ Prozess benötigten Variablen:
 `updater`-Service vorkommen. Änderungen an der Allowlist müssen durch die Compose-Konfigurationstests abgesichert
 werden.
 
-`DJANGO_ALLOWED_HOSTS` wird für den `app`-Service weiterhin zwingend aus `.env` verlangt. Die vier Worker verwenden
-dieselbe Variable und fallen bei einem isolierten Start sicher auf `localhost,127.0.0.1` zurück; eine Wildcard wird
-nicht verwendet.
+Ohne explizite `DJANGO_ALLOWED_HOSTS` leiten App und Worker den Host aus der
+kanonischen HTTPS-Adresse ab. Der App-Dienst aktiviert dann automatisch
+HTTPS-Weiterleitung und sichere Cookies. Bei expliziter Hostliste gelten die
+bisherigen Schalter und Listen.
 
 `ACCOUNT_RECOVERY_PUBLIC_ORIGIN` ist der exakte öffentliche HTTPS-Origin für bearbeitbare Recovery-Links. Er wird vom
 App- und Account-Recovery-Worker zwingend aus `.env` gelesen und darf nicht aus Request- oder Proxy-Host-Headern
@@ -212,7 +213,8 @@ curl http://127.0.0.1:8000/healthz/
 
 Standardmäßig bindet die App nur an `127.0.0.1:8000`, passend für einen Reverse Proxy auf demselben Host. Für einen
 direkten Zugriff im lokalen Netz kann `APP_BIND_ADDRESS=0.0.0.0` gesetzt werden. Bei HTTPS hinter einem kontrollierten
-Proxy bleiben `DJANGO_HTTPS=1` und `DJANGO_TRUST_PROXY_SSL_HEADER=1` aktiv.
+Proxy müssen Forwarding-Header bereinigt und die direkten Proxy-IPs konfiguriert sein.
+Im abgeleiteten Modus bleibt `DJANGO_TRUST_PROXY_SSL_HEADER=0`.
 
 Damit fehlgeschlagene Lager-PIN-Eingaben pro Kiosk statt gemeinsam für alle Proxy-Clients begrenzt werden, muss
 `KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES` die kommaseparierten, exakten Quell-IP-Adressen der direkten Proxys enthalten.
@@ -265,7 +267,9 @@ Passwort-Login als Fallback verfuegbar.
 
 ## Passkey-/WebAuthn-Anmeldung
 
-Passkeys werden erst nach vollständiger Konfiguration aktiviert:
+Für eine einzelne kanonische HTTPS-Adresse genügt nach Prüfung des öffentlichen
+Zugangs die ausdrückliche Aktivierung mit `PASSKEY_ENABLED=1`. Bei expliziter
+Hostliste müssen RP ID und Ursprung weiterhin angegeben werden. Beispiel
 
 ```dotenv
 PASSKEY_ENABLED=1

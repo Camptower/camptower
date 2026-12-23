@@ -6,6 +6,25 @@ from django.contrib.auth import authenticate, login
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 
 from config.sso import validate_authelia_email_header
+from config.views import healthcheck
+
+
+class InternalHealthProbeMiddleware:
+    """Answer only the two internal HTTP probes without adding internal hosts to public trust."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if (
+            request.method == "GET"
+            and request.path == "/healthz/"
+            and request.META.get("HTTP_HOST") in {"127.0.0.1:8000", "app:8000"}
+            and not request.META.get("QUERY_STRING")
+            and not request.is_secure()
+        ):
+            return healthcheck(request)
+        return self.get_response(request)
 
 
 class LocalTestNoStoreMiddleware:

@@ -7,7 +7,14 @@ test("operator reaches storage limits from settings and must reauthenticate", { 
   const trigger = page.locator(".admin-global-menu > summary");
   await expect(trigger).toHaveAttribute("aria-controls", "admin-header-menu");
   await trigger.press("Enter");
+  await page.getByRole("link", { name: "Betreiberbereich", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Konfiguration und Integrationen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Updates und Sicherungen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Speicher und Kiosk" })).toBeHidden();
+  const advanced = page.locator("summary").filter({ hasText: "Erweitert" });
+  await advanced.press("Enter");
   await page.getByRole("link", { name: "Speicher und Kiosk" }).click();
+  await expect(page.getByLabel("Belege je Lager (MiB)")).toHaveValue("512");
   await expect(page).toHaveURL(/\/settings\/limits\/$/);
   const pending = page.getByLabel("Offene Anträge je Person");
   const password = page.getByLabel("Aktuelles Passwort");

@@ -35,7 +35,7 @@ test("profile and settings open independently above an unchanged header", { tag:
     const url = page.url();
     for (const [trigger, link] of [
       [profile, page.getByRole("link", { name: /: Profileinstellungen$/ })],
-      [settings, page.getByRole("link", { name: "Updates", exact: true })],
+      [settings, page.getByRole("link", { name: "Betreiberbereich", exact: true })],
     ]) {
       await trigger.press("Enter");
       await expect(link).toBeVisible();
