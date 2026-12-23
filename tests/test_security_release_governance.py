@@ -907,7 +907,15 @@ def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -
         assert "PERSISTENCE_DIR" not in line, (
             f"Fall B must derive BACKUP_HOST_DIR from compose config, not PERSISTENCE_DIR: {line!r}"
         )
-        assert not FORBIDDEN_CHMOD.search(line), f"Fall B must never weaken permissions with chmod: {line!r}"
+        assert "restore-tmp.sql.gz" not in line, f"Fall B must not use a fixed restore-tmp.sql.gz path: {line!r}"
+        assert not re.search(r"\brm\s+-f\b", line), f"Fall B must not run rm -f on a fixed filename: {line!r}"
+        is_mkdtemp_snippet = (
+            "docker compose run --rm --no-deps updater python -c" in line and "tempfile.mkdtemp" in line
+        )
+        chmod_check_line = re.sub(r"\bos\.chmod\(path,\s*0o700\)", "", line) if is_mkdtemp_snippet else line
+        assert not FORBIDDEN_CHMOD.search(chmod_check_line), (
+            f"Fall B must never weaken permissions with chmod: {line!r}"
+        )
         if "docker compose config" in line:
             assert "python3" in line, (
                 f"Fall B must pipe docker compose config through python3 and never dump full config: {line!r}"
@@ -922,48 +930,124 @@ def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -
     for token in ("python3", "services", "updater", "volumes", '"bind"', '"/backups"', "len(mounts) != 1"):
         assert token in config_stmt, f"Fall B compose config derivation missing {token!r}: {config_stmt!r}"
 
-    idx_preflight_dir = _find_line_index(
+    expected_digest_check = '[[ "${ROLLBACK_APP_IMAGE}" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]'
+    idx_rollback_digest_check = _find_line_index(
         fall_b_lines,
-        "Fall B preflight backup dir",
-        'test -d "${BACKUP_HOST_DIR}"',
+        "Fall B preflight ROLLBACK_APP_IMAGE digest check",
+        expected_digest_check,
         idx_compose_config + 1,
     )
-    idx_preflight_file = _find_line_index(
-        fall_b_lines,
-        "Fall B preflight backup file",
-        'test -f "${BACKUP_HOST_DIR}/${BACKUP_FILE}"',
-        idx_preflight_dir + 1,
+    assert fall_b_lines[idx_rollback_digest_check] == expected_digest_check, (
+        f"Fall B ROLLBACK_APP_IMAGE digest check must be a standalone statement: "
+        f"{fall_b_lines[idx_rollback_digest_check]!r}"
     )
+
+    preflight_tests = (
+        ("preflight_dir", 'test -d "${BACKUP_HOST_DIR}"'),
+        ("preflight_dir_r", 'test -r "${BACKUP_HOST_DIR}"'),
+        ("preflight_dir_w", 'test -w "${BACKUP_HOST_DIR}"'),
+        ("preflight_file", 'test -f "${BACKUP_HOST_DIR}/${BACKUP_FILE}"'),
+        ("preflight_file_r", 'test -r "${BACKUP_HOST_DIR}/${BACKUP_FILE}"'),
+        ("preflight_file_s", 'test -s "${BACKUP_HOST_DIR}/${BACKUP_FILE}"'),
+    )
+    preflight_indices: dict[str, int] = {}
+    search_start = idx_rollback_digest_check + 1
+    for key, expected_stmt in preflight_tests:
+        found_idx = _find_line_index(fall_b_lines, f"Fall B {key}", expected_stmt, search_start)
+        assert fall_b_lines[found_idx] == expected_stmt, (
+            f"Fall B preflight check {key!r} must be a standalone statement without '&&': {fall_b_lines[found_idx]!r}"
+        )
+        assert "&&" not in fall_b_lines[found_idx]
+        preflight_indices[key] = found_idx
+        search_start = found_idx + 1
+
+    idx_preflight_dir = preflight_indices["preflight_dir"]
+    idx_preflight_file = preflight_indices["preflight_file"]
     idx_stop = _find_line_index(
         fall_b_lines,
         "Fall B stop",
         "docker compose --profile consent-notices stop",
-        idx_preflight_file + 1,
+        search_start,
     )
+    idx_mkdtemp = _find_line_index(
+        fall_b_lines,
+        "Fall B isolated temp dir creation",
+        "docker compose run --rm --no-deps updater python -c",
+        idx_stop + 1,
+    )
+    mkdtemp_stmt = fall_b_lines[idx_mkdtemp]
+    for token in (
+        "RESTORE_TMP_SUBDIR=",
+        "tempfile.mkdtemp",
+        'prefix=".restore-tmp-"',
+        'dir="/backups"',
+        "os.chmod(path, 0o700)",
+        "os.path.basename(path)",
+    ):
+        assert token in mkdtemp_stmt, f"Fall B mkdtemp command missing {token!r}: {mkdtemp_stmt!r}"
+
+    idx_subdir_prefix_guard = _find_line_index(
+        fall_b_lines,
+        "Fall B RESTORE_TMP_SUBDIR prefix guard",
+        ".restore-tmp-*)",
+        idx_mkdtemp + 1,
+    )
+    idx_subdir_traversal_guard = _find_line_index(
+        fall_b_lines,
+        "Fall B RESTORE_TMP_SUBDIR traversal guard",
+        '*/*|"."|"..")',
+        idx_subdir_prefix_guard + 1,
+    )
+    idx_tmp_dir_assign = _find_line_index(
+        fall_b_lines,
+        "Fall B RESTORE_TMP_DIR assignment",
+        'RESTORE_TMP_DIR="${BACKUP_HOST_DIR}/${RESTORE_TMP_SUBDIR}"',
+        idx_subdir_traversal_guard + 1,
+    )
+    idx_tmp_dir_exists = _find_line_index(
+        fall_b_lines,
+        "Fall B RESTORE_TMP_DIR exists check",
+        'test -d "${RESTORE_TMP_DIR}"',
+        idx_tmp_dir_assign + 1,
+    )
+    assert fall_b_lines[idx_tmp_dir_exists] == 'test -d "${RESTORE_TMP_DIR}"'
+    idx_tmp_dir_not_symlink = _find_line_index(
+        fall_b_lines,
+        "Fall B RESTORE_TMP_DIR non-symlink check",
+        'test ! -L "${RESTORE_TMP_DIR}"',
+        idx_tmp_dir_exists + 1,
+    )
+    assert fall_b_lines[idx_tmp_dir_not_symlink] == 'test ! -L "${RESTORE_TMP_DIR}"'
     idx_trap = _find_line_index(
         fall_b_lines,
         "Fall B cleanup trap before decrypt",
-        "trap 'rm -f -- \"${RESTORE_TMP_PATH}\"' EXIT",
-        idx_stop + 1,
+        "trap 'rm -rf -- \"${RESTORE_TMP_DIR}\"' EXIT",
+        idx_tmp_dir_not_symlink + 1,
     )
+    assert fall_b_lines[idx_trap] == "trap 'rm -rf -- \"${RESTORE_TMP_DIR}\"' EXIT"
     idx_decrypt = _find_line_index(
         fall_b_lines,
         "Fall B decrypt-backup",
         "docker compose run --rm --no-deps updater python /opt/updater/deployment_agent.py decrypt-backup",
         idx_trap + 1,
     )
+    decrypt_stmt = fall_b_lines[idx_decrypt]
+    assert '--output "/backups/${RESTORE_TMP_SUBDIR}/restore.sql.gz"' in decrypt_stmt, (
+        f"Fall B decrypt-backup must write to isolated temp subdir: {decrypt_stmt!r}"
+    )
     idx_restore = _find_line_index(
         fall_b_lines,
         "Fall B DB restore",
-        'BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh',
+        'BACKUP_DIR="${RESTORE_TMP_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh restore.sql.gz',
         idx_decrypt + 1,
     )
     idx_cleanup = _find_line_index(
         fall_b_lines,
         "Fall B plaintext cleanup",
-        'rm -f -- "${RESTORE_TMP_PATH}"',
+        'rm -rf -- "${RESTORE_TMP_DIR}"',
         idx_restore + 1,
     )
+    assert fall_b_lines[idx_cleanup] == 'rm -rf -- "${RESTORE_TMP_DIR}"'
     idx_untrap = _find_line_index(fall_b_lines, "Fall B clear EXIT trap", "trap - EXIT", idx_cleanup + 1)
     idx_export_app = _find_line_index(
         fall_b_lines,
@@ -985,7 +1069,11 @@ def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -
         idx_recreate_app + 1,
     )
     idx_inspect = _find_line_index(fall_b_lines, "Fall B image inspect", "docker image inspect", idx_healthz + 1)
-    assert "RepoDigests" in fall_b_lines[idx_inspect]
+    inspect_stmt = fall_b_lines[idx_inspect]
+    for token in ("RepoDigests", "python3 -c", "expected not in digests", '"${ROLLBACK_APP_IMAGE}"'):
+        assert token in inspect_stmt, (
+            f"Fall B Step 6 must strictly verify RepoDigests against ROLLBACK_APP_IMAGE ({token!r}): {inspect_stmt!r}"
+        )
     idx_pull_updater = _find_line_index(
         fall_b_lines,
         "Fall B pull updater",
@@ -1001,9 +1089,20 @@ def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -
 
     assert (
         idx_compose_config
+        < idx_rollback_digest_check
         < idx_preflight_dir
+        < preflight_indices["preflight_dir_r"]
+        < preflight_indices["preflight_dir_w"]
         < idx_preflight_file
+        < preflight_indices["preflight_file_r"]
+        < preflight_indices["preflight_file_s"]
         < idx_stop
+        < idx_mkdtemp
+        < idx_subdir_prefix_guard
+        < idx_subdir_traversal_guard
+        < idx_tmp_dir_assign
+        < idx_tmp_dir_exists
+        < idx_tmp_dir_not_symlink
         < idx_trap
         < idx_decrypt
         < idx_restore
@@ -1020,9 +1119,13 @@ def _assert_fall_b_safe_statements(fall_b_block: str, fall_b_lines: list[str]) -
 
     return {
         "compose_config": idx_compose_config,
+        "rollback_digest_check": idx_rollback_digest_check,
         "preflight_dir": idx_preflight_dir,
         "preflight_file": idx_preflight_file,
         "stop": idx_stop,
+        "mkdtemp": idx_mkdtemp,
+        "tmp_dir_exists": idx_tmp_dir_exists,
+        "tmp_dir_not_symlink": idx_tmp_dir_not_symlink,
         "trap": idx_trap,
         "decrypt": idx_decrypt,
         "restore": idx_restore,
@@ -1210,6 +1313,7 @@ def _write_fake_docker_shim(
 
         import json
         import os
+        import stat
         import subprocess
         import sys
         from pathlib import Path
@@ -1217,6 +1321,7 @@ def _write_fake_docker_shim(
         STATE_PATH = Path({str(state_path)!r})
         FAILED_APP_DIGEST = {failed_app_digest!r}
         FAILED_UPDATER_DIGEST = {failed_updater_digest!r}
+        MISMATCHED_APP_DIGEST = "ghcr.io/camptower/camptower@sha256:" + "e" * 64
         REAL_DOCKER = {real_docker!r}
         CRYPTO_PYTHON = {crypto_python!r}
         AGENT_SCRIPT = {str(agent_script) if agent_script is not None else None!r}
@@ -1333,55 +1438,90 @@ def _write_fake_docker_shim(
                     save_state(state)
                     os.execv(REAL_DOCKER, [REAL_DOCKER, *argv])
 
-                if (
-                    subcmd == "run"
-                    and REAL_DOCKER is not None
-                    and CRYPTO_PYTHON is not None
-                    and AGENT_SCRIPT is not None
-                ):
-                    expected_prefix = [
-                        "--rm",
-                        "--no-deps",
-                        "updater",
-                        "python",
-                        "/opt/updater/deployment_agent.py",
-                        "decrypt-backup",
-                    ]
-                    if rest[: len(expected_prefix)] != expected_prefix:
-                        print(f"Unexpected docker compose run args: {{rest!r}}", file=sys.stderr)
+                if subcmd == "run" and REAL_DOCKER is not None:
+                    mkdtemp_prefix = ["--rm", "--no-deps", "updater", "python", "-c"]
+                    if rest[: len(mkdtemp_prefix)] == mkdtemp_prefix and len(rest) == len(mkdtemp_prefix) + 1:
+                        snippet = rest[-1]
+                        if (
+                            "tempfile.mkdtemp" not in snippet
+                            or 'dir="/backups"' not in snippet
+                            or "os.chmod(path, 0o700)" not in snippet
+                        ):
+                            print(f"Unexpected mkdtemp snippet: {{snippet!r}}", file=sys.stderr)
+                            save_state(state)
+                            return 2
+                        host_backups = resolve_updater_backups_host_dir()
+                        rewritten = snippet.replace('dir="/backups"', f"dir={{str(host_backups)!r}}", 1)
                         save_state(state)
-                        return 2
-                    cli_args = rest[len(expected_prefix) :]
-                    host_backups = resolve_updater_backups_host_dir()
-                    mapped_args: list[str] = []
-                    idx = 0
-                    while idx < len(cli_args):
-                        tok = cli_args[idx]
-                        if tok in ("--input", "--output") and idx + 1 < len(cli_args):
-                            container_path = cli_args[idx + 1]
-                            if not container_path.startswith("/backups/"):
-                                print(f"Unsupported container backup path: {{container_path!r}}", file=sys.stderr)
-                                save_state(state)
-                                return 2
-                            rel = container_path[len("/backups/") :]
-                            if not rel or "/" in rel or rel in (".", ".."):
-                                print(f"Invalid container backup filename: {{rel!r}}", file=sys.stderr)
-                                save_state(state)
-                                return 2
-                            mapped_args.extend([tok, str(host_backups / rel)])
-                            idx += 2
-                        else:
-                            mapped_args.append(tok)
-                            idx += 1
-                    backup_key = read_env_value("BACKUP_ENCRYPTION_KEY")
-                    decrypt_env = {{**os.environ, "BACKUP_ENCRYPTION_KEY": backup_key}}
-                    save_state(state)
-                    proc = subprocess.run(
-                        [CRYPTO_PYTHON, AGENT_SCRIPT, "decrypt-backup", *mapped_args],
-                        env=decrypt_env,
-                        check=False,
-                    )
-                    return proc.returncode
+                        proc = subprocess.run(
+                            [sys.executable, "-c", rewritten],
+                            check=False,
+                            capture_output=True,
+                            text=True,
+                        )
+                        if proc.returncode != 0:
+                            sys.stderr.write(proc.stderr)
+                            return proc.returncode
+                        created_name = proc.stdout.strip()
+                        created_path = host_backups / created_name
+                        if not created_name or "/" in created_name or not created_path.is_dir():
+                            print(f"Invalid created temp dir: {{created_name!r}}", file=sys.stderr)
+                            return 2
+                        if stat.S_IMODE(created_path.stat().st_mode) != 0o700:
+                            print(
+                                f"Expected mode 0700 on {{created_path}}, "
+                                f"got {{oct(stat.S_IMODE(created_path.stat().st_mode))}}",
+                                file=sys.stderr,
+                            )
+                            return 2
+                        sys.stdout.write(proc.stdout)
+                        return 0
+
+                    if CRYPTO_PYTHON is not None and AGENT_SCRIPT is not None:
+                        expected_prefix = [
+                            "--rm",
+                            "--no-deps",
+                            "updater",
+                            "python",
+                            "/opt/updater/deployment_agent.py",
+                            "decrypt-backup",
+                        ]
+                        if rest[: len(expected_prefix)] != expected_prefix:
+                            print(f"Unexpected docker compose run args: {{rest!r}}", file=sys.stderr)
+                            save_state(state)
+                            return 2
+                        cli_args = rest[len(expected_prefix) :]
+                        host_backups = resolve_updater_backups_host_dir()
+                        mapped_args: list[str] = []
+                        idx = 0
+                        while idx < len(cli_args):
+                            tok = cli_args[idx]
+                            if tok in ("--input", "--output") and idx + 1 < len(cli_args):
+                                container_path = cli_args[idx + 1]
+                                if not container_path.startswith("/backups/"):
+                                    print(f"Unsupported container backup path: {{container_path!r}}", file=sys.stderr)
+                                    save_state(state)
+                                    return 2
+                                rel = container_path[len("/backups/") :]
+                                parts = rel.split("/")
+                                if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                                    print(f"Invalid container backup path: {{rel!r}}", file=sys.stderr)
+                                    save_state(state)
+                                    return 2
+                                mapped_args.extend([tok, str(host_backups.joinpath(*parts))])
+                                idx += 2
+                            else:
+                                mapped_args.append(tok)
+                                idx += 1
+                        backup_key = read_env_value("BACKUP_ENCRYPTION_KEY")
+                        decrypt_env = {{**os.environ, "BACKUP_ENCRYPTION_KEY": backup_key}}
+                        save_state(state)
+                        proc = subprocess.run(
+                            [CRYPTO_PYTHON, AGENT_SCRIPT, "decrypt-backup", *mapped_args],
+                            env=decrypt_env,
+                            check=False,
+                        )
+                        return proc.returncode
 
                 if subcmd == "stop":
                     err = check_profiles(rest, profiles)
@@ -1519,6 +1659,10 @@ def _write_fake_docker_shim(
                 if digests is None:
                     save_state(state)
                     return 1
+                if os.environ.get("MISMATCH_APP_DIGEST") == "1" and img_id == state["containers"].get("app", {{}}).get(
+                    "image_id"
+                ):
+                    digests = [MISMATCHED_APP_DIGEST]
                 print(json.dumps(digests))
                 save_state(state)
                 return 0
@@ -1794,6 +1938,8 @@ def test_release_security_documents_encrypted_backup_decrypt_and_cleanup() -> No
     fall_b, fall_b_block = _extract_fall_b_block()
     assert "BACKUP_ENCRYPTION_KEY" in fall_b
     assert "0600" in fall_b
+    assert "0700" in fall_b
+    assert ".restore-tmp-" in fall_b
     assert "--force" in fall_b
     assert "10001:10001" in fall_b
     assert ".sql.gz.enc" in fall_b
@@ -1809,20 +1955,20 @@ def test_release_security_documents_encrypted_backup_decrypt_and_cleanup() -> No
     assert "docker compose run --rm --no-deps updater" in decrypt_line
     assert "python /opt/updater/deployment_agent.py decrypt-backup" in decrypt_line
     assert '--input "/backups/${BACKUP_FILE}"' in decrypt_line
-    assert '--output "/backups/${RESTORE_TMP}"' in decrypt_line
+    assert '--output "/backups/${RESTORE_TMP_SUBDIR}/restore.sql.gz"' in decrypt_line
     assert "BACKUP_ENCRYPTION_KEY" not in decrypt_line, "BACKUP_ENCRYPTION_KEY must not be passed on the CLI"
 
     trap_line = fall_b_lines[indices["trap"]]
-    assert 'rm -f -- "${RESTORE_TMP_PATH}"' in trap_line
+    assert 'rm -rf -- "${RESTORE_TMP_DIR}"' in trap_line
     assert "EXIT" in trap_line
 
     restore_line = fall_b_lines[indices["restore"]]
-    assert 'BACKUP_DIR="${BACKUP_HOST_DIR}"' in restore_line
+    assert 'BACKUP_DIR="${RESTORE_TMP_DIR}"' in restore_line
     assert "RESTORE_CONFIRM=YES" in restore_line
-    assert '"${RESTORE_TMP}"' in restore_line
+    assert "restore.sql.gz" in restore_line
 
     cleanup_line = fall_b_lines[indices["cleanup"]]
-    assert "RESTORE_TMP_PATH" in cleanup_line
+    assert "RESTORE_TMP_DIR" in cleanup_line
     assert ".sql.gz.enc" not in cleanup_line, "Cleanup must preserve the encrypted .sql.gz.enc archive"
 
     section_6_4 = _extract_markdown_section(doc_text, "### 6.4 Security-Ausnahmenregister", "## 7.")
@@ -1946,6 +2092,26 @@ def test_encrypted_backup_decrypt_prepare_restore_and_cleanup(tmp_path: Path) ->
     assert dec_path.read_bytes() == sentinel
     assert dummy_key not in refused.stdout + refused.stderr
 
+    # Symlink target refusal without --force preserves both the symlink and its target content.
+    sentinel_target = backup_dir / "foreign-sentinel.txt"
+    symlink_sentinel = b"foreign-symlink-target-preserve-me"
+    sentinel_target.write_bytes(symlink_sentinel)
+    sentinel_target.chmod(0o600)
+    symlink_out = backup_dir / "existing-link.sql.gz"
+    symlink_out.symlink_to(sentinel_target)
+    symlink_refused = subprocess.run(
+        [crypto_python, str(agent_script), "decrypt-backup", "--input", str(enc_path), "--output", str(symlink_out)],
+        env=decrypt_env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert symlink_refused.returncode != 0
+    assert symlink_out.is_symlink()
+    assert symlink_out.resolve() == sentinel_target.resolve()
+    assert sentinel_target.read_bytes() == symlink_sentinel
+    assert dummy_key not in symlink_refused.stdout + symlink_refused.stderr
+
     # Atomic --force overwrite succeeds with 0600 permissions and restores the gzipped payload.
     forced = subprocess.run([*decrypt_cmd, "--force"], env=decrypt_env, check=False, capture_output=True, text=True)
     assert forced.returncode == 0, forced.stderr
@@ -2041,6 +2207,51 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
     enc_path = custom_backups / "pre-update.sql.gz.enc"
     enc_bytes = _encrypt_synthetic_backup(crypto_python, enc_path, "old-restored\n", dummy_key)
 
+    # Pre-seed foreign regular file, symlink + target, and concurrent sibling temp dir.
+    regular_sentinel = custom_backups / "restore-tmp.sql.gz"
+    regular_sentinel_bytes = b"foreign-regular-sentinel"
+    regular_sentinel.write_bytes(regular_sentinel_bytes)
+    regular_sentinel.chmod(0o600)
+
+    symlink_target = custom_backups / "foreign-sentinel.txt"
+    symlink_target_bytes = b"foreign-symlink-sentinel"
+    symlink_target.write_bytes(symlink_target_bytes)
+    symlink_target.chmod(0o600)
+
+    symlink_sentinel = custom_backups / "restore.sql.gz"
+    symlink_sentinel.symlink_to(symlink_target)
+
+    concurrent_dir = custom_backups / ".restore-tmp-concurrent"
+    concurrent_dir.mkdir(mode=0o700)
+    concurrent_file = concurrent_dir / "peer.sql.gz"
+    concurrent_file_bytes = b"concurrent-peer"
+    concurrent_file.write_bytes(concurrent_file_bytes)
+    concurrent_file.chmod(0o600)
+
+    expected_backup_entries = {
+        "pre-update.sql.gz.enc",
+        "restore-tmp.sql.gz",
+        "foreign-sentinel.txt",
+        "restore.sql.gz",
+        ".restore-tmp-concurrent",
+    }
+
+    def assert_sentinels_intact() -> None:
+        actual_entries = {entry.name for entry in custom_backups.iterdir()}
+        assert actual_entries == expected_backup_entries, (
+            f"Unexpected entries in custom_backups: {sorted(actual_entries)!r}"
+        )
+        assert enc_path.exists() and enc_path.read_bytes() == enc_bytes
+        assert regular_sentinel.is_file() and not regular_sentinel.is_symlink()
+        assert regular_sentinel.read_bytes() == regular_sentinel_bytes
+        assert symlink_target.is_file() and not symlink_target.is_symlink()
+        assert symlink_target.read_bytes() == symlink_target_bytes
+        assert symlink_sentinel.is_symlink()
+        assert symlink_sentinel.resolve() == symlink_target.resolve()
+        assert concurrent_dir.is_dir() and not concurrent_dir.is_symlink()
+        assert {entry.name for entry in concurrent_dir.iterdir()} == {"peer.sql.gz"}
+        assert concurrent_file.read_bytes() == concurrent_file_bytes
+
     def write_env_file(*, backup_key: str) -> None:
         env_lines: list[str] = []
         for raw_line in (REPO_ROOT / "deploy" / ".env.example").read_text(encoding="utf-8").splitlines():
@@ -2076,6 +2287,7 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
     _write_fake_curl_shim(bin_dir / "curl", state_path)
 
     workers = _app_image_worker_services(REPO_ROOT / "docker-compose.yml")
+    mismatched_app = "ghcr.io/camptower/camptower@sha256:" + "e" * 64
 
     def reset_state() -> None:
         containers: dict[str, dict[str, Any]] = {}
@@ -2109,16 +2321,16 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
             encoding="utf-8",
         )
 
-    def render_fall_b(backup_filename: str) -> str:
-        return raw_fall_b_block.replace(backup_placeholder, f'BACKUP_FILE="{backup_filename}"', 1).replace(
-            image_placeholder,
-            f'ROLLBACK_APP_IMAGE="{rollback_app}"',
-            1,
-        )
+    def render_fall_b(backup_filename: str, rollback_image: str | None = rollback_app) -> str:
+        rendered = raw_fall_b_block.replace(backup_placeholder, f'BACKUP_FILE="{backup_filename}"', 1)
+        if rollback_image is not None:
+            rendered = rendered.replace(image_placeholder, f'ROLLBACK_APP_IMAGE="{rollback_image}"', 1)
+        return rendered
 
     def run_fall_b(
         backup_filename: str,
         *,
+        rollback_image: str | None = rollback_app,
         interactive: bool = False,
         extra_env: dict[str, str] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any]]:
@@ -2130,13 +2342,22 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
             "COMPOSE_PROJECT_NAME": "fallb-e2e-test",
             **(extra_env or {}),
         }
-        for key in ("PERSISTENCE_DIR", "BACKUP_ENCRYPTION_KEY", "APP_IMAGE", "UPDATER_IMAGE", "BACKUP_DIR"):
-            env.pop(key, None)
+        for key in (
+            "PERSISTENCE_DIR",
+            "BACKUP_ENCRYPTION_KEY",
+            "APP_IMAGE",
+            "UPDATER_IMAGE",
+            "BACKUP_DIR",
+            "MISMATCH_APP_DIGEST",
+            "FAIL_RESTORE",
+        ):
+            if extra_env is None or key not in extra_env:
+                env.pop(key, None)
         env.pop("RESTORE_CONFIRM", None)
         cmd = ["bash", "-i"] if interactive else ["bash"]
         proc = subprocess.run(
             cmd,
-            input=render_fall_b(backup_filename),
+            input=render_fall_b(backup_filename, rollback_image=rollback_image),
             cwd=deploy_dir,
             env=env,
             check=False,
@@ -2152,7 +2373,7 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
             for secret in secrets_to_check:
                 assert secret not in joined, "Synthetic .env secret passed on docker CLI"
         assert not canary_path.exists(), ".env was executed as shell code!"
-        assert enc_path.exists() and enc_path.read_bytes() == enc_bytes
+        assert_sentinels_intact()
         return proc, state
 
     def compose_subcommands(commands: list[list[str]]) -> list[str]:
@@ -2167,10 +2388,10 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
                 found.append(args[0])
         return found
 
-    # 1. Missing backup file aborts BEFORE downtime (zero stop/run/exec/pull/up/start).
+    # 1. Invalid/placeholder ROLLBACK_APP_IMAGE aborts BEFORE downtime.
     write_env_file(backup_key=dummy_key)
     reset_state()
-    proc1, state1 = run_fall_b("missing.sql.gz.enc")
+    proc1, state1 = run_fall_b("pre-update.sql.gz.enc", rollback_image=None)
     assert proc1.returncode != 0
     subcmds1 = compose_subcommands(state1["commands"])
     assert "config" in subcmds1
@@ -2178,18 +2399,30 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
     for info in state1["containers"].values():
         assert info["running"] is True
 
-    # 2. Non-bind (named volume) updater:/backups mount aborts BEFORE downtime.
+    # 2a. Missing backup file aborts BEFORE downtime (zero stop/run/exec/pull/up/start).
     write_env_file(backup_key=dummy_key)
     reset_state()
-    proc2, state2 = run_fall_b("pre-update.sql.gz.enc", extra_env={"COMPOSE_FILE": nonbind_compose.name})
-    assert proc2.returncode != 0
-    subcmds2 = compose_subcommands(state2["commands"])
-    assert "config" in subcmds2
-    assert not (set(subcmds2) & {"stop", "run", "exec", "pull", "up", "start"}), f"Unexpected commands: {subcmds2!r}"
-    for info in state2["containers"].values():
+    proc2a, state2a = run_fall_b("missing.sql.gz.enc")
+    assert proc2a.returncode != 0
+    subcmds2a = compose_subcommands(state2a["commands"])
+    assert "config" in subcmds2a
+    assert not (set(subcmds2a) & {"stop", "run", "exec", "pull", "up", "start"}), f"Unexpected commands: {subcmds2a!r}"
+    for info in state2a["containers"].values():
         assert info["running"] is True
 
-    # 3. Deliberately failed restore inside interactive bash (`bash -i`): trap deletes plaintext & aborts recreate.
+    # 2b. Non-bind (named volume) updater:/backups mount aborts BEFORE downtime.
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc2b, state2b = run_fall_b("pre-update.sql.gz.enc", extra_env={"COMPOSE_FILE": nonbind_compose.name})
+    assert proc2b.returncode != 0
+    subcmds2b = compose_subcommands(state2b["commands"])
+    assert "config" in subcmds2b
+    assert not (set(subcmds2b) & {"stop", "run", "exec", "pull", "up", "start"}), f"Unexpected commands: {subcmds2b!r}"
+    for info in state2b["containers"].values():
+        assert info["running"] is True
+
+    # 3. Deliberately failed restore inside interactive bash (`bash -i`):
+    #    trap deletes ONLY own .restore-tmp-* dir, preserves sentinels & sibling dir, aborts recreate.
     write_env_file(backup_key=dummy_key)
     reset_state()
     proc3, state3 = run_fall_b("pre-update.sql.gz.enc", interactive=True, extra_env={"FAIL_RESTORE": "1"})
@@ -2197,10 +2430,10 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
     subcmds3 = compose_subcommands(state3["commands"])
     assert "run" in subcmds3 and "exec" in subcmds3
     assert not (set(subcmds3) & {"pull", "up", "start"}), f"Unexpected recreate after failed restore: {subcmds3!r}"
-    assert not (custom_backups / "restore-tmp.sql.gz").exists(), "EXIT trap did not remove restore-tmp.sql.gz"
-    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+    assert_sentinels_intact()
 
-    # 4. Deliberately failed decrypt-backup (wrong key in .env) inside interactive bash (`bash -i`).
+    # 4. Deliberately failed decrypt-backup (wrong key in .env) inside interactive bash (`bash -i`):
+    #    trap deletes ONLY own .restore-tmp-* dir, preserves sentinels & sibling dir, aborts exec/recreate.
     write_env_file(backup_key=wrong_key)
     reset_state()
     proc4, state4 = run_fall_b("pre-update.sql.gz.enc", interactive=True)
@@ -2208,20 +2441,48 @@ def test_fall_b_runbook_executes_safely_with_env_persistence_dir_preflight_failu
     subcmds4 = compose_subcommands(state4["commands"])
     assert "run" in subcmds4
     assert not (set(subcmds4) & {"exec", "pull", "up", "start"}), f"Unexpected steps after failed decrypt: {subcmds4!r}"
-    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+    assert_sentinels_intact()
 
-    # 5. Happy path with non-standard PERSISTENCE_DIR ONLY in .env.
+    # 5. RepoDigests mismatch (MISMATCH_APP_DIGEST=1) inside interactive bash (`bash -i`):
+    #    restore succeeds & own temp dir cleaned up, app recreated & healthz called,
+    #    then RepoDigests verification aborts BEFORE pull updater and any updater/worker recreation.
     write_env_file(backup_key=dummy_key)
     reset_state()
-    proc5, state5 = run_fall_b("pre-update.sql.gz.enc")
-    assert proc5.returncode == 0, f"stdout={proc5.stdout}\nstderr={proc5.stderr}"
+    proc5, state5 = run_fall_b("pre-update.sql.gz.enc", interactive=True, extra_env={"MISMATCH_APP_DIGEST": "1"})
+    assert proc5.returncode != 0
     assert state5["db_schema"] == "old-restored"
-    for svc in ("app", *workers):
-        assert state5["containers"][svc]["image"] == rollback_app
-        assert state5["containers"][svc]["running"] is True
-    assert state5["containers"]["updater"]["running"] is True
-    assert rollback_app in proc5.stdout, f"Expected RepoDigests output containing {rollback_app}: {proc5.stdout!r}"
+    assert state5["containers"]["app"]["running"] is True
+    assert state5["containers"]["app"]["image"] == rollback_app
     assert "http://127.0.0.1:8000/healthz/" in state5["curl_urls"]
-    _assert_no_compose_start(state5["commands"])
-    assert {entry.name for entry in custom_backups.iterdir()} == {"pre-update.sql.gz.enc"}
+    assert mismatched_app in proc5.stdout + proc5.stderr, (
+        f"Expected mismatched digest {mismatched_app} in output: stdout={proc5.stdout!r} stderr={proc5.stderr!r}"
+    )
+    assert ["compose", "pull", "updater"] not in state5["commands"], (
+        f"Unexpected pull updater after RepoDigests mismatch: {state5['commands']!r}"
+    )
+    for argv in state5["commands"]:
+        if argv[:1] == ["compose"] and "up" in argv:
+            for svc in ("updater", *workers):
+                assert svc not in argv, f"Unexpected up for {svc!r} after RepoDigests mismatch: {argv!r}"
+    assert state5["containers"]["updater"]["running"] is False
+    for svc in workers:
+        assert state5["containers"][svc]["running"] is False
+    assert_sentinels_intact()
+
+    # 6. Happy path with non-standard PERSISTENCE_DIR ONLY in .env.
+    write_env_file(backup_key=dummy_key)
+    reset_state()
+    proc6, state6 = run_fall_b("pre-update.sql.gz.enc")
+    assert proc6.returncode == 0, f"stdout={proc6.stdout}\nstderr={proc6.stderr}"
+    assert state6["db_schema"] == "old-restored"
+    for svc in ("app", *workers):
+        assert state6["containers"][svc]["image"] == rollback_app
+        assert state6["containers"][svc]["running"] is True
+    assert state6["containers"]["updater"]["running"] is True
+    assert "http://127.0.0.1:8000/healthz/" in state6["curl_urls"]
+    inspect_idx = next(idx for idx, argv in enumerate(state6["commands"]) if argv[:2] == ["image", "inspect"])
+    pull_updater_idx = state6["commands"].index(["compose", "pull", "updater"])
+    assert inspect_idx < pull_updater_idx
+    _assert_no_compose_start(state6["commands"])
+    assert_sentinels_intact()
     assert not (deploy_dir / "data").exists(), "Fall B unexpectedly fell back to ./data"

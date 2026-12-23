@@ -74,6 +74,7 @@ Die vollständigen Compose- und Portainer-Konfigurationshinweise stehen in [depl
   # 2. Warten, bis `docker compose ps` den Dienst `app` als `healthy` meldet
   #    (`up -d` kehrt zurück, bevor `app-entrypoint.sh` migrate/bootstrap_roles/collectstatic beendet)
   curl -fsS http://127.0.0.1:8000/healthz/
+  # Ausgabe vor Schritt 3 mit dem dokumentierten Rollback-Digest abgleichen:
   docker image inspect "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q app)")" --format '{{json .RepoDigests}}'
   # 3. Optional, falls UPDATER_IMAGE zurückgesetzt wurde (vor daily-settlement-backup, wegen depends_on: updater healthy):
   docker compose pull updater
@@ -116,6 +117,7 @@ print(mounts[0])
     )"
 
     # 2. Eindeutigen nutzbaren Bind-Mount und konkrete Backup-Datei VOR Stoppen der Writer validieren
+    [[ "${ROLLBACK_APP_IMAGE}" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]
     case "${BACKUP_FILE}" in
       ""|*/*|"."|"..") echo "Ungültiger Backup-Dateiname" >&2; exit 2 ;;
     esac
@@ -129,15 +131,32 @@ print(mounts[0])
     # 3. App, Updater und alle fünf APP_IMAGE-Worker stoppen (db bleibt für den Restore aktiv)
     docker compose --profile consent-notices stop app updater daily-settlement-backup push-worker email-worker account-recovery-worker consent-publication-notice-worker
 
-    # 4. Cleanup VOR Erzeugung temporären Klartexts registrieren, entschlüsseln und wiederherstellen
+    # 4. Eindeutiges privates 0700-Temporärverzeichnis im aufgelösten Bind-Mount durch updater
+    #    (UID/GID 10001:10001) atomar reservieren, Cleanup ausschließlich dafür registrieren, entschlüsseln und wiederherstellen.
     #    BACKUP_ENCRYPTION_KEY wird ausschließlich über die Compose-Umgebung (.env) gelesen (nie als CLI-Argument/Log).
-    #    decrypt-backup schreibt atomar mit Modus 0600 und überschreibt bestehende Dateien nur mit --force.
-    RESTORE_TMP="restore-tmp.sql.gz"
-    RESTORE_TMP_PATH="${BACKUP_HOST_DIR}/${RESTORE_TMP}"
-    trap 'rm -f -- "${RESTORE_TMP_PATH}"' EXIT
-    docker compose run --rm --no-deps updater python /opt/updater/deployment_agent.py decrypt-backup --input "/backups/${BACKUP_FILE}" --output "/backups/${RESTORE_TMP}"
-    BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh "${RESTORE_TMP}"
-    rm -f -- "${RESTORE_TMP_PATH}"
+    #    decrypt-backup schreibt atomar mit Modus 0600 und überschreibt bestehende Dateien/Symlinks nur mit --force.
+    RESTORE_TMP_SUBDIR="$(
+      docker compose run --rm --no-deps updater python -c '
+import os, tempfile
+path = tempfile.mkdtemp(prefix=".restore-tmp-", dir="/backups")
+os.chmod(path, 0o700)
+print(os.path.basename(path))
+'
+    )"
+    case "${RESTORE_TMP_SUBDIR}" in
+      .restore-tmp-*) ;;
+      *) echo "Ungültiges temporäres Restore-Verzeichnis" >&2; exit 2 ;;
+    esac
+    case "${RESTORE_TMP_SUBDIR}" in
+      */*|"."|"..") echo "Ungültiges temporäres Restore-Verzeichnis" >&2; exit 2 ;;
+    esac
+    RESTORE_TMP_DIR="${BACKUP_HOST_DIR}/${RESTORE_TMP_SUBDIR}"
+    test -d "${RESTORE_TMP_DIR}"
+    test ! -L "${RESTORE_TMP_DIR}"
+    trap 'rm -rf -- "${RESTORE_TMP_DIR}"' EXIT
+    docker compose run --rm --no-deps updater python /opt/updater/deployment_agent.py decrypt-backup --input "/backups/${BACKUP_FILE}" --output "/backups/${RESTORE_TMP_SUBDIR}/restore.sql.gz"
+    BACKUP_DIR="${RESTORE_TMP_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh restore.sql.gz
+    rm -rf -- "${RESTORE_TMP_DIR}"
     trap - EXIT
     #    Alternativ bei unverschlüsseltem manuellem .sql.gz-Backup (Schritt 4 statt decrypt-backup):
     #    BACKUP_DIR="${BACKUP_HOST_DIR}" RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh "${BACKUP_FILE}"
@@ -153,7 +172,13 @@ print(mounts[0])
     #    migrate/bootstrap_roles/collectstatic beendet), dann Healthcheck und laufenden Digest prüfen
     for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/healthz/ >/dev/null 2>&1 && break; sleep 2; done
     curl -fsS http://127.0.0.1:8000/healthz/
-    docker image inspect "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q app)")" --format '{{json .RepoDigests}}'
+    docker image inspect "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q app)")" --format '{{json .RepoDigests}}' | python3 -c '
+import json, sys
+expected = sys.argv[1]
+digests = json.load(sys.stdin)
+if not isinstance(digests, list) or expected not in digests:
+    raise SystemExit(f"Abweichender App-Image-Digest: erwartet {expected}, gefunden {digests!r}")
+' "${ROLLBACK_APP_IMAGE}"
 
     # 7. Updater (bei geändertem UPDATER_IMAGE vorab ziehen) und App-Worker auf den Rollback-Digest neu erstellen
     docker compose pull updater
@@ -166,9 +191,9 @@ print(mounts[0])
   ```
   - **Rechte & Cleanup bei verschlüsselten Backups:**
     - `BACKUP_HOST_DIR` wird eindeutig aus `docker compose config --format json` (identisches Arbeitsverzeichnis, Projekt, Compose-Dateien und Env-Flags, z. B. `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE`, `COMPOSE_ENV_FILES`) abgeleitet; es wird ausschließlich dieser Bind-Mount-Pfad ausgegeben (nie die vollständige aufgelöste Konfiguration, `.env` niemals per `source`/`.` ausführen).
-    - Vor dem Stoppen der Writer werden der eindeutige nutzbare Bind-Mount und die konkrete Backup-Datei geprüft. Der Cleanup-`trap` wird **vor** `decrypt-backup` registriert; die Subshell `( set -euo pipefail ... )` verhindert bei Entschlüsselungs- oder Restore-Fehlern jede App-/Worker-Neuerstellung auch beim interaktiven Einfügen.
-    - `decrypt-backup` läuft im `updater`-Container als UID/GID `10001:10001` und legt die Klartextdatei atomar mit Modus `0600` an (Überschreiben nur mit `--force`; keine Teildatei bei falschem Schlüssel/Fehler). Die Wartungs-Shell auf dem Host benötigt Leserechte auf `${BACKUP_HOST_DIR}` und die `0600`-Datei (z. B. passende UID `10001` oder privilegierte Wartungs-Shell); Dateirechte dürfen **niemals** unnötig gelockert werden (kein `chmod a+r`, `644` oder `777`).
-    - Restore und Cleanup verwenden exakt denselben aufgelösten `${BACKUP_HOST_DIR}`; das verschlüsselte Originalarchiv (`.sql.gz.enc`) bleibt unverändert erhalten; `BACKUP_ENCRYPTION_KEY` niemals als CLI-Argument übergeben oder loggen.
+    - Vor dem Stoppen der Writer werden `ROLLBACK_APP_IMAGE` (exaktes Format `@sha256:<64-hex>`), der eindeutige nutzbare Bind-Mount und die konkrete Backup-Datei geprüft. Jeder Restore-Lauf reserviert ein exklusives privates `0700`-Unterverzeichnis (`.restore-tmp-<zufall>`) in `${BACKUP_HOST_DIR}` über `updater` (UID/GID `10001:10001`) und prüft, dass es ein reguläres Verzeichnis und kein Symlink ist. Der Cleanup-`trap` wird **vor** `decrypt-backup` ausschließlich für dieses eigene temporäre Verzeichnis registriert und löscht oder kollidiert **niemals** mit vorbestehenden Dateien, Symlinks oder parallelen Läufen. Die Subshell `( set -euo pipefail ... )` verhindert bei Entschlüsselungs- oder Restore-Fehlern jede App-/Worker-Neuerstellung sowie in Schritt 6 bei abweichendem `RepoDigests`-Wert gegenüber `ROLLBACK_APP_IMAGE` jede Neuerstellung von `updater` oder Workern — auch beim interaktiven Einfügen.
+    - `decrypt-backup` läuft im `updater`-Container als UID/GID `10001:10001` und legt die Klartextdatei atomar mit Modus `0600` an (Überschreiben bestehender Dateien/Symlinks nur mit `--force`; keine Teildatei bei falschem Schlüssel/Fehler). Die Wartungs-Shell auf dem Host benötigt Leserechte auf `${BACKUP_HOST_DIR}`, das private `0700`-Temporärverzeichnis und die `0600`-Datei (z. B. passende UID `10001` oder privilegierte Wartungs-Shell); Dateirechte dürfen **niemals** unnötig gelockert werden (kein `chmod a+r`, `644` oder `777`).
+    - Restore und Cleanup verwenden exakt denselben aufgelösten `${BACKUP_HOST_DIR}` bzw. dessen exklusives Unterverzeichnis `${RESTORE_TMP_DIR}`; das verschlüsselte Originalarchiv (`.sql.gz.enc`) bleibt unverändert erhalten; `BACKUP_ENCRYPTION_KEY` niemals als CLI-Argument übergeben oder loggen.
   - **Wichtig — niemals `docker compose start app` nach einem DB-Restore verwenden:** `docker compose start app` startet lediglich den bestehenden Container des fehlgeschlagenen Releases neu und ignoriert das aktualisierte `APP_IMAGE`. Da `docker/app-entrypoint.sh` beim Start `python manage.py migrate --noinput` ausführt, kann das sofort wieder die irreversible Migration auf die wiederhergestellte Datenbank anwenden. (Hinweis: `consent-publication-notice-worker` nutzt ebenfalls den Standard-App-Entrypoint und muss bei aktivem Profil ebenfalls über `--force-recreate` neu erstellt werden.)
   - **Portainer-Hinweis:** Bei Portainer-Stacks nach dem DB-Restore `APP_IMAGE` (und ggf. `UPDATER_IMAGE`) auf den unveränderlichen `repo@sha256:...`-Rollback-Digest setzen und den Stack vollständig neu deployen (statt gestoppte Container nur neu zu starten).
   - `scripts/postgres-restore.sh` lehnt fehlende Argumente, Pfad-Traversal, fehlende Backup-Dateien und fehlendes `RESTORE_CONFIRM=YES` mit Exit-Code `2` ab.
