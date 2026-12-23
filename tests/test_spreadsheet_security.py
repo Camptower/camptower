@@ -9,8 +9,50 @@ from openpyxl import Workbook, load_workbook
 from billing.exporters import CSV_FORMULA_PREFIXES, _write_cost_center_sheet_from_snapshot, camp_workbook_response
 from billing.forms import MealBookingForm
 from billing.importers import preview_participants
-from billing.models import Expense, MealSignup
+from billing.models import Expense, MealSignup, Participant
+from billing.spreadsheet_security import safe_spreadsheet_cell
 from tests.factories import CampFactory, ExpenseFactory, ParticipantFactory
+
+
+def test_spreadsheet_cell_sanitizer_removes_every_illegal_xml_control_before_formula_escaping():
+    illegal_controls = "".join(
+        chr(codepoint)
+        for codepoint in (
+            *range(0x00, 0x09),
+            0x0B,
+            0x0C,
+            *range(0x0E, 0x20),
+        )
+    )
+
+    assert safe_spreadsheet_cell(f"{illegal_controls}=1+1{illegal_controls}") == "'=1+1"
+
+
+def test_spreadsheet_cell_sanitizer_preserves_legal_whitespace_and_non_text_values():
+    legal_whitespace = "Zeile 1\tZeile 2\nZeile 3\r"
+    amount = Decimal("10.00")
+
+    assert safe_spreadsheet_cell(legal_whitespace) == legal_whitespace
+    assert safe_spreadsheet_cell(amount) is amount
+
+
+@pytest.mark.django_db
+def test_camp_workbook_sanitizes_pending_participant_controls_and_exposed_formula_prefixes():
+    camp = CampFactory(year=2026)
+    ParticipantFactory(
+        camp=camp,
+        first_name="\x01=1+1",
+        last_name="Steuer\x0cTest",
+        status=Participant.Status.PENDING_APPROVAL,
+    )
+
+    response = camp_workbook_response(camp, include_contact_pii=False)
+    workbook = load_workbook(BytesIO(response.content), data_only=False)
+    participants = workbook["Teilnehmer"]
+
+    assert participants.max_row == 2
+    assert participants["A2"].value == "SteuerTest"
+    assert participants["B2"].value == "'=1+1"
 
 
 @pytest.mark.django_db

@@ -13,8 +13,9 @@ from reportlab.pdfgen import canvas
 
 from .models import Camp, Charge, DrinkEntry, Participant, Settlement, SettlementRun
 from .services import calculate_camp_settlements, calculate_participant_settlement, get_cost_center_evaluation, money
+from .spreadsheet_security import SPREADSHEET_FORMULA_PREFIXES, safe_spreadsheet_cell
 
-CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
+CSV_FORMULA_PREFIXES = SPREADSHEET_FORMULA_PREFIXES
 PDF_CONTENT_BOTTOM = 55
 PDF_LINE_HEIGHT = 18
 PDF_META_LINE_HEIGHT = 11
@@ -33,12 +34,8 @@ PDF_TEXT_MUTED = (0.38, 0.42, 0.47)
 
 
 def safe_csv_cell(value: Any) -> Any:
-    """Return a CSV cell value that spreadsheet apps cannot interpret as a formula."""
-    if not isinstance(value, str):
-        return value
-    if value.lstrip().startswith(CSV_FORMULA_PREFIXES):
-        return f"'{value}"
-    return value
+    """Return text safe for CSV and XLSX spreadsheet cells."""
+    return safe_spreadsheet_cell(value)
 
 
 def safe_csv_row(row: Iterable[Any]) -> list[Any]:

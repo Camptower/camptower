@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import shutil
 import tempfile
 from dataclasses import replace
@@ -27,14 +26,13 @@ from .kjfp import (
 )
 from .models import Camp, Expense
 from .receipt_storage import ReceiptDecryptionError
+from .spreadsheet_security import safe_spreadsheet_cell as _safe_cell_value
 
 logger = logging.getLogger(__name__)
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ZIP_CONTENT_TYPE = "application/zip"
 
-_FORMULA_PREFIXES = ("=", "+", "-", "@")
-_ILLEGAL_XLSX_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _MONEY_FORMAT = "#,##0.00"
 _DATE_FORMAT = "DD.MM.YYYY"
 
@@ -51,16 +49,6 @@ _CHECK_STATUS_LABELS: dict[str, tuple[str, str, str]] = {
     "warning": ("Hinweis", "FFFFEB9C", "FF9C6500"),
     "muted": ("Info", "FFE7E6E6", "FF595959"),
 }
-
-
-def _safe_cell_value(value: Any) -> Any:
-    """Return a value without illegal XML control chars that spreadsheets cannot run as a formula."""
-    if isinstance(value, str):
-        sanitized = _ILLEGAL_XLSX_CHARS_RE.sub("", value)
-        if sanitized.lstrip().startswith(_FORMULA_PREFIXES):
-            return "'" + sanitized
-        return sanitized
-    return value
 
 
 def _configure_landscape_printing(sheet: Any, *, title_rows: str = "$1:$1") -> None:
