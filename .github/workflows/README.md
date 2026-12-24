@@ -12,6 +12,63 @@ keine Cache-Layer. Bei `workflow_run` kann dem Laufzeittoken ein beschreibbarer
 Cache-Scope fehlen; das darf die Containerabnahme nicht blockieren. Die
 Publish-Builds behalten ihre Cache-Exporte.
 
+## Optionales Staging nach der Main-Promotion
+
+Der Job `deploy-staging` in [docker.yml](docker.yml) verwendet den
+[Render Deploy Hook](https://render.com/docs/deploy-hooks#deploying-from-an-image-registry)
+eines imagebasierten Staging-Dienstes. Dessen Image muss aus
+`ghcr.io/camptower/camptower` stammen. Hinterlege die vollständige Hook-URL
+ausschließlich als GitHub-Actions-Secret `RENDER_STAGING_DEPLOY_HOOK_URL`.
+Ohne dieses Secret entfällt der Aufruf.
+
+Der Job übernimmt den verifizierten App-Digest erst nach erfolgreicher
+Promotion des Image-Paars. Er prüft für den auslösenden Push auf `main`
+die vollständigen Jobs des auslösenden [Tests](ci.yml)-Versuchs sowie
+[Security Scan](security.yml) mit Trivy und [DAST ZAP Scan](dast.yml)
+mit dem vertrauenswürdigen ZAP-Job. Der separate PR-Job von ZAP bleibt
+auf Main übersprungen. Alle drei Workflows müssen für dieselbe Commit-SHA
+im Original-Repository erfolgreich sein. Bei reinen Dokumentationsläufen
+ohne vollständige Tests entfällt das Deployment.
+
+Bei noch laufenden Prüfungen fragt der Job den Status bis zu dreimal im
+Abstand von 20 Sekunden ab. Fehlen eindeutige erfolgreiche Nachweise,
+bleibt der Hook gesperrt. Nach Abschluss ausstehender Scans kann der
+fehlgeschlagene Staging-Job erneut ausgeführt werden, solange der Commit
+weiter auf `main` steht und der ursprüngliche Tests-Versuch aktuell ist.
+Prüfe bei Änderungen an Jobnamen oder Matrizen die
+[Staging-Tests](../../scripts/ci/test_deploy_staging.py).
+
+Unmittelbar vor dem POST muss `main` noch auf den geprüften Commit zeigen.
+`imgURL` enthält den URL-kodierten Image-Verweis mit SHA-256-Digest.
+HTTP 200 bedeutet gestartet, 202 vorgemerkt. Ob die Revision tatsächlich
+läuft, muss separat geprüft werden. Bei 409 ist der Dienst suspendiert oder
+ein Deploy anderweitig blockiert. Der Job wiederholt den Aufruf nicht und
+reaktiviert keinen Dienst. Bei einem Timeout zuerst den Deployment-Verlauf
+prüfen, weil Render den Auftrag bereits angenommen haben könnte.
+
+### Revisionsprüfung im privaten Startskript
+
+Der App-Build schreibt die Revision aus demselben Build-Argument wie das
+OCI-Label in die schreibgeschützte Datei `/usr/local/share/camptower-revision`.
+Nach Umstellung auf ein Image mit dem neuen Prüfbefehl ausschließlich
+den bisherigen Vergleich mit einer festen SHA durch diesen Block ersetzen.
+`APP_REVISION` bleibt aus dem Image geerbt und darf in der Dienstkonfiguration
+nicht überschrieben werden.
+
+<!-- staging-revision-guard -->
+```sh
+/usr/local/bin/check-image-revision || exit 78
+readonly APP_REVISION
+```
+
+Der [Prüfbefehl](../../docker/check-image-revision.sh) verlangt eine gültige
+Git-SHA und identische Werte in Datei und Umgebung. Fehlt der Befehl oder
+die Datei, bricht der Start ab. Entwicklungsimages mit der Standardrevision
+`unknown` bleiben lokal startfähig und bestehen diese Staging-Prüfung nicht.
+Die Prüfung ergänzt die Freigabe des Image-Digests in der Pipeline.
+Alle bisherigen Prüfungen für Datenbank, Cloudflare und Anwendungssicherheit
+bleiben erhalten. Der Start legt keine zusätzlichen Nutzer an.
+
 ## Veraltete Dev-Pointer einmalig migrieren
 
 `dev-migration.yml` bietet einen manuellen Lauf auf `main`, um ausschließlich das
