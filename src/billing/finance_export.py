@@ -186,6 +186,8 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
         events = sorted(charge.audit_logs.all(), key=lambda event: (event.created_at, event.pk))
         current = charge_audit_snapshot(charge)
         initial: dict[str, Any] = events[0].before if events else current
+        if events and events[0].action == BookingAuditLog.Action.RESTORED and isinstance(initial, dict):
+            initial = {key: value for key, value in initial.items() if key != "deleted_at"}
         try:
             day = (
                 date.fromisoformat(initial["occurred_on"])
@@ -199,6 +201,8 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
         active = True
         state = initial
         kiosk_deleted_at = None
+        self_cancel_id = f"kiosk-cancel:{charge.pk}"
+        active_since = charge.created_at
         timeline: list[BookingAuditLog | KioskActionAuditLog] = [*events, *_kiosk_deletions(charge)]
         for event in sorted(timeline, key=lambda item: (item.created_at, item.pk)):
             if isinstance(event, KioskActionAuditLog):
@@ -217,10 +221,32 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
                     raise ValueError(f"Buchungs-Audit für {charge.booking_reference} prüfen.")
                 entries.append((prefix + ":reverse", day, state, -1, "Storno "))
                 active = False
+            elif active and isinstance(event.before, dict) and "deleted_at" in event.before:
+                # Self-service quick cancellations have no partner audit. The admin restore
+                # snapshot preserves their timestamp so replay can record the missing reversal.
+                error = f"Buchungs-Audit für {charge.booking_reference} prüfen."
+                try:
+                    deleted_at = datetime.fromisoformat(event.before["deleted_at"])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(error) from exc
+                state_before_delete = {key: value for key, value in event.before.items() if key != "deleted_at"}
+                if (
+                    timezone.is_naive(deleted_at)
+                    or not active_since <= deleted_at <= event.created_at
+                    or not _same_charge_state(state_before_delete, state)
+                    or charge.kiosk_booked_by_id != charge.participant_id
+                    or not _supported_kiosk_charge(charge, deleted_at)
+                ):
+                    raise ValueError(error)
+                entries.append((self_cancel_id, timezone.localdate(deleted_at), state, -1, "Storno "))
+                # Keep an already exported cancellation ID stable after restoration.
+                self_cancel_id = f"kiosk-cancel:{charge.pk}:after:{event.pk}"
+                active = False
             if event.action != BookingAuditLog.Action.DELETED:
                 if active or not event.after:
                     raise ValueError(f"Buchungs-Audit für {charge.booking_reference} prüfen.")
                 kiosk_deleted_at = None
+                active_since = event.created_at
                 state = event.after
                 entries.append((prefix + ":apply", day, state, 1, "Korrektur "))
                 active = True
@@ -234,7 +260,7 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
             and charge.kiosk_booked_by_id == charge.participant_id
             and _supported_kiosk_charge(charge, charge.deleted_at)
         ):
-            entries.append((f"kiosk-cancel:{charge.pk}", timezone.localdate(charge.deleted_at), state, -1, "Storno "))
+            entries.append((self_cancel_id, timezone.localdate(charge.deleted_at), state, -1, "Storno "))
             active = False
         if active != (charge.deleted_at is None) or not _same_charge_state(state, current):
             raise ValueError(f"Buchungs-Audit für {charge.booking_reference} unvollständig.")
@@ -442,11 +468,17 @@ def build_finance_export_data(*, camp: Camp, period_start: date, period_end: dat
         try:
             amount = _money(Decimal(snapshot["amount"]))
             payment = payments_by_id[audit.payment_id]
-            if amount != payment.amount or date.fromisoformat(snapshot["paid_on"]) != payment.paid_on:
+            historic_method = snapshot["method"]
+            if (
+                amount != payment.amount
+                or date.fromisoformat(snapshot["paid_on"]) != payment.paid_on
+                or not isinstance(historic_method, str)
+                or len(historic_method) > 80
+            ):
                 raise ValueError
         except (KeyError, TypeError, ValueError, InvalidOperation) as error:
             raise ValueError(
-                f"Zahlungs-Audit K#{audit.pk:05d} enthält keinen vollständigen Betrag und Buchungstag."
+                f"Zahlungs-Audit K#{audit.pk:05d} prüfen. Betrag, Buchungstag oder Zahlungsart ungültig."
             ) from error
         correction_amount = -amount if is_deletion else amount
         rows.append(
@@ -459,7 +491,7 @@ def build_finance_export_data(*, camp: Camp, period_start: date, period_end: dat
                 currency=FINANCE_EXPORT_CURRENCY,
                 reference=f"K#{audit.pk:05d}",
                 related_id=f"payment:{audit.payment_id}",
-                category=payment.method,
+                category=historic_method,
             )
         )
 

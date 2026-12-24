@@ -102,7 +102,7 @@ def test_deleted_payment_is_kept_as_payment_plus_event_dated_correction():
         participant=participant,
         payment=payment,
         action=PaymentAuditLog.Action.DELETED,
-        before={"amount": "8.40", "paid_on": today.isoformat()},
+        before={"amount": "8.40", "paid_on": today.isoformat(), "method": payment.method},
     )
 
     data = build_finance_export_data(camp=camp, period_start=today, period_end=today)
@@ -339,6 +339,108 @@ def test_restoration_and_duplicate_payment_audit_guard():
 
 
 @pytest.mark.django_db
+def test_payment_corrections_keep_the_historic_audited_method_after_restore_and_edit(client, settings):
+    import csv
+    import json
+    from datetime import UTC, datetime
+    from unittest.mock import patch
+
+    from django.urls import reverse
+
+    from tests.factories import SuperUserFactory
+
+    payment = PaymentFactory(paid_on=date(2026, 1, 10), amount=Decimal("12.50"), method="Bar")
+    camp = payment.participant.camp
+    client.force_login(SuperUserFactory())
+    created_at = PaymentAuditLog._meta.get_field("created_at")
+    delete_url = reverse("payment-delete", args=[payment.pk])
+    with patch.object(created_at, "pre_save", return_value=datetime(2026, 2, 2, 12, tzinfo=UTC)):
+        assert client.post(delete_url).status_code == 302
+    deletion = PaymentAuditLog.objects.get(payment=payment)
+    with patch.object(created_at, "pre_save", return_value=datetime(2026, 3, 3, 12, tzinfo=UTC)):
+        assert client.post(reverse("payment-audit-restore", args=[deletion.pk])).status_code == 302
+    response = client.post(
+        reverse("admin:billing_payment_change", args=[payment.pk]),
+        {
+            "participant": payment.participant_id,
+            "amount": "12.50",
+            "paid_on": payment.paid_on.isoformat(),
+            "method": "Überweisung",
+            "_save": "Speichern",
+        },
+    )
+    assert response.status_code == 302
+    payment.refresh_from_db()
+    assert payment.method == "Überweisung"
+    profile = {
+        "header": {
+            "consultant_number": "12345",
+            "client_number": "67890",
+            "fiscal_year_start": "2026-01-01",
+            "account_length": 4,
+            "batch_name": "Testlager Storno",
+            "currency": "EUR",
+            "chart_of_accounts": "42",
+        },
+        "rules": [
+            {
+                "kind": "correction",
+                "category": name,
+                "account": account,
+                "counter_account": counter,
+                "side": "S",
+                "kost1_sphere": "1",
+            }
+            for name, account, counter in [("Bar", "1234", "5678"), ("Überweisung", "2345", "6789")]
+        ],
+    }
+    settings.DATEV_EXPORT_CONFIG = json.dumps({str(camp.pk): profile})
+    url = reverse("camp-finance-export", args=[camp.pk])
+    for month, amount, side, method, accounts in [
+        ("02", -12.50, "H", "Bar", ["1234", "5678"]),
+        ("03", 12.50, "S", "Bar", ["1234", "5678"]),
+        ("04", -12.50, "H", "Überweisung", ["2345", "6789"]),
+    ]:
+        if month == "04":
+            with patch.object(created_at, "pre_save", return_value=datetime(2026, 4, 4, 12, tzinfo=UTC)):
+                assert client.post(delete_url).status_code == 302
+        period = {"start": f"2026-{month}-01", "end": f"2026-{month}-28"}
+        excel = client.post(url, {**period, "format": "xlsx"})
+        assert excel.status_code == 200
+        detail = load_workbook(BytesIO(excel.content), data_only=True)["Buchungen"]
+        assert detail.max_row == 2
+        assert detail["J2"].value == method
+        assert detail["E2"].value == amount
+        datev = client.post(url, {**period, "format": "datev"})
+        assert datev.status_code == 200
+        _, columns, row = csv.reader(datev.content.decode("cp1252").splitlines(), delimiter=";")
+        assert len(columns) == len(row) == 125
+        assert row[:2] == ["12,50", side]
+        assert row[6:8] == accounts
+    deletion.refresh_from_db()
+    assert deletion.before["method"] == "Bar"
+    assert PaymentAuditLog.objects.filter(payment=payment).count() == 3
+
+
+@pytest.mark.django_db
+def test_payment_audit_without_historic_method_fails_closed():
+    day = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=day, camp__ends_on=day)
+    payment = PaymentFactory(participant=participant, paid_on=day, amount=Decimal("8.40"), method="Bar")
+    payment.deleted_at = timezone.now()
+    payment.save(update_fields=["deleted_at"])
+    PaymentAuditLog.objects.create(
+        participant=participant,
+        payment=payment,
+        action=PaymentAuditLog.Action.DELETED,
+        before={"amount": "8.40", "paid_on": day.isoformat()},
+    )
+
+    with pytest.raises(ValueError, match="Zahlungs-Audit.*Zahlungsart"):
+        build_finance_export_data(camp=participant.camp, period_start=day, period_end=day)
+
+
+@pytest.mark.django_db
 def test_archiving_preserves_source_documents_and_camp_scoped_orphans_block_export():
     participant = ParticipantFactory()
     day = timezone.localdate()
@@ -356,3 +458,20 @@ def test_archiving_preserves_source_documents_and_camp_scoped_orphans_block_expo
     payment.delete()
     with pytest.raises(ValueError, match="Zahlungs-Audit"):
         extract()
+
+
+@pytest.mark.django_db
+def test_legacy_self_restore_without_recorded_cancellation_time_is_not_backdated():
+    from billing.services import charge_audit_snapshot
+
+    target = ParticipantFactory()
+    charge = ChargeFactory(participant=target, kiosk_booked_by=target, kind=Charge.Kind.DRINK)
+    snapshot = charge_audit_snapshot(charge)
+    log = BookingAuditLog.objects.create(
+        charge=charge, participant=target, action=BookingAuditLog.Action.RESTORED, before=snapshot, after=snapshot
+    )
+    day = timezone.localdate(log.created_at)
+    with pytest.raises(ValueError, match="Buchungs-Audit"):
+        build_finance_export_data(camp=target.camp, period_start=day, period_end=day)
+    log.refresh_from_db()
+    assert log.before == log.after == snapshot

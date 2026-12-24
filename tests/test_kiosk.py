@@ -1,5 +1,5 @@
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -2874,6 +2874,75 @@ def test_kiosk_can_cancel_own_quick_booking_within_cancel_window(kiosk_client):
         Decimal("-1.50"),
         Decimal("1.50"),
     ]
+
+
+@pytest.mark.django_db
+def test_restoring_own_quick_cancel_preserves_each_cancellation_in_finance_export(kiosk_client, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from billing.models import BookingAuditLog
+    from tests.factories import SuperUserFactory
+
+    today = timezone.localdate()
+    tomorrow = today + timedelta(days=1)
+    start = timezone.make_aware(datetime.combine(today, time(23, 56)))
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    camp = CampFactory(starts_on=today, ends_on=tomorrow)
+    participant = ParticipantFactory(camp=camp)
+    charge = Charge.objects.create(
+        participant=participant,
+        kind=Charge.Kind.DRINK,
+        description="Wasser (Kiosk)",
+        unit_price=Decimal("1.50"),
+        occurred_on=today,
+        kiosk_booked_by=participant,
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    admin = ChargeAdmin(Charge, AdminSite())
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    charges = Charge.objects.filter(pk=charge.pk)
+
+    def export(first=today, last=tomorrow):
+        return build_finance_export_data(camp=camp, period_start=first, period_end=last)
+
+    # Both cancellations fall inside the original 15-minute window, across midnight.
+    for cycle, minutes in enumerate((2, 7), start=1):
+        cancel_time = start + timedelta(minutes=minutes)
+        monkeypatch.setattr(timezone, "now", lambda now=cancel_time: now)
+        response = kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk})
+        assert response.status_code == 302
+        charge.refresh_from_db()
+        assert charge.deleted_at == cancel_time
+        assert not charge.kiosk_action_audit_logs.exists()
+        cancelled = export()
+        assert cancelled.totals["income"] == 0
+        restore_time = cancel_time + timedelta(minutes=3)
+        monkeypatch.setattr(timezone, "now", lambda now=restore_time: now)
+        admin.restore_selected_charges(request, charges)
+        restored = charge.audit_logs.filter(action=BookingAuditLog.Action.RESTORED).latest("pk")
+        assert restored.before["deleted_at"] == cancel_time.astimezone(UTC).isoformat()
+        data = export()
+        assert len({row.id for row in data.rows}) == len(data.rows) == cycle * 2 + 1
+        assert set(cancelled.rows).issubset(data.rows)
+        assert data.totals["income"] == Decimal("1.50")
+        assert data == export()
+        assert export(today, today).totals["income"] == 0
+        assert export(tomorrow, tomorrow).totals["income"] == Decimal("1.50")
+
+    # A later admin deletion must not invalidate either earlier self-cancellation.
+    admin.soft_delete_selected_charges(request, charges)
+    assert export().totals["income"] == 0
+    admin.restore_selected_charges(request, charges)
+    assert export().totals["income"] == Decimal("1.50")
+    assert len(export().rows) == 7
 
 
 @pytest.mark.django_db

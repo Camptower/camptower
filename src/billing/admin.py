@@ -43,6 +43,7 @@ from .models import (
 from .permissions import is_admin
 from .recovery_tokens import revoke_owner_recovery_push_subscriptions
 from .services import (
+    booking_restore_snapshot,
     charge_audit_snapshot,
     create_booking_delete_audit_log,
     create_payment_delete_audit_log,
@@ -388,7 +389,7 @@ class ChargeAdmin(admin.ModelAdmin):
                     except ValidationError:
                         continue
                 else:
-                    before = charge_audit_snapshot(charge)
+                    before = booking_restore_snapshot(charge)
                     charge.deleted_at = None
                     charge.deleted_by = None
                     charge.save(update_fields=["deleted_at", "deleted_by"])

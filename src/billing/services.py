@@ -1231,6 +1231,19 @@ def charge_audit_snapshot(charge: Charge) -> dict[str, str | None]:
     return snapshot
 
 
+def booking_restore_snapshot(charge: Charge) -> dict[str, str | None]:
+    """Capture restore state, retaining an unaudited self-service cancellation time."""
+    snapshot = charge_audit_snapshot(charge)
+    if (
+        charge.deleted_at is not None
+        and charge.deleted_by_id is None
+        and charge.kiosk_booked_by_id == charge.participant_id
+        and charge.kind in {Charge.Kind.DRINK, Charge.Kind.FOOD}
+    ):
+        snapshot["deleted_at"] = charge.deleted_at.isoformat()
+    return snapshot
+
+
 def kiosk_charge_audit_snapshot(charge: Charge) -> dict[str, str | None]:
     """Return the booking fields needed to resolve participant kiosk disputes."""
     snapshot = charge_audit_snapshot(charge)
@@ -1414,7 +1427,7 @@ def restore_booking_from_audit_log(audit_log: BookingAuditLog, changed_by: Any) 
     if locked_audit_log.participant_id is None:
         raise ValidationError("Diese Buchung kann keinem Teilnehmer mehr zugeordnet werden.")
 
-    before = charge_audit_snapshot(restored_charge)
+    before = booking_restore_snapshot(restored_charge)
     restored_charge.deleted_at = None
     restored_charge.deleted_by = None
     restored_charge.save(update_fields=["deleted_at", "deleted_by"])
