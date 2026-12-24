@@ -1228,3 +1228,51 @@ def test_position_report_description_migration_backfills_only_proven_kiosk_descr
         )
     finally:
         _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["0107_customcostcenter", "0108_operator_policy"])
+def test_billing_merge_preserves_existing_cost_centers_and_settings(first):
+    base = [("billing", "0106_passkeyauthenticationattempt")]
+    branch = [("billing", first)]
+    merged = [("billing", "0109_merge_cost_centers_settings")]
+    try:
+        MigrationExecutor(connection).migrate(base)
+        executor = MigrationExecutor(connection)
+        executor.migrate(branch)
+        previous = executor.loader.project_state(branch).apps
+        if first == "0107_customcostcenter":
+            camp = previous.get_model("billing", "Camp").objects.create(name="Musterlager", year=2026)
+            center = previous.get_model("billing", "CustomCostCenter").objects.create(
+                camp=camp, code="custom_31", name="Zeltmaterial", name_key="zeltmaterial"
+            )
+        else:
+            policy = previous.get_model("billing", "OperatorPolicy").objects.create(
+                section="backup", actor_id=7, interval=390
+            )
+            limits = previous.get_model("billing", "RuntimeLimits").objects.create(
+                source="admin",
+                actor_id=7,
+                consent_bytes=1024,
+                camp_bytes=123456789,
+                person_bytes=1024,
+                receipt_count=100,
+                pending_count=25,
+            )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(merged)
+        current = executor.loader.project_state(merged).apps
+        centers = current.get_model("billing", "CustomCostCenter").objects
+        policies = current.get_model("billing", "OperatorPolicy").objects
+        revisions = current.get_model("billing", "RuntimeLimits").objects
+        if first == "0107_customcostcenter":
+            assert centers.get(pk=center.pk, camp_id=camp.pk).name == "Zeltmaterial"
+            assert not policies.exists()
+            assert not revisions.exists()
+        else:
+            assert not centers.exists()
+            assert policies.get(pk=policy.pk).interval == 390
+            assert revisions.get(pk=limits.pk).camp_bytes == 123456789
+    finally:
+        _restore_current_migration_state()

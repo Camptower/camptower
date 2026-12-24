@@ -1078,12 +1078,17 @@ def build_kjfp_report(camp: Camp) -> KjfpReport:
             )
         )
 
+    # Custom centers have no KJFP category. Retain the camp's label even after deactivation.
+    excluded_codes = {expense.cost_center for _, expense in raw_excluded_expenses if expense.cost_center}
+    custom_labels = dict(camp.custom_cost_centers.filter(code__in=excluded_codes).values_list("code", "name"))
     excluded_rows = [
         KjfpExcludedExpenseRow(
             expense_id=expense.pk,
             paid_date=paid_date,
             allocation_label=expense.get_allocation_method_display(),
-            cost_center_label=expense.get_cost_center_display() or "Ohne Kostenstelle",
+            cost_center_label=custom_labels.get(expense.cost_center)
+            or expense.get_cost_center_display()
+            or "Ohne Kostenstelle",
             description=expense.description,
             applicant_name=expense.participant.full_name if expense.participant else "Unbekannt",
             amount=money(expense.amount),

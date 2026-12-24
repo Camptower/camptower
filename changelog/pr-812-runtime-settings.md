@@ -28,3 +28,6 @@ Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
   [Starttests](../tests/test_canonical_origin.py), [Berechtigungstests](../tests/test_limit_settings.py)
   und [Browsertests](../tests/e2e/limit_settings.spec.js) prüfen die Änderungen.
 - Die [visuelle Abnahme](../docs/design/stitch-review/limits-812/README.md) steht aus.
+- [Migration 0109](../src/billing/migrations/0109_merge_cost_centers_settings.py)
+  verbindet beide Migrationspfade. Vorhandene Kostenstellen und gespeicherte
+  Einstellungen bleiben erhalten.

@@ -20,6 +20,7 @@ from .models import (
     Camp,
     Charge,
     CreditPayout,
+    CustomCostCenter,
     DailyShiftException,
     DailyShiftTemplate,
     DrinkEntry,
@@ -51,6 +52,28 @@ _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
 ZERO = Decimal("0.00")
 
 _SHIFT_IDENTITY_TOKEN = re.compile(r"^(participant|family)-([1-9][0-9]*)$")
+
+
+@transaction.atomic
+def create_custom_cost_center(*, camp: Camp, name: str, created_by: Any) -> CustomCostCenter:
+    """Create a uniquely named custom cost center for one camp."""
+    locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
+    center = CustomCostCenter(camp=locked_camp, name=name, created_by=created_by, changed_by=created_by)
+    center.save()
+    return center
+
+
+@transaction.atomic
+def set_custom_cost_center_active(
+    *, camp: Camp, cost_center_id: int, is_active: bool, changed_by: Any
+) -> CustomCostCenter:
+    """Activate or deactivate one custom cost center without changing its identity."""
+    Camp.objects.select_for_update().get(pk=camp.pk)
+    center = CustomCostCenter.objects.select_for_update().get(pk=cost_center_id, camp=camp)
+    center.is_active = is_active
+    center.changed_by = changed_by
+    center.save(update_fields=["is_active", "changed_by", "updated_at"])
+    return center
 
 
 class ParticipantRegistrationConflict(Exception):
@@ -2735,6 +2758,19 @@ def approve_shared_expense(
         locked_expense.allocation_method = allocation_method
     if cost_center is not None:
         locked_expense.cost_center = cost_center
+    if locked_expense.allocation_method == Expense.AllocationMethod.COST_CENTER:
+        if not locked_expense.cost_center:
+            raise ValidationError("Bitte wähle eine Kostenstelle aus.")
+        if locked_expense.cost_center not in Expense.CostCenter.values:
+            active_assignment = CustomCostCenter.objects.filter(
+                camp_id=locked_expense.camp_id,
+                code=locked_expense.cost_center,
+                is_active=True,
+            ).exists()
+            if not active_assignment:
+                raise ValidationError("Die ausgewählte Kostenstelle ist für dieses Lager nicht verfügbar.")
+    elif locked_expense.cost_center:
+        locked_expense.cost_center = ""
     locked_expense.status = Expense.Status.APPROVED
     locked_expense.approved_by = approved_by
     locked_expense.approved_at = timezone.now()
@@ -2820,6 +2856,7 @@ def _notify_expense_status_by_id(expense_id: int) -> None:
 
 
 def get_cost_center_evaluation(camp):
+    custom_centers = camp.custom_cost_centers.values_list("code", "name")
     evaluation = {
         code: {
             "label": label,
@@ -2831,7 +2868,7 @@ def get_cost_center_evaluation(camp):
             "income_details": [],
             "expense_details": [],
         }
-        for code, label in Expense.CostCenter.choices
+        for code, label in [*Expense.CostCenter.choices, *custom_centers]
     }
 
     CAMP_FLAT_COST_CENTERS = {

@@ -2069,6 +2069,68 @@ class CreditPayout(models.Model):
         return f"{self.participant}: {self.amount} ({self.created_at:%Y-%m-%d})"
 
 
+class CustomCostCenter(TimeStampedModel):
+    """An administrator-managed expense category scoped to one camp."""
+
+    camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="custom_cost_centers")
+    code = models.CharField(max_length=50, unique=True, editable=False)
+    name = models.CharField(max_length=80)
+    # A Unicode case fold can expand one character into three.
+    name_key = models.CharField(max_length=240, editable=False)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True, related_name="created_custom_cost_centers"
+    )
+    changed_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True, related_name="changed_custom_cost_centers"
+    )
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["camp", "name_key"],
+                name="unique_camp_custom_cost_center_name",
+                violation_error_message="In diesem Lager gibt es bereits eine Kostenstelle mit diesem Namen.",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        self.name = self.name.strip()
+        if not self.name:
+            raise ValidationError({"name": "Bitte gib einen Namen für die Kostenstelle ein."})
+        if len(self.name) > 80:
+            raise ValidationError({"name": "Der Name darf höchstens 80 Zeichen lang sein."})
+        self.name_key = self.name.casefold()
+        if any(ord(character) < 32 or ord(character) == 127 for character in self.name):
+            raise ValidationError({"name": "Der Name darf keine Steuerzeichen enthalten."})
+
+        reserved_names = {label.casefold() for _code, label in Expense.CostCenter.choices}
+        reserved_names.update({"förderungen", "ohne kostenstelle", "lagerpauschale"})
+        if self.name.casefold() in reserved_names:
+            raise ValidationError({"name": "Dieser Name ist bereits für eine Systemkostenstelle reserviert."})
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            original = type(self).objects.filter(pk=self.pk).values("name", "camp_id", "code").first()
+            if original is not None:
+                if original["name"] != self.name:
+                    raise ValidationError({"name": "Der Name einer Kostenstelle kann nicht geändert werden."})
+                if original["camp_id"] != self.camp_id or original["code"] != self.code:
+                    raise ValidationError("Lager und Kennung einer Kostenstelle können nicht geändert werden.")
+        if not self.code:
+            self.code = f"custom_{uuid.uuid4().hex}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Kostenstellen können nicht gelöscht, sondern nur deaktiviert werden.")
+
+    def __str__(self):
+        return self.name
+
+
 class Expense(TimeStampedModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Ausstehend"
@@ -2115,7 +2177,7 @@ class Expense(TimeStampedModel):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     rejection_reason = models.TextField(blank=True, help_text="Begründung der Ablehnung, sichtbar für den Teilnehmer.")
     allocation_method = models.CharField(max_length=20, choices=AllocationMethod.choices, default=AllocationMethod.NONE)
-    cost_center = models.CharField(max_length=50, choices=CostCenter.choices, blank=True)
+    cost_center = models.CharField(max_length=50, blank=True)
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(
         get_user_model(),
@@ -2127,6 +2189,10 @@ class Expense(TimeStampedModel):
 
     class Meta:
         ordering = ["category", "description"]
+
+    def get_cost_center_display(self) -> str:
+        """Return the builtin label, or the stored code for non-builtin values."""
+        return dict(self.CostCenter.choices).get(self.cost_center, self.cost_center)
 
     def __str__(self):
         return f"{self.camp}: {self.description}"
