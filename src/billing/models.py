@@ -3542,6 +3542,7 @@ class OperatorPolicy(models.Model):
     binding = models.CharField(max_length=64, blank=True)
     rp_name = models.CharField(max_length=64, blank=True)
     subject = models.CharField(max_length=254, blank=True)
+    provider = models.CharField(max_length=261, blank=True)
     interval = models.PositiveIntegerField(null=True)
     email_days = models.PositiveIntegerField(null=True)
     recovery_hours = models.PositiveIntegerField(null=True)

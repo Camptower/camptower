@@ -116,7 +116,13 @@ def push_policy() -> PushPolicy:
         )
     if not row.interval or not 15 <= row.interval <= 900:
         return PushPolicy(False, "", 60, row.pk)
-    enabled = bool(row.enabled and valid_contact(row.subject) and row.binding and row.binding == push_binding())
+    enabled = bool(
+        row.enabled
+        and valid_contact(row.subject)
+        and row.binding
+        and row.binding == push_binding()
+        and (not row.provider or row.provider in configured_push_endpoint_policy().allowed_origins)
+    )
     return PushPolicy(enabled, row.subject if enabled else "", row.interval, row.pk)
 
 

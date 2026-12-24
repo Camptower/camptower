@@ -1,7 +1,5 @@
 <div class="limits-grid">
-  <div>{{ form.consent_mib.as_field_group }}</div>
-  <div>{{ form.camp_mib.as_field_group }}</div>
-  <div>{{ form.person_mib.as_field_group }}</div>
-  <div>{{ form.receipt_count.as_field_group }}</div>
-  <div class="limits-wide">{{ form.pending_count.as_field_group }}</div>
+  {% for field in form.visible_fields %}
+    {% if field.name != 'current_password' %}{% include "includes/setting_field.html" %}{% endif %}
+  {% endfor %}
 </div>

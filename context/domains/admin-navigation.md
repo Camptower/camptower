@@ -39,3 +39,8 @@ App und Workern aufgelöst. Die allgemeinen Nutzer-, SMTP- und Lagerrechte
 bleiben unverändert. [Tests](../../tests/test_operator_policy.py) prüfen
 den Direktzugriff, Identitätsbindung, Löschvorschau, Wiederherstellung und
 Parallelität.
+
+Unter **Updates und Sicherungen → Erweitert** führt
+[`updater-advanced`](../../src/billing/urls.py) zur dienstspezifischen
+Konfiguration. Die [Zugriffstests](../../tests/test_updater_settings.py)
+prüfen direkte Aufrufe, HTTPS, CSRF, Passwort und Betreiberrolle.

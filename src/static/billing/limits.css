@@ -16,7 +16,7 @@ body:has(.limits-setup) > .page > .admin-content {
 .limits-grid > div,
 .limits-form .panel > div {
   display: grid;
-  align-content: end;
+  align-content: start;
   gap: .25rem;
   min-width: 0;
 }
@@ -46,14 +46,14 @@ body:has(.limits-setup) > .page > .admin-content {
   border-radius: var(--radius);
 }
 
-.limits-options summary {
+.limits-options > summary {
   min-height: 44px;
   padding-block: .75rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-.limits-options[open] summary {
+.limits-options[open] > summary {
   border-bottom: 1px solid var(--line);
 }
 
@@ -111,7 +111,7 @@ body:has(.limits-setup) > .page > .admin-content {
 }
 
 .operator-overview h2,
-.operator-overview > .limits-options summary {
+.operator-overview > .limits-options > summary {
   margin: 0;
   padding: 1rem;
   background: var(--panel-soft);
@@ -160,7 +160,7 @@ body:has(.limits-setup) > .page > .admin-content {
   transform: rotate(45deg);
 }
 
-.operator-switch summary {
+.operator-switch > summary {
   border-top: 1px solid var(--line);
   padding: .875rem 1rem;
   min-height: 44px;
@@ -168,8 +168,8 @@ body:has(.limits-setup) > .page > .admin-content {
   font-weight: 700;
 }
 
-.operator-switch summary .status-badge {
-  float: right;
+.operator-switch > summary .status-badge {
+  margin-inline-start: auto;
 }
 
 .operator-form {
@@ -212,4 +212,113 @@ body:has(.limits-setup) > .page > .admin-content {
 .operator-overview a:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: -4px;
+}
+
+:is(.operator-switch, .limits-options, .setting-help) > summary {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+:is(.operator-switch, .limits-options, .setting-help) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.operator-switch, .limits-options, .setting-help) > summary::before {
+  content: "";
+  flex: none;
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+:is(.operator-switch, .limits-options, .setting-help)[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+:is(.operator-switch, .limits-options, .setting-help) > summary:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+  border-radius: .25rem;
+}
+
+.setting-help > summary {
+  width: fit-content;
+  min-height: 2.5rem;
+  padding: .25rem .625rem;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: .875rem;
+}
+
+.setting-help > summary:hover,
+.setting-help[open] {
+  background: var(--panel-soft);
+  border-radius: var(--radius);
+}
+
+.setting-help > p {
+  margin: 0;
+  padding: 0 .75rem .75rem;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.limits-grid .setting-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.operator-switch, .limits-options, .setting-help) > summary::before {
+    transition: transform 120ms ease-out;
+  }
+}
+
+.updater-policy .limits-grid {
+  padding: 1rem;
+}
+
+.updater-policy .setting-field {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.updater-policy select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.setting-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.updater-policy,
+.updater-policy > .operator-overview {
+  max-width: 100%;
+  align-items: start;
+}
+
+.updater-policy .limits-grid,
+.limits-form .limits-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 70rem) {
+  .updater-policy {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22.5rem);
+  }
+
+  .updater-policy > section:first-of-type {
+    grid-column: 1 / -1;
+  }
 }

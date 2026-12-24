@@ -19,6 +19,7 @@ from . import (
     passkey_views,
     profile_views,
     pwa_views,
+    updater_settings,
     views,
 )
 
@@ -202,6 +203,7 @@ urlpatterns = [
     path("users/<int:user_id>/password/", views.user_password_reset, name="user-password-reset"),
     path("users/<int:user_id>/unlock/", views.user_unlock, name="user-unlock"),
     path("deployment/update/", views.deployment_update, name="deployment-update"),
+    path("deployment/update/advanced/", updater_settings.advanced, name="updater-advanced"),
     path(
         "deployment/update/status/",
         views.deployment_update_status_json,

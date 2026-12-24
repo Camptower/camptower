@@ -1,5 +1,30 @@
 # Ersteinrichtung und Betreiberbereich
 
+## Hinweise und Updater-Einstellungen
+
+Die neuen DESIGN_V2-Entwürfe des [CampTower-Projekts](https://stitch.withgoogle.com/projects/10047472687122415544)
+zeigen die geöffneten Hinweise. Export im hellen Design. Die App wurde
+in Chromium über HTTPS mit einem synthetischen Erstzugang und PostgreSQL 17
+bei 1280 × 1024 und 390 × 844 geprüft. Die Bilder umfassen den Seiteninhalt
+über die Höhe des Viewports hinaus. Referenz für die Umsetzung ist der
+Git-Baum `src` mit der ID `47382c1880a59633ac4704d8fbf598f09fd84fbc`.
+
+| Route und Zustand | Stitch-Screen | HTML-Export als PNG | App hell | App dunkel |
+| --- | --- | --- | --- | --- |
+| `/settings/limits/` · Einwilligungsanhänge · desktop | `node_16384219519317620771` | [1280 × 1024](v4-limits-desktop-stitch.png) | [Hell](v4-limits-desktop-light.png) | [Dunkel](v4-limits-desktop-dark.png) |
+| `/settings/limits/` · Einwilligungsanhänge · mobile | `node_12575093202591797077` | [390 × 1409](v4-limits-mobile-stitch.png) | [Hell](v4-limits-mobile-light.png) | [Dunkel](v4-limits-mobile-dark.png) |
+| `/settings/operator/` · VAPID-Kontakt · desktop | `node_13404281371178053478` | [1280 × 2099](v4-operator-desktop-stitch.png) | [Hell](v4-operator-desktop-light.png) | [Dunkel](v4-operator-desktop-dark.png) |
+| `/settings/operator/` · VAPID-Kontakt · mobile | `node_12929508610159472938` | [390 × 2385](v4-operator-mobile-stitch.png) | [Hell](v4-operator-mobile-light.png) | [Dunkel](v4-operator-mobile-dark.png) |
+| `/deployment/update/advanced/` · Gesundheitsprüfung · desktop | `node_738372006586090357` | [1280 × 2425](v4-updater-desktop-stitch.png) | [Hell](v4-updater-desktop-light.png) | [Dunkel](v4-updater-desktop-dark.png) |
+| `/deployment/update/advanced/` · Gesundheitsprüfung · mobile | `node_11315121134778132069` | [390 × 3316](v4-updater-mobile-stitch.png) | [Hell](v4-updater-mobile-light.png) | [Dunkel](v4-updater-mobile-dark.png) |
+
+Die Umsetzung nutzt die vorhandene CampTower-Navigation. Die feste
+Fußleiste der mobilen Stitch-Exporte verdeckt teils die Formularmitte.
+Die App belässt diese Inhalte im Seitenfluss. Der Updater zeigt zunächst
+nur die erste Gruppe geöffnet. Die Hinweise bleiben bis zur Auswahl
+geschlossen. Die Browserbilder zeigen jeweils einen geöffneten Hinweis.
+Die visuelle Freigabe steht noch aus.
+
 ## Bedienbare Integrationen, Aufbewahrung und Prüfintervalle
 
 Die vier zusätzlichen Entwürfe im [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544)

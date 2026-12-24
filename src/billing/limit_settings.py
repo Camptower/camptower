@@ -57,6 +57,26 @@ class OperatorLimitsForm(forms.Form):
 
     def __init__(self, request: HttpRequest, **kwargs: Any) -> None:
         super().__init__(request.POST if request.method == "POST" else None, **kwargs)
+        self.fields[
+            "consent_mib"
+        ].help_text = (
+            "Standardwert: 512 MiB. Begrenzt Anhänge für Einwilligungen pro Lager. Vorhandene Dateien bleiben erhalten."
+        )
+        self.fields[
+            "camp_mib"
+        ].help_text = "Standardwert: 512 MiB. Neue Belege dürfen das Gesamtvolumen eines Lagers nicht überschreiten."
+        self.fields[
+            "person_mib"
+        ].help_text = "Standardwert: 64 MiB. Begrenzt alle Belege einer Person zusätzlich zur Lagergrenze."
+        self.fields[
+            "receipt_count"
+        ].help_text = (
+            "Standardwert: 100. Diese Anzahl an Belegen darf eine Person auch bei kleinen Dateien nicht überschreiten."
+        )
+        self.fields["pending_count"].help_text = (
+            "Standardwert: 25. Bei Erreichen der Grenze kann die Person erst nach Bearbeitung "
+            "wieder Anträge im Kiosk einreichen."
+        )
         allowed = {*self.fields, "csrfmiddlewaretoken"}
         self.invalid_payload = bool(request.FILES) or any(
             key not in allowed or len(request.POST.getlist(key)) != 1 for key in request.POST

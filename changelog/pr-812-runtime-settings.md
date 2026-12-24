@@ -31,3 +31,11 @@ Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
 - [Migration 0109](../src/billing/migrations/0109_merge_cost_centers_settings.py)
   verbindet beide Migrationspfade. Vorhandene Kostenstellen und gespeicherte
   Einstellungen bleiben erhalten.
+
+Unter **Updates und Sicherungen → Erweitert** lassen sich 14 Betriebswerte
+innerhalb fester Grenzen ändern. Der Updater übernimmt sie beim kontrollierten
+Neustart. Der externe Freigabekanal bleibt die Obergrenze. Die vorherige
+Auswahl lässt sich wiederherstellen. Die [Betriebsanleitung](../docs/runtime-settings.md)
+beschreibt den separaten Sicherungspfad. Web Push lässt sich auf einen
+freigegebenen Dienst beschränken. Aufklappbare Hinweise erklären die
+Standardwerte und Folgen jeder Einstellung.

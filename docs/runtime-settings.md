@@ -149,6 +149,65 @@ ist für die Anwendung nur erweiterbar. Ein Datenbankadministrator kann sie
 ändern. Bei einer Wiederherstellung vor die erste Übernahme gelten wieder
 die externen Startwerte. Vor Wiederaufnahme der Worker die Versionen prüfen.
 
+### Auswahl des Push-Dienstes
+
+Ab Migration 0110 lässt sich Web Push auf **einen** der unter
+`WEB_PUSH_ALLOWED_ORIGINS` ausdrücklich freigegebenen Dienste beschränken.
+Ohne Auswahl gilt die bisherige externe Liste. Eine leere Liste sperrt den
+Versand. Der Betreiber kann keine weiteren Ziele ergänzen. Registrierung,
+Versand und Wiederherstellung prüfen dasselbe Ziel. Beim Versand können
+Abos für ausgeschlossene Dienste deaktiviert werden. Betroffene Geräte
+müssen sich dann nach einer Freigabe erneut anmelden. Vor der Einschränkung
+einen anderen Wiederherstellungsweg prüfen.
+
+## Updates und Sicherungen → Erweitert
+
+Die [Einstellungen des Updaters](../src/billing/updater_settings.py) liegen unter
+`/deployment/update/advanced/`. Aktive Superuser können dort über HTTPS nach
+erneuter Passworteingabe eine Änderung bestätigen. Dafür müssen App und Updater
+diese Version unterstützen. Ist der Dienst nicht erreichbar, ist die Antwort
+ungültig oder läuft eine Aktualisierung bzw. Wiederherstellung, sind Änderungen
+gesperrt. Nach einer Zeitüberschreitung den aktuellen Stand neu laden.
+
+Der [Updater](../deployment_agent.py) akzeptiert über sein bestehendes
+internes Bearer-Token nur die [definierten Werte](../src/config/updater_policy.py).
+Das Token berechtigt zur Dienstkommunikation. Die App prüft die Person und
+übermittelt ihre numerische Konto-ID. Das interne Netz abschotten und den
+Agenten niemals öffentlich freigeben. Wer das Agent-Token besitzt, kann diese
+Schnittstelle direkt aufrufen. Die App erhält weder Portainer- noch Registry-Zugänge.
+
+| Gruppe | Standard und zulässige Werte |
+| --- | --- |
+| Freigabe und Prüfung | `prod` und 180 Sekunden (10–1800). Der externe Kanal setzt die Obergrenze. In `prod` bleibt nur `prod`. In `staging` ist auch `prod` möglich. Nur ein externes `dev` erlaubt alle drei. |
+| Diagnose und Leistung | INFO, WARNING oder ERROR. Standard INFO. 8 parallele Anfragen (2–16), 10 Sekunden Lesezeit (2–30), 1 MiB je Anfrage (64 KiB–2 MiB), 16 MiB je Registry-Antwort (1–32 MiB). Größen in Byte eingeben. |
+| Portainer und Start | 10 Sekunden pro Portainer-Anfrage (1–120). Beim Start insgesamt 30 Sekunden (1–600), erste Pause 1 Sekunde (0,1–30), längste Pause 5 Sekunden (0,1–60). |
+| Wiederaufnahme | Dieselben drei Wartezeiten und Grenzen für unterbrochene Aktualisierungen, getrennt vom Start. Die erste Pause darf die längste Pause und diese die Gesamtdauer nicht überschreiten. |
+
+**Übernahme und Rückkehr.** Unveränderte Felder erben die Startwerte
+des Prozesses. Nur geänderte Werte werden als Abweichungen gespeichert.
+Bei alten Startwerten außerhalb der unterstützten Grenzen kann die
+Oberfläche gesperrt sein. Bestehende Betriebswerte zuerst prüfen und
+gegebenenfalls extern anpassen. Nach dem Speichern den Updater kontrolliert
+neu starten und die wirksamen Werte prüfen. Die App startet keinen Dienst
+und installiert kein Image. Weder Kanal noch Laufzeitgrenzen wechseln bei
+laufenden Vorgängen. Den Versionskatalog nach einem Kanalwechsel neu prüfen.
+Die letzte Änderung lässt sich zurücknehmen. „Startwerte übernehmen“
+entfernt alle Abweichungen. Beide Aktionen erfordern Bestätigung und Neustart.
+
+**Sicherung und Wiederherstellung.** Die Datei
+`updater-state/operator-settings.json` liegt im vorhandenen Updater-Volume.
+Sie enthält die aktuellen und vorherigen Abweichungen sowie die letzten
+100 Revisionen mit Zeitpunkt, Aktion, geänderten Feldnamen und Konto-ID.
+Eine Datenbanksicherung enthält diese Datei nicht. Vor Änderungen den
+Updater anhalten, den Zustand separat sichern und beim Wiederherstellen
+Dateirechte 0600 sowie den Updater-Eigentümer beibehalten. Eine fehlende
+Datei bedeutet Startwerte. Bei beschädigter Datei oder unzulässigem Kanal
+startet der Dienst nicht. Die letzte intakte, zur externen Freigabe passende
+Kopie wiederherstellen oder die defekte Datei bei gestopptem Updater
+gesichert auslagern und kontrolliert mit den geprüften Startwerten starten.
+Die Offline-Wiederherstellung verschlüsselter Backups bleibt davon unabhängig.
+Die Dienstzugänge und den Sicherungsschlüssel weiterhin getrennt sichern und rotieren.
+
 ## Inventar und erweiterte Einstellungen
 
 Grundlage sind beide Vorlagen auf `fc2383a`, beide Compose-Dateien,
@@ -156,8 +215,10 @@ die Django-Konfiguration, die Python-Dienste und deren Startdateien.
 A umfasst externe Startparameter, Geheimnisse und Vertrauensgrenzen,
 B die ableitbaren Werte, C fachlich relevante Einstellungen und
 Integrationen, D Standardwerte und optionale Betriebsparameter.
-Die 13 Werte in C sind versionierbar. Die übrigen Werte werden außerhalb
-der Datenbank vorgegeben. Bei Änderungen an A, B oder D die betroffenen
+Von 86 Werten liegen 13 nach Übernahme in der App-Datenbank und 14
+im Updater (C). 38 externe Werte (A), fünf Ableitungen (B) und 16
+Voreinstellungen (D) bleiben. Die externe Kanalfreigabe und die Liste
+der Push-Dienste lassen sich im jeweiligen Formular nur einschränken. Bei Änderungen an A, B oder D die betroffenen
 Dienste gemeinsam neu erstellen. Bei Host-, Proxy- und Identitätsregeln müsste
 die App sonst der Datenbank vertrauen, bevor sie die anfragende Person
 authentifiziert. Ein Passwortdialog kann weder die Isolation des Netzes
@@ -182,10 +243,18 @@ HTTPS und SSO nur den konfigurierten Zustand, keine Erreichbarkeitsprüfung.
 | C | `EMAIL_DELIVERY_RETENTION_DAYS`, `ACCOUNT_RECOVERY_REQUEST_TTL_HOURS` | E-Mail- und Recovery-Worker sowie explizite Bereinigung. |
 | C | `DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS` | App und Sicherungsdienst. Das Intervall steuert die Prüfung, der Zeitplan bleibt separat. |
 | D | `DJANGO_DEBUG`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `CAMPTOWER_LOCAL_TEST_INSTANCE`, `CAMPTOWER_LOCAL_TEST_LIVE_UI` | Compose startet ohne Debug. HSTS erst nach Prüfung der Domain und ihrer Subdomains aktivieren. Lokale Testschalter gehören nicht in Produktion. |
-| D | `POSTGRES_DB`, `POSTGRES_USER`, `TZ`, `LOG_LEVEL`, `APP_BUILD_DATE`, `APP_CHANGE`, `APP_REVISION`, `APP_VERSION` | PostgreSQL nutzt standardmäßig fliegerlager. Zeitzone und Logstufe betreffen den Updater, die Build-Metadaten die App. |
-| D | `UPDATE_AGENT_URL`, `TARGET_SERVICE`, `UPDATE_ENVIRONMENT`, `APP_HEALTH_URL`, `UPDATE_HEALTH_TIMEOUT`, `MAX_AGENT_BODY_BYTES`, `AGENT_READ_TIMEOUT_SECONDS`, `MAX_AGENT_CONCURRENT_REQUESTS` | Die App verwendet die interne Agent-Adresse. Ziel, Kanal und übrige Grenzen liest der isolierte Updater. |
-| D | `PORTAINER_STARTUP_TIMEOUT_SECONDS`, `PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS`, `PORTAINER_STARTUP_MAX_BACKOFF_SECONDS`, `PORTAINER_REQUEST_TIMEOUT_SECONDS`, `MAX_REGISTRY_RESPONSE_BYTES` | Interne Grenzen für Start, Anfragen und Antworten des Updaters. |
-| D | `RECOVERY_CONVERGENCE_TIMEOUT_SECONDS`, `RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS`, `RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS` | Wartezeiten des Updaters bei der Wiederaufnahme nach einem Abbruch. |
+| D | `POSTGRES_DB`, `POSTGRES_USER`, `TZ`, `APP_BUILD_DATE`, `APP_CHANGE`, `APP_REVISION`, `APP_VERSION` | PostgreSQL nutzt standardmäßig fliegerlager. Die Zeitzone betrifft den Updater, die Build-Metadaten die App. |
+| D | `UPDATE_AGENT_URL`, `TARGET_SERVICE`, `APP_HEALTH_URL` | Interne Adresse, Ziel und Prüfadresse sind Teil der Diensttopologie. |
+| C | `LOG_LEVEL`, `UPDATE_ENVIRONMENT`, `UPDATE_HEALTH_TIMEOUT`, `MAX_AGENT_BODY_BYTES`, `AGENT_READ_TIMEOUT_SECONDS`, `MAX_AGENT_CONCURRENT_REQUESTS` | Isolierter Updater nach Neustart. Kanal nur innerhalb der externen Freigabe. |
+| C | `PORTAINER_STARTUP_TIMEOUT_SECONDS`, `PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS`, `PORTAINER_STARTUP_MAX_BACKOFF_SECONDS`, `PORTAINER_REQUEST_TIMEOUT_SECONDS`, `MAX_REGISTRY_RESPONSE_BYTES` | Interne Grenzen für Start, Anfragen und Antworten des Updaters. |
+| C | `RECOVERY_CONVERGENCE_TIMEOUT_SECONDS`, `RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS`, `RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS` | Wartezeiten des Updaters bei der Wiederaufnahme nach einem Abbruch. |
+
+Außerhalb dieses Inventars setzen die Images `APP_CHANGELOG` und
+`MIGRATION_MANIFEST` beim Build. `DJANGO_SETTINGS_MODULE`, `PATH`,
+`PIP_DISABLE_PIP_VERSION_CHECK`, `PIP_NO_CACHE_DIR`, `PYTHONDONTWRITEBYTECODE`
+und `PYTHONUNBUFFERED` steuern die Laufzeit oder den Build.
+`PGPASSWORD` wird aus dem vorhandenen Datenbankzugang für den
+Sicherungsprozess abgeleitet. Diese Werte benötigen keine Eingabe.
 
 ## Ersteinrichtung und Umstieg
 

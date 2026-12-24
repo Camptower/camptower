@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Updater-Einstellungen · CampTower{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <a href="{% url 'deployment-update' %}">Updates und Sicherungen</a> · Erweitert
+      <h1>Updates und Sicherungen · Erweitert</h1>
+      <p>Nur für den Updater. Speichern startet weder ein Update noch einen Dienst.</p>
+    </div>
+  </div>
+  {% if form %}
+    <form method="post" class="operator-overview updater-policy">
+      {% csrf_token %}{{ form.revision }}
+      <section class="panel">
+        <h2>{% if pending %}Neustart ausstehend{% else %}Aktuelle Konfiguration{% endif %}</h2>
+        <p>Höchster freigegebener Kanal: <strong>{{ ceiling }}</strong>. Geänderte Werte gelten nach einem kontrollierten Neustart des Updaters.</p>
+        {% if form.errors %}<div role="alert">{{ form.non_field_errors }}{{ form.revision.errors }}<p>Prüfe die markierten Eingaben.</p></div>{% endif %}
+      </section>
+      <div class="operator-overview">
+      {% for group,fields in groups %}
+        <details class="limits-options"{% if forloop.first or form.errors %} open{% endif %}>
+          <summary>{{ group }}</summary>
+          <div class="limits-grid">
+            {% for field,effective,different in fields %}
+              <div>
+                {% include "includes/setting_field.html" %}
+                {% if different %}<p>Derzeit wirksam: {{ effective }}</p>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+      </div>
+      <section class="panel">
+        <h2>Bestätigung</h2>
+        <div class="operator-form">
+          <div>{{ form.action.as_field_group }}</div>
+          <p>„Startwerte übernehmen“ entfernt alle gespeicherten Abweichungen. „Letzte Änderung zurücknehmen“ stellt die vorige Auswahl wieder her.</p>
+          <div>{{ form.current_password.as_field_group }}</div>
+          <div>{{ form.confirm.errors }}<label>{{ form.confirm }} {{ form.confirm.label }}</label></div>
+          <button type="submit">Aktion bestätigen</button>
+        </div>
+      </section>
+    </form>
+  {% else %}
+    <section class="panel" role="alert">
+      <h2>{% if conflict %}Zwischenzeitlich geändert oder Vorgang aktiv{% else %}Updater-Einstellungen nicht verfügbar{% endif %}</h2>
+      <p>Prüfe den aktuellen Stand im Updater, bevor du die Änderung erneut versuchst.</p>
+      <a href="{% url 'updater-advanced' %}">Aktuelle Werte laden</a>
+    </section>
+  {% endif %}
+{% endblock %}

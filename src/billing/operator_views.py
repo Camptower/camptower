@@ -27,6 +27,7 @@ from .operator_policy import (
     valid_contact,
 )
 from .permissions import superuser_required
+from .push_endpoints import configured_push_endpoint_policy
 from .retention import cleanup_sensitive_records
 
 
@@ -57,12 +58,27 @@ class PolicyForm(forms.Form):
         return data
 
 
-class SwitchForm(PolicyForm):
-    enabled = forms.ChoiceField(label="Status", choices=[("off", "Aus"), ("on", "Aktiv")])
+SWITCH_CHOICES = [("off", "Aus"), ("on", "Aktiv")]
 
 
-class PasskeyForm(SwitchForm):
-    rp_name = forms.CharField(label="Anzeigename", max_length=64, strip=False)
+class PasskeyForm(PolicyForm):
+    enabled = forms.ChoiceField(
+        label="Status",
+        choices=SWITCH_CHOICES,
+        help_text=(
+            "Standardwert: Aus. Erlaubt die Anmeldung mit einem registrierten Gerät. Erfordert "
+            "HTTPS und eine unveränderte RP-ID."
+        ),
+    )
+    rp_name = forms.CharField(
+        label="Anzeigename",
+        max_length=64,
+        strip=False,
+        help_text=(
+            "Standardwert: Fliegerlager-Abrechnung. Dieser Name erscheint im Passwortmanager. "
+            "Bereits registrierte Passkeys behalten ihre Identität."
+        ),
+    )
 
     def clean_rp_name(self) -> str:
         name = str(self.cleaned_data["rp_name"])
@@ -71,15 +87,56 @@ class PasskeyForm(SwitchForm):
         return name.strip()
 
 
-class PushForm(SwitchForm):
+class PushForm(PolicyForm):
+    enabled = forms.ChoiceField(
+        label="Status",
+        choices=SWITCH_CHOICES,
+        help_text=(
+            "Standardwert: Aus. Erlaubt Benachrichtigungen ab dem nächsten Worker-Durchlauf. "
+            "HTTPS, ein externes Schlüsselpaar und freigegebene Dienste sind erforderlich."
+        ),
+    )
     subject = forms.CharField(
         label="VAPID-Kontakt",
         max_length=254,
         strip=False,
         required=False,
-        help_text="Öffentliche Kontaktadresse, z. B. mailto:kontakt@example.org",
+        help_text=(
+            "Standardwert: keine gültige Adresse. Für den Versand braucht der Push-Dienst einen "
+            "öffentlichen Kontakt, etwa mailto:kontakt@example.org."
+        ),
     )
-    interval = forms.IntegerField(label="Prüfintervall (Sekunden)", min_value=15, max_value=900)
+    interval = forms.IntegerField(
+        label="Prüfintervall (Sekunden)",
+        min_value=15,
+        max_value=900,
+        help_text=(
+            "Standardwert: 60 Sekunden. Kürzere Abstände verkürzen die Wartezeit und erhöhen die Last des Push-Workers."
+        ),
+    )
+    provider = forms.ChoiceField(
+        label="Push-Dienst",
+        required=False,
+        help_text=(
+            "Standardwert: alle extern freigegebenen Dienste. Bei Einschränkung können andere "
+            "Abos beim Versand deaktiviert werden. Betroffene Geräte müssen sich dann erneut "
+            "anmelden."
+        ),
+    )
+
+    def __init__(self, request: HttpRequest | None, section: str, initial: dict[str, Any]):
+        super().__init__(request, section, initial)
+        allowed = sorted(configured_push_endpoint_policy().allowed_origins)
+        self.fields["provider"] = forms.ChoiceField(
+            label="Push-Dienst",
+            required=False,
+            help_text=self.fields["provider"].help_text,
+            choices=[
+                ("", "Dienst auswählen"),
+                ("all", "Alle freigegebenen Dienste"),
+                *((origin, origin) for origin in allowed if len(origin) <= 261),
+            ],
+        )
 
     def clean_subject(self) -> str:
         value = str(self.cleaned_data["subject"])
@@ -91,14 +148,38 @@ class PushForm(SwitchForm):
 
 
 class RetentionForm(PolicyForm):
-    email_days = forms.IntegerField(label="E-Mail-Zustellungen (Tage)", min_value=7, max_value=365)
-    recovery_hours = forms.IntegerField(label="Wiederherstellungsanfragen (Stunden)", min_value=24, max_value=72)
+    email_days = forms.IntegerField(
+        label="E-Mail-Zustellungen (Tage)",
+        min_value=7,
+        max_value=365,
+        help_text=(
+            "Standardwert: 90 Tage. Die nächste Bereinigung löscht ältere Zustelldaten. Bei "
+            "einer Verkürzung folgt zuerst eine Vorschau."
+        ),
+    )
+    recovery_hours = forms.IntegerField(
+        label="Wiederherstellungsanfragen (Stunden)",
+        min_value=24,
+        max_value=72,
+        help_text=(
+            "Standardwert: 24 Stunden. Danach kann die Bereinigung ältere Anfragen entfernen. "
+            "Die Gültigkeit der Anmeldelinks ändert sich nicht."
+        ),
+    )
     preview = forms.CharField(widget=forms.HiddenInput, required=False, max_length=512)
     confirm = forms.ChoiceField(choices=[("on", "Bestätigt"), ("", "")], required=False, widget=forms.HiddenInput)
 
 
 class BackupForm(PolicyForm):
-    interval = forms.IntegerField(label="Prüfintervall (Sekunden)", min_value=60, max_value=3600)
+    interval = forms.IntegerField(
+        label="Prüfintervall (Sekunden)",
+        min_value=60,
+        max_value=3600,
+        help_text=(
+            "Standardwert: 300 Sekunden. Der Worker prüft so oft, ob eine Sicherung fällig ist. "
+            "Die Uhrzeit bleibt unter „Updates und Sicherungen“ eingestellt."
+        ),
+    )
 
 
 FORMS = {"passkeys": PasskeyForm, "push": PushForm, "retention": RetentionForm, "backup": BackupForm}
@@ -116,6 +197,7 @@ def _initial(section: str, row: OperatorPolicy | None) -> dict[str, Any]:
         data.update(
             enabled="on" if enabled else "off",
             subject=subject if valid_contact(subject) else "",
+            provider=row.provider if row and row.provider else "all",
             interval=row.interval if row else settings.WEB_PUSH_WORKER_INTERVAL_SECONDS,
         )
     elif section == "retention":
@@ -183,6 +265,11 @@ def _prepare_switch(
     else:
         row.interval = data["interval"]
         row.subject = data["subject"]
+        provider = data["provider"] or (previous.provider if previous else "")
+        row.provider = "" if provider == "all" else provider
+        if row.enabled and row.provider and row.provider not in configured_push_endpoint_policy().allowed_origins:
+            form.add_error("provider", "Wähle einen freigegebenen Dienst aus.")
+            return
         if row.enabled:
             row.binding = push_binding()
             if not row.binding:

@@ -20,6 +20,9 @@
         <summary>Passkeys <span class="status-badge">{% if passkeys_revision.enabled and not passkeys_active %}Gesperrt{% else %}{{ passkeys_active|yesno:"Aktiv,Aus" }}{% endif %}</span></summary>
         {% include "includes/operator_form.html" with section="passkeys" form=passkeys_form revision=passkeys_revision title="Passkeys" %}
       </details>
+    </section>
+    <section class="panel" aria-labelledby="messages-title">
+      <h2 id="messages-title">E-Mail und Push</h2>
       <details class="operator-switch" id="push"{% if active_section == 'push' %} open{% endif %}>
         <summary>Web Push <span class="status-badge">{% if push_revision.enabled and not push_active %}Gesperrt{% else %}{{ push_active|yesno:"Aktiv,Aus" }}{% endif %}</span></summary>
         {% include "includes/operator_form.html" with section="push" form=push_form revision=push_revision title="Web Push" %}

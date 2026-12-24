@@ -313,3 +313,36 @@ def test_push_contact_and_interval_validated_on_restore(tls):
 def test_legacy_secret_like_subject_is_not_reflected(client, actor, settings):
     settings.WEB_PUSH_VAPID_SUBJECT = "mailto:ops@example.test?token=private-data-marker"
     assert "private-data-marker" not in client.get(HUB).content.decode()
+
+
+def test_operator_help_is_collapsible_and_specific_to_each_control(client, actor):
+    html = client.get(HUB).content.decode()
+    assert html.count('class="setting-help"') == 9
+    assert "E-Mail und Push" in html and "Standardwert" in html
+    assert "180 Sekunden" not in html
+    limits = client.get(reverse("limit-settings")).content.decode()
+    assert limits.count('class="setting-help"') == 5
+    assert "512 MiB" in limits and "64 MiB" in limits
+
+
+def test_operator_may_only_narrow_external_push_destinations(client, actor, tls):
+    from billing.models import OperatorPolicy
+    from billing.operator_policy import push_policy
+    from billing.push_endpoints import is_allowed_push_endpoint
+
+    tls.WEB_PUSH_ALLOWED_ORIGINS = ("https://first.example.test", "https://second.example.test")
+    url = HUB + "push/"
+    data = {**actor, **PUSH}
+    for untrusted in ("https://third.example.test", "https://first.example.test/path", "http://first.example.test"):
+        assert client.post(url, {**data, "provider": untrusted}, **TLS).status_code == 200
+    assert not OperatorPolicy.objects.exists()
+    assert client.post(url, {**data, "provider": "https://first.example.test"}, **TLS).url == HUB
+    assert push_policy().enabled
+    assert is_allowed_push_endpoint("https://first.example.test/send/1")
+    assert not is_allowed_push_endpoint("https://second.example.test/send/2")
+    assert not is_allowed_push_endpoint("https://third.example.test/send/3")
+    tls.WEB_PUSH_ALLOWED_ORIGINS = ("https://second.example.test",)
+    assert not push_policy().enabled
+    assert not is_allowed_push_endpoint("https://first.example.test/send/1")
+    assert not is_allowed_push_endpoint("https://second.example.test/send/2")
+    assert "Gesperrt" in client.get(HUB, **TLS).content.decode()

@@ -15,3 +15,11 @@ haben ab Migration 0108 Vorrang je gespeichertem Bereich. Vor einem Neustart
 externe Schlüssel und erlaubte Dienste für App und Worker gemeinsam prüfen.
 [Worker-Tests](../tests/test_operator_push_worker.py) decken Schlafintervalle
 und die Wiederaufnahme nach Deaktivierung ab.
+
+Die [erweiterten Updater-Einstellungen](../docs/runtime-settings.md#updates-und-sicherungen--erweitert)
+gehören zum bestehenden Update-Bereich. [Django](../src/billing/updater_settings.py)
+prüft HTTPS, aktive Superuser und Passwort. Der isolierte Dienst speichert
+[validierte Abweichungen](../src/config/updater_policy.py) für den Neustart.
+[Rechte](../tests/test_updater_settings.py), [Agent-HTTP](../tests/test_updater_policy.py)
+und [Persistenz](../tests/test_updater_persistence.py) getrennt prüfen.
+Migration 0110 ergänzt die Auswahl eines extern freigegebenen Push-Dienstes.
