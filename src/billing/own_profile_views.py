@@ -3,7 +3,6 @@
 from typing import cast
 
 from django import forms
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -18,6 +17,7 @@ from django.views.decorators.http import require_http_methods
 from .login_email_change import login_email_change_profile_context
 from .models import Camp, UserProfile
 from .notification_views import account_notification_context
+from .operator_policy import push_policy
 from .permissions import is_editor
 from .pwa_views import pwa_template_context
 
@@ -117,7 +117,7 @@ def own_profile(request: HttpRequest) -> HttpResponse:
             return JsonResponse({"fields": str(form.as_p())}, status=422)
 
     notification_context = (
-        account_notification_context(user) if settings.WEB_PUSH_ENABLED else pwa_template_context("admin")
+        account_notification_context(user) if push_policy().enabled else pwa_template_context("admin")
     )
     return render(
         request,

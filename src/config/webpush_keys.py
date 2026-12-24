@@ -39,7 +39,8 @@ def _decode_base64url(value: str) -> bytes:
     return base64.b64decode(value + padding, altchars=b"-_", validate=True)
 
 
-def _validate_keys(keys: WebPushKeys) -> WebPushKeys:
+def validate_keys(keys: WebPushKeys) -> WebPushKeys:
+    """Validate that a VAPID pair matches before it is used for delivery."""
     try:
         public_bytes = _decode_base64url(keys.public_key)
         private_bytes = _decode_base64url(keys.private_key)
@@ -70,7 +71,7 @@ def _environment_keys(environment: Mapping[str, str]) -> WebPushKeys | None:
     if bool(public_key) != bool(private_key):
         raise WebPushKeyError("WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY must be configured together.")
     if public_key:
-        return _validate_keys(WebPushKeys(public_key=public_key, private_key=private_key))
+        return validate_keys(WebPushKeys(public_key=public_key, private_key=private_key))
     return None
 
 
@@ -88,7 +89,7 @@ def _file_keys(key_directory: Path) -> WebPushKeys | None:
         raise WebPushKeyError(f"Cannot read Web Push key files in {key_directory}.") from error
     if not public_key or not private_key:
         raise WebPushKeyError(f"Web Push key files in {key_directory} must not be empty.")
-    return _validate_keys(WebPushKeys(public_key=public_key, private_key=private_key))
+    return validate_keys(WebPushKeys(public_key=public_key, private_key=private_key))
 
 
 def load_webpush_keys(environment: Mapping[str, str], key_directory: Path) -> WebPushKeys | None:

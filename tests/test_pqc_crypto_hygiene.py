@@ -446,7 +446,9 @@ def test_webpush_wire_payload_minimizes_sensitive_categories_while_preserving_db
     webpush,
     category: str,
     detailed_body: str,
+    settings,
 ) -> None:
+    settings.WEB_PUSH_ENABLED = True
     feature_id = PARTICIPANT_FEATURES.get(category, "")
     camp = None
     if feature_id:
@@ -500,7 +502,8 @@ def test_webpush_wire_payload_minimizes_sensitive_categories_while_preserving_db
 
 @pytest.mark.django_db
 @patch("billing.notifications.webpush")
-def test_webpush_preserves_account_security_body_and_recovery_url(webpush) -> None:
+def test_webpush_preserves_account_security_body_and_recovery_url(webpush, settings) -> None:
+    settings.WEB_PUSH_ENABLED = True
     user = UserFactory(email="recovery-push@example.test")
     subscription = PushSubscription.objects.create(
         user=user,

@@ -26,6 +26,7 @@ from .models import (
     PushMessage,
     PushSubscription,
 )
+from .operator_policy import retention_policy
 from .push_endpoints import is_allowed_push_endpoint
 
 User = get_user_model()
@@ -69,7 +70,7 @@ def cleanup_account_recovery_artifacts(*, now: Any | None = None, batch_size: in
     recovery_ids = list(candidates.select_for_update().values_list("pk", flat=True)[:bounded_batch_size])
     if recovery_ids:
         AccountRecoveryToken.objects.filter(pk__in=recovery_ids).delete()
-    request_ttl = timedelta(hours=max(1, int(getattr(settings, "ACCOUNT_RECOVERY_REQUEST_TTL_HOURS", 24))))
+    request_ttl = timedelta(hours=retention_policy().recovery_hours)
     stale_request_ids = list(
         AccountRecoveryDeliveryRequest.objects.select_for_update()
         .filter(created_at__lte=cleanup_time - request_ttl)

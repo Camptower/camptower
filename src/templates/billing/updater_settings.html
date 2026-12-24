@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Updater-Einstellungen · CampTower{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <a href="{% url 'deployment-update' %}">Updates und Sicherungen</a> · Erweitert
+      <h1>Updates und Sicherungen · Erweitert</h1>
+      <p>Nur für den Updater. Speichern startet weder ein Update noch einen Dienst.</p>
+    </div>
+  </div>
+  {% if restart_requested %}
+    <section class="panel" role="status">
+      <h2>Neustart angefordert</h2>
+      <p>Der Updater hat die Anfrage angenommen. Prüfe in wenigen Sekunden, ob die gespeicherten Werte wirksam sind. Die App läuft weiter.</p>
+      <a href="{% url 'updater-advanced' %}">Status erneut prüfen</a>
+    </section>
+  {% elif reauth_failed %}
+    <section class="panel" role="alert">
+      <h2>Neustart nicht bestätigt</h2>
+      <p>Lade die aktuellen Werte und bestätige den Neustart innerhalb von fünf Minuten mit deinem aktuellen lokalen Passwort.</p>
+      <a href="{% url 'updater-advanced' %}">Aktuelle Werte laden</a>
+    </section>
+  {% elif form %}
+    <div class="operator-overview updater-policy">
+      <section class="panel">
+        <h2>{% if pending %}Neustart ausstehend{% else %}Aktuelle Konfiguration{% endif %}</h2>
+        <p>Höchster freigegebener Kanal: <strong>{{ ceiling }}</strong>. Geänderte Werte gelten nach einem kontrollierten Neustart des Updaters.</p>
+        {% if form.errors %}<div role="alert">{{ form.non_field_errors }}{{ form.revision.errors }}<p>Prüfe die markierten Eingaben.</p></div>{% endif %}
+        {% if restart_ticket %}
+          <details class="limits-options updater-restart">
+            <summary>Updater neu starten</summary>
+            <p id="restart-impact">Die App bleibt erreichbar. Update-Prüfungen und Sicherungen sind kurzzeitig nicht verfügbar. Du aktivierst alle gespeicherten Änderungen. Ungespeicherte Eingaben gehen verloren.</p>
+            <form class="operator-form" method="post" action="{% url 'updater-restart' %}" aria-describedby="restart-impact">
+              {% csrf_token %}
+              <input type="hidden" name="ticket" value="{{ restart_ticket }}">
+              <div>
+                <label for="restart-password">Aktuelles Passwort</label>
+                <input id="restart-password" type="password" name="current_password" autocomplete="current-password" maxlength="4096" required>
+              </div>
+              <label><input type="checkbox" id="restart-confirm" name="confirm" required> Ich bestätige die kurze Unterbrechung des Updaters.</label>
+              <button type="submit">Neustart bestätigen</button>
+            </form>
+          </details>
+        {% elif pending %}
+          <p>Diese Updater-Version erfordert einen manuellen Neustart durch den Betreiber.</p>
+        {% endif %}
+      </section>
+    </div>
+    <form method="post" class="operator-overview updater-policy">
+      {% csrf_token %}{{ form.revision }}
+      <div class="operator-overview">
+      {% for group,fields in groups %}
+        <details class="limits-options"{% if forloop.first or form.errors %} open{% endif %}>
+          <summary>{{ group }}</summary>
+          <div class="limits-grid">
+            {% for field,effective,different in fields %}
+              <div>
+                {% include "includes/setting_field.html" %}
+                {% if different %}<p>Derzeit wirksam: {{ effective }}</p>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+      </div>
+      <section class="panel">
+        <h2>Bestätigung</h2>
+        <div class="operator-form">
+          <div>{{ form.action.as_field_group }}</div>
+          <p>„Startwerte übernehmen“ entfernt alle gespeicherten Abweichungen. „Letzte Änderung zurücknehmen“ stellt die vorige Auswahl wieder her.</p>
+          <div>{{ form.current_password.as_field_group }}</div>
+          <div>{{ form.confirm.errors }}<label>{{ form.confirm }} {{ form.confirm.label }}</label></div>
+          <button type="submit">Aktion bestätigen</button>
+        </div>
+      </section>
+    </form>
+  {% else %}
+    <section class="panel" role="alert">
+      <h2>{% if conflict %}Zwischenzeitlich geändert oder Vorgang aktiv{% else %}Updater-Einstellungen nicht verfügbar{% endif %}</h2>
+      <p>Nach einem Neustart kann die Verbindung kurz unterbrochen sein. Lade zuerst den aktuellen Stand, bevor du es erneut versuchst.</p>
+      <a href="{% url 'updater-advanced' %}">Aktuelle Werte laden</a>
+    </section>
+  {% endif %}
+{% endblock %}

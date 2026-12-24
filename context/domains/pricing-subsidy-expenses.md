@@ -9,7 +9,7 @@
 
 Die Auslagenfreigabe nimmt die Lagersperre vor der Auslagensperre. Dadurch sieht der Abrechnungslauf Vorschuss und Umlage zusammen. [Test mit PostgreSQL](../../tests/test_security_concurrency.py).
 
-Kiosk-Anträge prüfen vor dem Speichern unter der Lagersperre das verbleibende Belegbudget. Die Vorgaben sind 512 MiB je Lager, 64 MiB und 100 Belege je Teilnehmer sowie 25 offene Anträge je Teilnehmer. Maßgeblich sind validierte Nutzdatenbytes. Die Werte lassen sich in der App über die vier Variablen in der Beispielkonfiguration anpassen. Die Einzelgrenze von 5 MiB bleibt bestehen. Für die Migration 0105 das Medienverzeichnis einbinden. Pro nicht lesbarem Altbeleg werden vorsorglich 5 MiB reserviert. Den tatsächlichen Speicherbedarf einschließlich Verwaltungsdaten und verwaisten Dateien zusätzlich auf Volume-Ebene begrenzen.
+Kiosk-Anträge prüfen vor dem Speichern unter der Lagersperre das verbleibende Belegbudget. Die Vorgaben sind 512 MiB je Lager, 64 MiB und 100 Belege je Teilnehmer sowie 25 offene Anträge je Teilnehmer. Maßgeblich sind validierte Nutzdatenbytes. Die [gespeicherten Betreiberlimits](../../src/billing/runtime_limits.py) haben Vorrang vor den bisherigen Umgebungswerten. Die Einzelgrenze von 5 MiB bleibt bestehen. Für die Migration 0105 das Medienverzeichnis einbinden. Pro nicht lesbarem Altbeleg werden vorsorglich 5 MiB reserviert. Den tatsächlichen Speicherbedarf einschließlich Verwaltungsdaten und verwaisten Dateien zusätzlich auf Volume-Ebene begrenzen.
 
 ## Eigene Tarifgruppen
 

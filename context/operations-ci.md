@@ -8,6 +8,42 @@
 - **Container-SBOMs:** [SBOM-Betriebsdokumentation](../docs/sbom.md), [scripts/sbom.py](../scripts/sbom.py) und [tests/test_sbom.py](../tests/test_sbom.py). `docker.yml` (`docker-test` per OCI-Probe, `docker-publish` per BuildKit `sbom: true` + Registry-Check vor finalen `<sha>`/`staging-<sha>`-Tags und Digest-gepinnter `:latest`-Promotion) und `release.yml` (Registry-Check + Artefakt-Upload vor Digest-gepinnter `:prod`-Promotion) erzeugen und prüfen exakte SPDX-2.3-SBOMs inkl. vollständiger OCI-Digest-Kette, in-toto-Subject-Prüfung, Plattform-Config-Labels und PEP-440-Constraints.
 - **Security Disclosure & Release-Sicherheit (`#705`):** [SECURITY.md](../SECURITY.md), [docs/release-security.md](../docs/release-security.md) und [tests/test_security_release_governance.py](../tests/test_security_release_governance.py). Definiert privaten Meldeweg (GitHub Private Vulnerability Reporting), CRA-Abgrenzung (`#695`), Release-Kanäle (SaaS vs. Self-hosted), Update-/Rollback-Runbook, verifizierten GitHub-Ruleset-/Environment-Stand, Ausnahmenregister (Trivy, 9 ZAP-Regeln, `SEC-004`/`SEC-005`) und Kompatibilitätsmatrix. `security.yml` läuft ohne `paths-ignore` mit Job-Level `timeout-minutes: 15` und `permissions: contents: read`.
 
+Die [Betreiberkonfiguration](../docs/runtime-settings.md) dokumentiert die neun Compose-Pflichtwerte, HTTPS-Ableitung, explizite Proxy-Grenzen, die Portainer-Abhängigkeit und den Umstieg auf gespeicherte Ressourcenlimits. [Starttests](../tests/test_canonical_origin.py) und [Compose-Tests](../tests/test_compose_configuration.py) prüfen die Übergabe.
+
+Die [Laufzeitoptionen](../docs/runtime-settings.md#was-sich-im-betreiberbereich-ändern-lässt)
+haben ab Migration 0108 Vorrang je gespeichertem Bereich. Vor einem Neustart
+externe Schlüssel und erlaubte Dienste für App und Worker gemeinsam prüfen.
+[Worker-Tests](../tests/test_operator_push_worker.py) decken Schlafintervalle
+und die Wiederaufnahme nach Deaktivierung ab.
+
+Die [erweiterten Updater-Einstellungen](../docs/runtime-settings.md#updates-und-sicherungen--erweitert)
+gehören zum bestehenden Update-Bereich. [Django](../src/billing/updater_settings.py)
+prüft HTTPS, aktive Superuser und Passwort. Der isolierte Dienst speichert
+[validierte Abweichungen](../src/config/updater_policy.py) für den Neustart.
+[Rechte](../tests/test_updater_settings.py), [Agent-HTTP](../tests/test_updater_policy.py)
+und [Persistenz](../tests/test_updater_persistence.py) getrennt prüfen.
+Migration 0110 ergänzt die Auswahl eines extern freigegebenen Push-Dienstes.
+[Migration 0111](../src/billing/migrations/0111_merge_login_email_and_settings.py)
+führt diese Kette mit der Anmelde-E-Mail zusammen. Die
+[Migrationstests](../tests/test_migrations.py) prüfen beide Upgrade-Pfade.
+Die [Kontotests](../tests/test_login_email_change.py) prüfen auch eine
+Deaktivierung von Passkeys zwischen Bestätigung und Einlösen.
+
+Für den [Updater-Neustart](../deployment_agent.py) prüft Django zusätzlich
+das fünf Minuten gültige, an Konto und Revision gebundene Ticket sowie die
+Bestätigung. Der Agent prüft Revision, ausstehende Werte und Betriebssperren.
+HTTP 202 bestätigt die Annahme. Erst nach einem neuen Statusabruf stehen
+die wirksamen Werte fest. Ältere Updater erfordern einen manuellen Neustart.
+Die [Bildnachweise](../docs/design/stitch-review/limits-812/README.md#kontrollierter-updater-neustart)
+zeigen Entwürfe und Browserprüfung.
+
+[Migration 0112](../src/billing/migrations/0112_merge_tariffs_and_settings.py)
+verbindet den Tarifmodus aus `0110_camp_tariff_mode` mit dem Stand
+`0111_merge_login_email_and_settings`. Sie verändert keine Tabellen oder
+Daten. Die [Upgrade-Tests](../tests/test_migrations.py) prüfen die
+Tarifzuordnung, Kostenstelle, Anmelde-E-Mail und gespeicherten Einstellungen
+bei einem Upgrade aus beiden Richtungen.
+
 ## Tarifbeispiele in der lokalen Testinstanz
 
 [Start der Testinstanz](../scripts/start-testinstanz.sh) setzt `CAMPTOWER_LOCAL_TEST_INSTANCE=1` und ruft `seed_local_test_db --consent-demo --visual-demo --realistic-demo --active-today` auf. Für die Tarifbeispiele sind SQLite, DEBUG, der lokale Schalter und `--realistic-demo` erforderlich. Die übrigen Seed-Aufrufe erhalten keine Tarifbeispiele.

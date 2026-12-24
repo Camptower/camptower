@@ -153,6 +153,7 @@ from .models import (
     PaymentAuditLog,
     PriceRule,
     PushSubscription,
+    RuntimeLimits,
     Settlement,
     SettlementRun,
     Shift,
@@ -190,6 +191,7 @@ from .roles import (
     set_user_role,
     user_role,
 )
+from .runtime_limits import environment_limits, save_limits, validated_values
 from .services import (
     ExpensePendingRequestLimitExceeded,
     ExpenseReceiptQuotaExceeded,
@@ -1008,7 +1010,7 @@ def deployment_daily_backup_settings(request: HttpRequest) -> HttpResponse:
 
 class FirstLaunchLoginView(LoginView):
     def dispatch(self, request, *args, **kwargs):
-        if FirstAdminSetupForm.enabled() and not User.objects.exists():
+        if FirstAdminSetupForm.enabled() and not _setup_complete():
             return redirect("setup")
         return super().dispatch(request, *args, **kwargs)
 
@@ -1018,33 +1020,42 @@ class FirstLaunchLoginView(LoginView):
         finish_challenge_session(self.request.session)
         return response
 
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Expose whether the optional passkey login is enabled."""
-        context = super().get_context_data(**kwargs)
-        context["passkey_enabled"] = settings.PASSKEY_ENABLED
-        return context
+
+def _setup_complete() -> bool:
+    """Keep enrollment closed even if the last account is subsequently removed."""
+    return User.objects.exists() or RuntimeLimits.objects.exists()
 
 
 @never_cache
-@sensitive_post_parameters("setup_token", "password1", "password2")
+@sensitive_post_parameters()
 def setup_first_admin(request):
-    if User.objects.exists():
+    if _setup_complete():
         return redirect("camp-list" if request.user.is_authenticated else "login")
 
     if not FirstAdminSetupForm.enabled():
         return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
 
-    form = FirstAdminSetupForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    form = FirstAdminSetupForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        allowed = {*form.fields, "csrfmiddlewaretoken"}
+        if request.FILES or any(key not in allowed or len(request.POST.getlist(key)) != 1 for key in request.POST):
+            form.add_error(None, "Das Formular enthält unbekannte oder doppelte Felder.")
+        try:
+            defaults = validated_values(environment_limits())
+        except ValueError:
+            form.add_error(None, "Die Betriebsgrenzen müssen vor der Einrichtung korrigiert werden.")
+        if form.errors:
+            return render(request, "billing/setup.html", {"form": form})
         user = None
         with transaction.atomic():
             FirstAdminBootstrapLock.objects.select_for_update().get_or_create(pk=1)
-            if User.objects.exists():
+            if _setup_complete():
                 form.add_error(None, "Die Ersteinrichtung wurde bereits abgeschlossen.")
             else:
                 admin_group, _editor_group, _huebers_group = bootstrap_default_roles()
                 user = form.save()
                 user.groups.add(admin_group)
+                save_limits(values=defaults, actor_id=user.pk, source="setup", expected_revision=0)
         if user is not None:
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, "Erster Admin-Benutzer wurde angelegt.")
