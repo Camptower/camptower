@@ -317,7 +317,9 @@ def test_payment_audit_admin_propagates_unexpected_errors_and_rolls_back(monkeyp
         )
 
     assert list(
-        Payment.objects.filter(pk__in=[payment.pk for payment in payments]).values_list("deleted_at", flat=True)
+        Payment.objects.filter(pk__in=[payment.pk for payment in payments])
+        .order_by("pk")
+        .values_list("deleted_at", flat=True)
     ) == [
         payments[0].deleted_at,
         payments[1].deleted_at,
