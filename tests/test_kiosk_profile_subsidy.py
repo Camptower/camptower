@@ -244,3 +244,21 @@ def test_profile_post_cannot_change_subsidy_factors(kiosk_client):
     participant.refresh_from_db()
     assert participant.hilfssatz == Decimal("0.4000")
     assert participant.berufssatz == Decimal("0.6000")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route_name", ["kiosk-profile", "central-kiosk-profile"])
+def test_profile_displays_applied_group_factor_instead_of_personal_rates(kiosk_client, route_name):
+    from billing.models import CustomTariffGroup
+
+    person = ParticipantFactory(is_youth_group=True)
+    person.camp.tariff_mode = "group"
+    person.camp.save(update_fields=["tariff_mode"])
+    group = CustomTariffGroup.objects.create(camp=person.camp, name="Kurs", subsidy_rate=Decimal("0.75"))
+    person.tariff_group = group
+    person.save(update_fields=["tariff_group"])
+    PriceRuleFactory(camp=person.camp, foerdersatz=Decimal("0.40"))
+    _set_kiosk_identity(kiosk_client, participant=person)
+    content = kiosk_client.get(_profile_url(route_name, person)).content.decode()
+    assert "Gruppenfaktor" in content and "75 %" in content and "30 %" in content
+    assert "Hilfssatz" not in content and "Berufssatz" not in content

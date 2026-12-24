@@ -40,7 +40,7 @@
     <tbody>
       {% for snapshot in snapshots %}
         <tr>
-          <td>{{ snapshot.participant_name }}</td>
+          <td>{{ snapshot.participant_name }}{% with group=snapshot.data.participant.tariff_group %}{% if group %}<br><small>{{ group.name }} · {{ group.subsidy_rate|percent }}</small>{% endif %}{% endwith %}</td>
           <td><span class="status-badge">{{ snapshot.data.participant.status_label }}</span></td>
           <td class="finance-amount">{{ snapshot.total_due|money_eur }}</td>
           <td class="finance-amount">{{ snapshot.total_paid|money_eur }}</td>
