@@ -3561,13 +3561,53 @@ class RequestHandler(BaseHTTPRequestHandler):
         expected = f"Bearer {TOKEN}".encode("utf-8", "replace")
         return hmac.compare_digest(supplied, expected)
 
-    def respond(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+    def respond(self, status: HTTPStatus, payload: dict[str, Any], *, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def restart_updater(self) -> None:
+        """Accept a single pending revision, excluding all mutations through process replacement."""
+        payload = read_json_body(self, reject_duplicates=True)
+        if (
+            set(payload) != {"revision", "actor_id"}
+            or type(payload["revision"]) is not int
+            or not 0 <= payload["revision"] < 2**63 - 1
+            or type(payload["actor_id"]) is not int
+            or not 0 < payload["actor_id"] < 2**63
+        ):
+            raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_restart_request")
+        if not update_lock.acquire(blocking=False):
+            raise AgentRequestError(HTTPStatus.CONFLICT, "update_in_progress")
+        if not backup_lock.acquire(blocking=False):
+            update_lock.release()
+            raise AgentRequestError(HTTPStatus.CONFLICT, "backup_in_progress")
+        accepted = False
+        try:
+            ensure_update_mutations_allowed()
+            snapshot = _POLICY_STORE.snapshot()
+            if snapshot.revision != payload["revision"]:
+                raise StaleRevision
+            if snapshot.values == _ACTIVE_POLICY.values:
+                raise AgentRequestError(HTTPStatus.CONFLICT, "no_pending_changes")
+            updated = _POLICY_STORE.record_restart(expected_revision=payload["revision"], actor_id=payload["actor_id"])
+            accepted = True
+            self.respond(HTTPStatus.ACCEPTED, {"accepted": True, "revision": updated.revision})
+            self.wfile.flush()
+        finally:
+            if accepted:
+                # This is a request thread. Only the main loop can replace the process,
+                # after the 202 was sent or the client disconnected.
+                self.server.restart_requested = True
+                self.server.shutdown()
+            else:
+                backup_lock.release()
+                update_lock.release()
 
     def dispatch(self) -> None:
         if not self.authorized():
@@ -3592,7 +3632,12 @@ class RequestHandler(BaseHTTPRequestHandler):
                         "ceiling": _POLICY_CEILING,
                         "can_rollback": snapshot.can_rollback,
                     },
+                    headers={"X-CampTower-Updater-Restart": "1"},
                 )
+            elif self.command == "POST" and parsed_path.path == "/settings/restart":
+                if parsed_path.query:
+                    raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_restart_request")
+                self.restart_updater()
             elif self.command == "POST" and parsed_path.path == "/settings":
                 if parsed_path.query:
                     raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_settings_request")
@@ -3720,6 +3765,7 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
         super().__init__(server_address, handler_class)
         if max_concurrent_requests <= 0:
             raise ValueError("max_concurrent_requests must be positive")
+        self.restart_requested = False
         self._request_slots = threading.BoundedSemaphore(max_concurrent_requests)
 
     def process_request(self, request: Any, client_address: Any) -> None:
@@ -3780,6 +3826,9 @@ def run_agent() -> None:
     )
     logger.info("Deployment-Agent gestartet fuer Portainer Stack %s", PORTAINER_STACK_ID)
     server.serve_forever()
+    if server.restart_requested is True:
+        server.server_close()
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

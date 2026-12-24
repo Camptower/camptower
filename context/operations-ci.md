@@ -23,3 +23,11 @@ prüft HTTPS, aktive Superuser und Passwort. Der isolierte Dienst speichert
 [Rechte](../tests/test_updater_settings.py), [Agent-HTTP](../tests/test_updater_policy.py)
 und [Persistenz](../tests/test_updater_persistence.py) getrennt prüfen.
 Migration 0110 ergänzt die Auswahl eines extern freigegebenen Push-Dienstes.
+
+Für den [Updater-Neustart](../deployment_agent.py) prüft Django zusätzlich
+das fünf Minuten gültige, an Konto und Revision gebundene Ticket sowie die
+Bestätigung. Der Agent prüft Revision, ausstehende Werte und Betriebssperren.
+HTTP 202 bestätigt die Annahme. Erst nach einem neuen Statusabruf stehen
+die wirksamen Werte fest. Ältere Updater erfordern einen manuellen Neustart.
+Die [Bildnachweise](../docs/design/stitch-review/limits-812/README.md#kontrollierter-updater-neustart)
+zeigen Entwürfe und Browserprüfung.

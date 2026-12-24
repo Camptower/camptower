@@ -99,3 +99,24 @@ der Limits verdeckt die Aktion teilweise mit der Fußnavigation. Die App
 belässt den Speichern-Button im normalen Seitenfluss und ergänzt die Historie.
 Die dunklen Ansichten verwenden das vorhandene Farbschema der App.
 Die visuelle Freigabe steht aus.
+
+## Kontrollierter Updater-Neustart
+
+Die neuen DESIGN_V2-Entwürfe im [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544)
+zeigen die geöffnete Bestätigung unter `/deployment/update/advanced/`.
+
+| Ansicht | Stitch-Screen und gerenderter Export | App hell | App dunkel |
+| --- | --- | --- | --- |
+| Desktop | `node_13475055918634213424` · [AdminUpdatesNeustartDesktop.html als PNG](restart-desktop-stitch.png) | [1280 px](restart-desktop-light.png) | [1280 px](restart-desktop-dark.png) |
+| Mobil | `node_15434333107888273789` · [AdminUpdatesNeustartMobil.html als PNG](restart-mobile-stitch.png) | [390 px](restart-mobile-light.png) | [390 px](restart-mobile-dark.png) |
+
+Chromium über HTTPS mit synthetischem Erstzugang und isoliertem PostgreSQL 17.
+Die Aufnahmen zeigen den gesamten Seiteninhalt bei 1280 × 1024 und 390 × 844.
+Die App verwendet die bestehende Navigation und gruppiert die Bestätigung
+auf breiten Bildschirmen in einer Zeile. Die Eingabetaste öffnete das
+Formular und den Hinweis zur Gesundheitsprüfung. Vor der Bestätigung waren
+180 Sekunden aktiv und 220 gespeichert. Der isolierte Testprozess nahm
+die Anfrage an und lud 220 Sekunden. Danach verschwand die Neustartaktion.
+Die Portainer-Anbindung war simuliert. Keine horizontale Überbreite.
+Referenz ist der Git-Baum `src` mit der ID `8d418aec4845309982513f90c8a29821e65a2dc5`.
+Die visuelle Freigabe steht aus.

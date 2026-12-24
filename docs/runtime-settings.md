@@ -188,11 +188,34 @@ des Prozesses. Nur geänderte Werte werden als Abweichungen gespeichert.
 Bei alten Startwerten außerhalb der unterstützten Grenzen kann die
 Oberfläche gesperrt sein. Bestehende Betriebswerte zuerst prüfen und
 gegebenenfalls extern anpassen. Nach dem Speichern den Updater kontrolliert
-neu starten und die wirksamen Werte prüfen. Die App startet keinen Dienst
+neu starten und die wirksamen Werte prüfen. Das Speichern allein startet keinen Dienst
 und installiert kein Image. Weder Kanal noch Laufzeitgrenzen wechseln bei
 laufenden Vorgängen. Den Versionskatalog nach einem Kanalwechsel neu prüfen.
 Die letzte Änderung lässt sich zurücknehmen. „Startwerte übernehmen“
 entfernt alle Abweichungen. Beide Aktionen erfordern Bestätigung und Neustart.
+
+**Kontrollierter Neustart des Updaters.** Sobald mindestens einer der
+14 gespeicherten Werte vom laufenden Updater abweicht, erscheint
+„Updater neu starten“. Während des Neustarts sind Update-Prüfungen und
+Sicherungen kurzzeitig nicht verfügbar. Dieselbe Version des Updaters
+lädt die gespeicherten Werte. App, Datenbank und Worker laufen weiter.
+Der bestehende Portainer-Ablauf verteilt bei einem Versionswechsel ein
+Image über den Stack. Ein abgesicherter, isolierter Neustart des
+App-Dienstes ist darüber nicht verfügbar.
+
+Nur aktive Superuser können die Aktion über HTTPS mit aktuellem lokalen
+Passwort und ausdrücklicher Bestätigung auslösen. Die Seite bindet die
+Bestätigung für fünf Minuten an Konto und Revision. Django prüft den
+CSRF-geschützten POST und die Berechtigung erneut. Der Agent prüft die
+Revision, laufende Updates, Rollbacks, offene Wiederherstellungen und
+Sicherungen. Er protokolliert den Auftrag und hält die Sperren bis zum
+Prozesswechsel. Die Rücknahme der letzten Änderung bleibt möglich.
+
+HTTP 202 bestätigt die Annahme des Auftrags. Nach der Unterbrechung
+„Status erneut prüfen“ wählen und die aktiven Werte kontrollieren.
+Bei Verbindungsabbruch zuerst den Status laden. Bleibt der Dienst
+unerreichbar, den Start im Deployment und den gespeicherten Zustand
+prüfen. Ältere Updater ohne diese Funktion manuell neu starten.
 
 **Sicherung und Wiederherstellung.** Die Datei
 `updater-state/operator-settings.json` liegt im vorhandenen Updater-Volume.

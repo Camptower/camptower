@@ -39,3 +39,11 @@ Auswahl lässt sich wiederherstellen. Die [Betriebsanleitung](../docs/runtime-se
 beschreibt den separaten Sicherungspfad. Web Push lässt sich auf einen
 freigegebenen Dienst beschränken. Aufklappbare Hinweise erklären die
 Standardwerte und Folgen jeder Einstellung.
+
+Bei ausstehenden Änderungen können aktive Superuser direkt unter
+**Updates und Sicherungen → Erweitert** den Updater neu starten.
+Dazu müssen sie ihr Passwort erneut eingeben und die kurze Unterbrechung
+bestätigen. Die App läuft weiter. Laufende Updates, Rücknahmen,
+Sicherungen und offene Wiederherstellungen sperren die Aktion.
+Nach der Annahme lässt sich prüfen, ob die gespeicherten Werte aktiv sind.
+Ältere Updater erfordern weiterhin einen manuellen Neustart.

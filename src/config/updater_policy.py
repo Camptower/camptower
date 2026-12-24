@@ -158,7 +158,8 @@ class UpdaterPolicyStore:
                     or not 0 < item["actor_id"] < 2**63
                     or type(item["revision"]) is not int
                     or item["revision"] != index
-                    or item["action"] not in ("save", "reset", "rollback")
+                    or item["action"] not in ("save", "reset", "rollback", "restart")
+                    or (item["action"] == "restart" and item["changed"] != [])
                     or not isinstance(item["changed"], list)
                     or item["changed"] != sorted(set(item["changed"]) & DEFAULTS.keys())
                 ):
@@ -241,3 +242,35 @@ class UpdaterPolicyStore:
 
     def rollback(self, *, expected_revision: int, actor_id: int) -> Snapshot:
         return self.change(expected_revision=expected_revision, actor_id=actor_id, action="rollback", overrides={})
+
+    def record_restart(self, *, expected_revision: int, actor_id: int) -> Snapshot:
+        """Consume the confirmed revision without moving the rollback slot."""
+        if (
+            type(actor_id) is not int
+            or not 0 < actor_id < 2**63
+            or type(expected_revision) is not int
+            or not 0 <= expected_revision < 2**63 - 1
+        ):
+            raise ValueError("Invalid audit actor or revision.")
+        with self._exclusive():
+            doc = self._read()
+            if doc["revision"] != expected_revision:
+                raise StaleRevision
+            doc["revision"] += 1
+            doc["audit"].append(
+                {
+                    "revision": doc["revision"],
+                    "actor_id": actor_id,
+                    "action": "restart",
+                    "changed": [],
+                    "changed_at": datetime.now(UTC).isoformat(),
+                }
+            )
+            doc["audit"] = doc["audit"][-100:]
+            self._write(doc)
+            return Snapshot(
+                doc["revision"],
+                validate_overrides(doc["overrides"], self.baseline),
+                dict(doc["overrides"]),
+                doc.get("previous") is not None,
+            )

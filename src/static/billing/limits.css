@@ -318,7 +318,27 @@ body:has(.limits-setup) > .page > .admin-content {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 22.5rem);
   }
 
-  .updater-policy > section:first-of-type {
+  div.updater-policy > section:first-of-type {
     grid-column: 1 / -1;
+  }
+}
+
+.updater-policy + .updater-policy {
+  margin-top: 1.25rem;
+}
+
+.updater-restart {
+  margin: 1rem;
+  padding-bottom: .5rem;
+}
+
+.updater-restart .operator-form {
+  padding: 0 1rem 1rem;
+}
+
+@media (min-width: 70rem) {
+  .updater-restart .operator-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
   }
 }

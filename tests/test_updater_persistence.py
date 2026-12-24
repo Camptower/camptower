@@ -107,3 +107,38 @@ assert a._ACTIVE_POLICY.values["UPDATE_ENVIRONMENT"]=="prod"
         capture_output=True,
     )
     assert result.returncode == 0
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_agent_only_reexecutes_fixed_script_after_explicit_restart(monkeypatch, tmp_path, restart):
+    from pathlib import Path
+    from unittest.mock import Mock
+
+    import deployment_agent
+
+    server = Mock(restart_requested=restart)
+    calls = []
+    monkeypatch.setattr(deployment_agent, "TOKEN", "test-token")
+    monkeypatch.setattr(deployment_agent, "STATE_FILE", tmp_path / "status.json")
+    monkeypatch.setattr(deployment_agent, "BACKUP_DIR", tmp_path / "backups")
+    monkeypatch.setattr(deployment_agent, "wait_for_portainer_startup", lambda _: None)
+    monkeypatch.setattr(deployment_agent, "PortainerClient", object)
+    monkeypatch.setattr(deployment_agent, "reconcile_interrupted_update", lambda: None)
+    monkeypatch.setattr(deployment_agent, "BoundedThreadingHTTPServer", lambda *a, **kw: server)
+    monkeypatch.setattr(deployment_agent.os, "execv", lambda *args: calls.append(args))
+    deployment_agent.run_agent()
+    server.serve_forever.assert_called_once_with()
+    if restart:
+        server.server_close.assert_called_once_with()
+        python = deployment_agent.sys.executable
+        assert calls == [(python, [python, str(Path(deployment_agent.__file__).resolve())])]
+    else:
+        assert calls == []
+
+
+@pytest.mark.parametrize("revision", [False, 2**63 - 1])
+def test_restart_never_writes_invalid_revision(tmp_path, revision):
+    policy = store(tmp_path)
+    with pytest.raises(ValueError, match="Invalid"):
+        policy.record_restart(expected_revision=revision, actor_id=1)
+    assert not policy.path.exists()

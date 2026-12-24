@@ -10,14 +10,46 @@
       <p>Nur für den Updater. Speichern startet weder ein Update noch einen Dienst.</p>
     </div>
   </div>
-  {% if form %}
-    <form method="post" class="operator-overview updater-policy">
-      {% csrf_token %}{{ form.revision }}
+  {% if restart_requested %}
+    <section class="panel" role="status">
+      <h2>Neustart angefordert</h2>
+      <p>Der Updater hat die Anfrage angenommen. Prüfe in wenigen Sekunden, ob die gespeicherten Werte wirksam sind. Die App läuft weiter.</p>
+      <a href="{% url 'updater-advanced' %}">Status erneut prüfen</a>
+    </section>
+  {% elif reauth_failed %}
+    <section class="panel" role="alert">
+      <h2>Neustart nicht bestätigt</h2>
+      <p>Lade die aktuellen Werte und bestätige den Neustart innerhalb von fünf Minuten mit deinem aktuellen lokalen Passwort.</p>
+      <a href="{% url 'updater-advanced' %}">Aktuelle Werte laden</a>
+    </section>
+  {% elif form %}
+    <div class="operator-overview updater-policy">
       <section class="panel">
         <h2>{% if pending %}Neustart ausstehend{% else %}Aktuelle Konfiguration{% endif %}</h2>
         <p>Höchster freigegebener Kanal: <strong>{{ ceiling }}</strong>. Geänderte Werte gelten nach einem kontrollierten Neustart des Updaters.</p>
         {% if form.errors %}<div role="alert">{{ form.non_field_errors }}{{ form.revision.errors }}<p>Prüfe die markierten Eingaben.</p></div>{% endif %}
+        {% if restart_ticket %}
+          <details class="limits-options updater-restart">
+            <summary>Updater neu starten</summary>
+            <p id="restart-impact">Die App bleibt erreichbar. Update-Prüfungen und Sicherungen sind kurzzeitig nicht verfügbar. Du aktivierst alle gespeicherten Änderungen. Ungespeicherte Eingaben gehen verloren.</p>
+            <form class="operator-form" method="post" action="{% url 'updater-restart' %}" aria-describedby="restart-impact">
+              {% csrf_token %}
+              <input type="hidden" name="ticket" value="{{ restart_ticket }}">
+              <div>
+                <label for="restart-password">Aktuelles Passwort</label>
+                <input id="restart-password" type="password" name="current_password" autocomplete="current-password" maxlength="4096" required>
+              </div>
+              <label><input type="checkbox" id="restart-confirm" name="confirm" required> Ich bestätige die kurze Unterbrechung des Updaters.</label>
+              <button type="submit">Neustart bestätigen</button>
+            </form>
+          </details>
+        {% elif pending %}
+          <p>Diese Updater-Version erfordert einen manuellen Neustart durch den Betreiber.</p>
+        {% endif %}
       </section>
+    </div>
+    <form method="post" class="operator-overview updater-policy">
+      {% csrf_token %}{{ form.revision }}
       <div class="operator-overview">
       {% for group,fields in groups %}
         <details class="limits-options"{% if forloop.first or form.errors %} open{% endif %}>
@@ -47,7 +79,7 @@
   {% else %}
     <section class="panel" role="alert">
       <h2>{% if conflict %}Zwischenzeitlich geändert oder Vorgang aktiv{% else %}Updater-Einstellungen nicht verfügbar{% endif %}</h2>
-      <p>Prüfe den aktuellen Stand im Updater, bevor du die Änderung erneut versuchst.</p>
+      <p>Nach einem Neustart kann die Verbindung kurz unterbrochen sein. Lade zuerst den aktuellen Stand, bevor du es erneut versuchst.</p>
       <a href="{% url 'updater-advanced' %}">Aktuelle Werte laden</a>
     </section>
   {% endif %}

@@ -13,6 +13,9 @@ def agent(monkeypatch, tmp_path):
     import deployment_agent
 
     monkeypatch.setattr(deployment_agent, "TOKEN", "test-token")
+    monkeypatch.setattr(deployment_agent, "update_lock", threading.Lock())
+    monkeypatch.setattr(deployment_agent, "backup_lock", threading.Lock())
+    monkeypatch.setattr(deployment_agent, "STATE_FILE", tmp_path / "status.json")
     store = updater_policy.UpdaterPolicyStore(
         tmp_path / "operator-settings.json", baseline=dict(updater_policy.DEFAULTS), ceiling="prod"
     )
@@ -26,7 +29,7 @@ def agent(monkeypatch, tmp_path):
     try:
         yield server
     finally:
-        server.shutdown()
+        type(server).shutdown(server)
         server.server_close()
         thread.join(timeout=2)
 
@@ -105,3 +108,68 @@ def test_settings_http_rejects_unknown_payload_and_reset(agent):
     reset = {"revision": 0, "actor_id": 2, "action": "reset", "values": {}}
     status, result = request(agent, "POST", "/settings", payload=reset)
     assert status == 200 and result["revision"] == 1
+
+
+def test_restart_requires_exact_authenticated_revision_and_pending_changes(agent):
+    assert request(agent, "POST", "/settings/restart", token="bad", payload={})[0] == 401
+    assert request(agent, "POST", "/settings/restart?x=1", payload={})[0] == 400
+    for body in (
+        {"revision": 0, "actor_id": 2, "extra": 1},
+        {"revision": 0, "actor_id": 0},
+        {"revision": True, "actor_id": 2},
+        {"revision": 0, "actor_id": 2, "values": {"path": "/tmp"}},
+    ):
+        assert request(agent, "POST", "/settings/restart", payload=body)[0] == 400
+    assert request(agent, "POST", "/settings/restart", payload={"revision": 0, "actor_id": 2})[0] == 409
+
+
+def test_restart_is_synthetic_only_and_returns_accepted(agent, monkeypatch):
+    import deployment_agent
+
+    shutdown = threading.Event()
+    monkeypatch.setattr(agent, "shutdown", shutdown.set)
+    monkeypatch.setattr(deployment_agent.os, "execv", lambda *args: None)
+    save = {"revision": 0, "actor_id": 4, "action": "save", "values": {"UPDATE_HEALTH_TIMEOUT": 220}}
+    assert request(agent, "POST", "/settings", payload=save)[0] == 200
+    status, response = request(agent, "POST", "/settings/restart", payload={"revision": 1, "actor_id": 4})
+    assert status == 202
+    assert response == {"accepted": True, "revision": 2}
+    assert shutdown.wait(2) and agent.restart_requested
+    assert deployment_agent.update_lock.locked() and deployment_agent.backup_lock.locked()
+    assert request(agent, "POST", "/settings/restart", payload={"revision": 2, "actor_id": 4})[0] == 409
+    assert request(agent, "POST", "/settings", payload={**save, "revision": 2})[0] == 409
+    monkeypatch.delattr(agent, "shutdown")
+    snapshot = deployment_agent._POLICY_STORE.snapshot()
+    assert snapshot.revision == 2 and snapshot.values["UPDATE_HEALTH_TIMEOUT"] == 220
+    document = json.loads(deployment_agent._POLICY_STORE.path.read_text())
+    assert document["audit"][-1]["action"] == "restart"
+    assert document["audit"][-1]["changed"] == []
+    assert snapshot.can_rollback
+    restored = deployment_agent._POLICY_STORE.rollback(expected_revision=2, actor_id=4)
+    assert restored.values["UPDATE_HEALTH_TIMEOUT"] == 180
+
+
+@pytest.mark.parametrize("busy_lock", ["update_lock", "backup_lock"])
+def test_restart_refuses_busy_update_or_backup_lock(agent, monkeypatch, busy_lock):
+    import deployment_agent
+
+    save = {"revision": 0, "actor_id": 4, "action": "save", "values": {"UPDATE_HEALTH_TIMEOUT": 220}}
+    assert request(agent, "POST", "/settings", payload=save)[0] == 200
+    lock = getattr(deployment_agent, busy_lock)
+    lock.acquire()
+    try:
+        status, _ = request(agent, "POST", "/settings/restart", payload={"revision": 1, "actor_id": 5})
+        assert status == 409
+    finally:
+        lock.release()
+
+
+@pytest.mark.parametrize("phase", ["installing", "rollback", "recovery_required"])
+def test_restart_refuses_recovery_state(agent, monkeypatch, phase):
+    import deployment_agent
+
+    save = {"revision": 0, "actor_id": 4, "action": "save", "values": {"UPDATE_HEALTH_TIMEOUT": 220}}
+    assert request(agent, "POST", "/settings", payload=save)[0] == 200
+    monkeypatch.setattr(deployment_agent, "load_state", lambda: {"phase": phase})
+    status, _ = request(agent, "POST", "/settings/restart", payload={"revision": 1, "actor_id": 5})
+    assert status == 409

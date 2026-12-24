@@ -132,3 +132,118 @@ def test_confirmation_requires_explicit_checkbox_value(client, operator, api):
     response = client.post(URL, data, secure=True)
     assert response.status_code == 200
     assert all(not call.args for call in exchange.call_args_list)
+
+
+RESTART = URL + "restart/"
+
+
+class Capable(dict):
+    restart_supported = True
+
+
+@pytest.mark.parametrize("role", [None, ADMIN_GROUP, EDITOR_GROUP, "inactive"])
+def test_restart_denies_direct_access_without_contact(client, role, api):
+    if role == "inactive":
+        client.force_login(SuperUserFactory(is_active=False))
+    elif role:
+        user = UserFactory()
+        user.groups.add(Group.objects.get_or_create(name=role)[0])
+        client.force_login(user)
+    for method in (client.get, client.post):
+        assert method(RESTART, secure=True).url == f"{reverse('login')}?next={RESTART}"
+    api[0].assert_not_called()
+
+
+def restart_data(client, api, password):
+    exchange, state = api
+    exchange.return_value = Capable(state)
+    assert RESTART.encode() not in client.get(URL, secure=True).content
+    state["values"]["UPDATE_HEALTH_TIMEOUT"] = 220
+    exchange.return_value = state
+    legacy = client.get(URL, secure=True)
+    assert RESTART.encode() not in legacy.content and b"manuell" in legacy.content
+    exchange.return_value = Capable(state)
+    page = client.get(URL, secure=True)
+    assert RESTART.encode() in page.content and b"Unterbrechung" in page.content
+    return dict(ticket=page.context["restart_ticket"], current_password=password, confirm="on")
+
+
+def test_restart_requires_post_tls_csrf_confirmation_fresh_reauth_and_exact_input(client, operator, api, caplog):
+    actor, password = operator
+    exchange, state = api
+    strict = Client(enforce_csrf_checks=True)
+    strict.force_login(actor)
+    assert strict.post(RESTART, {}, secure=True).status_code == 403
+    assert client.get(RESTART, secure=True).status_code == 405
+    assert client.post(RESTART).status_code == 403
+    exchange.assert_not_called()
+    data = restart_data(client, api, password)
+    for patch_data in (
+        dict(confirm="yes"),
+        dict(confirm=""),
+        dict(current_password="wrong"),
+        dict(ticket="invalid"),
+        dict(confirm=["on", "on"]),
+        dict(service="app"),
+        dict(revision=5),
+    ):
+        response = client.post(RESTART, {**data, **patch_data}, secure=True)
+        assert response.status_code == 403 and password.encode() not in response.content
+    assert client.post(RESTART + "?service=db", data, secure=True).status_code == 403
+    with patch("django.core.signing.time.time", return_value=2**33):
+        assert client.post(RESTART, data, secure=True).status_code == 403
+    client.force_login(SuperUserFactory(password=password))
+    assert client.post(RESTART, data, secure=True).status_code == 403
+    assert all(not call.args for call in exchange.call_args_list)
+    assert password not in caplog.text
+
+
+def test_restart_requires_pending_capability_and_exact_acknowledgement(client, operator, api, caplog):
+    actor, password = operator
+    exchange, state = api
+    data = restart_data(client, api, password)
+    for invalid in (state, Capable(state, revision=6), Capable(state, effective=state["values"])):
+        exchange.return_value = invalid
+        assert client.post(RESTART, data, secure=True).status_code == 409
+    assert all(not call.args for call in exchange.call_args_list)
+    for ack in (
+        {"accepted": True, "revision": 7},
+        {"accepted": 1, "revision": 6},
+        {"accepted": True, "revision": 6.0},
+        {"accepted": True, "revision": 6, "secret": password},
+        UpdateAgentError(password),
+    ):
+        exchange.side_effect = [Capable(state), ack]
+        response = client.post(RESTART, data, secure=True)
+        assert response.status_code == 503 and password.encode() not in response.content
+    exchange.side_effect = [Capable(state), UpdateAgentError("busy", public_code="conflict")]
+    assert client.post(RESTART, data, secure=True).status_code == 409
+    exchange.side_effect = [Capable(state), {"accepted": True, "revision": 6}]
+    assert client.post(RESTART, data, secure=True).url == URL
+    exchange.assert_called_with({"actor_id": actor.pk, "revision": 5}, restart=True)
+    accepted = client.get(URL, secure=True)
+    assert accepted.status_code == 200 and b"Neustart angefordert" in accepted.content
+    assert RESTART.encode() not in accepted.content
+    exchange.side_effect = [Capable(state, revision=6, effective=state["values"])]
+    assert b"Aktuelle Konfiguration" in client.get(URL, secure=True).content
+    assert password not in caplog.text
+
+
+def test_restart_transport_checks_capability_and_202(settings):
+    from billing.updater_settings import exchange
+
+    settings.UPDATE_AGENT_URL = "http://updater:8090"
+    settings.UPDATE_AGENT_TOKEN = secrets.token_urlsafe(32)
+    with patch("urllib.request.build_opener") as opener:
+        send = opener.return_value.open
+        response = send.return_value.__enter__.return_value
+        response.read.return_value = b"{}"
+        response.headers = {"X-CampTower-Updater-Restart": "1"}
+        response.status = 200
+        assert exchange().restart_supported
+        with pytest.raises(UpdateAgentError):
+            exchange({"revision": 5, "actor_id": 1}, restart=True)
+        response.status = 202
+        exchange({"revision": 5, "actor_id": 1}, restart=True)
+        req = send.call_args.args[0]
+        assert req.full_url == settings.UPDATE_AGENT_URL + "/settings/restart" and req.get_method() == "POST"

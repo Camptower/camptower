@@ -11,13 +11,14 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import User
+from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from config.updater_policy import BOUNDS, DEFAULTS, ENVIRONMENTS, validate_overrides
 
@@ -120,12 +121,16 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def exchange(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+class AgentSettings(dict[str, Any]):
+    restart_supported: bool = False
+
+
+def exchange(payload: dict[str, Any] | None = None, *, restart: bool = False) -> dict[str, Any]:
     """Use only the configured service, without proxy or redirect forwarding of the bearer token."""
     if not settings.UPDATE_AGENT_URL or not settings.UPDATE_AGENT_TOKEN:
         raise UpdateAgentError("Agent fehlt")
     req = urllib.request.Request(
-        settings.UPDATE_AGENT_URL + "/settings",
+        settings.UPDATE_AGENT_URL + ("/settings/restart" if restart else "/settings"),
         data=json.dumps(payload).encode() if payload is not None else None,
         headers={"Authorization": "Bearer " + settings.UPDATE_AGENT_TOKEN, "Content-Type": "application/json"},
     )
@@ -133,9 +138,12 @@ def exchange(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     try:
         with opener.open(req, timeout=5) as response:
             raw = response.read(16385)
-            if len(raw) > 16384:
+            if len(raw) > 16384 or (restart and response.status != 202):
                 raise UpdateAgentError("Agent")
             value = json.loads(raw)
+            if payload is None and isinstance(value, dict):
+                value = AgentSettings(value)
+                value.restart_supported = response.headers.get("X-CampTower-Updater-Restart") == "1"
     except urllib.error.HTTPError as exc:
         raise UpdateAgentError("Agent", public_code="conflict" if exc.code == 409 else None) from None
     except (OSError, ValueError, RecursionError):
@@ -241,13 +249,18 @@ class UpdaterForm(forms.Form):
         return data
 
 
-@transaction.atomic
-def _save(request: HttpRequest, form: UpdaterForm) -> bool:
+def _locked_operator(request: HttpRequest) -> User:
     if request.user.pk is None:
         raise PermissionDenied
     actor = User.objects.select_for_update().filter(pk=request.user.pk, is_active=True, is_superuser=True).first()
     if not actor:
         raise PermissionDenied
+    return actor
+
+
+@transaction.atomic
+def _save(request: HttpRequest, form: UpdaterForm) -> bool:
+    actor = _locked_operator(request)
     data = form.cleaned_data
     if not actor.check_password(data.pop("current_password")):
         form.add_error("current_password", "Bitte bestätige mit deinem aktuellen lokalen Passwort.")
@@ -266,6 +279,60 @@ def _save(request: HttpRequest, form: UpdaterForm) -> bool:
     return True
 
 
+_SALT = "billing.updater-restart"
+
+
+def _restart_available(state: dict[str, Any]) -> bool:
+    return getattr(state, "restart_supported", False) is True and state["values"] != state["effective"]
+
+
+def _unavailable(request: HttpRequest, exc: UpdateAgentError) -> HttpResponse:
+    conflict = exc.public_code == "conflict"
+    return render(request, "billing/updater_settings.html", {"conflict": conflict}, status=409 if conflict else 503)
+
+
+@never_cache
+@superuser_required
+@require_POST
+@sensitive_post_parameters()
+@transaction.atomic
+def restart(request: HttpRequest) -> HttpResponse:
+    """Reauthenticate for a single pending revision. The service owns exclusion and audit."""
+    if (
+        not request.is_secure()
+        or request.FILES
+        or request.GET
+        or set(request.POST) - {"csrfmiddlewaretoken", "ticket", "current_password", "confirm"}
+        or any(len(request.POST.getlist(k)) != 1 for k in request.POST)
+        or request.POST.get("confirm") != "on"
+    ):
+        raise PermissionDenied
+    try:
+        actor_id, revision = signing.loads(request.POST.get("ticket", ""), salt=_SALT, max_age=300)
+    except (signing.BadSignature, TypeError, ValueError):
+        return render(request, "billing/updater_settings.html", {"reauth_failed": True}, status=403)
+    actor = _locked_operator(request)
+    password = request.POST.get("current_password", "")
+    if actor_id != actor.pk or not 0 < len(password) <= 4096 or not actor.check_password(password):
+        return render(request, "billing/updater_settings.html", {"reauth_failed": True}, status=403)
+    try:
+        state = checked(exchange())
+        if not _restart_available(state) or state["revision"] != revision:
+            raise UpdateAgentError("Agent", public_code="conflict")
+        ack = exchange({"actor_id": actor.pk, "revision": revision}, restart=True)
+        if (
+            set(ack) != {"accepted", "revision"}
+            or ack["accepted"] is not True
+            or type(ack["revision"]) is not int
+            or ack["revision"] != revision + 1
+        ):
+            raise UpdateAgentError("Agent")
+    except UpdateAgentError as exc:
+        return _unavailable(request, exc)
+    request.session["updater_restart_requested"] = actor.pk
+    return redirect("updater-advanced")
+
+
 @never_cache
 @superuser_required
 @require_http_methods(["GET", "POST"])
@@ -275,15 +342,16 @@ def advanced(request: HttpRequest) -> HttpResponse:
     template = "billing/updater_settings.html"
     if not request.is_secure() or request.FILES:
         raise PermissionDenied
+    if request.method == "GET" and request.session.pop("updater_restart_requested", None) == request.user.pk:
+        return render(request, template, {"restart_requested": True})
     try:
         state = checked(exchange())
         form = UpdaterForm(request, state)
         if request.method == "POST" and form.is_valid() and _save(request, form):
-            messages.success(request, "Gespeichert. Starte den Updater kontrolliert neu, um die Werte anzuwenden.")
+            messages.success(request, "Gespeichert. Prüfe, ob ein Neustart des Updaters aussteht.")
             return redirect("updater-advanced")
     except UpdateAgentError as exc:
-        conflict = exc.public_code == "conflict"
-        return render(request, template, {"conflict": conflict}, status=409 if conflict else 503)
+        return _unavailable(request, exc)
     groups = [
         (name, [(form[key], state["effective"][key], state["effective"][key] != state["values"][key]) for key in keys])
         for name, keys in GROUPS
@@ -291,5 +359,13 @@ def advanced(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         template,
-        dict(form=form, groups=groups, pending=state["values"] != state["effective"], ceiling=state["ceiling"]),
+        dict(
+            form=form,
+            groups=groups,
+            pending=state["values"] != state["effective"],
+            ceiling=state["ceiling"],
+            restart_ticket=signing.dumps([request.user.pk, state["revision"]], salt=_SALT)
+            if _restart_available(state)
+            else None,
+        ),
     )
