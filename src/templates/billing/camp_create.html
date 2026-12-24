@@ -92,11 +92,11 @@
               <h3>{{ group_title }}</h3>
               <div class="camp-create__feature-list">
                 {% for field in fields %}
-                  <div class="camp-create__feature-item"{% if field.errors %} data-invalid="true"{% endif %}>
-                    <label for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+                  <div class="camp-create__feature-item camp-toggle-row"{% if field.errors %} data-invalid="true"{% endif %}>
+                    <label class="camp-toggle-label" for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
                     {{ field.errors }}
                     {% if field.name == "feature_consent" %}
-                      <noscript><p class="notice notice-warning">{{ field.help_text }}</p></noscript>
+                      <noscript><p class="notice notice-warning" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p></noscript>
                     {% endif %}
                   </div>
                 {% endfor %}

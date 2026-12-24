@@ -260,6 +260,48 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
   expect(failedRequests).toEqual([]);
 });
 
+const MAIN_SWITCHES = [
+  { id: "id_is_active", label: "Aktiv" },
+  { id: "id_show_kiosk_invoices", label: "Rechnungen im Kiosk anzeigen" },
+];
+
+const FEATURE_SWITCH_GROUPS = [
+  {
+    title: "Zugriff und Profile",
+    switches: [
+      { id: "id_feature_self_registration", label: "Selbstregistrierung" },
+      { id: "id_feature_consent", label: "Lagerregeln und Unterlagen" },
+      { id: "id_feature_profile", label: "Profil bearbeiten" },
+      { id: "id_feature_family", label: "Familienmitglieder verwalten" },
+      { id: "id_feature_partners", label: "Partnerfunktionen" },
+    ],
+  },
+  {
+    title: "Angebote und Lageralltag",
+    switches: [
+      { id: "id_feature_meals", label: "Essen buchen" },
+      { id: "id_feature_drinks", label: "Getränke buchen" },
+      { id: "id_feature_attendance", label: "Anwesenheit melden" },
+      { id: "id_feature_shifts", label: "Dienste verwalten" },
+      { id: "id_feature_notifications", label: "Optionale Benachrichtigungen" },
+    ],
+  },
+  {
+    title: "Finanzen",
+    switches: [
+      { id: "id_feature_expenses", label: "Auslagen einreichen" },
+      { id: "id_feature_donations", label: "Spenden buchen" },
+    ],
+  },
+  {
+    title: "Verwaltung",
+    switches: [{ id: "id_feature_kjfp", label: "KJFP-Export" }],
+  },
+];
+
+const ALL_FEATURE_SWITCHES = FEATURE_SWITCH_GROUPS.flatMap((group) => group.switches);
+const ALL_CREATE_SWITCHES = [...MAIN_SWITCHES, ...ALL_FEATURE_SWITCHES];
+
 test("/camps/new/ renders settings layout, switches, consent dialog, validation, and creates camp", async ({ page, isolatedApp }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   isolatedApp.runShell("from billing.models import Camp; Camp.objects.all().delete()");
@@ -283,9 +325,12 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
       expect(missingTargets).toEqual([]);
     }
 
-    for (const switchId of ["id_is_active", "id_show_kiosk_invoices"]) {
-      const control = page.locator(`#${switchId}`);
+    expect(ALL_CREATE_SWITCHES).toHaveLength(15);
+    for (const sw of ALL_CREATE_SWITCHES) {
+      const control = page.locator(`#${sw.id}`);
       await expect(control).toHaveAttribute("role", "switch");
+      await expect(page.getByRole("switch", { name: sw.label, exact: true })).toHaveCount(1);
+
       const geometry = await control.evaluate((input) => {
         const label = input.closest("label") || document.querySelector(`label[for="${input.id}"]`);
         const labelRect = label.getBoundingClientRect();
@@ -297,26 +342,54 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
           textLeft: textRect.left,
           inputLeft: inputRect.left,
           inputRight: inputRect.right,
+          inputWidth: inputRect.width,
+          inputHeight: inputRect.height,
           labelRight: labelRect.right,
           labelLeft: labelRect.left,
         };
       });
+      expect(geometry.inputWidth).toBe(36);
+      expect(geometry.inputHeight).toBe(20);
       expect(geometry.labelHeight).toBeGreaterThanOrEqual(44);
       expect(geometry.inputLeft).toBeGreaterThan(geometry.textLeft);
       expect(geometry.labelRight - geometry.inputRight).toBeLessThanOrEqual(24);
       expect(geometry.textLeft - geometry.labelLeft).toBeLessThanOrEqual(24);
     }
 
-    const checkboxGeometry = await page.locator("#id_feature_consent").evaluate((input) => {
-      const label = input.closest("label");
-      const labelRect = label.getBoundingClientRect();
-      const inputRect = input.getBoundingClientRect();
+    for (const group of FEATURE_SWITCH_GROUPS) {
+      const groupSection = page.locator(`.camp-create__feature-group[aria-label="${group.title}"]`);
+      await expect(groupSection).toBeVisible();
+      const maxRightDelta = await groupSection.evaluate((section) => {
+        const rights = [...section.querySelectorAll('input[role="switch"]')].map(
+          (el) => el.getBoundingClientRect().right,
+        );
+        if (rights.length === 0) return Infinity;
+        return Math.max(...rights) - Math.min(...rights);
+      });
+      expect(maxRightDelta).toBeLessThanOrEqual(2);
+    }
+
+    const consentControl = page.locator("#id_feature_consent");
+    await expect(consentControl).not.toBeChecked();
+    const contrastColors = await consentControl.evaluate((input) => {
+      const group = input.closest(".camp-create__feature-group");
       return {
-        labelRight: labelRect.right,
-        inputRight: inputRect.right,
+        trackBg: getComputedStyle(input).backgroundColor,
+        groupBg: group ? getComputedStyle(group).backgroundColor : "",
       };
     });
-    expect(checkboxGeometry.labelRight - checkboxGeometry.inputRight).toBeLessThanOrEqual(24);
+    expect(contrastColors.groupBg).not.toBe("");
+    expect(contrastColors.trackBg).not.toBe(contrastColors.groupBg);
+
+    await page.locator("#id_feature_self_registration").focus();
+    await page.keyboard.press("Tab");
+    await expect(consentControl).toBeFocused();
+    const focusStyle = await consentControl.evaluate((input) => ({
+      isFocusVisible: input.matches(":focus-visible"),
+      outlineStyle: getComputedStyle(input).outlineStyle,
+    }));
+    expect(focusStyle.isFocusVisible).toBe(true);
+    expect(focusStyle.outlineStyle).toBe("solid");
   });
 
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -330,6 +403,13 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(consent).toBeFocused();
+  await expect(consent).not.toBeChecked();
+
+  const meals = page.locator("#id_feature_meals");
+  await expect(meals).toBeChecked();
+  await meals.focus();
+  await page.keyboard.press("Space");
+  await expect(meals).not.toBeChecked();
 
   await page.getByLabel(/^Name:?$/).fill("E2E Lager Fehler");
   // Bypass HTML5 client validation and number input restriction to exercise server-side error presentation.
@@ -348,11 +428,25 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
   const parseRgb = (str) => (str.match(/\d+/g) || []).slice(0, 3).map(Number);
   const [cr, cg] = parseRgb(errorColors.color);
   expect(cr).toBeGreaterThan(cg);
+  await expect(page.locator("#id_feature_meals")).not.toBeChecked();
 
   await page.getByLabel(/^Name:?$/).fill("E2E Neues Lager");
   await page.getByLabel(/^Jahr:?$/).fill("2026");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+
+  const createdUrl = new URL(page.url());
+  const createdCampId = createdUrl.pathname.match(/\/camps\/(\d+)\/$/)[1];
+  const mealsEnabled = isolatedApp
+    .runShell(
+      [
+        "from billing.models import CampFeatureOverride",
+        `override = CampFeatureOverride.objects.get(camp_id=${createdCampId}, feature_id='meals')`,
+        "print(override.enabled)",
+      ].join("\n"),
+    )
+    .trim();
+  expect(mealsEnabled).toBe("False");
 
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);

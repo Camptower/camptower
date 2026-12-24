@@ -7,7 +7,7 @@ import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
 
-from billing.feature_controls import FEATURE_LABELS
+from billing.feature_controls import CAMP_CONSENT_HELP, FEATURE_LABELS
 from billing.models import Camp, CampFeatureOverride
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import CampFactory, UserFactory
@@ -251,13 +251,34 @@ def test_camp_create_get_uses_camp_settings_layout(client):
     for feature_group_title in CAMP_FEATURE_GROUP_TITLES:
         assert feature_group_title in headings
 
-    for feature_id in FEATURE_LABELS:
+    toggle_rows = [el for el in elements if "camp-toggle-row" in el.classes]
+    for feature_id, label_text in FEATURE_LABELS.items():
         field_input = next(
             (el for el in elements if el.tag == "input" and el.attrs.get("name") == f"feature_{feature_id}"),
             None,
         )
         assert field_input is not None
         assert field_input.attrs.get("type") == "checkbox"
+        assert field_input.attrs.get("role") == "switch"
+        assert "camp-toggle-input" in field_input.classes
+        assert "camp-feature-input" not in field_input.classes
+
+        if feature_id == "consent":
+            assert "checked" not in field_input.attrs
+        else:
+            assert "checked" in field_input.attrs
+
+        matching_rows = [row for row in toggle_rows if field_input in row.iter_all()]
+        assert len(matching_rows) == 1
+        matching_labels = [
+            el
+            for el in matching_rows[0].iter_all()
+            if el.tag == "label"
+            and el.attrs.get("for") == f"id_feature_{feature_id}"
+            and "camp-toggle-label" in el.classes
+        ]
+        assert len(matching_labels) == 1
+        assert matching_labels[0].normalized_text() == label_text
 
         present_input = next(
             (el for el in elements if el.tag == "input" and el.attrs.get("name") == f"feature_present_{feature_id}"),
@@ -265,6 +286,16 @@ def test_camp_create_get_uses_camp_settings_layout(client):
         )
         assert present_input is not None
         assert present_input.attrs.get("type") == "hidden"
+
+    noscript_helptexts = [
+        el
+        for ns in elements
+        if ns.tag == "noscript"
+        for el in ns.iter_all()
+        if el.attrs.get("id") == "id_feature_consent_helptext"
+    ]
+    assert len(noscript_helptexts) == 1
+    assert CAMP_CONSENT_HELP in noscript_helptexts[0].normalized_text()
 
     for switch_id in ("id_is_active", "id_show_kiosk_invoices"):
         switch_input = _find_by_id(elements, switch_id)
@@ -316,6 +347,7 @@ def test_camp_create_post_invalid_year_preserves_state_and_shows_errors(client):
             year="kein Jahr",
             feature_consent="on",
             feature_meals="",
+            feature_drinks="",
         ),
     )
 
@@ -334,13 +366,17 @@ def test_camp_create_post_invalid_year_preserves_state_and_shows_errors(client):
     assert name_input is not None
     assert name_input.attrs.get("value") == "Fehlerlager Alpha"
 
-    consent_input = _find_by_id(elements, "id_feature_consent")
-    assert consent_input is not None
-    assert "checked" in consent_input.attrs
-
-    meals_input = _find_by_id(elements, "id_feature_meals")
-    assert meals_input is not None
-    assert "checked" not in meals_input.attrs
+    for switch_id, should_be_checked in (
+        ("id_feature_consent", True),
+        ("id_feature_meals", False),
+        ("id_feature_drinks", False),
+    ):
+        switch_input = _find_by_id(elements, switch_id)
+        assert switch_input is not None
+        assert switch_input.attrs.get("role") == "switch"
+        assert "camp-toggle-input" in switch_input.classes
+        assert "camp-feature-input" not in switch_input.classes
+        assert ("checked" in switch_input.attrs) is should_be_checked
 
 
 @pytest.mark.django_db
@@ -365,6 +401,31 @@ def test_camp_create_post_success_creates_camp_and_feature_overrides(client):
     assert overrides["meals"] is False
     assert overrides["consent"] is True
     assert set(overrides.keys()) == set(FEATURE_LABELS.keys())
+
+
+@pytest.mark.django_db
+def test_camp_create_post_persists_unchecked_feature_switches(client):
+    client.force_login(_user_in_group(ADMIN_GROUP))
+
+    response = client.post(
+        reverse("camp-create"),
+        _valid_camp_payload(
+            name="Unmarkierte Schalter Lager",
+            feature_meals="",
+            feature_drinks="",
+            feature_consent="",
+        ),
+    )
+
+    camp = Camp.objects.get(name="Unmarkierte Schalter Lager")
+    assert response.status_code == 302
+    assert response["Location"] == reverse("camp-detail", args=[camp.pk])
+
+    overrides = dict(CampFeatureOverride.objects.filter(camp=camp).values_list("feature_id", "enabled"))
+    assert set(overrides.keys()) == set(FEATURE_LABELS.keys())
+    for feature_id in FEATURE_LABELS:
+        expected = feature_id not in {"meals", "drinks", "consent"}
+        assert overrides[feature_id] is expected
 
 
 @pytest.mark.django_db
@@ -414,3 +475,8 @@ def test_camp_edit_shares_localized_date_time_widgets_and_keeps_instant_switches
     assert cutoff_input.attrs.get("step") == "60"
 
     assert len(_find_by_attr(elements, "data-camp-switch-toggle")) == 2
+
+    features_response = client.get(reverse("camp-features", args=[camp.pk]))
+    assert features_response.status_code == 200
+    features_elements = _parse_html(features_response.content)
+    assert len(_find_by_attr(features_elements, "data-camp-switch-toggle")) == len(FEATURE_LABELS)

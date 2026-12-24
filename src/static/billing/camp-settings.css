@@ -199,6 +199,7 @@
 }
 
 .camp-toggle-row { gap: .25rem; }
+.admin-content .camp-create .camp-toggle-row > .camp-toggle-label,
 .admin-content .camp-toggle-row > .camp-toggle-label,
 .camp-toggle-row > .camp-toggle-label {
   display: flex;
@@ -327,95 +328,10 @@
 .camp-create__feature-list { display: grid; }
 .camp-create__feature-item { border-top: 1px solid var(--line); }
 .camp-create__feature-item:first-child { border-top: 0; }
-.admin-content .camp-create .camp-create__feature-item > label,
-.camp-create__feature-item > label {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 4px 0;
-  color: var(--text);
-  font-size: .9375rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-.camp-create__feature-item > label > span { min-width: 0; overflow-wrap: anywhere; }
-.camp-create__feature-item input.camp-feature-input[type="checkbox"] {
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  min-height: 20px;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  display: inline-grid;
-  place-content: center;
-  --camp-feature-checkbox-accent: #004480;
-  --camp-feature-checkbox-outline: #727782;
-  --camp-feature-checkbox-surface: #ffffff;
-  --camp-feature-checkbox-mark: #ffffff;
-  border: 1px solid var(--camp-feature-checkbox-outline);
-  border-radius: 6px;
-  background-color: var(--camp-feature-checkbox-surface);
-  accent-color: var(--camp-feature-checkbox-accent);
-  cursor: pointer;
-}
-.camp-create__feature-item input.camp-feature-input[type="checkbox"]::before {
-  content: "";
-  width: 9px;
-  height: 5px;
-  border: solid var(--camp-feature-checkbox-mark);
-  border-width: 0 0 2px 2px;
-  transform: translateY(-1px) rotate(-45deg) scale(0);
-}
-.camp-create__feature-item input.camp-feature-input[type="checkbox"]:checked {
-  border-color: var(--camp-feature-checkbox-accent);
-  background-color: var(--camp-feature-checkbox-accent);
-}
-.camp-create__feature-item input.camp-feature-input[type="checkbox"]:checked::before {
-  transform: translateY(-1px) rotate(-45deg) scale(1);
-}
-:root[data-theme="dark"] .camp-create__feature-item input.camp-feature-input[type="checkbox"] {
-  --camp-feature-checkbox-accent: #a5c8ff;
-  --camp-feature-checkbox-outline: #8b919c;
-  --camp-feature-checkbox-surface: #191c21;
-  --camp-feature-checkbox-mark: #00315e;
-}
+/* Keep unchecked switch tracks distinct from the --panel-soft feature group surface. */
 @media not (forced-colors: active) {
-  html[data-contrast="high"][data-theme="light"] .camp-create__feature-item input.camp-feature-input[type="checkbox"] {
-    --camp-feature-checkbox-accent: #004480;
-    --camp-feature-checkbox-outline: #000000;
-    --camp-feature-checkbox-surface: #ffffff;
-    --camp-feature-checkbox-mark: #ffffff;
-  }
-  html[data-contrast="high"][data-theme="dark"] .camp-create__feature-item input.camp-feature-input[type="checkbox"] {
-    --camp-feature-checkbox-accent: #b9d8ff;
-    --camp-feature-checkbox-outline: #ffffff;
-    --camp-feature-checkbox-surface: #000000;
-    --camp-feature-checkbox-mark: #002a4a;
-  }
-}
-@media (forced-colors: active) {
-  .camp-create__feature-item input.camp-feature-input[type="checkbox"] {
-    border-color: ButtonText;
-    background: Canvas;
-    forced-color-adjust: none;
-  }
-  .camp-create__feature-item input.camp-feature-input[type="checkbox"]:checked {
-    border-color: Highlight;
-    background: Highlight;
-  }
-  .camp-create__feature-item input.camp-feature-input[type="checkbox"]:checked::before { border-color: HighlightText; }
-  .camp-create__feature-item input.camp-feature-input[type="checkbox"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
-}
-@supports not (forced-color-adjust: none) {
-  @media (forced-colors: active) {
-    .camp-create__feature-item input.camp-feature-input[type="checkbox"] { appearance: auto; }
-    .camp-create__feature-item input.camp-feature-input[type="checkbox"]::before { display: none; }
+  .camp-create__feature-group .camp-toggle-row input.camp-toggle-input[type="checkbox"]:not(:checked) {
+    background-color: var(--panel);
   }
 }
 

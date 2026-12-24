@@ -482,7 +482,7 @@ class CampForm(forms.ModelForm):
                 label=FEATURE_LABELS[feature_id],
                 required=False,
                 initial=states[feature_id],
-                widget=forms.CheckboxInput(attrs={"class": "camp-feature-input"}),
+                widget=forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
             )
             if feature_id == "consent":
                 self.fields[field_name].help_text = CAMP_CONSENT_HELP

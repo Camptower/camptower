@@ -84,3 +84,56 @@ Screenshots unter `docs/design/stitch-review/camp-list-create/`:
    - Zeile 202: `.fill("kein Jahr")` schlägt auf `<input type="number">` fehl, bevor `type="text"` / `novalidate` gesetzt wurde.
 2. **Geringfügiger vorbestehender A11y-Hinweis:** `#id_feature_consent` referenziert `id_feature_consent_helptext`, der Hilfetext steht in `camp_create.html` (wie zuvor in `form.html`) nur innerhalb `<noscript>`.
 
+## Nachbesserung: Einheitliche Schalter für alle 13 Nutzerfunktionen
+
+- **Review-Umfang:** Branch `feat/camp-list-create-redesign` (Diff gegen Commit `05c00f7`, unabhängiger Phase-4-Review durch `switch-reviewer`, strikt read-only auf `src/`, `tests/`, `changelog/`, `context/`).
+- **Stitch-Status (transparent):** `conversation_send_message` ist im aktuellen Stitch-MCP-Toolkatalog nicht vorhanden; schreibende Stitch-Aufrufe (`generate_screen_from_text` ×2, `generate_variants` ×1) schlugen zuvor dreimal mit `Precondition check failed.` fehl. Es wurden keine Ersatz-Screens erfunden und keine bestehenden Stitch-Screens verändert.
+
+### Diff- & Code-Befund (`git diff 05c00f7`)
+- Alle **15 Schalter** auf `/camps/new/` (`is_active`, `show_kiosk_invoices` + 13 `feature_*`) nutzen exakt dieselbe Switch-Komponente (`.camp-toggle-row`, `.camp-toggle-label`, `input.camp-toggle-input[type="checkbox"][role="switch"]`).
+- Keine Reste von `camp-feature-input` unter `src/` (nur noch in Negativ-Assertions in `tests/test_camp_list_and_create_design.py` sowie historisch im Changelog).
+- Feldnamen, Standardwerte (`feature_consent` aus, übrige 12 `feature_*` an), `feature_present_*` Hidden-Inputs, `@admin_required`, `dialog#new-camp-impact` + CSP-Nonce-Script sowie `/camps/<id>/edit/` und `/camps/<id>/features/` (`2` bzw. `13` `data-camp-switch-toggle`) sind unverändert.
+- `<noscript>`-Fallback für `feature_consent` enthält `id="id_feature_consent_helptext"` und `CAMP_CONSENT_HELP`.
+- `PWA_CACHE_VERSION` bleibt bei `91` (`camp-settings.css` ist nicht im Service Worker gelistet).
+- CSS-Spezifität `.admin-content .camp-create .camp-toggle-row > .camp-toggle-label` sichert die 44-px-Flex-Zeile gegen `admin-redesign.css`. Kontrast-Regel `.camp-create__feature-group .camp-toggle-row input.camp-toggle-input[type="checkbox"]:not(:checked) { background-color: var(--panel); }` ist sauber in `@media not (forced-colors: active)` gekapselt; `forced-colors: active` behält `Canvas`/`ButtonText`/`Highlight` und `3px solid Highlight`-Fokus.
+
+### Messwerte (Playwright Chromium `1.66.0`, `locale: "de-DE"`, synthetische SQLite-DB)
+
+| Prüfung / Viewport | Messwert | Ergebnis |
+| --- | --- | --- |
+| Desktop Light (`1280×900`) | 15 Schalter (`role="switch"`), alle `36×20 px`, Label `44 px` (`font-weight: 600`), 14 an / 1 aus (`id_feature_consent`), `maxRightDelta: 0` in allen 4 Gruppen, Overflow `false` (`1280/1280`) | OK |
+| Desktop Dark (`1280×900`) | 15 Schalter (`role="switch"`), alle `36×20 px`, Label `44 px`, 14 an / 1 aus (`id_feature_consent`), `maxRightDelta: 0` in allen 4 Gruppen, Overflow `false` (`1280/1280`) | OK |
+| Mobil Light (`390×844`) | 15 Schalter (`role="switch"`), alle `36×20 px`, Label `44 px`, `maxRightDelta: 0` in allen 4 Gruppen, Overflow `false` (`390/390`), alle Labels einzeilig | OK |
+| Mobil Dark (`390×844`) | 15 Schalter (`role="switch"`), alle `36×20 px`, Label `44 px`, `maxRightDelta: 0` in allen 4 Gruppen, Overflow `false` (`390/390`), alle Labels einzeilig | OK |
+| OFF-Track `#id_feature_consent` Light | Track `rgb(255, 255, 255)` vs. Gruppe `rgb(242, 243, 250)` (`1.11:1`), Rand `rgb(114, 119, 130)` vs. Gruppe (`4.06:1`), Thumb `rgb(65, 71, 81)` vs. Track (`9.35:1`) | OK |
+| OFF-Track `#id_feature_consent` Dark | Track `rgb(25, 28, 33)` vs. Gruppe `rgb(29, 32, 37)` (`1.05:1`), Rand `rgb(139, 145, 156)` vs. Gruppe (`5.16:1`), Thumb `rgb(193, 198, 211)` vs. Track (`9.99:1`) | OK |
+| ON-Track `#id_feature_meals` Light / Dark | Light: Track `rgb(0, 68, 128)` (`8.87:1`), Thumb `rgb(255, 255, 255)` (`9.82:1`); Dark: Track `rgb(165, 200, 255)` (`9.57:1`), Thumb `rgb(0, 49, 94)` (`7.69:1`) | OK |
+| High-Contrast Light / Dark (`data-contrast="high"`) | Light OFF: Track `rgb(255, 255, 255)` vs. Gruppe `rgb(242, 242, 242)` (`1.12:1`), Rand/Thumb zu `#000000` (während 140-ms-Fade gemessen: `15.54:1` / `19.06:1`); Dark OFF: Track `rgb(8, 8, 8)` vs. Gruppe `rgb(26, 26, 26)` (`1.15:1`), Rand/Thumb `rgb(255, 255, 255)` (`17.40:1` / `20.03:1`) | OK |
+| `forced-colors: active` | CSS-Ziele `Canvas`/`ButtonText` (OFF) bzw. `Highlight`/`HighlightText` (ON) greifen aktiv (gemessen während 140-ms-Transition: `mealsOn` Track `rgb(49, 8, 112)` / Thumb `rgb(255, 255, 255)`) | OK |
+| Tastaturfokus `#id_feature_consent` (Light) | `:focus-visible: true`, `outline: 3px solid rgb(0, 68, 128)`, `outline-offset: 2px` | OK |
+| Fehlerfall (`year="kein Jahr"`) | `.camp-settings__errors[role="alert"]` (`bg rgb(255, 218, 214)`, `color rgb(186, 26, 26)`), `#id_feature_meals` `false`, `#id_feature_consent` `false`, `id_feature_consent_helptext` im HTML vorhanden, Overflow `false` | OK |
+| `/camps/<id>/edit/` & `/camps/<id>/features/` | Desktop/Mobil Overflow `false`, `.camp-settings__side` vorhanden, `2` bzw. `13` `data-camp-switch-toggle`, Richtzeit `12:00` (`lang="de-DE"`) | OK |
+| Konsole / Netzwerk | `0` Konsolenfehler, `0` `pageerror`, `0` `requestfailed` | OK |
+
+### Visueller Befund & Screenshots (alle per `view_file` geprüft)
+- Einheitliches Switch-Erscheinungsbild über alle 15 Schalter auf Desktop und Mobil in Light und Dark; „Lagerregeln und Unterlagen“ ist als OFF-Schalter klar erkennbar, der Fokusring (`3px solid #004480`, `2px` Offset) ist deutlich sichtbar, bei `390×844` kein Umbruch- oder Überlaufproblem.
+- Hinweis zur nativen Chromium-Anzeige im Linux-Container: Datums-/Zeit-Widgets zeigen im Headless-Browser trotz `locale: "de-DE"` und `lang="de-DE"` die System-Chromedarstellung `mm/dd/yyyy` bzw. `12:00 PM` (DOM-Wert der Richtzeit ist korrekt `"12:00"`).
+- Aufgenommene und nach `review/` kopierte PNGs (12 Dateien):
+  - `app-camp-create-desktop-light.png`
+  - `app-camp-create-desktop-dark.png`
+  - `app-camp-create-mobile-light.png`
+  - `app-camp-create-mobile-dark.png`
+  - `app-camp-create-features-desktop-light.png`
+  - `app-camp-create-features-desktop-dark.png`
+  - `app-camp-create-features-mobile-light.png`
+  - `app-camp-create-features-mobile-dark.png`
+  - `app-camp-create-features-focus-desktop-light.png`
+  - `app-camp-create-error-desktop-light.png`
+  - `app-camp-edit-desktop-light.png`
+  - `app-camp-edit-mobile-light.png`
+
+### Verifikation (Phase 4)
+- `.venv/bin/python -m ruff check .`: `All checks passed!`
+- `.venv/bin/python -m ruff format --check .`: `658 files already formatted`
+- `npx playwright test --project=chromium tests/e2e/camp_list_and_create.spec.js tests/e2e/camp_setting_switches.spec.js tests/e2e/camp_feature_controls.spec.js tests/e2e/consent_checkbox_visual.spec.js tests/e2e/admin_redesign.spec.js`: **36 passed (4.9m)**
+- Bereits durch `switch-impl` (`#26`) auf exakt demselben `src/`-Stand grün geprüft: `pytest` (8 Dateien) **135 passed**, `mypy src` **0 issues (226 files)**, `manage.py check` **0 issues**.
