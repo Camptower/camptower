@@ -737,7 +737,7 @@ def account_email_change(request: HttpRequest) -> HttpResponse:
 
     logger.info(
         "login_email_change_requested",
-        extra={"event": "login_email_change_requested", "user_id": user.pk, "reauth_method": reauth_method},
+        extra={"event": "login_email_change_requested", "user_id": user.pk},
     )
     messages.success(request, "Ein Bestätigungslink wurde für die neue E-Mail-Adresse vorgemerkt.")
     return redirect("account-email-change")

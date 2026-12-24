@@ -31,6 +31,10 @@ Session-Laufzeiten als Quellassertionen.
   die Änderung ihrer Login-Adresse über `/account/email/`. Die Stammdaten-Sektion im [Profil](../../src/templates/billing/own_profile.html)
   bleibt unverändert ohne E-Mail-Eingabefeld; eine eigene Sektion verlinkt auf die Änderung, zeigt ausstehende
   Bestätigungen oder Zustellfehler und bietet Abbrechen (`/account/email/cancel/`).
+  Das Profilmenü öffnet den [Dialog](../../src/static/billing/contextual-dialog.js). Er übernimmt denselben
+  serverseitig gerenderten E-Mail-Bereich separat vom Stammdatenformular. Bei ungespeicherten Eingaben
+  fragt er vor dem Wechsel oder dem Abbruch einer Anfrage nach. Die Änderung selbst bleibt eine eigene Seite.
+  Der [Browsertest](../../tests/e2e/login_email_change.spec.js) prüft den Einstieg über das Menü und die direkte Profilseite.
 - **Extern verwaltete Konten (Fail-Closed):** Bei aktiviertem `AUTHELIA_SSO_ENABLED`, aktiver
   `AutheliaEmailBackend`-Session oder gesetztem `UserProfile.external_identity_managed` (dauerhaft durch
   [AutheliaSSOMiddleware](../../src/config/middleware.py) gesetzt, auch nach späterer SSO-Deaktivierung) werden alle
@@ -46,4 +50,7 @@ Session-Laufzeiten als Quellassertionen.
   (`LoginEmailChangeLock`), invalidiert offene `USER_PASSWORD`-Recovery-Tokens, benachrichtigt die alte Adresse und
   rotiert bei eingeloggtem Zielkonto den Session-Key.
   [Regressionen](../../tests/test_login_email_change.py) und [E2E](../../tests/e2e/login_email_change.spec.js).
+  Das Ereignis `login_email_change_requested` enthält nur den Ereignisnamen und die Konto-ID. Der verwendete
+  Faktor bleibt am Änderungsantrag gespeichert. Die [Migrationstests](../../tests/test_migrations.py) prüfen,
+  dass die beiden 0107-Zweige über 0108 zusammenlaufen und bestehende Datensätze erhalten bleiben.
   Hinweis: `gunicorn_logging.redact_recovery_secrets` schwärzt `/account/email/confirm/<token>` in Access- und Fehlerlogs.

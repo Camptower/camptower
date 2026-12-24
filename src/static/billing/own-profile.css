@@ -12,7 +12,7 @@
 }
 
 .own-profile-content > .panel,
-[data-contextual-fields] > [data-contextual-profile-install] { margin: 0; }
+[data-contextual-fields] > :is([data-contextual-profile-email], [data-contextual-profile-install]) { margin: 0; }
 
 .own-profile-section-heading {
   padding-block-end: 8px;
@@ -358,11 +358,21 @@
   margin: 0;
 }
 
+.email-change-confirm-card .login-card__intro h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
 .email-change-confirm-card .own-profile-account-email {
   margin-bottom: 12px;
 }
 
 @media (max-width: 600px) {
+  .email-change-confirm-card .login-card__intro h1 {
+    font-size: 1.125rem;
+    line-height: 1.333;
+  }
+
   .email-change-actions,
   .email-change-summary-row,
   .email-change-banner--split {

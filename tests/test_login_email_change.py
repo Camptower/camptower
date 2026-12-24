@@ -374,6 +374,26 @@ def test_missing_or_wrong_current_password_is_rejected_without_creating_request(
     assert user.email == "mara.muster@example.test"
 
 
+def test_login_email_request_keeps_factor_on_request_and_credentials_out_of_logs(client, caplog):
+    password = "synthetic-reauth-marker-784"
+    user = UserFactory(username="mara", email="mara.muster@example.test", password=password)
+    client.force_login(user)
+    with caplog.at_level("INFO", logger="billing.login_email_change"):
+        response = client.post(
+            reverse("account-email-change"),
+            {"new_email": "mara.neu@example.test", "current_password": password},
+        )
+
+    assert response.status_code == 302
+    (event,) = [record for record in caplog.records if record.getMessage() == "login_email_change_requested"]
+    assert event.user_id == user.pk
+    assert event.event == "login_email_change_requested"
+    assert "reauth_method" not in vars(event)
+    assert user.login_email_change_requests.get().reauth_method == "password"
+    for record in caplog.records:
+        assert password not in repr(vars(record))
+
+
 def test_repeated_wrong_passwords_trigger_persistent_429_rate_limit(client):
     from billing.models import LoginEmailChangeRequest
 
@@ -484,7 +504,7 @@ def test_passkey_only_account_succeeds_via_passkey_reauth_and_rejects_replay_exp
     # First submission consumes the proof and succeeds.
     submit = client.post(reverse("account-email-change"), {"new_email": "mara.neu@example.test"})
     assert submit.status_code == 302
-    assert LoginEmailChangeRequest.objects.filter(user=mara, new_email="mara.neu@example.test").exists()
+    assert LoginEmailChangeRequest.objects.get(user=mara, new_email="mara.neu@example.test").reauth_method == "passkey"
     assert "login_email_change_reauth" not in client.session
 
     # Replaying without fresh proof is rejected.

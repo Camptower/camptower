@@ -31,7 +31,7 @@
       </div>
     </form>
   </section>
-  <section class="panel" aria-labelledby="own-login-email-heading">
+  <section class="panel" aria-labelledby="own-login-email-heading" data-contextual-profile-email>
     <div class="own-profile-section-heading email-change-heading-row">
       <h2 id="own-login-email-heading">Anmelde-E-Mail</h2>
       {% if login_email_eligibility.external_managed %}
@@ -50,7 +50,7 @@
       {% endif %}
     </div>
     {% if login_email_eligibility.external_managed %}
-      <div class="email-change-banner email-change-banner--warning email-change-banner--split" role="status">
+      <div class="email-change-banner email-change-banner--split" role="status">
         <p>Diese Anmelde-E-Mail-Adresse wird über deinen externen Identitätsanbieter (Authelia / SSO) verwaltet und kann nicht lokal geändert werden.</p>
         {% if login_email_eligibility.idp_account_url %}
           <a class="button button-secondary email-change-action" href="{{ login_email_eligibility.idp_account_url }}" rel="noopener noreferrer">Zum Identitätsanbieter</a>
