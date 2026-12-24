@@ -25,6 +25,7 @@ from webauthn.helpers.structs import (
 )
 
 from .models import PasskeyCredential
+from .operator_policy import passkey_policy
 
 REGISTRATION_CHALLENGE_SESSION_KEY = "passkey_registration_challenge"
 AUTHENTICATION_CHALLENGE_SESSION_KEY = "passkey_authentication_challenge"
@@ -37,12 +38,13 @@ class PasskeyCeremonyError(ValueError):
 
 def _require_passkey_settings() -> tuple[str, str, str]:
     """Return validated relying-party settings for a WebAuthn ceremony."""
-    if not settings.PASSKEY_ENABLED:
+    policy = passkey_policy()
+    if not policy.enabled:
         raise ImproperlyConfigured("Passkey authentication is disabled.")
-    if not settings.PASSKEY_RP_ID or not settings.PASSKEY_RP_NAME or not settings.PASSKEY_ORIGIN:
+    if not policy.rp_id or not policy.rp_name or not policy.origin:
         raise ImproperlyConfigured("PASSKEY_RP_ID, PASSKEY_RP_NAME and PASSKEY_ORIGIN are required.")
-    rp_id = settings.PASSKEY_RP_ID
-    origin = settings.PASSKEY_ORIGIN
+    rp_id = policy.rp_id
+    origin = policy.origin
     try:
         ip_address(rp_id)
     except ValueError:
@@ -67,7 +69,7 @@ def _require_passkey_settings() -> tuple[str, str, str]:
         raise ImproperlyConfigured("PASSKEY_ORIGIN must use PASSKEY_RP_ID or one of its subdomains.")
     if origin_parts.scheme != "https" and not (origin_parts.scheme == "http" and origin_parts.hostname == "localhost"):
         raise ImproperlyConfigured("PASSKEY_ORIGIN must use HTTPS except on localhost.")
-    return rp_id, settings.PASSKEY_RP_NAME, origin
+    return rp_id, policy.rp_name, origin
 
 
 def _consume_challenge(

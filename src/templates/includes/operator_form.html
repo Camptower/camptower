@@ -1,0 +1,32 @@
+<form method="post" action="{% url 'operator-update' section=section %}" class="operator-form">
+  {% csrf_token %}
+  {{ form.revision }}
+  {% if form.errors %}
+    <div role="alert">
+      {{ form.non_field_errors }}{{ form.revision.errors }}
+      {% if form.preview.errors or form.confirm.errors %}<p>Bitte lade die Seite neu und bestätige die Vorschau.</p>{% endif %}
+      <a href="{% url 'operator-settings' %}">Aktuelle Werte laden</a>
+    </div>
+  {% endif %}
+  <p>{% if revision %}Gespeichert am {{ revision.created_at|date:"d.m.Y H:i" }} · Konto #{{ revision.actor_id }}{% else %}Bisher gelten die Startwerte. Speichern übernimmt nur diesen Bereich.{% endif %}</p>
+  <div class="limits-grid">
+    {% for field in form.visible_fields %}
+      {% if field.name != 'current_password' %}<div>{{ field.as_field_group }}</div>{% endif %}
+    {% endfor %}
+  </div>
+  {% if section == "retention" %}
+    <p class="operator-warning">Die automatische Bereinigung kann ältere Einträge unwiderruflich löschen. Die Gültigkeit von Anmeldelinks bleibt unverändert.</p>
+    {% if preview_token %}
+      <input type="hidden" name="preview" value="{{ preview_token }}">
+      <label><input type="checkbox" name="confirm" required> Ich bestätige die kürzeren Fristen und die anschließende Löschung.</label>
+    {% endif %}
+  {% elif section == "passkeys" %}
+    <p>Aktivierung nur über die konfigurierte HTTPS-Adresse. Der Anzeigename ändert weder die RP-ID noch vorhandene Passkeys.</p>
+  {% elif section == "push" %}
+    <p>Für die Aktivierung müssen HTTPS, externe VAPID-Schlüssel und erlaubte Push-Dienste eingerichtet sein. Die Änderung gilt ab dem nächsten Worker-Durchlauf.</p>
+  {% else %}
+    <p>Der Worker prüft in diesem Abstand, ob eine Sicherung fällig ist. Die Uhrzeit änderst du unter „Updates und Sicherungen“.</p>
+  {% endif %}
+  <div class="operator-password">{{ form.current_password.as_field_group }}</div>
+  <button type="submit">{{ title }} speichern</button>
+</form>

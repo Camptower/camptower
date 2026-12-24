@@ -7,14 +7,24 @@ Bestehende explizite Hostlisten bleiben unterstützt. Die
 optionale Integrationen und den Umstieg.
 
 Die Ersteinrichtung fragt nur das erste Konto und den Einrichtungscode ab.
-Aktive Superuser finden unter **Einstellungen → Betreiberbereich** den Stand
-der Integrationen sowie Updates und Sicherungen. Unter **Erweitert → Speicher
+Aktive Superuser ändern unter **Einstellungen → Betreiberbereich** Passkeys,
+Web Push, die Aufbewahrungsfristen und die Prüfintervalle für Push und
+Sicherungen. Jede Änderung erfordert das aktuelle lokale Passwort. Bei
+kürzeren Fristen zeigt eine Vorschau die betroffenen Datensätze an. Erst
+nach Bestätigung gelten die Fristen für die nächsten Bereinigungsläufe.
+SMTP und Wartung bleiben über ihre vorhandenen Seiten erreichbar. Unter **Erweitert → Speicher
 und Kiosk** bestätigen sie Änderungen mit ihrem lokalen Passwort. Vorhandene
 Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
 `import_runtime_limits` wirksam. Die Anzeige in MiB erhält einzelne Byte.
 
 - [Konfiguration](../src/config/settings.py), [Betreiberseiten](../src/billing/limit_settings.py)
-  und [Versionen](../src/billing/runtime_limits.py) ergänzen die Migration 0107.
-- [Starttests](../tests/test_canonical_origin.py), [Berechtigungstests](../tests/test_limit_settings.py)
+  und [Versionen](../src/billing/runtime_limits.py) ergänzen Migration 0107.
+- [Formulare](../src/billing/operator_views.py) und
+  [Laufzeitwerte](../src/billing/operator_policy.py) verwenden ab Migration
+  0108 je Bereich die letzte gespeicherte Version. Externe Schlüssel und
+  Vertrauensgrenzen bleiben im Deployment. Bei abweichenden Bindungen
+  sperrt die Anwendung die betroffene Aktivierung.
+- [Integrationstests](../tests/test_operator_policy.py), [Worker-Tests](../tests/test_operator_push_worker.py),
+  [Starttests](../tests/test_canonical_origin.py), [Berechtigungstests](../tests/test_limit_settings.py)
   und [Browsertests](../tests/e2e/limit_settings.spec.js) prüfen die Änderungen.
 - Die [visuelle Abnahme](../docs/design/stitch-review/limits-812/README.md) steht aus.

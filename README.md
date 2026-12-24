@@ -132,6 +132,11 @@ Das Repository nutzt GitHub Actions für verschiedene Automatisierungen:
 
 ## Konfiguration
 
+Unter **Einstellungen → Betreiberbereich** verwalten aktive Superuser
+Passkeys, Web Push, Aufbewahrung, Prüfintervalle und Ressourcenlimits.
+Die [Betriebsanleitung](docs/runtime-settings.md) erklärt Übernahme,
+Dienstgrenzen, externe Voraussetzungen und Rückkehr zu einer früheren Version.
+
 Die [Minimalvorlage](.env.example) lässt die folgenden erweiterten Optionen bei ihren Standardwerten.
 
 - `DJANGO_SECRET_KEY`: produktiver Secret Key, lokal nur Platzhalter verwenden.

@@ -166,3 +166,18 @@ def test_internal_probe_does_not_allow_internal_hosts_on_other_routes(settings, 
     assert client.get("/setup/").status_code == 400
     assert client.get("/healthz/", HTTP_HOST="evil.test").status_code == 400
     assert client.get("/login/", HTTP_HOST="camp.example.test", HTTP_X_FORWARDED_PROTO="https").status_code == 301
+
+
+def test_preprovisioned_push_keys_can_be_used_without_global_enable(tmp_path):
+    from config.webpush_keys import ensure_webpush_key_files
+
+    ensure_webpush_key_files({"WEB_PUSH_ENABLED": "1"}, tmp_path)
+    result = boot(
+        """
+assert not s.WEB_PUSH_ENABLED
+assert s.WEB_PUSH_VAPID_PUBLIC_KEY and s.WEB_PUSH_VAPID_PRIVATE_KEY
+""",
+        WEB_PUSH_KEY_DIR=str(tmp_path),
+        WEB_PUSH_ALLOWED_ORIGINS="https://push.example.test",
+    )
+    assert result.returncode == 0, result.stderr

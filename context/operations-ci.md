@@ -9,3 +9,9 @@
 - **Security Disclosure & Release-Sicherheit (`#705`):** [SECURITY.md](../SECURITY.md), [docs/release-security.md](../docs/release-security.md) und [tests/test_security_release_governance.py](../tests/test_security_release_governance.py). Definiert privaten Meldeweg (GitHub Private Vulnerability Reporting), CRA-Abgrenzung (`#695`), Release-Kanäle (SaaS vs. Self-hosted), Update-/Rollback-Runbook, verifizierten GitHub-Ruleset-/Environment-Stand, Ausnahmenregister (Trivy, 9 ZAP-Regeln, `SEC-004`/`SEC-005`) und Kompatibilitätsmatrix. `security.yml` läuft ohne `paths-ignore` mit Job-Level `timeout-minutes: 15` und `permissions: contents: read`.
 
 Die [Betreiberkonfiguration](../docs/runtime-settings.md) dokumentiert die neun Compose-Pflichtwerte, HTTPS-Ableitung, explizite Proxy-Grenzen, die Portainer-Abhängigkeit und den Umstieg auf gespeicherte Ressourcenlimits. [Starttests](../tests/test_canonical_origin.py) und [Compose-Tests](../tests/test_compose_configuration.py) prüfen die Übergabe.
+
+Die [Laufzeitoptionen](../docs/runtime-settings.md#was-sich-im-betreiberbereich-ändern-lässt)
+haben ab Migration 0108 Vorrang je gespeichertem Bereich. Vor einem Neustart
+externe Schlüssel und erlaubte Dienste für App und Worker gemeinsam prüfen.
+[Worker-Tests](../tests/test_operator_push_worker.py) decken Schlafintervalle
+und die Wiederaufnahme nach Deaktivierung ab.

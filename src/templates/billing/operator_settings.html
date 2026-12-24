@@ -13,19 +13,48 @@
     <section class="panel" aria-labelledby="features-title">
       <h2 id="features-title">Konfiguration und Integrationen</h2>
       <dl class="operator-features">
-        {% for name, enabled in features %}
-          <div><dt>{{ name }}</dt><dd><span class="status-badge">{{ enabled|yesno:"Aktiv,Aus" }}</span></dd></div>
-        {% endfor %}
+        <div><dt>HTTPS · Deployment</dt><dd><span class="status-badge">{{ https|yesno:"Aktiv,Aus" }}</span></dd></div>
+        <div><dt>Single Sign-on · Deployment</dt><dd><span class="status-badge">{{ sso|yesno:"Aktiv,Aus" }}</span></dd></div>
       </dl>
-      <p>Stand beim Start der Anwendung. Änderungen erfordern einen Neustart.</p>
+      <details class="operator-switch" id="passkeys"{% if active_section == 'passkeys' %} open{% endif %}>
+        <summary>Passkeys <span class="status-badge">{% if passkeys_revision.enabled and not passkeys_active %}Gesperrt{% else %}{{ passkeys_active|yesno:"Aktiv,Aus" }}{% endif %}</span></summary>
+        {% include "includes/operator_form.html" with section="passkeys" form=passkeys_form revision=passkeys_revision title="Passkeys" %}
+      </details>
+      <details class="operator-switch" id="push"{% if active_section == 'push' %} open{% endif %}>
+        <summary>Web Push <span class="status-badge">{% if push_revision.enabled and not push_active %}Gesperrt{% else %}{{ push_active|yesno:"Aktiv,Aus" }}{% endif %}</span></summary>
+        {% include "includes/operator_form.html" with section="push" form=push_form revision=push_revision title="Web Push" %}
+      </details>
+      <a class="button button-secondary" href="{% url 'email-settings' %}">E-Mail und SMTP</a>
     </section>
+    <details class="limits-options" id="retention"{% if active_section == 'retention' %} open{% endif %}>
+      <summary>Aufbewahrung</summary>
+      {% include "includes/operator_form.html" with section="retention" form=retention_form revision=retention_revision title="Aufbewahrung" %}
+    </details>
     <section class="panel" aria-labelledby="maintenance-title">
       <h2 id="maintenance-title">Status und Wartung</h2>
       <a class="button button-secondary" href="{% url 'deployment-update' %}">Updates und Sicherungen</a>
     </section>
+    <details class="limits-options" id="backup"{% if active_section == 'backup' %} open{% endif %}>
+      <summary>Sicherungsintervall</summary>
+      {% include "includes/operator_form.html" with section="backup" form=backup_form revision=backup_revision title="Sicherungsintervall" %}
+    </details>
     <details class="limits-options">
       <summary>Erweitert</summary>
       <a class="button button-secondary" href="{% url 'limit-settings' %}">Speicher und Kiosk</a>
     </details>
+    {% if history %}
+      <details class="limits-options">
+        <summary>Letzte Änderungen</summary>
+        <ol>
+          {% for item in history %}
+            <li>{{ item.created_at|date:"d.m.Y H:i" }} · Konto #{{ item.actor_id }} · {{ item.get_section_display }}
+              {% if item.section == "retention" %}· {{ item.email_days }} Tage / {{ item.recovery_hours }} Stunden{% endif %}
+              {% if item.section == "push" or item.section == "passkeys" %}· {{ item.enabled|yesno:"Aktiv,Aus" }}{% endif %}
+              {% if item.interval %}· {{ item.interval }} Sekunden{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </details>
+    {% endif %}
   </div>
 {% endblock %}

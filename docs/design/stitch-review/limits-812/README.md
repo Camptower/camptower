@@ -1,5 +1,41 @@
 # Ersteinrichtung und Betreiberbereich
 
+## Bedienbare Integrationen, Aufbewahrung und Prüfintervalle
+
+Die vier zusätzlichen Entwürfe im [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544)
+erweitern die Übersicht aus dem vorherigen Stand. Alle Zustände gehören zu
+`/settings/operator/`. Die Tabelle nennt Dateinamen und Größen der gerenderten
+hellen Exporte. Die verlinkten App-Bilder zeigen die Umsetzung in beiden
+Farbschemata.
+
+| Offenes Formular | Stitch-Screen und HTML | App im Browser |
+| --- | --- | --- |
+| Aufbewahrung, Desktop | `node_17988310773919578178` · `AdminBetreiberbereichAufbewahrungDesktop.html` · 1280 × 1315 | [Hell](retention-desktop-light.png) · [Dunkel](retention-desktop-dark.png) |
+| Aufbewahrung, Mobil | `node_2616709339691024790` · `AdminBetreiberbereichAufbewahrungMobil.html` · 390 × 1375 | [Hell](retention-mobile-light.png) · [Dunkel](retention-mobile-dark.png) |
+| Web Push, Desktop | `node_5407504599309987492` · `AdminBetreiberbereichWebPushDesktop.html` · 1280 × 1329 | [Hell](push-desktop-light.png) · [Dunkel](push-desktop-dark.png) |
+| Web Push, Mobil | `node_9414539703873483660` · `AdminBetreiberbereichWebPushMobil.html` · 390 × 1359 | [Hell](push-mobile-light.png) · [Dunkel](push-mobile-dark.png) |
+
+Chromium, PostgreSQL 17, synthetischer Erstzugang über `/login/` und
+`/setup/`. Viewports 1280 × 1024 und 390 × 844, einschließlich des
+scrollbaren Inhalts. Die Aufnahmen stammen aus der Formularintegration.
+Die anschließende Korrektur der Validierung bei Wiederherstellung hat
+weder Templates noch CSS verändert. Git-Baum von `src` nach Integration
+`155e91e65a697a977a5e6d560279afd5bf802b44`.
+
+Stitch zeigt auf Mobilgeräten eine feste Fußleiste im Formular. Die App
+verwendet die vorhandene Navigation und lässt alle Aktionen im Seitenfluss.
+Tastatur, sichtbare Labels, Maskierung, Erreichbarkeit der Schaltflächen und
+horizontale Breite wurden geprüft. Das Revisionsformular verlangt nach
+der Löschvorschau erneut das Passwort und eine ausdrückliche Bestätigung.
+Der Browsertest prüft Speicherung über einen Reload sowie die Ablehnung
+der Push-Aktivierung über lokales HTTP. Visuelle Freigabe ausstehend.
+
+## Vorheriger Stand c30fe0c
+
+Die folgenden beiden alten Übersichten zeigen den Vergleich vor Einführung
+der Formulare. Erstzugang und Expertenlimits sind unverändert.
+
+
 [Stitch-Projekt 10047472687122415544](https://stitch.withgoogle.com/projects/10047472687122415544)
 verwendet DESIGN_V2. Die sechs neuen Ansichten und die zugehörigen HTML-Exporte
 ergänzen die bisherigen Entwürfe. Ausgangspunkte waren das Designsystem,

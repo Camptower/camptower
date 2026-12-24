@@ -29,3 +29,13 @@ lokale Passwort. Die Admin-Gruppe reicht nicht aus. [Webtests](../../tests/test_
 prüfen Erstzugang, Rollen, SSO, CSRF und veraltete Formulare. Die
 [Betriebsanleitung](../../docs/runtime-settings.md) beschreibt den Übergang von
 der Umgebung zu versionierten Werten und die weiterhin externen Einstellungen.
+
+### Betreiberbereich
+
+Der [Betreiberbereich](../../src/billing/operator_views.py) erlaubt aktiven
+Superusern pro Abschnitt einen eigenen POST mit lokaler Passwortbestätigung.
+[Die effektive Konfiguration](../../src/billing/operator_policy.py) wird von
+App und Workern aufgelöst. Die allgemeinen Nutzer-, SMTP- und Lagerrechte
+bleiben unverändert. [Tests](../../tests/test_operator_policy.py) prüfen
+den Direktzugriff, Identitätsbindung, Löschvorschau, Wiederherstellung und
+Parallelität.

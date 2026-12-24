@@ -64,7 +64,7 @@ ACCOUNT_RECOVERY_PUBLIC_ORIGIN = _validate_account_recovery_public_origin(
 )
 
 
-def _canonical_https_host(origin: str) -> str:
+def canonical_https_host(origin: str) -> str:
     """Accept one ASCII DNS host and optional port, never Django host patterns."""
     parts = urlsplit(origin)
     host = parts.hostname or ""
@@ -72,7 +72,6 @@ def _canonical_https_host(origin: str) -> str:
     port = f":{parts.port}" if parts.port is not None else ""
     if (
         origin != f"https://{host}{port}"
-        or os.environ["ACCOUNT_RECOVERY_PUBLIC_ORIGIN"] not in {origin, origin + "/"}
         or len(host) > 253
         or len(labels) < 2
         or not labels[-1].isalpha()
@@ -83,7 +82,12 @@ def _canonical_https_host(origin: str) -> str:
 
 
 if _derive_public_settings:
-    ALLOWED_HOSTS = [_canonical_https_host(ACCOUNT_RECOVERY_PUBLIC_ORIGIN)]
+    if os.environ["ACCOUNT_RECOVERY_PUBLIC_ORIGIN"] not in {
+        ACCOUNT_RECOVERY_PUBLIC_ORIGIN,
+        ACCOUNT_RECOVERY_PUBLIC_ORIGIN + "/",
+    }:
+        raise ImproperlyConfigured("Use an exact HTTPS origin.")
+    ALLOWED_HOSTS = [canonical_https_host(ACCOUNT_RECOVERY_PUBLIC_ORIGIN)]
     if not CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS = [ACCOUNT_RECOVERY_PUBLIC_ORIGIN]
     if os.getenv("DJANGO_HTTPS") not in {None, "", "1"}:
@@ -162,9 +166,13 @@ WEB_PUSH_ALLOWED_ORIGINS = tuple(
     origin.strip() for origin in os.getenv("WEB_PUSH_ALLOWED_ORIGINS", "").split(",") if origin.strip()
 )
 try:
-    _web_push_keys = load_webpush_keys(os.environ, WEB_PUSH_KEY_DIR) if WEB_PUSH_ENABLED else None
-except WebPushKeyError as error:
-    raise ImproperlyConfigured(str(error)) from error
+    _web_push_keys = (
+        load_webpush_keys(os.environ, WEB_PUSH_KEY_DIR) if WEB_PUSH_ENABLED or WEB_PUSH_ALLOWED_ORIGINS else None
+    )
+except (WebPushKeyError, UnicodeError) as error:
+    if WEB_PUSH_ENABLED:
+        raise ImproperlyConfigured("Web Push key pair unavailable or invalid.") from error
+    _web_push_keys = None
 WEB_PUSH_VAPID_PUBLIC_KEY = _web_push_keys.public_key if _web_push_keys else ""
 WEB_PUSH_VAPID_PRIVATE_KEY = _web_push_keys.private_key if _web_push_keys else ""
 WEB_PUSH_VAPID_SUBJECT = os.getenv("WEB_PUSH_VAPID_SUBJECT", "mailto:admin@example.invalid").strip()

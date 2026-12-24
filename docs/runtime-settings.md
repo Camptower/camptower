@@ -67,6 +67,88 @@ explizit setzen. Für bestehende Passkeys die bisherige RP ID und den
 Ursprung beibehalten. Weichen sie vom neuen Standard ab, die explizite
 Hostliste weiterführen.
 
+## Was sich im Betreiberbereich ändern lässt
+
+Aktive Superuser erreichen den [Betreiberbereich](../src/templates/billing/operator_settings.html)
+über **Einstellungen**. Migration 0108 legt die leere Versionstabelle an.
+Beim Lesen und Migrieren übernimmt die Anwendung keine Installationswerte
+automatisch in diese Tabelle. Zuerst gelten die bisherigen Werte des jeweiligen
+Prozesses. Vor der Übernahme individuelle Worker-Konfigurationen mit den im
+Formular angezeigten Werten abgleichen. Compose reicht beide Prüfintervalle
+auch an die App weiter. Die beiden Aufbewahrungsvariablen waren bisher nur bei
+direkter Übergabe an die Python-Prozesse wirksam.
+
+Jedes Formular übernimmt ausschließlich seinen Bereich. Beim ersten Speichern
+die vollständigen Werte dieses Bereichs prüfen, das aktuelle lokale Passwort
+eingeben und anschließend die Änderung in der Historie kontrollieren.
+Bei SSO ohne lokales Passwort bleibt der Schreibzugriff gesperrt.
+Erst dann die betreffenden Altwerte aus **allen** Dienstkonfigurationen entfernen.
+Eine veraltete Revision wird abgelehnt. Das Ändern einer Umgebungsvariable
+überschreibt keine gespeicherte Version. Ungültige Startparameter können
+weiterhin den Start verhindern. Bei einem Rollback auf ältere Versionen die
+dort benötigten externen Werte zuerst wieder bereitstellen.
+
+| Bereich | Standard und Eingabegrenzen | Wirksamkeit |
+| --- | --- | --- |
+| Passkeys | Aus. Anzeigename mit 1 bis 64 Zeichen. | Anmeldung, Verwaltung und WebAuthn-Prüfung lesen die aktuelle Version. |
+| Web Push | Aus. Eine öffentliche `mailto:`-Adresse ohne Zusatzparameter. Prüfung alle 60 Sekunden, einstellbar von 15 bis 900. | Geräteanmeldung, Warteschlange, Wiederherstellung und Push-Worker lesen dieselbe Entscheidung. Der Worker wacht auch im ausgeschalteten Zustand auf. Vor jedem Versand wird erneut geprüft. Bereits laufende Netzwerkanfragen können abgeschlossen werden. Ausstehende Nachrichten können nach Reaktivierung versendet werden. |
+| Aufbewahrung | Abgeschlossene E-Mail-Zustellungen 90 Tage (7 bis 365), Wiederherstellungsanfragen 24 Stunden (24 bis 72). | E-Mail-Worker, Recovery-Worker und Bereinigungsbefehl verwenden die neue Frist bei der nächsten Bereinigung. Token-Gültigkeit und Sitzungen bleiben unverändert. |
+| Sicherungsintervall | Prüfung alle 300 Sekunden (60 bis 3600). | Der bestehende Sicherungsdienst liest das Intervall vor der nächsten Wartephase. Den eigentlichen Zeitplan verwaltet **Updates und Sicherungen**. |
+| Erweitert | Fünf Speicher- und Kioskgrenzen, siehe Umstieg unten. | Bei der nächsten Einreichung. |
+
+Die vorhandenen expliziten CLI-Optionen für einen einzelnen Prozess oder
+Bereinigungslauf behalten Vorrang. Bei veränderten Prüfintervallen kann die
+vorherige Wartephase noch laufen. Keine dieser Änderungen erfordert einen
+App-Neustart. Die vorhandene SMTP-Seite bleibt über **E-Mail und SMTP**
+erreichbar. Ihre Berechtigungen und die verschlüsselte Passwortablage bleiben
+unverändert.
+
+**Sichere Aktivierung.** Die App akzeptiert eine Aktivierung nur über die
+konfigurierte HTTPS-Adresse mit sicheren Cookies. Für Passkeys muss die
+externe RP-ID dem exakten DNS-Host entsprechen. Bestehende Sonderfälle wie
+eine übergeordnete RP-ID im expliziten Modus weiterbetreiben. Bei bereits
+registrierten Passkeys ohne gespeicherte Bindung muss die bestehende RP-ID
+extern feststehen. Eine geänderte Identität sperrt die gespeicherte Aktivierung.
+Der Anzeigename beeinflusst die Identität nicht. Vor dem Abschalten einen
+funktionierenden alternativen Anmeldeweg prüfen.
+
+Für Web Push zunächst die [externen Schlüssel und Push-Dienste](../deploy/README.md#pwa-und-web-push)
+für App, Push- und Recovery-Worker identisch bereitstellen. Die Anwendung
+speichert den öffentlichen VAPID-Kontakt und einen Fingerabdruck von
+öffentlichem Schlüssel, erlaubten Diensten und öffentlicher Adresse.
+Nach einem Wechsel dieser externen Werte die Prozesse neu erstellen,
+die Bindung prüfen und Web Push gezielt erneut speichern. Fehlendes oder
+unpassendes Schlüsselmaterial sperrt die gespeicherte Aktivierung. Alte
+Geräteabos können bei Rotation eine Neuanmeldung benötigen.
+Die Datenbanksicherung enthält die Versionen, den öffentlichen Kontakt und
+die numerische Konto-ID. Das private Schlüsselpaar getrennt gesichert
+aufbewahren und zur Wiederherstellung passend einspielen.
+
+**Kürzere Fristen.** Das erste Absenden liefert eine Vorschau mit den aktuell
+betroffenen Anzahlen. Die signierte Vorschau gilt fünf Minuten für das Konto,
+die Revision und die angezeigten Fristen. Erst nach erneuter Bestätigung mit
+Passwort und Zustimmung können Aufräumjobs die kürzeren Fristen anwenden.
+Der tatsächliche Datenbestand kann sich bis dahin ändern. Speichern löscht
+selbst keine Datensätze. Bei einer ungültigen wiederhergestellten Revision
+stoppt die automatische Bereinigung. Im Betreiberbereich gültige Werte als
+neue Version bestätigen, danach den betroffenen Worker wieder starten.
+
+**Dienstrechte.** Die regulären Worker brauchen für `billing_operatorpolicy`
+und `billing_runtimelimits` nur Leserechte. Das allgemeine PostgreSQL-Beispiel
+gewährt standardmäßig DML auf alle Tabellen. Bei getrennter Worker-Rolle nach
+der Migration und nach jeder erneuten pauschalen Rechtevergabe einschränken
+und die effektiven Rechte prüfen.
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON billing_operatorpolicy, billing_runtimelimits FROM camptower_worker;
+GRANT SELECT ON billing_operatorpolicy, billing_runtimelimits TO camptower_worker;
+```
+
+Bei gemeinsamem DB-Benutzer gibt es diese Rollentrennung nicht. Die Historie
+ist für die Anwendung nur erweiterbar. Ein Datenbankadministrator kann sie
+ändern. Bei einer Wiederherstellung vor die erste Übernahme gelten wieder
+die externen Startwerte. Vor Wiederaufnahme der Worker die Versionen prüfen.
+
 ## Inventar und erweiterte Einstellungen
 
 Grundlage sind beide Vorlagen auf `fc2383a`, beide Compose-Dateien,
@@ -74,8 +156,15 @@ die Django-Konfiguration, die Python-Dienste und deren Startdateien.
 A umfasst externe Startparameter, Geheimnisse und Vertrauensgrenzen,
 B die ableitbaren Werte, C fachlich relevante Einstellungen und
 Integrationen, D Standardwerte und optionale Betriebsparameter.
-Außer den fünf versionierten Grenzen werden diese Umgebungswerte beim
-Start gelesen. Änderungen an betroffenen Diensten gemeinsam ausrollen.
+Die 13 Werte in C sind versionierbar. Die übrigen Werte werden außerhalb
+der Datenbank vorgegeben. Bei Änderungen an A, B oder D die betroffenen
+Dienste gemeinsam neu erstellen. Bei Host-, Proxy- und Identitätsregeln müsste
+die App sonst der Datenbank vertrauen, bevor sie die anfragende Person
+authentifiziert. Ein Passwortdialog kann weder die Isolation des Netzes
+noch die Bereinigung der Forwarding- und Identitätsheader verifizieren.
+Auch HSTS kann den Browser langfristig an eine nicht erreichbare Domain
+binden. Diese Schalter bleiben extern. Der Betreiberbereich zeigt für
+HTTPS und SSO nur den konfigurierten Zustand, keine Erreichbarkeitsprüfung.
 
 | Klasse | Variablen | Verwendung |
 | --- | --- | --- |
@@ -87,14 +176,16 @@ Start gelesen. Änderungen an betroffenen Diensten gemeinsam ausrollen.
 | A | `APP_IMAGE`, `UPDATER_IMAGE`, `APP_BIND_ADDRESS`, `APP_PORT`, `PERSISTENCE_DIR`, `PERSISTENCE_ROOT`, `BACKUP_DIR`, `POSTGRES_MAJOR`, `UPDATE_STATE_FILE`, `COMPOSE_PROJECT_NAME` | Images, Netze und Volumes. Vor Upgrades bisherige Pfade und Projektnamen erhalten. Teilweise intern im Container festgelegt. |
 | B | `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DJANGO_HTTPS`, `PASSKEY_RP_ID`, `PASSKEY_ORIGIN` | Ableitung wie oben. Nur nach expliziter Passkey-Aktivierung genau den DNS-Host und HTTPS-Ursprung übernehmen. Widersprüche verhindern den Start im abgeleiteten Modus. |
 | C | `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`, `EXPENSE_RECEIPT_CAMP_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT`, `KIOSK_EXPENSE_PENDING_REQUEST_LIMIT` | Dynamische Grenzen. Alte Umgebungswerte bleiben in Byte bzw. Stück. |
-| C | `AUTHELIA_SSO_ENABLED`, `PASSKEY_ENABLED`, `PASSKEY_RP_NAME`, `WEB_PUSH_ENABLED`, `WEB_PUSH_VAPID_SUBJECT` | Integrationen bleiben standardmäßig aus. Die Betreiberübersicht zeigt nur Schalterzustände. Für Push App und Worker samt erlaubten Diensten, Schlüsseln und Kontakt gemeinsam konfigurieren. |
-| C | `EMAIL_DELIVERY_RETENTION_DAYS`, `ACCOUNT_RECOVERY_REQUEST_TTL_HOURS` | Aufbewahrung und Löschfristen bleiben wegen ihrer Folgen Betriebsentscheidungen. SMTP hat bereits eine eigene Verwaltung. |
+| A | `AUTHELIA_SSO_ENABLED` | App, standardmäßig aus. Nur nach Einrichtung der vertrauenswürdigen Proxy-Kette aktivieren. |
+| C | `PASSKEY_ENABLED`, `PASSKEY_RP_NAME` | Web-App, Anmeldung und Registrierung. Identität bleibt extern. |
+| C | `WEB_PUSH_ENABLED`, `WEB_PUSH_VAPID_SUBJECT`, `WEB_PUSH_WORKER_INTERVAL_SECONDS` | App und Push-Worker, Aktivierung zusätzlich im Recovery-Worker. Die Schlüssel und erlaubten Ziele bleiben extern. |
+| C | `EMAIL_DELIVERY_RETENTION_DAYS`, `ACCOUNT_RECOVERY_REQUEST_TTL_HOURS` | E-Mail- und Recovery-Worker sowie explizite Bereinigung. |
+| C | `DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS` | App und Sicherungsdienst. Das Intervall steuert die Prüfung, der Zeitplan bleibt separat. |
 | D | `DJANGO_DEBUG`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `CAMPTOWER_LOCAL_TEST_INSTANCE`, `CAMPTOWER_LOCAL_TEST_LIVE_UI` | Compose startet ohne Debug. HSTS erst nach Prüfung der Domain und ihrer Subdomains aktivieren. Lokale Testschalter gehören nicht in Produktion. |
-| D | `POSTGRES_DB`, `POSTGRES_USER`, `TZ`, `LOG_LEVEL`, `APP_BUILD_DATE`, `APP_CHANGE`, `APP_REVISION`, `APP_VERSION` | Datenbankname und Rolle standardmäßig fliegerlager, Laufzeit- und Build-Metadaten. |
-| D | `UPDATE_AGENT_URL`, `TARGET_SERVICE`, `UPDATE_ENVIRONMENT`, `APP_HEALTH_URL`, `UPDATE_HEALTH_TIMEOUT`, `MAX_AGENT_BODY_BYTES`, `AGENT_READ_TIMEOUT_SECONDS`, `MAX_AGENT_CONCURRENT_REQUESTS` | Interner Dienst, Ziel und Kanal sowie Größen-, Zeit- und Parallelitätsgrenzen des Agenten. |
+| D | `POSTGRES_DB`, `POSTGRES_USER`, `TZ`, `LOG_LEVEL`, `APP_BUILD_DATE`, `APP_CHANGE`, `APP_REVISION`, `APP_VERSION` | PostgreSQL nutzt standardmäßig fliegerlager. Zeitzone und Logstufe betreffen den Updater, die Build-Metadaten die App. |
+| D | `UPDATE_AGENT_URL`, `TARGET_SERVICE`, `UPDATE_ENVIRONMENT`, `APP_HEALTH_URL`, `UPDATE_HEALTH_TIMEOUT`, `MAX_AGENT_BODY_BYTES`, `AGENT_READ_TIMEOUT_SECONDS`, `MAX_AGENT_CONCURRENT_REQUESTS` | Die App verwendet die interne Agent-Adresse. Ziel, Kanal und übrige Grenzen liest der isolierte Updater. |
 | D | `PORTAINER_STARTUP_TIMEOUT_SECONDS`, `PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS`, `PORTAINER_STARTUP_MAX_BACKOFF_SECONDS`, `PORTAINER_REQUEST_TIMEOUT_SECONDS`, `MAX_REGISTRY_RESPONSE_BYTES` | Interne Grenzen für Start, Anfragen und Antworten des Updaters. |
 | D | `RECOVERY_CONVERGENCE_TIMEOUT_SECONDS`, `RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS`, `RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS` | Wartezeiten des Updaters bei der Wiederaufnahme nach einem Abbruch. |
-| D | `DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS`, `WEB_PUSH_WORKER_INTERVAL_SECONDS` | Abfrageintervalle. Die bestehende Updates-Seite verwaltet den Sicherungszeitplan. |
 
 ## Ersteinrichtung und Umstieg
 

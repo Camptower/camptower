@@ -5,7 +5,6 @@ from decimal import Decimal
 from typing import Any
 
 from django import forms
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
@@ -14,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_http_methods
 
 from .models import RuntimeLimits
 from .permissions import superuser_required
@@ -28,20 +27,6 @@ from .runtime_limits import (
     mib_text,
     save_limits,
 )
-
-
-@never_cache
-@superuser_required
-@require_GET
-def operator_settings(request: HttpRequest) -> HttpResponse:
-    """Expose only feature switches, never origins, paths, credentials or agent data."""
-    features = (
-        ("HTTPS", settings.HTTPS_ENABLED),
-        ("Single Sign-on", settings.AUTHELIA_SSO_ENABLED),
-        ("Passkeys", settings.PASSKEY_ENABLED),
-        ("Web Push", settings.WEB_PUSH_ENABLED),
-    )
-    return render(request, "billing/operator_settings.html", {"features": features})
 
 
 class MiBField(forms.CharField):

@@ -267,9 +267,10 @@ Passwort-Login als Fallback verfuegbar.
 
 ## Passkey-/WebAuthn-Anmeldung
 
-Für eine einzelne kanonische HTTPS-Adresse genügt nach Prüfung des öffentlichen
-Zugangs die ausdrückliche Aktivierung mit `PASSKEY_ENABLED=1`. Bei expliziter
-Hostliste müssen RP ID und Ursprung weiterhin angegeben werden. Beispiel
+Im [Betreiberbereich](../docs/runtime-settings.md#was-sich-im-betreiberbereich-ändern-lässt)
+lassen sich Passkeys und deren Anzeigename für die exakte, verifizierte
+HTTPS-Adresse verwalten. Die folgende ältere Konfiguration bleibt vor
+der Übernahme wirksam. Explizite RP-IDs und Origins vor einem Wechsel prüfen.
 
 ```dotenv
 PASSKEY_ENABLED=1
@@ -287,11 +288,26 @@ der Passwort- oder Authelia-Fallback geprüft werden. Weitere Sicherheits- und R
 
 ## PWA und Web Push
 
-Die PWA funktioniert ohne zusätzliche Konfiguration. Für Push-Benachrichtigungen
-`WEB_PUSH_VAPID_PUBLIC_KEY` und `WEB_PUSH_VAPID_PRIVATE_KEY` leer lassen, `WEB_PUSH_VAPID_SUBJECT` auf eine betreute
-`mailto:`-Adresse setzen und `WEB_PUSH_ENABLED=1` aktivieren. Beim ersten App-Start wird ein Schlüsselpaar unter
-`PERSISTENCE_DIR/secrets/webpush/` erzeugt und bei weiteren Starts wiederverwendet. Bereits explizit konfigurierte
-Schlüssel haben weiterhin Vorrang.
+Die PWA funktioniert ohne zusätzliche Konfiguration. Für Push wird das
+bestehende VAPID-Schlüsselpaar außerhalb der Datenbank benötigt. Bereits
+konfigurierte `WEB_PUSH_VAPID_PUBLIC_KEY` und `WEB_PUSH_VAPID_PRIVATE_KEY`
+haben Vorrang vor den Dateien in `PERSISTENCE_DIR/secrets/webpush/`.
+Bei einer neuen Installation ohne Paar kann der Betreiber nach der
+Speichereinrichtung das vorhandene Werkzeug einmalig im App-Container
+ausführen. Die Aktivierung gilt nur für diesen Werkzeugaufruf. Bei einer
+Wiederherstellung zuerst die gesicherten Dateien einspielen.
+
+```bash
+docker compose run --rm --no-deps -e WEB_PUSH_ENABLED=1 --entrypoint python app -m config.webpush_keys
+```
+
+Anschließend die erlaubten Push-Dienste festlegen und App, Push- und
+Recovery-Worker neu erstellen. Unter **Betreiberbereich → Web Push**
+den öffentlichen VAPID-Kontakt und das Intervall bestätigen, dann aktivieren.
+Bisherige `WEB_PUSH_ENABLED`, `WEB_PUSH_VAPID_SUBJECT` und
+`WEB_PUSH_WORKER_INTERVAL_SECONDS` erst nach der Übernahme entfernen.
+Bei über die Umgebung aktiviertem Push bleibt die bisherige
+Schlüsselinitialisierung beim App-Start erhalten.
 
 Der private Schlüssel darf nicht in Git, Logs oder Screenshots gelangen. Der gesamte persistente Ordner muss in die
 Host-Backupstrategie aufgenommen werden. Eine Schlüsselrotation macht bestehende Browser-Subscriptions unbrauchbar;

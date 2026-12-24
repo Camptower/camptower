@@ -1008,12 +1008,6 @@ class FirstLaunchLoginView(LoginView):
         finish_challenge_session(self.request.session)
         return response
 
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Expose whether the optional passkey login is enabled."""
-        context = super().get_context_data(**kwargs)
-        context["passkey_enabled"] = settings.PASSKEY_ENABLED
-        return context
-
 
 def _setup_complete() -> bool:
     """Keep enrollment closed even if the last account is subsequently removed."""

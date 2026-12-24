@@ -3458,3 +3458,31 @@ class ConsentReminderDelivery(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"Consent reminder {self.pk} ({self.status})"
+
+
+class OperatorPolicy(models.Model):
+    """Immutable, per-section history. External keys and passwords never belong here."""
+
+    class Section(models.TextChoices):
+        PASSKEYS = "passkeys", "Passkeys"
+        PUSH = "push", "Web Push"
+        RETENTION = "retention", "Aufbewahrung"
+        BACKUP = "backup", "Sicherungsintervall"
+
+    section = models.CharField(max_length=12, choices=Section, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    actor_id = models.PositiveBigIntegerField()
+    enabled = models.BooleanField(default=False)
+    binding = models.CharField(max_length=64, blank=True)
+    rp_name = models.CharField(max_length=64, blank=True)
+    subject = models.CharField(max_length=254, blank=True)
+    interval = models.PositiveIntegerField(null=True)
+    email_days = models.PositiveIntegerField(null=True)
+    recovery_hours = models.PositiveIntegerField(null=True)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ["-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.get_section_display()} · #{self.pk}"

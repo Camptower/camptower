@@ -159,3 +159,57 @@ body:has(.limits-setup) > .page > .admin-content {
   border-right: 2px solid;
   transform: rotate(45deg);
 }
+
+.operator-switch summary {
+  border-top: 1px solid var(--line);
+  padding: .875rem 1rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.operator-switch summary .status-badge {
+  float: right;
+}
+
+.operator-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  min-width: 0;
+}
+
+.operator-form p {
+  margin: 0;
+}
+
+.operator-form .operator-warning {
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  padding: .75rem;
+  border-radius: var(--radius);
+}
+
+.operator-form select,
+.operator-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.operator-password {
+  display: grid;
+  max-width: 25rem;
+  gap: .25rem;
+}
+
+.operator-form button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.operator-overview summary:focus-visible,
+.operator-overview a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -4px;
+}
