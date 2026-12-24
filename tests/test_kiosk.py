@@ -12,6 +12,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 from reportlab.pdfgen.canvas import Canvas
 
+from billing.finance_export import build_finance_export_data
 from billing.kiosk_access import (
     KIOSK_ACCESS_COOKIE_NAME,
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
@@ -2867,6 +2868,12 @@ def test_kiosk_can_cancel_own_quick_booking_within_cancel_window(kiosk_client):
     charge.refresh_from_db()
     assert charge.deleted_at is not None
     assert charge.deleted_by is None
+    original_day = timezone.localdate(charge.created_at)
+    export = build_finance_export_data(camp=camp, period_start=original_day, period_end=timezone.localdate())
+    assert sorted(row.amount for row in export.rows if row.reference == charge.booking_reference) == [
+        Decimal("-1.50"),
+        Decimal("1.50"),
+    ]
 
 
 @pytest.mark.django_db
@@ -3003,6 +3010,35 @@ def test_kiosk_linked_quick_booking_can_be_cancelled_by_booking_participant(kios
     charge.refresh_from_db()
     assert charge.kiosk_booked_by == booker
     assert charge.deleted_at is not None
+    today = timezone.localdate(charge.deleted_at)
+    data = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert sorted(row.amount for row in data.rows if row.reference == charge.booking_reference) == [
+        Decimal("-1.50"),
+        Decimal("1.50"),
+    ]
+
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+    restored = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert len(restored.rows) == 3
+    assert restored.totals["income"] == Decimal("1.50")
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk}).status_code == 302
+    )
+    replay = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert len({row.id for row in replay.rows}) == len(replay.rows) == 4
+    assert replay.totals["income"] == 0
+    assert replay == build_finance_export_data(camp=camp, period_start=today, period_end=today)
 
 
 @pytest.mark.django_db
@@ -3650,6 +3686,16 @@ def test_kiosk_retracts_meal_signup_and_soft_deletes_food_charge(kiosk_client, m
     assert signup.status == MealSignup.Status.RETRACTED
     assert signup.retracted_at is not None
     assert charge.deleted_at is not None
+
+    def movements(day):
+        export = build_finance_export_data(camp=camp, period_start=day, period_end=day)
+        return [row.amount for row in export.rows if row.reference == charge.booking_reference]
+
+    assert movements(date(2026, 7, 1)) == [Decimal("-7.00")]
+    assert movements(date(2026, 7, 2)) == [Decimal("7.00")]
+    assert movements(date(2026, 7, 3)) == []
+    assert movements(date(2026, 7, 1)) == [Decimal("-7.00")]
+    assert not charge.audit_logs.exists()
 
 
 @pytest.mark.django_db

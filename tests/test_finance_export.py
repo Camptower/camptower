@@ -7,12 +7,13 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from billing.finance_export import build_finance_export_data, finance_workbook_bytes
-from billing.models import Charge, Expense, PaymentAuditLog, PriceRule
+from billing.models import BookingAuditLog, Charge, Expense, KioskActionAuditLog, PaymentAuditLog, PriceRule
 from tests.factories import (
     CampFactory,
     ChargeFactory,
     ExpenseFactory,
     ParticipantFactory,
+    ParticipantFamilyMemberFactory,
     PaymentFactory,
     PriceRuleFactory,
 )
@@ -216,6 +217,105 @@ def test_deleted_payment_without_audit_is_never_exported_as_cash():
         build_finance_export_data(
             camp=payment.participant.camp, period_start=payment.paid_on, period_end=timezone.localdate()
         )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("reason", ["manual", "partner", "other", "admin"])
+def test_deleted_charge_without_supported_self_cancellation_is_rejected(reason):
+    from tests.factories import UserFactory
+
+    target = ParticipantFactory()
+    ChargeFactory(
+        participant=target,
+        kind=Charge.Kind.OTHER if reason == "other" else Charge.Kind.DRINK,
+        kiosk_booked_by={"manual": None, "partner": ParticipantFactory(camp=target.camp)}.get(reason, target),
+        deleted_by=UserFactory() if reason == "admin" else None,
+        deleted_at=timezone.now(),
+    )
+    with pytest.raises(ValueError, match="Audit"):
+        build_finance_export_data(camp=target.camp, period_start=date(2020, 1, 1), period_end=timezone.localdate())
+
+
+@pytest.mark.django_db
+def test_charge_audit_chain_ignores_mutable_family_display_label(client):
+    from django.urls import reverse
+
+    from billing.services import charge_audit_snapshot
+    from tests.factories import SuperUserFactory
+
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    family_member = ParticipantFamilyMemberFactory(guardian=participant, first_name="Old", last_name="Label")
+    charge = ChargeFactory(participant=participant, family_member=family_member, occurred_on=today)
+    initial = charge_audit_snapshot(charge)
+    charge.unit_price = Decimal("12.00")
+    charge.save(update_fields=["unit_price", "updated_at"])
+    changed = charge_audit_snapshot(charge)
+    BookingAuditLog.objects.create(
+        charge=charge, participant=participant, action=BookingAuditLog.Action.UPDATED, before=initial, after=changed
+    )
+    client.force_login(SuperUserFactory())
+    response = client.post(
+        reverse("participant-family-member-edit", args=[participant.pk, family_member.pk]),
+        {
+            "first_name": "Old",
+            "last_name": "New Label",
+            "role": family_member.role,
+            "is_active": "on",
+            "confirm_settlement_change": "1",
+        },
+    )
+    assert response.status_code == 302
+    family_member.refresh_from_db()
+    assert family_member.last_name == "New Label"
+
+    rows = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today).rows
+
+    assert sorted(row.amount for row in rows) == [Decimal("-10.00"), Decimal("10.00"), Decimal("12.00")]
+    charge.refresh_from_db()
+    before = charge_audit_snapshot(charge)
+    charge.unit_price = Decimal("14.00")
+    charge.save()
+    BookingAuditLog.objects.create(
+        charge=charge, participant=participant, before=before, after=charge_audit_snapshot(charge)
+    )
+    data = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+    assert data.totals["income"] == Decimal("14.00")
+    assert charge.audit_logs.order_by("pk").first().after == changed
+    charge.unit_price = Decimal("15.00")
+    charge.save()
+    with pytest.raises(ValueError, match="Buchungs-Audit"):
+        build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field", ["unit_price", "deleted_at"])
+def test_contradictory_kiosk_cancellation_audit_fails_closed(field):
+    from billing.services import kiosk_charge_audit_snapshot
+
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    charge = ChargeFactory(
+        participant=participant, kind=Charge.Kind.DRINK, kiosk_booked_by=participant, occurred_on=today
+    )
+    before = kiosk_charge_audit_snapshot(charge)
+    charge.deleted_at = timezone.now()
+    charge.save(update_fields=["deleted_at"])
+    after = kiosk_charge_audit_snapshot(charge)
+    after[field] = "999.00"
+    KioskActionAuditLog.objects.create(
+        camp=participant.camp,
+        actor_participant=participant,
+        target_participant=participant,
+        charge=charge,
+        action=KioskActionAuditLog.Action.QUICK_CANCELLED,
+        description="Synthetic contradictory cancellation",
+        before=before,
+        after=after,
+    )
+
+    with pytest.raises(ValueError, match="Kiosk-Audit"):
+        build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
 
 
 @pytest.mark.django_db

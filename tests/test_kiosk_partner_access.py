@@ -15,6 +15,7 @@ from django.db.models.deletion import ProtectedError
 from django.urls import resolve, reverse
 from django.utils import timezone
 
+from billing.finance_export import build_finance_export_data
 from billing.forms import KioskBookingLinkInviteForm
 from billing.kiosk_access import KIOSK_FAMILY_MEMBER_SESSION_KEY
 from billing.models import (
@@ -2229,6 +2230,10 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
     assert partner_child.full_name not in retracted_log.description
     assert partner_child.full_name not in str(retracted_log.before)
     assert partner_child.full_name not in str(retracted_log.after)
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [Decimal("-5.00"), Decimal("5.00")]
+    assert len({row.id for row in entries}) == 2
 
 
 @pytest.mark.django_db

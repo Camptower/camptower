@@ -291,6 +291,13 @@ def _safe_belegfeld_reference(row: FinanceExportRow) -> str:
     return candidate
 
 
+def _is_zero_payment_movement(row: FinanceExportRow) -> bool:
+    """Identify zero-value payment records that DATEV cannot represent as postings."""
+    if row.amount != 0:
+        return False
+    return row.kind == "payment" or (row.kind == "correction" and (row.related_id or "").startswith("payment:"))
+
+
 def _csv_line(values: list[str | int | None], text_indexes: set[int]) -> str:
     cells = []
     for index, value in enumerate(values):
@@ -308,11 +315,12 @@ def serialize_datev_buchungsstapel(data: FinanceExportData, config: DatevExportC
     errors: list[str] = []
     header = config.header
     _validate_header(header, data, errors)
-    if len(data.rows) > 99999:
+    rows = tuple(row for row in data.rows if not _is_zero_payment_movement(row))
+    if len(rows) > 99999:
         errors.append("DATEV-Buchungsstapel unterstützt höchstens 99.999 Buchungen je Datei")
     seen_ids: set[str] = set()
     resolved: list[tuple[FinanceExportRow, DatevPostingRule]] = []
-    for row in data.rows:
+    for row in rows:
         if row.id in seen_ids:
             errors.append(f"Doppelte Finanzzeilen-ID {row.id} ({row.kind}/{row.category})")
         seen_ids.add(row.id)

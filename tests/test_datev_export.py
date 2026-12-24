@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -125,6 +126,74 @@ def test_negative_correction_flips_side_and_uses_absolute_decimal_amount():
     configured = rule(kind="correction")
     line = parse_lines(serialize_datev_buchungsstapel(sample_data(correction), config(configured)))[2]
     assert line[0:2] == ["0,01", "S"]
+
+
+def test_datev_zero_only_payments_need_no_mapping_and_add_no_postings():
+    payment = row(kind="payment", category="transfer", amount="0.00", id="payment:1")
+    correction = replace(payment, id="payment-audit:1", kind="correction", related_id=payment.id)
+    payload = serialize_datev_buchungsstapel(sample_data(payment, correction), config(rule()))
+    assert len(parse_lines(payload)) == 2  # EXTF header and column headings only.
+
+
+def test_zero_amount_non_payment_finance_rows_still_fail_closed():
+    with pytest.raises(DatevExportError) as exc:
+        serialize_datev_buchungsstapel(sample_data(row(kind="income", amount="0.00")), config(rule()))
+    assert any("null" in error.lower() for error in exc.value.errors)
+
+
+@pytest.mark.django_db
+def test_zero_payment_delete_restore_service_path_is_omitted_alongside_real_payment_audit_rows():
+    from io import BytesIO
+
+    from django.utils import timezone
+    from openpyxl import load_workbook
+
+    from billing.finance_export import build_finance_export_data, finance_workbook_bytes
+    from billing.models import PaymentAuditLog
+    from billing.services import (
+        create_payment_delete_audit_log,
+        payment_audit_snapshot,
+        restore_payment_from_audit_log,
+    )
+    from tests.factories import CampFactory, PaymentFactory, SuperUserFactory
+
+    today = timezone.localdate()
+    period_start = date(today.year, 1, 1)
+    period_end = date(today.year, 12, 31)
+    camp = CampFactory(year=today.year)
+    admin = SuperUserFactory()
+    zero = PaymentFactory(participant__camp=camp, amount=Decimal("0.00"), paid_on=today)
+    nonzero = PaymentFactory(participant__camp=camp, amount=Decimal("9.25"), paid_on=today)
+
+    zero_delete = create_payment_delete_audit_log(zero, payment_audit_snapshot(zero), admin)
+    zero.deleted_at = timezone.now()
+    zero.deleted_by = admin
+    zero.save(update_fields=["deleted_at", "deleted_by"])
+    restore_payment_from_audit_log(zero_delete, admin)
+    zero_restore = PaymentAuditLog.objects.get(payment=zero, action=PaymentAuditLog.Action.RESTORED)
+
+    create_payment_delete_audit_log(nonzero, payment_audit_snapshot(nonzero), admin)
+    nonzero.deleted_at = timezone.now()
+    nonzero.deleted_by = admin
+    nonzero.save(update_fields=["deleted_at", "deleted_by"])
+    data = build_finance_export_data(camp=camp, period_start=period_start, period_end=period_end)
+    export_config = config(
+        rule(kind="payment", category="", side="H"),
+        rule(kind="correction", category="", side="H"),
+    )
+    export_config = replace(
+        export_config,
+        header=replace(export_config.header, fiscal_year_start=period_start),
+    )
+    payload = serialize_datev_buchungsstapel(data, export_config)
+    workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+    zero_ids = {f"payment:{zero.pk}", f"payment-audit:{zero_delete.pk}", f"payment-audit:{zero_restore.pk}"}
+    assert {entry.id for entry in data.rows if entry.amount == 0} == zero_ids
+    assert {entry[0] for entry in workbook["Buchungen"].values if entry[4] == 0} == zero_ids
+    lines = parse_lines(payload)
+
+    assert sorted(line[0:2] for line in lines[2:]) == [["9,25", "H"], ["9,25", "S"]]
+    assert zero.payment_reference not in payload.decode("cp1252")
 
 
 def test_missing_mapping_and_ambiguous_mapping_fail_closed_with_all_errors():
