@@ -89,7 +89,7 @@ und erhalten. Es gibt keine Option zum Erzwingen oder Zurücksetzen.
   Detaildaten bleiben erhalten. Unvollständige Markierungen führen zum Abbruch.
   Für einen neuen Ausgangszustand eine separate leere Testumgebung verwenden.
 
-## Bestehendes Demolager einmalig erweitern
+## Bestehende Demolager einmalig erweitern
 
 `extend_staging_demo` ist ein separater, optionaler Schritt nach
 `seed_staging_demo`. Er setzt dieselbe Staging-Kennzeichnung im Dienst und im
@@ -118,51 +118,59 @@ CAMPTOWER_STAGING_ROLE=example_role \
 python src/manage.py extend_staging_demo --confirm camptower_staging
 ```
 
-Die Erweiterung fügt nur Daten zum aktiven ursprünglichen Lager hinzu. Sie
-überspringt bearbeitete Personen und Konten mit geänderten, entfernten oder
-zusätzlichen Buchungen. Änderungen an den ursprünglichen Lagern oder Rollenkonten,
-abweichende Preise, bereits geschlossene Essensbestellungen und Namenskonflikte
-bei Diensten oder Beispielauslagen können die Anlage ganz verhindern. Keine
-bestehenden Einträge zur Behebung eines Konflikts löschen oder zurücksetzen.
+Die Erweiterung prüft jedes der drei Lager einzeln. Geänderte Lagerstammdaten,
+manuelle Kostenstellen, Dienste, Auslagen, abweichende Preisregeln und
+Unterlagen oder vorhandene Abrechnungen schließen ein Lager aus. Im Winter-
+und Herbstlager müssen alle vier ursprünglichen Teilnahmen unverändert sein.
+Im Sommerlager bleiben bearbeitete Personen und Konten mit zusätzlichen,
+entfernten oder geänderten Buchungen außen vor. Der Befehl prüft auch
+Familienzuordnungen und den unbenutzten PIN-Zustand der einbezogenen Konten.
 
-Auf einem unveränderten Ausgangsbestand gelten folgende Vergleichswerte.
+Der Befehl speichert die Markierung `staging-demo-v2` pro ergänztem Lager und
+eine gemeinsame Abschlussmarkierung in derselben Transaktion. Auch bei nur
+teilweise geeigneten Lagern ist die Erweiterung damit abgeschlossen. Weitere
+Aufrufe ergänzen keine ausgelassenen Lager. Bei unvollständigen Markierungen,
+einer früheren Einzelmarkierung oder fehlender eindeutiger Herkunft bricht
+der Befehl ab. Zur Behebung keine Einträge löschen oder zurücksetzen.
 
-| Einträge | Vorher | Nachher |
-| --- | ---: | ---: |
-| Buchungspositionen | 51 | 258 |
-| Essensanmeldungen | 34 | 136 |
-| Anwesenheitstage | 34 | 102 |
-| Zahlungen | 22 | 88 |
-| Dienste mit je einer Belegung | 0 | 3 |
-| Offene Auslagen ohne Erstattungsanspruch | 0 | 2 |
+### Kontrollwerte bei unverändertem Ausgangsbestand
 
-Die 207 neuen Positionen umfassen je 102 Getränke- und Essensbuchungen an den
-ersten drei Lagertagen sowie drei vollständig bezahlte Spenden erwachsener
-Teilnehmender. Von den 34 aktiven Konten sind zwölf offen, elf teilweise und elf
-voll bezahlt. Je nach manuellen Tests fallen die Zahlen anders aus. Ein
-erfolgreicher Lauf hinterlegt die Besitzmarkierung `staging-demo-v2` für das Lager.
-Ein erneuter Aufruf mit passender Markierung fügt nichts hinzu. Es gibt weder
-einen automatischen Nachlauf noch eine Reparatur gelöschter Einträge.
+Die Ausgabe nennt aggregierte Beträge der einbezogenen Konten. Ausgelassene
+Konten und die offenen Auslagen sind darin nicht enthalten. Die Tage beziehen
+sich auf die Erstanlage. Insgesamt steigt die Zahl der Buchungspositionen von
+51 auf 2.084 und die der Zahlungen von 22 auf 252.
 
-### Beträge und Storno prüfen
+| Lager und Stand | Teilnahmen | Positionen | Zahlungen | Gebucht | Bezahlt | Offen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sommer vorher | 40 | 51 | 22 | 459,00 € | 226,50 € | 232,50 € |
+| Sommer nachher | 64 | 692 | 136 | 5.816,00 € | 2.771,50 € | 3.044,50 € |
+| Winter vorher | 4 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € |
+| Winter nachher | 62 | 1.392 | 116 | 8.365,00 € | 8.365,00 € | 0,00 € |
+| Herbst vorher | 4 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € |
+| Herbst nachher | 16 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € |
 
-Der Erweiterungsbefehl gibt vor und nach der Anlage jeweils die Anzahl der
-Positionen und Zahlungen sowie die Summen für die berücksichtigten Demokonten
-aus. Ausgelassene Konten und offene Auslagen sind darin nicht enthalten.
+- **Sommerlager** mit drei Buchungstagen, 191 Getränkepositionen, 324
+  Essensanmeldungen, 174 Anwesenheiten und drei Diensten. Von 58 aktiven
+  Konten sind 20 unbezahlt, 19 teilweise und 19 vollständig bezahlt. Die
+  Teilzahlungen an drei Tagen ergeben 983,50 € von 1.967,00 €. Offen bleiben
+  bei diesen Konten 983,50 €. Die drei Spenden sind vollständig bezahlt.
+- **Winterlager** mit sieben Nächten, 406 Getränkepositionen, 812
+  Essensanmeldungen, 406 Anwesenheiten und sieben Diensten. Die vier
+  archivierten Teilnahmen bleiben unberührt. Für die 58 neu angelegten
+  Teilnahmen erstellt `create_settlement_run` zum Ausführungszeitpunkt einen
+  Abrechnungslauf ohne Benutzerzuordnung. Die beiden Zahlungen pro Person
+  liegen auf An- und Abreisetag. Jeder Einzelsaldo muss null sein.
+- **Herbstlager** im Vorabzugang mit zehn registrierten Teilnahmen und sechs
+  offenen Anfragen. Es gibt keine finanziellen Vorgänge.
 
-| Kontrollwert bei unverändertem v1-Bestand | Vorher | Nachher |
-| --- | ---: | ---: |
-| Gebucht | 459,00 € | 1.127,00 € |
-| Bezahlt | 226,50 € | 555,00 € |
-| Offen | 232,50 € | 572,00 € |
+Jedes Lager erhält eine zusätzliche Frühstückspreisregel, eine Lagerordnung
+und eine Erklärung zur Materialausleihe. Alle sieben Unterlagen bleiben
+Textentwürfe ohne Anhänge, Veröffentlichungen, Einladungen oder Unterschriften.
+Im Sommer- und Winterlager sind jeweils zwei offene Auslagen über zusammen
+24,90 € ohne Erstattungsanspruch hinterlegt. Neue Teilnahmen erhalten keine
+Zugangsdaten.
 
-Bei den elf teilweise bezahlten Konten ergeben die Zahlungen an drei
-verschiedenen Tagen zusammen 186,50 € von 373,00 €. Es bleiben 186,50 € offen.
-Die beiden Auslagen über zusammen 24,90 € werden niemandem belastet.
-
-Der Regressionstest verwendet den normalen Kiosk-Endpunkt in der isolierten
-Testdatenbank. Er nimmt am dritten Lagertag ein Frühstück über 4,00 € auf einem
-unbezahlten Konto zurück und prüft, dass 568,00 € offen bleiben und das
-Vergleichskonto unverändert ist. Der Seed selbst führt keinen Storno aus.
-Die vier als abgerechnet archivierten Einträge im früheren Lager stammen aus
-der Erstanlage. Es werden keine Abrechnungsläufe oder Audit-Einträge nachgebildet.
+Der Regressionstest nimmt über den regulären Kiosk-Endpunkt am dritten
+Sommertag ein Frühstück über 4,00 € zurück. Die offene Summe sinkt auf
+3.040,50 €. Das Vergleichskonto bleibt unverändert. Die Erweiterung selbst
+erzeugt keine Stornos oder Audit-Einträge.
