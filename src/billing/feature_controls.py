@@ -25,6 +25,13 @@ FEATURE_LABELS: Mapping[str, str] = {
     "kjfp": "KJFP-Export",
 }
 
+CAMP_FEATURE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Zugriff und Profile", ("self_registration", "consent", "profile", "family", "partners")),
+    ("Angebote und Lageralltag", ("meals", "drinks", "attendance", "shifts", "notifications")),
+    ("Finanzen", ("expenses", "donations")),
+    ("Verwaltung", ("kjfp",)),
+)
+
 
 CAMP_SWITCH_LABELS = {
     "is_active": "Aktiv",

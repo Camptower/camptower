@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-settings.css' %}">{% endblock %}
+{% block title %}Lager anlegen{% endblock %}
+{% block content %}
+  <div class="camp-settings camp-create">
+    <header class="toolbar camp-settings__heading">
+      <div>
+        <p class="camp-settings__eyebrow">Lagerverwaltung</p>
+        <h1>Lager anlegen</h1>
+        <p>Stammdaten, Zeitraum, Betrieb und Nutzerfunktionen für das neue Lager festlegen.</p>
+      </div>
+      <div class="actions">
+        <a class="button button-secondary" href="{% url 'camp-list' %}">Zur Lagerübersicht</a>
+      </div>
+    </header>
+
+    <form method="post" class="camp-settings__form camp-create__form" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in form.hidden_fields %}{{ field }}{% if field.errors %}{{ field.errors }}{% endif %}{% endfor %}
+      {% if form.errors %}
+        <div class="message error camp-settings__errors" role="alert" tabindex="-1" data-camp-create-errors>
+          <h2>Lager konnte nicht angelegt werden</h2>
+          {{ form.non_field_errors }}
+          <p>Bitte prüfen Sie die markierten Angaben.</p>
+        </div>
+      {% endif %}
+
+      <div class="camp-create__top-grid">
+        <section class="panel camp-settings__card" aria-labelledby="camp-create-details-title">
+          <header class="camp-settings__card-heading">
+            <div>
+              <h2 id="camp-create-details-title">Stammdaten</h2>
+              <p>Name, Jahr und Status des Lagers</p>
+            </div>
+          </header>
+          <div class="camp-settings__field-grid">
+            {% include "includes/camp_settings_field.html" with field=form.name %}
+            {% include "includes/camp_settings_field.html" with field=form.year %}
+          </div>
+          <div class="camp-settings__check-row">
+            {% include "includes/camp_settings_field.html" with field=form.is_active is_switch=True field_help="Dieses Lager direkt als aktives Lager kennzeichnen." %}
+          </div>
+        </section>
+
+        <section class="panel camp-settings__card" aria-labelledby="camp-create-period-title">
+          <header class="camp-settings__card-heading">
+            <div>
+              <h2 id="camp-create-period-title">Zeitraum</h2>
+              <p>Start- und Enddatum festlegen</p>
+            </div>
+          </header>
+          <div class="camp-settings__field-grid">
+            {% include "includes/camp_settings_field.html" with field=form.starts_on %}
+            {% include "includes/camp_settings_field.html" with field=form.ends_on %}
+          </div>
+          <p class="helptext camp-create__card-note">Datumsformat TT.MM.JJJJ gemäß Browsersprache.</p>
+        </section>
+      </div>
+
+      <section class="panel camp-settings__card" aria-labelledby="camp-create-operations-title">
+        <header class="camp-settings__card-heading">
+          <div>
+            <h2 id="camp-create-operations-title">Betrieb &amp; Finanzen</h2>
+            <p>Verpflegungszeiten, Dienste, Zahlungsdaten und interne Hinweise</p>
+          </div>
+        </header>
+        <div class="camp-settings__field-grid">
+          {% include "includes/camp_settings_field.html" with field=form.meal_booking_cutoff_time field_help="24-Stunden-Format, Standard 12:00 Uhr" %}
+          {% include "includes/camp_settings_field.html" with field=form.shift_ratio_per_night %}
+          {% include "includes/camp_settings_field.html" with field=form.iban %}
+          {% include "includes/camp_settings_field.html" with field=form.paypal_link %}
+        </div>
+        <div class="camp-settings__check-row">
+          {% include "includes/camp_settings_field.html" with field=form.show_kiosk_invoices is_switch=True field_help="Lagerabrechnungen im Kiosk freigeben." %}
+        </div>
+        <div class="camp-create__notes">
+          {% include "includes/camp_settings_field.html" with field=form.notes %}
+        </div>
+      </section>
+
+      <section class="panel camp-settings__card camp-feature-controls" aria-labelledby="camp-feature-controls-title">
+        <header class="camp-settings__card-heading">
+          <div>
+            <h2 id="camp-feature-controls-title">Nutzerfunktionen</h2>
+            <p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p>
+          </div>
+        </header>
+        <div class="camp-create__feature-groups">
+          {% for group_title, fields in feature_groups %}
+            <section class="camp-create__feature-group" aria-label="{{ group_title }}">
+              <h3>{{ group_title }}</h3>
+              <div class="camp-create__feature-list">
+                {% for field in fields %}
+                  <div class="camp-create__feature-item"{% if field.errors %} data-invalid="true"{% endif %}>
+                    <label for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+                    {{ field.errors }}
+                    {% if field.name == "feature_consent" %}
+                      <noscript><p class="notice notice-warning">{{ field.help_text }}</p></noscript>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            </section>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="camp-create__actions">
+        <a class="button button-secondary" href="{% url 'camp-list' %}">Abbrechen</a>
+        <button type="submit">Speichern</button>
+      </div>
+    </form>
+  </div>
+  {% if form.feature_consent %}
+    <dialog class="contextual-dialog" id="new-camp-impact" aria-labelledby="new-camp-impact-title">
+      <div class="dialog-heading">
+        <h2 id="new-camp-impact-title">Lagerregeln aktivieren?</h2>
+        <button type="button" class="button button-secondary dialog-close" data-dismiss-modal aria-label="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+      </div>
+      <div class="contextual-dialog__content">
+        <h3>Auswirkungen der Aktivierung</h3>
+        <p>{{ form.feature_consent.help_text }}</p>
+        <p>Die Auswahl gilt erst, wenn du das Lager speicherst.</p>
+      </div>
+      <form class="dialog-actions" method="dialog">
+        <button type="submit" class="button button-secondary" value="cancel" autofocus>Abbrechen</button>
+        <button type="submit" value="confirm">Aktivierung vormerken</button>
+      </form>
+    </dialog>
+    <script nonce="{{ request.csp_nonce }}">
+      const consentChoice = document.getElementById("{{ form.feature_consent.auto_id }}");
+      const impact = document.getElementById("new-camp-impact");
+      if (consentChoice && impact) {
+        consentChoice.addEventListener("change", () => {
+          if (!consentChoice.checked) return;
+          impact.returnValue = "";
+          impact.showModal();
+        });
+        impact.addEventListener("close", () => {
+          consentChoice.checked = impact.returnValue === "confirm";
+          consentChoice.focus();
+        });
+      }
+    </script>
+  {% endif %}
+{% endblock %}
