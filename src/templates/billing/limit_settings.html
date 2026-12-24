@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static settings_navigation %}
+{% block title %}Speicher und Kiosk · CampTower{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <a href="{% url 'operator-settings' %}">Betreiberbereich</a> · Erweitert
+      <h1>Speicher und Kiosk</h1>
+      <p>Die Grenzen gelten für neue Einreichungen. Vorhandene Dateien und Anträge bleiben erhalten.</p>
+    </div>
+  </div>
+  <form method="post" class="limits-form">
+    {% csrf_token %}
+    {{ form.revision }}
+    {% if form.non_field_errors or form.revision.errors %}
+      <div role="alert" class="limits-wide">
+        {{ form.non_field_errors }}{{ form.revision.errors }}
+        <a href="{% url 'limit-settings' %}">Aktuelle Werte laden</a>
+      </div>
+    {% endif %}
+    <section class="panel stack" aria-labelledby="limits-title">
+      <h2 id="limits-title">Betriebsgrenzen</h2>
+      <p>1 MiB = 1 048 576 Byte. Dezimalwerte sind möglich, wenn sie ganzen Byte entsprechen.</p>
+      {% if not limits.pk %}<p>Beim ersten Speichern werden die bisherigen Betriebswerte übernommen.</p>{% endif %}
+      {% include "includes/limit_fields.html" %}
+    </section>
+    <section class="panel stack" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Bestätigung</h2>
+      <p>Bestätige die Änderung mit deinem lokalen Superuser-Passwort.</p>
+      <div>{{ form.current_password.as_field_group }}</div>
+      <button type="submit">Änderungen speichern</button>
+    </section>
+  </form>
+  {% if history %}
+    <details class="limits-options limits-history">
+      <summary>Letzte Änderungen</summary>
+      <ol>
+        {% for item in history %}
+          <li>
+            <strong>{{ item.created_at|date:"d.m.Y H:i" }} · {{ item.get_source_display }}{% if item.actor_id %} · Konto #{{ item.actor_id }}{% endif %}</strong>
+            <p>Einwilligungsanhänge je Lager {{ item.consent_bytes|mib }} MiB · Belege je Lager {{ item.camp_bytes|mib }} MiB · Je Person {{ item.person_bytes|mib }} MiB, bis zu {{ item.receipt_count }} Belege und {{ item.pending_count }} offene Anträge</p>
+          </li>
+        {% endfor %}
+      </ol>
+    </details>
+  {% endif %}
+{% endblock %}

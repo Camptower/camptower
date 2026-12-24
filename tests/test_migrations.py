@@ -1231,6 +1231,54 @@ def test_position_report_description_migration_backfills_only_proven_kiosk_descr
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["0107_customcostcenter", "0108_operator_policy"])
+def test_billing_merge_preserves_existing_cost_centers_and_settings(first):
+    base = [("billing", "0106_passkeyauthenticationattempt")]
+    branch = [("billing", first)]
+    merged = [("billing", "0109_merge_cost_centers_settings")]
+    try:
+        MigrationExecutor(connection).migrate(base)
+        executor = MigrationExecutor(connection)
+        executor.migrate(branch)
+        previous = executor.loader.project_state(branch).apps
+        if first == "0107_customcostcenter":
+            camp = previous.get_model("billing", "Camp").objects.create(name="Musterlager", year=2026)
+            center = previous.get_model("billing", "CustomCostCenter").objects.create(
+                camp=camp, code="custom_31", name="Zeltmaterial", name_key="zeltmaterial"
+            )
+        else:
+            policy = previous.get_model("billing", "OperatorPolicy").objects.create(
+                section="backup", actor_id=7, interval=390
+            )
+            limits = previous.get_model("billing", "RuntimeLimits").objects.create(
+                source="admin",
+                actor_id=7,
+                consent_bytes=1024,
+                camp_bytes=123456789,
+                person_bytes=1024,
+                receipt_count=100,
+                pending_count=25,
+            )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(merged)
+        current = executor.loader.project_state(merged).apps
+        centers = current.get_model("billing", "CustomCostCenter").objects
+        policies = current.get_model("billing", "OperatorPolicy").objects
+        revisions = current.get_model("billing", "RuntimeLimits").objects
+        if first == "0107_customcostcenter":
+            assert centers.get(pk=center.pk, camp_id=camp.pk).name == "Zeltmaterial"
+            assert not policies.exists()
+            assert not revisions.exists()
+        else:
+            assert not centers.exists()
+            assert policies.get(pk=policy.pk).interval == 390
+            assert revisions.get(pk=limits.pk).camp_bytes == 123456789
+    finally:
+        _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("first_branch", ["0107_customcostcenter", "0107_login_email_change"])
 def test_cost_centers_and_login_email_upgrade_from_either_branch(first_branch: str) -> None:
     """Join either 0107 history without replaying its schema changes or losing existing data."""
@@ -1266,5 +1314,134 @@ def test_cost_centers_and_login_email_upgrade_from_either_branch(first_branch: s
         restored = MigrationExecutor(connection).migrate(base).apps
         assert restored.get_model("auth", "User").objects.get(pk=user.pk).email == "old@example.test"
         assert restored.get_model("billing", "UserProfile").objects.get(pk=profile.pk).phone == "0106"
+    finally:
+        _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["0108_merge_cost_centers_and_login_email", "0110_restrict_push_provider"])
+def test_login_email_settings_merge_preserves_both_upgrade_paths(first):
+    """Upgrade released login-email and draft settings histories without replaying either."""
+    graph = MigrationExecutor(connection).loader.graph
+    target = ("billing", "0111_merge_login_email_and_settings")
+    leaves = graph.leaf_nodes("billing")
+    assert len(leaves) == 1 and target in graph.forwards_plan(leaves[0])
+    try:
+        MigrationExecutor(connection).migrate([("billing", "0106_passkeyauthenticationattempt")])
+        old = MigrationExecutor(connection).migrate([("billing", first)]).apps
+        user = old.get_model("auth", "User").objects.create(username="merge-user", email="existing@example.test")
+        camp = old.get_model("billing", "Camp").objects.create(name="Musterlager", year=2026)
+        center = old.get_model("billing", "CustomCostCenter").objects.create(
+            camp=camp, code="custom_31", name="Material", name_key="material", created_by=user
+        )
+        old.get_model("billing", "DailySettlementBackupSettings").objects.create(pk=1, enabled=True)
+        if first == "0108_merge_cost_centers_and_login_email":
+            old.get_model("billing", "UserProfile").objects.create(user=user, external_identity_managed=True)
+            old.get_model("billing", "LoginEmailChangeRequest").objects.create(
+                user=user, previous_email=user.email, new_email="new@example.test", account_state_fingerprint="a" * 64
+            )
+        else:
+            old.get_model("billing", "OperatorPolicy").objects.create(
+                section="push", actor_id=user.pk, provider="https://push.example.test"
+            )
+        current = MigrationExecutor(connection).migrate([target]).apps
+        assert current.get_model("auth", "User").objects.get(pk=user.pk).email == user.email
+        assert (
+            current.get_model("billing", "CustomCostCenter")
+            .objects.get(pk=center.pk, camp_id=camp.pk, created_by_id=user.pk)
+            .name_key
+            == "material"
+        )
+        assert current.get_model("billing", "DailySettlementBackupSettings").objects.get(pk=1).enabled
+        changes = current.get_model("billing", "LoginEmailChangeRequest").objects
+        policies = current.get_model("billing", "OperatorPolicy").objects
+        if first == "0108_merge_cost_centers_and_login_email":
+            assert current.get_model("billing", "UserProfile").objects.get(user_id=user.pk).external_identity_managed
+            assert changes.get(user_id=user.pk, previous_email=user.email).new_email == "new@example.test"
+            assert not policies.exists()
+        else:
+            assert policies.get(section="push", actor_id=user.pk).provider == "https://push.example.test"
+            assert not changes.exists()
+    finally:
+        _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["0110_camp_tariff_mode", "0111_merge_login_email_and_settings"])
+def test_tariff_settings_merge_preserves_existing_data(first):
+    """Upgrade either deployed branch while retaining the shared cost center and login history."""
+    target = ("billing", "0112_merge_tariffs_and_settings")
+    graph = MigrationExecutor(connection).loader.graph
+    leaves = graph.leaf_nodes("billing")
+    assert len(leaves) == 1 and target in graph.forwards_plan(leaves[0])
+    assert {parent.key for parent in graph.node_map[target].parents} == {
+        ("billing", "0110_camp_tariff_mode"),
+        ("billing", "0111_merge_login_email_and_settings"),
+    }
+    try:
+        MigrationExecutor(connection).migrate([("billing", "0106_passkeyauthenticationattempt")])
+        old = MigrationExecutor(connection).migrate([("billing", first)]).apps
+        user = old.get_model("auth", "User").objects.create(username="tariff-admin", email="old@example.test")
+        camp = old.get_model("billing", "Camp").objects.create(name="Sommerlager", year=2026)
+        old.get_model("billing", "CustomCostCenter").objects.create(
+            camp=camp, code="custom_31", name="Material", name_key="material", created_by=user
+        )
+        old.get_model("billing", "LoginEmailChangeRequest").objects.create(
+            user=user, previous_email=user.email, new_email="new@example.test", account_state_fingerprint="a" * 64
+        )
+        person = old.get_model("billing", "Participant").objects.create(
+            camp=camp, first_name="Mika", last_name="Muster"
+        )
+        if first == "0110_camp_tariff_mode":
+            camp.tariff_mode = "group"
+            camp.save(update_fields=["tariff_mode"])
+            group = old.get_model("billing", "CustomTariffGroup").objects.create(
+                camp=camp,
+                name="Gruppe",
+                name_key="gruppe",
+                subsidy_rate=Decimal("0.3750"),
+                created_by=user,
+                changed_by=user,
+                is_active=False,
+            )
+            person.tariff_group = group
+            person.tariff_group_changed_by = user
+            person.tariff_group_changed_at = timezone.now()
+            person.save()
+        else:
+            old.get_model("billing", "OperatorPolicy").objects.create(section="backup", actor_id=user.pk, interval=390)
+            old.get_model("billing", "RuntimeLimits").objects.create(
+                source="admin",
+                actor_id=user.pk,
+                consent_bytes=1024,
+                camp_bytes=123456789,
+                person_bytes=1024,
+                receipt_count=100,
+                pending_count=25,
+            )
+        current = MigrationExecutor(connection).migrate([target]).apps
+        assert (
+            current.get_model("billing", "CustomCostCenter").objects.get(camp_id=camp.pk, created_by_id=user.pk).code
+            == "custom_31"
+        )
+        change = current.get_model("billing", "LoginEmailChangeRequest").objects.get(user_id=user.pk)
+        assert change.user.email == change.previous_email == "old@example.test"
+        assert change.new_email == "new@example.test"
+        member = current.get_model("billing", "Participant").objects.get(pk=person.pk)
+        policies = current.get_model("billing", "OperatorPolicy").objects
+        limits = current.get_model("billing", "RuntimeLimits").objects
+        if first == "0110_camp_tariff_mode":
+            assert member.camp.tariff_mode == "group"
+            assert member.tariff_group_id == group.pk
+            assert member.tariff_group.subsidy_rate == Decimal("0.3750")
+            assert not member.tariff_group.is_active
+            assert member.tariff_group_changed_by_id == user.pk
+            assert member.tariff_group_changed_at == person.tariff_group_changed_at
+            assert not policies.exists() and not limits.exists()
+        else:
+            assert member.camp.tariff_mode == "personal"
+            assert member.tariff_group_id is None
+            assert policies.get(section="backup", actor_id=user.pk).interval == 390
+            assert limits.get(actor_id=user.pk).camp_bytes == 123456789
     finally:
         _restore_current_migration_state()

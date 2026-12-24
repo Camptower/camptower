@@ -1204,3 +1204,57 @@ def test_delivery_error_on_activation_conflict_cancels_request_and_shows_profile
     body = profile.content.decode()
     assert "fehlgeschlagen" in body.lower() or "nicht zugestellt" in body.lower()
     assert "ausstehend" not in body.lower()
+
+
+@pytest.mark.parametrize(("enabled", "revoked"), [(True, False), (False, False), (True, True)])
+@override_settings(
+    ACCOUNT_RECOVERY_PUBLIC_ORIGIN="https://camp.example.test",
+    HTTPS_ENABLED=True,
+    CSRF_COOKIE_SECURE=True,
+    SESSION_COOKIE_SECURE=True,
+    ALLOWED_HOSTS=["camp.example.test", "testserver"],
+    PASSKEY_RP_ID="",
+    PASSKEY_ORIGIN="",
+)
+def test_login_email_passkey_reauth_respects_operator_decision(client, settings, enabled, revoked):
+    from webauthn.helpers import bytes_to_base64url
+
+    from billing.models import LoginEmailChangeRequest, OperatorPolicy
+    from billing.operator_policy import fingerprint
+
+    settings.PASSKEY_ENABLED = not enabled or revoked
+    user = UserFactory(email="account@example.test")
+    credential = _create_passkey(user)
+    OperatorPolicy.objects.create(
+        section="passkeys",
+        enabled=enabled,
+        actor_id=user.pk,
+        rp_name="Musterlager",
+        binding=fingerprint("camp.example.test", settings.ACCOUNT_RECOVERY_PUBLIC_ORIGIN),
+    )
+    client.force_login(user)
+    options = client.post(reverse("account-email-change-passkey-options"), secure=True)
+    if not enabled:
+        assert options.status_code == 403
+        return
+    assert options.status_code == 200
+    with patch(
+        "billing.passkeys.verify_authentication_response",
+        return_value=_fake_verified_assertion(bytes(credential.credential_id)),
+    ):
+        verified = client.post(
+            reverse("account-email-change-passkey-verify"),
+            data=json.dumps({"id": bytes_to_base64url(bytes(credential.credential_id))}),
+            content_type="application/json",
+            secure=True,
+        )
+    assert verified.status_code == 200
+    if revoked:
+        OperatorPolicy.objects.create(section="passkeys", enabled=False, actor_id=user.pk)
+    submitted = client.post(reverse("account-email-change"), {"new_email": "new@example.test"}, secure=True)
+    if revoked:
+        assert submitted.status_code == 200
+        assert not LoginEmailChangeRequest.objects.filter(user=user).exists()
+        return
+    assert submitted.status_code == 302
+    assert LoginEmailChangeRequest.objects.get(user=user).reauth_method == "passkey"

@@ -50,6 +50,7 @@ from .models import (
     PasskeyCredential,
     UserProfile,
 )
+from .operator_policy import passkey_policy
 from .passkeys import (
     LOGIN_EMAIL_CHANGE_REAUTH_SESSION_KEY,
     PasskeyCeremonyError,
@@ -199,9 +200,7 @@ def login_email_change_eligibility(
         )
 
     can_reauth_password = bool(typed_user.has_usable_password())
-    can_reauth_passkey = bool(
-        getattr(settings, "PASSKEY_ENABLED", False) and PasskeyCredential.objects.filter(user=typed_user).exists()
-    )
+    can_reauth_passkey = bool(passkey_policy().enabled and PasskeyCredential.objects.filter(user=typed_user).exists())
     configuration = EmailConfiguration.load()
     email_delivery_available = is_email_configuration_usable(configuration)
 
@@ -330,10 +329,7 @@ def _consume_passkey_reauth_proof(user: User, session: Any) -> bool:
         or not constant_time_compare(state_fingerprint, account_state_fingerprint(user))
     ):
         return False
-    return bool(
-        getattr(settings, "PASSKEY_ENABLED", False)
-        and PasskeyCredential.objects.filter(pk=credential_id, user=user).exists()
-    )
+    return bool(passkey_policy().enabled and PasskeyCredential.objects.filter(pk=credential_id, user=user).exists())
 
 
 def _confirm_url(request: HttpRequest | None = None) -> str:

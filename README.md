@@ -66,16 +66,17 @@ Das erste Administratorkonto mit `docker compose exec app python manage.py creat
 
 ```bash
 cp .env.example .env
-# Secrets, Domain und Datenbankpasswort in .env setzen
+# Pflichtwerte, direkte Proxy-IP und ggf. GHCR-Katalogtoken setzen
 docker compose pull
 docker compose up -d
 ```
 
-Danach läuft die App standardmäßig unter `http://127.0.0.1:8000`. Compose verwendet direkt das aktuelle Image
+Der interne Port bindet an `127.0.0.1:8000`. Für den Browser die konfigurierte HTTPS-Adresse verwenden.
+Die [Betriebsanleitung](docs/runtime-settings.md) beschreibt die neun Pflichtwerte, den Proxy und den lokalen HTTP-Sonderfall. Compose verwendet direkt das aktuelle Image
 `ghcr.io/camptower/camptower:prod`; ein Checkout und lokaler Image-Build sind auf dem
 Deployment-Host nicht erforderlich. Eine eigenständige Beispielkonfiguration liegt unter [`deploy/`](deploy/README.md).
 
-Superuser können unter **Updates** das neueste Image samt letztem Change prüfen und nach Bestätigung installieren.
+Superuser können unter **Einstellungen → Betreiberbereich → Updates und Sicherungen** das neueste Image samt letztem Change prüfen und nach Bestätigung installieren.
 Vor dem Containerwechsel speichert der isolierte Update-Agent den laufenden Image-Digest für Rollbacks, erstellt ein
 PostgreSQL-Backup und prüft anschließend den Healthcheck. Der Agent steuert den Stack über Portainer Business Edition,
 erhält keinen Docker-Socket und bezieht alle Portainer-Zugangsdaten ausschließlich aus ENV/Stack-Variablen.
@@ -131,7 +132,12 @@ Das Repository nutzt GitHub Actions für verschiedene Automatisierungen:
 
 ## Konfiguration
 
-Die wichtigsten Umgebungsvariablen stehen mit sicheren Platzhaltern in [`.env.example`](.env.example):
+Unter **Einstellungen → Betreiberbereich** verwalten aktive Superuser
+Passkeys, Web Push, Aufbewahrung, Prüfintervalle und Ressourcenlimits.
+Die [Betriebsanleitung](docs/runtime-settings.md) erklärt Übernahme,
+Dienstgrenzen, externe Voraussetzungen und Rückkehr zu einer früheren Version.
+
+Die [Minimalvorlage](.env.example) lässt die folgenden erweiterten Optionen bei ihren Standardwerten.
 
 - `DJANGO_SECRET_KEY`: produktiver Secret Key, lokal nur Platzhalter verwenden.
 - `DJANGO_DEBUG`: `1` für lokale Entwicklung, `0` für Docker/Deployment.
@@ -168,7 +174,7 @@ Optionale Update-Variablen:
 - `PORTAINER_VERIFY_SSL`: `true` prüft Portainer-HTTPS-Zertifikate. Für interne Portainer-Instanzen mit Self-Signed-Zertifikat kann `false` gesetzt werden.
 - `GHCR_TOKEN`: für den Versionskatalog erforderlich, wenn `APP_IMAGE` auf GHCR liegt; GitHub-Token ausschließlich mit `read:packages` und nur im Updater setzen. Bei einer ausschließlich benutzerdefinierten Registry bleibt die Variable leer.
 
-Bei `DJANGO_DEBUG=0` startet die Anwendung nur mit einem mindestens 50 Zeichen langen `DJANGO_SECRET_KEY` und expliziten `DJANGO_ALLOWED_HOSTS`.
+Bei `DJANGO_DEBUG=0` startet die Anwendung nur mit einem mindestens 50 Zeichen langen `DJANGO_SECRET_KEY` und einem gültigen öffentlichen Ursprung. Eine explizite Hostliste bleibt für Sonderfälle möglich.
 
 ## Rollen
 

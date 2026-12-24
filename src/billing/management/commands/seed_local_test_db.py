@@ -198,7 +198,14 @@ class Command(BaseCommand):
             if self.visual_demo:
                 self._seed_visual_demo(camps, users["admin"])
             if self.realistic_demo:
-                self._seed_realistic_examples(camps[ACTIVE_CAMP_NAME], participants["adult"])
+                camp = camps[ACTIVE_CAMP_NAME]
+                people = self._seed_realistic_examples(camp, participants["adult"])
+                if settings.LOCAL_TEST_INSTANCE:
+                    from billing.management.commands._local_demo_tariffs import seed_local_tariffs
+
+                    seed_local_tariffs(
+                        camp, people, fresh_camp=self.fresh_active_camp, seed_key=SEED_KEY, admin=users["admin"]
+                    )
 
     @staticmethod
     def _seed_consent_demo(admin: Any) -> None:
@@ -737,6 +744,7 @@ class Command(BaseCommand):
             shift_ratio_per_night=Decimal("0.2000"),
             show_kiosk_invoices=True,
         )
+        self.fresh_active_camp = str(camps[ACTIVE_CAMP_NAME].pk) not in owned_ids
         pre_start = self._day(21) if self.rolling_calendar else FIXED_PRE_CAMP_START
         archived_start = self._day(-30) if self.rolling_calendar else FIXED_ARCHIVED_CAMP_START
         camps[PRE_CAMP_NAME] = self._camp(
@@ -1276,13 +1284,22 @@ class Command(BaseCommand):
             defaults={"kind": PriceRule.Kind.OTHER, "unit_price": Decimal("9.00"), "is_archived": True},
         )
 
-    def _seed_realistic_examples(self, camp: Camp, adult: Participant) -> None:
+    def _seed_realistic_examples(self, camp: Camp, adult: Participant) -> dict[str, Participant]:
         statuses = {
             "registered": Participant.Status.REGISTERED,
             "pending": Participant.Status.PENDING_APPROVAL,
             "cancelled": Participant.Status.CANCELLED,
         }
         roles = {"lead": KjfpRole.LEADER, "staff": KjfpRole.STAFF, "observer": KjfpRole.INTERN}
+        # A local operator may have changed subsidy eligibility since the first launch.
+        eligibility = (
+            {
+                (first, last): youth
+                for first, last, youth in camp.participants.values_list("first_name", "last_name", "is_youth_group")
+            }
+            if settings.LOCAL_TEST_INSTANCE
+            else {}
+        )
         people = {}
         for index, (first_name, last_name, age, profile) in enumerate(ROSTER):
             status = statuses.get(profile, Participant.Status.ACTIVE)
@@ -1294,7 +1311,7 @@ class Command(BaseCommand):
                 birth_date=date(self.active_day.year - age, 1 + index % 12, 1 + (index * 7) % 28),
                 status=status,
                 is_child=age < 18,
-                is_youth_group=profile == "youth",
+                is_youth_group=eligibility.get((first_name, last_name), profile == "youth"),
                 is_companion=profile == "companion",
                 kjfp_role=roles.get(profile, ""),
                 arrival_date=self._day(-2 if age < 18 else -3),
@@ -1348,6 +1365,8 @@ class Command(BaseCommand):
                 "rejection_reason": "Der Einkauf war nicht für die Gemeinschaft.",
             },
         )
+
+        return people
 
     @staticmethod
     def _seed_local_rule_examples(camp: Camp, people: dict[str, Participant], adult: Participant) -> None:

@@ -46,6 +46,39 @@ class FirstAdminBootstrapLock(models.Model):
         return "Sperre für Ersteinrichtung"
 
 
+class RuntimeLimits(models.Model):
+    """Immutable audited revision of non-secret runtime allocation limits."""
+
+    class Source(models.TextChoices):
+        SETUP = "setup", "Ersteinrichtung"
+        ADMIN = "admin", "Verwaltung"
+        IMPORT = "import", "Import"
+
+    id = models.AutoField(primary_key=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    actor_id = models.PositiveBigIntegerField(null=True, blank=True)
+    source = models.CharField(max_length=8, choices=Source.choices)
+    consent_bytes = models.PositiveBigIntegerField()
+    camp_bytes = models.PositiveBigIntegerField()
+    person_bytes = models.PositiveBigIntegerField()
+    receipt_count = models.PositiveIntegerField()
+    pending_count = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["-pk"]
+        default_permissions = ()
+        verbose_name = "Laufzeitlimits"
+        verbose_name_plural = "Laufzeitlimits"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValueError("Runtime limit revisions are immutable.")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Laufzeitlimits #{self.pk or 'neu'}"
+
+
 class LocalSeedOwnership(models.Model):
     """Mark one row as owned by a named deterministic local seed."""
 
@@ -582,6 +615,13 @@ class PasskeyAuthenticationAttempt(TimeStampedModel):
 
 
 class Camp(TimeStampedModel):
+    class TariffMode(models.TextChoices):
+        PERSONAL = "personal", "Persönliche Sätze"
+        GROUP = "group", "Gruppenfaktor"
+
+    tariff_mode = models.CharField(
+        max_length=8, choices=TariffMode.choices, default=TariffMode.PERSONAL, editable=False
+    )
     name = models.CharField(max_length=160)
     year = models.PositiveIntegerField(verbose_name="Jahr")
     starts_on = models.DateField(null=True, blank=True, verbose_name="Beginn")
@@ -641,7 +681,11 @@ class Camp(TimeStampedModel):
     def save(self, *args, **kwargs):
         with transaction.atomic():
             camps = Camp.objects.select_for_update()
-            was_active = bool(self.pk and camps.filter(pk=self.pk, is_active=True).exists())
+            previous = camps.filter(pk=self.pk).values("is_active", "tariff_mode").first() if self.pk else None
+            was_active = bool(previous and previous["is_active"])
+            if previous and kwargs.get("update_fields") is None:
+                # A stale general camp edit must not undo an explicit, confirmed tariff change.
+                self.tariff_mode = previous["tariff_mode"]
             if self._state.adding and not camps.exists():
                 self.is_active = True
             if self.is_active:
@@ -1006,6 +1050,55 @@ class Gender(models.TextChoices):
     DIVERSE = "d", "Divers (d)"
 
 
+class CustomTariffGroup(TimeStampedModel):
+    """Camp-specific, immutable replacement for a youth participant's personal factors."""
+
+    camp = models.ForeignKey(Camp, on_delete=models.CASCADE, related_name="custom_tariff_groups")
+    name = models.CharField(max_length=80)
+    name_key = models.CharField(max_length=240, editable=False)
+    subsidy_rate = models.DecimalField(
+        max_digits=5, decimal_places=4, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))]
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True, related_name="created_custom_tariff_groups"
+    )
+    changed_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True, related_name="changed_custom_tariff_groups"
+    )
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["camp", "name_key"],
+                name="unique_camp_custom_tariff_group_name",
+                violation_error_message="In diesem Lager gibt es bereits eine Tarifgruppe mit diesem Namen.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(subsidy_rate__range=(0, 1)), name="custom_tariff_group_rate_between_zero_and_one"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        self.name = self.name.strip()
+        if not self.name or not self.name.isprintable():
+            raise ValidationError({"name": "Bitte gib einen Namen ohne Steuerzeichen ein."})
+        self.name_key = self.name.casefold()
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        if self.pk:
+            original = type(self).objects.get(pk=self.pk)
+            if (self.name, self.camp_id, self.subsidy_rate) != (original.name, original.camp_id, original.subsidy_rate):
+                raise ValidationError("Name, Lager und Fördersatz einer Tarifgruppe können nicht geändert werden.")
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
 class Participant(TimeStampedModel):
     class Status(models.TextChoices):
         PENDING_APPROVAL = "pending_approval", "Ausstehende Freigabe"
@@ -1023,6 +1116,13 @@ class Participant(TimeStampedModel):
     is_child = models.BooleanField(default=False, verbose_name="Kind")
     is_youth_group = models.BooleanField(default=False, verbose_name="Jugendgruppe")
     is_companion = models.BooleanField(default=False, verbose_name="Begleitperson")
+    tariff_group = models.ForeignKey(
+        CustomTariffGroup, on_delete=models.RESTRICT, related_name="participants", null=True, blank=True, editable=False
+    )
+    tariff_group_changed_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+"
+    )
+    tariff_group_changed_at = models.DateTimeField(null=True, blank=True, editable=False)
     hilfssatz = models.DecimalField(
         max_digits=6,
         decimal_places=4,
@@ -1089,6 +1189,14 @@ class Participant(TimeStampedModel):
         self.postal_code = (self.postal_code or "").strip()
         if self.birth_date is not None and self.birth_date > timezone.localdate():
             raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
+
+    @property
+    def applied_tariff_group(self) -> CustomTariffGroup | None:
+        """Return the assigned group only when eligible, even if closed to new assignments."""
+        if not self.is_youth_group or self.tariff_group_id is None or self.camp.tariff_mode != Camp.TariffMode.GROUP:
+            return None
+        group = self.tariff_group
+        return group if group is not None and group.camp_id == self.camp_id else None
 
     @property
     def full_name(self):
@@ -3578,3 +3686,32 @@ class ConsentReminderDelivery(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"Consent reminder {self.pk} ({self.status})"
+
+
+class OperatorPolicy(models.Model):
+    """Immutable, per-section history. External keys and passwords never belong here."""
+
+    class Section(models.TextChoices):
+        PASSKEYS = "passkeys", "Passkeys"
+        PUSH = "push", "Web Push"
+        RETENTION = "retention", "Aufbewahrung"
+        BACKUP = "backup", "Sicherungsintervall"
+
+    section = models.CharField(max_length=12, choices=Section, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    actor_id = models.PositiveBigIntegerField()
+    enabled = models.BooleanField(default=False)
+    binding = models.CharField(max_length=64, blank=True)
+    rp_name = models.CharField(max_length=64, blank=True)
+    subject = models.CharField(max_length=254, blank=True)
+    provider = models.CharField(max_length=261, blank=True)
+    interval = models.PositiveIntegerField(null=True)
+    email_days = models.PositiveIntegerField(null=True)
+    recovery_hours = models.PositiveIntegerField(null=True)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ["-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.get_section_display()} · #{self.pk}"

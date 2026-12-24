@@ -1,12 +1,21 @@
 {% extends "base.html" %}
+{% load static %}
 {% block site_header %}{% endblock %}
 {% block title %}Ersteinrichtung{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
 {% block content %}
-  <section class="login-card system-form-card">
+  <section class="login-card system-form-card limits-setup">
     {% include "includes/system_form_heading.html" with heading="Ersteinrichtung" intro="Lege den ersten Admin-Benutzer für diese Installation an." only %}
     <form method="post" class="login-card__form">
       {% csrf_token %}
-      {{ form.as_p }}
+      {{ form.non_field_errors }}
+      <div class="limits-grid">
+        <div class="limits-wide">{{ form.username.as_field_group }}</div>
+        <div class="limits-wide">{{ form.email.as_field_group }}</div>
+        <div class="limits-wide">{{ form.setup_token.as_field_group }}</div>
+        <div>{{ form.password1.as_field_group }}</div>
+        <div>{{ form.password2.as_field_group }}</div>
+      </div>
       <div class="form-actions">
         <button type="submit">Admin anlegen</button>
       </div>
