@@ -27,7 +27,13 @@ from .consent_guardian_access import (
     issue_guardian_access,
     revoke_guardian_access,
 )
-from .email_delivery import _html_body, _smtp_connection, is_email_configuration_usable, normalize_recipient_email
+from .email_delivery import (
+    _check_recipient,
+    _html_body,
+    _smtp_connection,
+    is_email_configuration_usable,
+    normalize_recipient_email,
+)
 from .feature_controls import feature_enabled
 from .models import (
     Camp,
@@ -301,6 +307,7 @@ def _send_invitation(
                     connection=_smtp_connection(fresh_configuration),
                 )
                 message.attach_alternative(_html_body(body), "text/html")
+                _check_recipient(recipient_email)
                 if message.send(fail_silently=False) != 1:
                     raise GuardianInvitationDeliveryError("Der E-Mail-Dienst hat die Nachricht nicht angenommen.")
                 ConsentGuardianInvite.objects.filter(pk=issued.ticket_id).update(delivered_at=timezone.now())

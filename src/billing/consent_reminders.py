@@ -16,7 +16,7 @@ from django.utils.html import escape
 
 from .consent_email_binding import consent_recipient_matches
 from .consent_requirements import get_consent_requirements_for_subjects
-from .email_delivery import _smtp_connection, is_email_configuration_usable, normalize_recipient_email
+from .email_delivery import _check_recipient, _smtp_connection, is_email_configuration_usable, normalize_recipient_email
 from .feature_controls import feature_enabled
 from .models import Camp, ConsentGuardianInvite, ConsentReminderDelivery, EmailConfiguration
 
@@ -240,6 +240,7 @@ def send_missing_consent_reminders(
             )
             message.attach_alternative(f"<p>{escape(REMINDER_BODY)}</p>", "text/html")
             try:
+                _check_recipient(checked[0])
                 if message.send(fail_silently=False) == 1:
                     ConsentReminderDelivery.objects.filter(pk=delivery.pk).update(status="sent")
                     sent += 1

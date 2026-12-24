@@ -107,7 +107,7 @@ class SettlementEmailForm(ManualEmailContentForm):
 
 
 class EmailConfigurationForm(forms.ModelForm):
-    """Edit the singleton SMTP configuration without exposing its stored password."""
+    """Edit the singleton email provider without exposing stored credentials."""
 
     CREDENTIAL_BOUND_FIELDS = ("host", "port", "username", "security")
 
@@ -120,6 +120,15 @@ class EmailConfigurationForm(forms.ModelForm):
         help_text="Leer lassen, um das gespeicherte Passwort bei unveränderten Verbindungsdaten beizubehalten.",
     )
     timeout = forms.IntegerField(label="Zeitlimit in Sekunden", min_value=1, max_value=60)
+    provider = forms.ChoiceField(label="Versanddienst", choices=EmailConfiguration.Provider.choices)
+    cloudflare_account_id = forms.CharField(label="Cloudflare Account ID", required=False, max_length=32)
+    cloudflare_token = forms.CharField(
+        label="Cloudflare API-Token",
+        required=False,
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "render_value": False}),
+        help_text="Leer lassen, um das gespeicherte Token bei unveränderter Account ID beizubehalten.",
+    )
     test_recipient = forms.EmailField(
         label="Empfänger der Test-E-Mail",
         required=False,
@@ -130,6 +139,7 @@ class EmailConfigurationForm(forms.ModelForm):
         model = EmailConfiguration
         fields = [
             "enabled",
+            "provider",
             "host",
             "port",
             "username",
@@ -139,6 +149,7 @@ class EmailConfigurationForm(forms.ModelForm):
             "from_email",
             "reply_to",
             "timeout",
+            "cloudflare_account_id",
         ]
         labels = {
             "enabled": "E-Mail-Versand aktivieren",
@@ -150,9 +161,59 @@ class EmailConfigurationForm(forms.ModelForm):
             "reply_to": "Antwortadresse",
         }
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._original_provider = self.instance.provider
+        self.fields["provider"].initial = self.instance.provider
+        # Older callers and existing SMTP forms omit this newly added selector.
+        # Preserve their existing provider while rendering a non-empty selector.
+        if self.is_bound and "provider" not in self.data:
+            self.data = {**dict(self.data.items()), "provider": self.instance.provider}
+        selected_provider = (
+            self.data.get("provider", self.instance.provider) if self.is_bound else self.instance.provider
+        )
+        if selected_provider == EmailConfiguration.Provider.CLOUDFLARE:
+            for field_name in ("host", "port", "username", "password", "security", "timeout"):
+                self.fields[field_name].disabled = True
+        else:
+            for field_name in ("cloudflare_account_id", "cloudflare_token"):
+                self.fields[field_name].disabled = True
+
     def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean() or {}
+        provider = cleaned_data.get("provider") or self.instance.provider
+        cleaned_data["provider"] = provider
         password = cleaned_data.get("password")
+        if provider == EmailConfiguration.Provider.CLOUDFLARE:
+            account_id = cleaned_data.get("cloudflare_account_id", "").strip()
+            if len(account_id) != 32 or any(character not in "0123456789abcdefABCDEF" for character in account_id):
+                self.add_error(
+                    "cloudflare_account_id", "Bitte eine gültige Cloudflare Account ID mit 32 Hex-Zeichen eingeben."
+                )
+            cleaned_data["cloudflare_account_id"] = account_id.lower()
+            token = cleaned_data.get("cloudflare_token")
+            if token and (
+                not token.isascii()
+                or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in token)
+            ):
+                self.add_error("cloudflare_token", "Das API-Token enthält ungültige Steuerzeichen.")
+            account_changed = account_id.lower() != self.instance.cloudflare_account_id.lower()
+            if not token:
+                if account_changed or not self.instance.cloudflare_token_encrypted:
+                    self.add_error("cloudflare_token", "Für diesen Cloudflare-Account ist ein API-Token erforderlich.")
+                else:
+                    try:
+                        self.instance.get_cloudflare_token()
+                    except EmailCredentialError:
+                        self.add_error(
+                            "cloudflare_token",
+                            "Das gespeicherte API-Token ist nicht mehr gültig. Bitte ein neues Token eingeben.",
+                        )
+            if not cleaned_data.get("from_email"):
+                self.add_error("from_email", "Für Cloudflare ist eine Absenderadresse erforderlich.")
+            return cleaned_data
+        if provider != EmailConfiguration.Provider.SMTP:
+            self.add_error("provider", "Bitte einen unterstützten Versanddienst auswählen.")
         endpoint_changed = any(
             field_name in cleaned_data and cleaned_data[field_name] != getattr(self.instance, field_name)
             for field_name in self.CREDENTIAL_BOUND_FIELDS
@@ -162,7 +223,8 @@ class EmailConfigurationForm(forms.ModelForm):
                 "password",
                 "Die SMTP-Verbindungsdaten wurden geändert. Bitte ein neues SMTP-Passwort eingeben.",
             )
-        if not cleaned_data.get("enabled"):
+        provider_changed = provider != self.instance.provider
+        if not cleaned_data.get("enabled") and not provider_changed:
             return cleaned_data
         for field_name in ("host", "from_email"):
             if not cleaned_data.get(field_name):
@@ -189,10 +251,16 @@ class EmailConfigurationForm(forms.ModelForm):
     def save(self, commit: bool = True, *, updated_by: Any | None = None) -> EmailConfiguration:
         configuration = super().save(commit=False)
         password = self.cleaned_data.get("password")
+        cloudflare_token = self.cleaned_data.get("cloudflare_token")
         if password:
             configuration.set_password(password)
+        if cloudflare_token:
+            configuration.set_cloudflare_token(cloudflare_token)
         if updated_by is not None:
             configuration.updated_by = updated_by
+        if configuration.provider != self._original_provider:
+            configuration.last_tested_at = None
+            configuration.last_tested_by = None
         if commit:
             configuration.save()
         return configuration

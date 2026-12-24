@@ -63,13 +63,18 @@ class LocalSeedOwnership(models.Model):
 
 
 class EmailConfiguration(TimeStampedModel):
-    """Store the singleton SMTP configuration managed by administrators."""
+    """Store the singleton email provider configuration managed by administrators."""
+
+    class Provider(models.TextChoices):
+        SMTP = "smtp", "SMTP"
+        CLOUDFLARE = "cloudflare", "Cloudflare Email Sending API"
 
     class Security(models.TextChoices):
         STARTTLS = "starttls", "STARTTLS"
         SSL = "ssl", "SSL/TLS"
 
     enabled = models.BooleanField(default=False)
+    provider = models.CharField(max_length=20, choices=Provider.choices, default=Provider.SMTP)
     host = models.CharField(max_length=255, blank=True)
     port = models.PositiveIntegerField(default=587)
     username = models.CharField(max_length=254, blank=True)
@@ -79,6 +84,8 @@ class EmailConfiguration(TimeStampedModel):
     from_email = models.EmailField(blank=True)
     reply_to = models.EmailField(blank=True)
     timeout = models.PositiveSmallIntegerField(default=10)
+    cloudflare_account_id = models.CharField(max_length=32, blank=True)
+    cloudflare_token_encrypted = models.TextField(blank=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -119,6 +126,18 @@ class EmailConfiguration(TimeStampedModel):
         from .email_credentials import decrypt_email_password
 
         return decrypt_email_password(self.password_encrypted)
+
+    def set_cloudflare_token(self, token: str) -> None:
+        """Replace the encrypted Cloudflare API token."""
+        from .email_credentials import encrypt_email_password
+
+        self.cloudflare_token_encrypted = encrypt_email_password(token)
+
+    def get_cloudflare_token(self) -> str:
+        """Return the decrypted Cloudflare API token."""
+        from .email_credentials import decrypt_email_password
+
+        return decrypt_email_password(self.cloudflare_token_encrypted)
 
     def __str__(self) -> str:
         return self.from_email or "E-Mail-Versand"

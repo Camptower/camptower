@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import smtplib
 from collections import defaultdict
 from collections.abc import Iterable
@@ -17,6 +18,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.html import escape
 
+from .cloudflare_email import CloudflareBackend, CloudflareDeliveryError
+from .email_credentials import EmailCredentialError
 from .exporters import settlement_snapshot_pdf_bytes
 from .models import (
     AccountRecoveryToken,
@@ -60,10 +63,15 @@ def has_valid_recipient_email(email: str) -> bool:
 
 
 def is_email_configuration_usable(configuration: EmailConfiguration) -> bool:
-    """Return whether configured SMTP settings can be used for delivery."""
-    return bool(
-        configuration.enabled and configuration.host.strip() and has_valid_recipient_email(configuration.from_email)
-    )
+    """Check the selected transport without contacting a provider."""
+    if not configuration.enabled or not has_valid_recipient_email(configuration.from_email):
+        return False
+    if configuration.provider == EmailConfiguration.Provider.CLOUDFLARE:
+        return bool(
+            re.fullmatch(r"[a-fA-F0-9]{32}", configuration.cloudflare_account_id)
+            and configuration.cloudflare_token_encrypted
+        )
+    return configuration.provider == EmailConfiguration.Provider.SMTP and bool(configuration.host.strip())
 
 
 def _information_dedupe_key(email: str) -> str:
@@ -421,9 +429,26 @@ def queue_settlement_email_batch(
     return batch
 
 
+class _RecipientBlocked(OSError):
+    """The deployment does not permit this envelope recipient."""
+
+
+def _check_recipient(recipient: str) -> None:
+    allowed = settings.EMAIL_STAGING_ALLOWLIST
+    if allowed is not None and (
+        not has_valid_recipient_email(recipient) or recipient.strip().casefold() not in allowed
+    ):
+        raise _RecipientBlocked("recipient_blocked")
+
+
 def _smtp_connection(configuration: EmailConfiguration) -> Any:
+    """Shared mail factory, retaining the existing SMTP and consent integration point."""
     if settings.LOCAL_TEST_INSTANCE:
         return get_connection(backend="django.core.mail.backends.locmem.EmailBackend")
+    if configuration.provider == EmailConfiguration.Provider.CLOUDFLARE:
+        return CloudflareBackend(configuration.cloudflare_account_id, configuration.get_cloudflare_token())
+    if configuration.provider != EmailConfiguration.Provider.SMTP:
+        raise EmailCredentialError("Unbekannter Versanddienst.")
     return get_connection(
         backend="django.core.mail.backends.smtp.EmailBackend",
         host=configuration.host,
@@ -441,9 +466,10 @@ def _html_body(body: str) -> str:
 
 
 def send_configuration_test_email(configuration: EmailConfiguration, recipient: str) -> None:
-    """Send one explicit test message for a saved SMTP configuration."""
+    """Send one explicit test message for the saved configuration."""
     normalized_recipient = normalize_recipient_email(recipient)
-    body = "Diese Test-E-Mail bestätigt die gespeicherte SMTP-Konfiguration."
+    _check_recipient(normalized_recipient)
+    body = f"Diese Test-E-Mail bestätigt den Versand über {configuration.get_provider_display()}."
     connection = _smtp_connection(configuration)
     message = EmailMultiAlternatives(
         subject="Test der Fliegerlager-E-Mail-Einstellungen",
@@ -533,6 +559,7 @@ def _send_delivery(
     configuration: EmailConfiguration,
     connection: Any,
 ) -> str:
+    _check_recipient(delivery.recipient_email)
     body_text = delivery.body_text
     if delivery.account_recovery_id is not None:
         raw_token = activate_account_recovery_token(
@@ -706,10 +733,21 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
             except (smtplib.SMTPException, OSError) as error:
                 delivery.attempts += 1
                 smtp_code = _smtp_status_code(error)
-                permanent = _is_permanent_smtp_failure(error, smtp_code)
+                ambiguous = smtp_code is None
+                error_code = str(smtp_code or "delivery_error")
+                if isinstance(error, CloudflareDeliveryError):
+                    # A later retry could use SMTP after a provider change. Never
+                    # automatically resubmit an API request that may have succeeded.
+                    permanent = error.permanent or error.ambiguous
+                    ambiguous = error.ambiguous
+                    error_code = error.code
+                elif isinstance(error, _RecipientBlocked):
+                    permanent, ambiguous, error_code = True, False, "recipient_blocked"
+                else:
+                    permanent = _is_permanent_smtp_failure(error, smtp_code)
                 ambiguous_recovery_delivery = bool(
                     delivery.account_recovery_id
-                    and smtp_code is None
+                    and ambiguous
                     and AccountRecoveryToken.objects.filter(
                         pk=delivery.account_recovery_id,
                         token_digest__isnull=False,
@@ -717,7 +755,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                 )
                 ambiguous_email_change_delivery = bool(
                     delivery.login_email_change_id
-                    and smtp_code is None
+                    and ambiguous
                     and LoginEmailChangeRequest.objects.filter(
                         pk=delivery.login_email_change_id,
                         token_digest__isnull=False,
@@ -742,7 +780,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                     )
                     retried += 1
                 delivery.processing_started_at = None
-                delivery.last_error_code = str(smtp_code or "delivery_error")[:40]
+                delivery.last_error_code = error_code[:40]
                 update_fields = [
                     "attempts",
                     "status",
