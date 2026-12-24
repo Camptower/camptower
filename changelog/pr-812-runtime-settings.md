@@ -31,6 +31,11 @@ Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
 - [Migration 0109](../src/billing/migrations/0109_merge_cost_centers_settings.py)
   verbindet beide Migrationspfade. Vorhandene Kostenstellen und gespeicherte
   Einstellungen bleiben erhalten.
+- [Migration 0111](../src/billing/migrations/0111_merge_login_email_and_settings.py)
+  verbindet diesen Stand mit der Änderung der Anmelde-E-Mail. Bei der
+  Bestätigung mit einem Passkey gilt auch beim Einlösen die aktuelle
+  Betreiberentscheidung. Der optionale SSO-Kontolink bleibt extern und
+  wird nur an die Web-App übergeben.
 
 Unter **Updates und Sicherungen → Erweitert** lassen sich 14 Betriebswerte
 innerhalb fester Grenzen ändern. Der Updater übernimmt sie beim kontrollierten

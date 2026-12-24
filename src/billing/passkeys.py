@@ -29,6 +29,8 @@ from .operator_policy import passkey_policy
 
 REGISTRATION_CHALLENGE_SESSION_KEY = "passkey_registration_challenge"
 AUTHENTICATION_CHALLENGE_SESSION_KEY = "passkey_authentication_challenge"
+REAUTHENTICATION_CHALLENGE_SESSION_KEY = "passkey_reauth_challenge"
+LOGIN_EMAIL_CHANGE_REAUTH_SESSION_KEY = "login_email_change_reauth"
 ALLOWED_TRANSPORTS = {"ble", "hybrid", "internal", "nfc", "smart-card", "usb"}
 
 
@@ -217,3 +219,83 @@ def finish_passkey_authentication(
     credential.last_used_at = timezone.now()
     credential.save(update_fields=["sign_count", "device_type", "backed_up", "last_used_at", "updated_at"])
     return credential.user
+
+
+def begin_passkey_reauthentication(user: User, session: MutableMapping[str, Any]) -> str:
+    """Generate a user-bound WebAuthn re-authentication challenge for sensitive actions."""
+    rp_id, _rp_name, _origin = _require_passkey_settings()
+    allowed_credentials = [
+        PublicKeyCredentialDescriptor(id=bytes(credential_id))
+        for credential_id in PasskeyCredential.objects.filter(user=user).values_list("credential_id", flat=True)
+    ]
+    if not allowed_credentials:
+        raise PasskeyCeremonyError("No passkey is registered for this user.")
+    options = generate_authentication_options(
+        rp_id=rp_id,
+        allow_credentials=allowed_credentials,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    session[REAUTHENTICATION_CHALLENGE_SESSION_KEY] = {
+        "challenge": bytes_to_base64url(options.challenge),
+        "user_id": user.pk,
+        "created_at": int(time.time()),
+    }
+    return options_to_json(options)
+
+
+@transaction.atomic
+def finish_passkey_reauthentication(
+    user: User,
+    session: MutableMapping[str, Any],
+    credential_data: dict[str, Any],
+) -> PasskeyCredential:
+    """Verify a fresh assertion for the current user and store a short-lived single-use proof."""
+    challenge = _consume_challenge(
+        session,
+        REAUTHENTICATION_CHALLENGE_SESSION_KEY,
+        expected_user_id=user.pk,
+    )
+    credential_id = credential_data.get("id")
+    if not isinstance(credential_id, str):
+        raise PasskeyCeremonyError("Re-authentication response is invalid.")
+
+    try:
+        credential_id_bytes = base64url_to_bytes(credential_id)
+        credential = (
+            PasskeyCredential.objects.select_for_update()
+            .select_related("user")
+            .get(credential_id=credential_id_bytes, user=user)
+        )
+    except (PasskeyCredential.DoesNotExist, ValueError) as exc:
+        raise PasskeyCeremonyError("Re-authentication response is invalid.") from exc
+    if not credential.user.is_active:
+        raise PasskeyCeremonyError("Re-authentication response is invalid.")
+
+    rp_id, _rp_name, origin = _require_passkey_settings()
+    verified = verify_authentication_response(
+        credential=credential_data,
+        expected_challenge=challenge,
+        expected_rp_id=rp_id,
+        expected_origin=origin,
+        credential_public_key=bytes(credential.public_key),
+        credential_current_sign_count=credential.sign_count,
+        require_user_verification=True,
+    )
+    if verified.credential_id != bytes(credential.credential_id):
+        raise PasskeyCeremonyError("Re-authentication response is invalid.")
+
+    credential.sign_count = verified.new_sign_count
+    credential.device_type = verified.credential_device_type.value
+    credential.backed_up = verified.credential_backed_up
+    credential.last_used_at = timezone.now()
+    credential.save(update_fields=["sign_count", "device_type", "backed_up", "last_used_at", "updated_at"])
+    from .login_email_change import account_state_fingerprint
+
+    session[LOGIN_EMAIL_CHANGE_REAUTH_SESSION_KEY] = {
+        "user_id": user.pk,
+        "method": "passkey",
+        "verified_at": int(time.time()),
+        "credential_id": credential.pk,
+        "account_state_fingerprint": account_state_fingerprint(credential.user),
+    }
+    return credential

@@ -24,6 +24,7 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "WEB_PUSH_WORKER_INTERVAL_SECONDS",
         "DAILY_SETTLEMENT_BACKUP_INTERVAL_SECONDS",
         "ACCOUNT_RECOVERY_PUBLIC_ORIGIN",
+        "AUTHELIA_SSO_ACCOUNT_URL",
         "AUTHELIA_SSO_EMAIL_HEADER",
         "AUTHELIA_SSO_ENABLED",
         "BACKUP_DIR",
@@ -250,6 +251,8 @@ def test_django_services_use_explicit_secret_scoped_environment_allowlists(compo
     for name, service in services.items():
         if name != "app":
             assert "FIRST_ADMIN_SETUP_TOKEN" not in service.get("environment", {})
+            assert "AUTHELIA_SSO_ACCOUNT_URL" not in service.get("environment", {})
+    assert services["app"]["environment"]["AUTHELIA_SSO_ACCOUNT_URL"] == "${AUTHELIA_SSO_ACCOUNT_URL:-}"
 
     updater_environment = set(services["updater"]["environment"])
     assert FORBIDDEN_NON_UPDATER_ENVIRONMENT_KEYS <= updater_environment

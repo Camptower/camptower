@@ -14,6 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .login_email_change import login_email_change_profile_context
 from .models import Camp, UserProfile
 from .notification_views import account_notification_context
 from .operator_policy import push_policy
@@ -126,5 +127,6 @@ def own_profile(request: HttpRequest) -> HttpResponse:
             "close_url": return_path or reverse("camp-list"),
             "camp": _profile_camp(user, return_path),
             **notification_context,
+            **login_email_change_profile_context(user, request),
         },
     )

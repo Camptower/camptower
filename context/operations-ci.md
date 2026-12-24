@@ -23,6 +23,11 @@ prüft HTTPS, aktive Superuser und Passwort. Der isolierte Dienst speichert
 [Rechte](../tests/test_updater_settings.py), [Agent-HTTP](../tests/test_updater_policy.py)
 und [Persistenz](../tests/test_updater_persistence.py) getrennt prüfen.
 Migration 0110 ergänzt die Auswahl eines extern freigegebenen Push-Dienstes.
+[Migration 0111](../src/billing/migrations/0111_merge_login_email_and_settings.py)
+führt diese Kette mit der Anmelde-E-Mail zusammen. Die
+[Migrationstests](../tests/test_migrations.py) prüfen beide Upgrade-Pfade.
+Die [Kontotests](../tests/test_login_email_change.py) prüfen auch eine
+Deaktivierung von Passkeys zwischen Bestätigung und Einlösen.
 
 Für den [Updater-Neustart](../deployment_agent.py) prüft Django zusätzlich
 das fünf Minuten gültige, an Konto und Revision gebundene Ticket sowie die

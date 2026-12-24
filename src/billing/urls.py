@@ -13,6 +13,7 @@ from . import (
     kjfp_views,
     legal_views,
     limit_settings,
+    login_email_change,
     notification_views,
     operator_views,
     own_profile_views,
@@ -25,6 +26,23 @@ from . import (
 
 urlpatterns = [
     path("account/profile/", own_profile_views.own_profile, name="own-profile"),
+    path("account/email/", login_email_change.account_email_change, name="account-email-change"),
+    path("account/email/cancel/", login_email_change.account_email_change_cancel, name="account-email-change-cancel"),
+    path(
+        "account/email/reauth/passkey/options/",
+        login_email_change.account_email_change_passkey_options,
+        name="account-email-change-passkey-options",
+    ),
+    path(
+        "account/email/reauth/passkey/verify/",
+        login_email_change.account_email_change_passkey_verify,
+        name="account-email-change-passkey-verify",
+    ),
+    path(
+        "account/email/confirm/<str:token>/",
+        login_email_change.account_email_change_confirm,
+        name="account-email-change-confirm",
+    ),
     path("guardian/access/code/", consent_guardian_portal.guardian_code_redemption, name="consent-guardian-code"),
     path(
         "guardian/access/confirm/", consent_guardian_portal.guardian_link_confirmation, name="consent-guardian-confirm"

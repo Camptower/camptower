@@ -12,7 +12,7 @@
 }
 
 .own-profile-content > .panel,
-[data-contextual-fields] > [data-contextual-profile-install] { margin: 0; }
+[data-contextual-fields] > :is([data-contextual-profile-email], [data-contextual-profile-install]) { margin: 0; }
 
 .own-profile-section-heading {
   padding-block-end: 8px;
@@ -96,4 +96,318 @@
 .own-profile-save[aria-disabled="true"] > [data-profile-save-ready],
 .own-profile-save:not([aria-disabled="true"]) > [data-profile-save-pending] {
   visibility: hidden;
+}
+
+.email-change-page {
+  padding-block-end: 24px;
+}
+
+.email-change-form {
+  display: grid;
+  gap: 16px;
+}
+
+.email-change-field {
+  display: grid;
+  gap: 4px;
+}
+
+.email-change-field label {
+  min-height: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.email-change-field input {
+  inline-size: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  transition: border-color 100ms ease-out;
+}
+
+.email-change-field input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.email-change-banner {
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.email-change-banner p {
+  margin: 0;
+}
+
+.email-change-banner p + p {
+  margin-top: 4px;
+}
+
+.email-change-banner--warning {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.email-change-banner--error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.email-change-banner--info {
+  margin-top: 8px;
+  margin-bottom: 0;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.email-change-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 8px;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.email-change-badge--warning {
+  background: var(--warning);
+  color: var(--panel);
+}
+
+.email-change-badge--info {
+  margin-inline-end: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.email-change-badge--neutral {
+  margin-inline-end: 0;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.email-change-badge--ok {
+  margin-inline-end: 0;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.email-change-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 16px;
+}
+
+.email-change-heading-row h2 {
+  margin: 0;
+}
+
+.email-change-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-block-end: 16px;
+}
+
+.email-change-summary-row:last-child {
+  margin-block-end: 0;
+}
+
+.email-change-summary-row > .own-profile-account-email {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.own-profile-account-email--with-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.own-profile-account-email--with-badge > div {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.own-profile-account-email--target {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.own-profile-account-email--target dt {
+  color: var(--accent);
+}
+
+.email-change-banner--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.email-change-banner--split:last-child {
+  margin-block-end: 0;
+}
+
+.email-change-banner--split > p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.email-change-banner--split > form {
+  margin: 0;
+}
+
+.email-change-security-note {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.email-change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.email-change-footer-actions {
+  justify-content: space-between;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+}
+
+.email-change-back-link {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.email-change-back-link:hover {
+  text-decoration: underline;
+}
+
+.email-change-pending-actions {
+  margin-bottom: 16px;
+}
+
+.email-change-actions form {
+  margin: 0;
+}
+
+.email-change-action,
+.email-change-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+
+.email-change-danger {
+  color: var(--danger);
+  border-color: var(--line);
+}
+
+.email-change-danger:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.email-change-passkey-box {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+}
+
+.email-change-passkey-box .hint {
+  margin: 0;
+}
+
+.email-change-confirm-card .login-card__intro h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.email-change-confirm-card .own-profile-account-email {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+  .email-change-confirm-card .login-card__intro h1 {
+    font-size: 1.125rem;
+    line-height: 1.333;
+  }
+
+  .email-change-actions,
+  .email-change-summary-row,
+  .email-change-banner--split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .email-change-summary-row > .own-profile-account-email,
+  .email-change-banner--split > p {
+    flex-basis: auto;
+  }
+
+  .email-change-actions form,
+  .email-change-banner--split form,
+  .email-change-action,
+  .email-change-submit {
+    inline-size: 100%;
+  }
+
+  .email-change-footer-actions {
+    flex-direction: column-reverse;
+  }
+
+  .email-change-back-link {
+    text-align: center;
+    padding-block: 8px;
+  }
+
+  .email-change-passkey-box {
+    justify-items: stretch;
+  }
+}
+
+@media (min-width: 601px) {
+  .email-change-submit {
+    min-inline-size: 208px;
+  }
 }

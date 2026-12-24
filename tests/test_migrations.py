@@ -1276,3 +1276,91 @@ def test_billing_merge_preserves_existing_cost_centers_and_settings(first):
             assert revisions.get(pk=limits.pk).camp_bytes == 123456789
     finally:
         _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first_branch", ["0107_customcostcenter", "0107_login_email_change"])
+def test_cost_centers_and_login_email_upgrade_from_either_branch(first_branch: str) -> None:
+    """Join either 0107 history without replaying its schema changes or losing existing data."""
+    base = [("billing", "0106_passkeyauthenticationattempt")]
+    branch = [("billing", first_branch)]
+    merged = [("billing", "0108_merge_cost_centers_and_login_email")]
+    try:
+        MigrationExecutor(connection).migrate(base)
+        old = MigrationExecutor(connection).migrate(branch).apps
+        user = old.get_model("auth", "User").objects.create(username="migration-user", email="old@example.test")
+        profile = old.get_model("billing", "UserProfile").objects.create(user=user, phone="0106")
+        if first_branch == "0107_customcostcenter":
+            camp = old.get_model("billing", "Camp").objects.create(name="Migration", year=2049)
+            old.get_model("billing", "CustomCostCenter").objects.create(
+                camp=camp, code="custom-784", name="Material", name_key="material", created_by=user
+            )
+        else:
+            old.get_model("billing", "LoginEmailChangeRequest").objects.create(
+                user=user, previous_email=user.email, new_email="new@example.test", account_state_fingerprint="a" * 64
+            )
+
+        joined = MigrationExecutor(connection).migrate(merged).apps
+        assert joined.get_model("billing", "UserProfile").objects.get(pk=profile.pk).external_identity_managed is False
+        centers = joined.get_model("billing", "CustomCostCenter").objects
+        changes = joined.get_model("billing", "LoginEmailChangeRequest").objects
+        if first_branch == "0107_customcostcenter":
+            assert centers.get(created_by_id=user.pk).name == "Material"
+            assert not changes.exists()
+        else:
+            assert changes.get(user_id=user.pk).new_email == "new@example.test"
+            assert not centers.exists()
+
+        restored = MigrationExecutor(connection).migrate(base).apps
+        assert restored.get_model("auth", "User").objects.get(pk=user.pk).email == "old@example.test"
+        assert restored.get_model("billing", "UserProfile").objects.get(pk=profile.pk).phone == "0106"
+    finally:
+        _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["0108_merge_cost_centers_and_login_email", "0110_restrict_push_provider"])
+def test_login_email_settings_merge_preserves_both_upgrade_paths(first):
+    """Upgrade released login-email and draft settings histories without replaying either."""
+    graph = MigrationExecutor(connection).loader.graph
+    target = ("billing", "0111_merge_login_email_and_settings")
+    leaves = graph.leaf_nodes("billing")
+    assert len(leaves) == 1 and target in graph.forwards_plan(leaves[0])
+    try:
+        MigrationExecutor(connection).migrate([("billing", "0106_passkeyauthenticationattempt")])
+        old = MigrationExecutor(connection).migrate([("billing", first)]).apps
+        user = old.get_model("auth", "User").objects.create(username="merge-user", email="existing@example.test")
+        camp = old.get_model("billing", "Camp").objects.create(name="Musterlager", year=2026)
+        center = old.get_model("billing", "CustomCostCenter").objects.create(
+            camp=camp, code="custom_31", name="Material", name_key="material", created_by=user
+        )
+        old.get_model("billing", "DailySettlementBackupSettings").objects.create(pk=1, enabled=True)
+        if first == "0108_merge_cost_centers_and_login_email":
+            old.get_model("billing", "UserProfile").objects.create(user=user, external_identity_managed=True)
+            old.get_model("billing", "LoginEmailChangeRequest").objects.create(
+                user=user, previous_email=user.email, new_email="new@example.test", account_state_fingerprint="a" * 64
+            )
+        else:
+            old.get_model("billing", "OperatorPolicy").objects.create(
+                section="push", actor_id=user.pk, provider="https://push.example.test"
+            )
+        current = MigrationExecutor(connection).migrate([target]).apps
+        assert current.get_model("auth", "User").objects.get(pk=user.pk).email == user.email
+        assert (
+            current.get_model("billing", "CustomCostCenter")
+            .objects.get(pk=center.pk, camp_id=camp.pk, created_by_id=user.pk)
+            .name_key
+            == "material"
+        )
+        assert current.get_model("billing", "DailySettlementBackupSettings").objects.get(pk=1).enabled
+        changes = current.get_model("billing", "LoginEmailChangeRequest").objects
+        policies = current.get_model("billing", "OperatorPolicy").objects
+        if first == "0108_merge_cost_centers_and_login_email":
+            assert current.get_model("billing", "UserProfile").objects.get(user_id=user.pk).external_identity_managed
+            assert changes.get(user_id=user.pk, previous_email=user.email).new_email == "new@example.test"
+            assert not policies.exists()
+        else:
+            assert policies.get(section="push", actor_id=user.pk).provider == "https://push.example.test"
+            assert not changes.exists()
+    finally:
+        _restore_current_migration_state()
