@@ -205,10 +205,11 @@
     status.textContent = message;
     status.hidden = !message;
   };
-  dialog.addEventListener("cancel", event => {
+  const guardUnsavedChanges = event => {
     if (submitting || (fieldState() !== initialFields
       && !window.confirm("Ungespeicherte Änderungen verwerfen?"))) event.preventDefault();
-  });
+  };
+  dialog.addEventListener("cancel", guardUnsavedChanges);
   closeButtons.forEach(button => button.addEventListener("click", () => requestClose(dialog)));
   dialog.addEventListener("close", () => {
     request?.abort();
@@ -246,8 +247,21 @@
       const person = page.querySelector(".form-context-person");
       const install = !passkeyMode && page.querySelector("[data-contextual-profile-install]");
       if (install) {
+        const email = page.querySelector("[data-contextual-profile-email]");
         scopeFieldIds(install);
-        fields.replaceChildren(content, install);
+        fields.replaceChildren(content);
+        if (email) {
+          scopeFieldIds(email);
+          // Keep the cancellation POST separate from the contact form and its save handler.
+          email.addEventListener("submit", guardUnsavedChanges);
+          email.addEventListener("click", event => {
+            if (event.target.closest("a") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+              guardUnsavedChanges(event);
+            }
+          });
+          fields.append(email);
+        }
+        fields.append(install);
         install.dispatchEvent(new Event("pwa:controls-added", { bubbles: true }));
       } else if (person) {
         fields.replaceChildren(person, content);

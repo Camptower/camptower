@@ -179,6 +179,7 @@ class EmailBatch(TimeStampedModel):
         INFORMATION = "information", "Information"
         SETTLEMENT = "settlement", "Rechnung"
         ACCOUNT_RECOVERY = "account_recovery", "Kontowiederherstellung"
+        EMAIL_CHANGE = "email_change", "E-Mail-Änderung"
 
     camp = models.ForeignKey("Camp", on_delete=models.RESTRICT, related_name="email_batches", null=True, blank=True)
     settlement_run = models.ForeignKey(
@@ -206,6 +207,7 @@ class EmailBatch(TimeStampedModel):
                     models.Q(kind="information", settlement_run__isnull=True, camp__isnull=False)
                     | models.Q(kind="settlement", settlement_run__isnull=False, camp__isnull=False)
                     | models.Q(kind="account_recovery", settlement_run__isnull=True)
+                    | models.Q(kind="email_change", settlement_run__isnull=True)
                 ),
                 name="email_batch_run_matches_kind",
             )
@@ -234,6 +236,13 @@ class EmailDelivery(TimeStampedModel):
     )
     account_recovery = models.ForeignKey(
         "AccountRecoveryToken",
+        on_delete=models.CASCADE,
+        related_name="email_deliveries",
+        null=True,
+        blank=True,
+    )
+    login_email_change = models.ForeignKey(
+        "LoginEmailChangeRequest",
         on_delete=models.CASCADE,
         related_name="email_deliveries",
         null=True,
@@ -446,9 +455,87 @@ class UserProfile(TimeStampedModel):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     phone = models.CharField(max_length=80, blank=True)
+    external_identity_managed = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Profil {self.user}"
+
+
+class LoginEmailChangeLock(models.Model):
+    """Singleton lock row used to serialize cross-user login email changes."""
+
+    class Meta:
+        verbose_name = "Login-E-Mail-Änderungssperre"
+        verbose_name_plural = "Login-E-Mail-Änderungssperren"
+
+    def __str__(self) -> str:
+        return f"LoginEmailChangeLock ({self.pk})"
+
+
+class LoginEmailChangeRequest(TimeStampedModel):
+    """Store a pending or completed self-service login email change request."""
+
+    class ReauthMethod(models.TextChoices):
+        PASSWORD = "password", "Passwort"
+        PASSKEY = "passkey", "Passkey"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="login_email_change_requests",
+    )
+    previous_email = models.EmailField(blank=True)
+    new_email = models.EmailField()
+    target_email_digest = models.CharField(max_length=64, blank=True, editable=False)
+    account_state_fingerprint = models.CharField(max_length=64, editable=False)
+    reauth_method = models.CharField(
+        max_length=16,
+        choices=ReauthMethod.choices,
+        default=ReauthMethod.PASSWORD,
+    )
+    token_digest = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(used_at__isnull=True, cancelled_at__isnull=True),
+                name="unique_active_login_email_change_per_user",
+            ),
+            models.CheckConstraint(
+                condition=~(models.Q(used_at__isnull=False) & models.Q(cancelled_at__isnull=False)),
+                name="login_email_change_exclusive_terminal_state",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(new_email=""),
+                name="login_email_change_new_email_non_empty",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["token_digest", "expires_at"], name="email_change_token_lookup_idx"),
+            models.Index(fields=["user", "created_at"], name="email_change_user_created_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"LoginEmailChangeRequest ({self.pk})"
+
+
+class LoginEmailChangeAttempt(TimeStampedModel):
+    """Persist sliding-window rate-limit timestamps for login email change actions."""
+
+    scope_key = models.CharField(max_length=96, unique=True)
+    attempt_timestamps = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [models.Index(fields=["updated_at"], name="email_change_attempt_upd_idx")]
+
+    def __str__(self) -> str:
+        return f"Login email change attempts ({self.scope_key[:16]})"
 
 
 class PasskeyCredential(TimeStampedModel):

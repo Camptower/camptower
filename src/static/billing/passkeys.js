@@ -177,4 +177,25 @@
       button.disabled = false;
     }
   });
+  const reauthButton = document.querySelector("[data-email-change-passkey-reauth]");
+  reauthButton?.addEventListener("click", async () => {
+    const container = reauthButton.parentElement;
+    setStatus(container, "");
+    if (!supported()) {
+      setStatus(container, "Passkeys werden von diesem Browser nicht unterstützt.");
+      return;
+    }
+    reauthButton.disabled = true;
+    try {
+      const options = await postJSON(reauthButton.dataset.optionsUrl);
+      const credential = await navigator.credentials.get({publicKey: authenticationOptions(options)});
+      await postJSON(reauthButton.dataset.verifyUrl, {
+        credential: credentialToJSON(credential),
+      });
+      setStatus(container, "Passkey bestätigt. Du kannst die Anfrage jetzt absenden.");
+    } catch (error) {
+      setStatus(container, error.message || "Passkey-Bestätigung fehlgeschlagen.");
+      reauthButton.disabled = false;
+    }
+  });
 })();

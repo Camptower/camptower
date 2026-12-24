@@ -244,6 +244,7 @@ Optional kann Authelia bereits vorhandene Django-Benutzer ueber deren eindeutige
 ```dotenv
 AUTHELIA_SSO_ENABLED=1
 AUTHELIA_SSO_EMAIL_HEADER=Remote-Email
+AUTHELIA_SSO_ACCOUNT_URL=https://auth.example.org/settings
 ```
 
 Der Header ist nicht signiert und darf nur innerhalb der kontrollierten Proxy-Verbindung verwendet werden. Vor der
@@ -257,10 +258,14 @@ Aktivierung gelten deshalb alle folgenden Anforderungen:
   ist keine ausreichende Vertrauensgrenze.
 - Jede Authelia-E-Mail muss case-insensitiv genau einem aktiven Django-Konto entsprechen. Unbekannte, doppelte,
   ungueltige und inaktive Konten werden mit einer generischen Antwort abgelehnt.
+- `AUTHELIA_SSO_ACCOUNT_URL` ist optional und muss eine gueltige HTTPS-URL ohne Zugangsdaten, Fragment oder
+  Steuerzeichen sein (Klartext-HTTP ist nur im Debug-Modus fuer `localhost`/`127.0.0.1` erlaubt).
 
 Django legt keine Benutzer an und veraendert weder Gruppen noch `is_staff`/`is_superuser`. Die vorhandenen
 Anwendungsrollen bleiben allein fuer die Autorisierung massgeblich. Fehlt der konfigurierte Header, bleibt der
-Passwort-Login als Fallback verfuegbar.
+Passwort-Login als Fallback verfuegbar. Konten, die einmal per Authelia authentifiziert wurden, werden dauerhaft als
+extern verwaltet markiert und koennen ihre Anmelde-E-Mail-Adresse nicht lokal aendern — auch dann nicht, wenn SSO
+spaeter deaktiviert wird.
 
 ## Passkey-/WebAuthn-Anmeldung
 

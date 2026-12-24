@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
-from config.sso import validate_authelia_email_header
+from config.sso import validate_authelia_account_url, validate_authelia_email_header
 from config.webpush_keys import WebPushKeyError, load_webpush_keys
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -96,6 +96,16 @@ AUTHELIA_SSO_EMAIL_HEADER = (
     if AUTHELIA_SSO_ENABLED
     else _authelia_sso_email_header.strip()
 )
+AUTHELIA_SSO_ACCOUNT_URL = validate_authelia_account_url(
+    os.getenv("AUTHELIA_SSO_ACCOUNT_URL", ""),
+    allow_localhost_http=DEBUG,
+)
+ACCOUNT_EMAIL_CHANGE_TIMEOUT_SECONDS = 30 * 60
+ACCOUNT_EMAIL_CHANGE_REAUTH_TTL_SECONDS = 5 * 60
+ACCOUNT_EMAIL_CHANGE_MAX_REQUESTS = 5
+ACCOUNT_EMAIL_CHANGE_REQUEST_WINDOW_SECONDS = 15 * 60
+ACCOUNT_EMAIL_CHANGE_REAUTH_MAX_FAILURES = 5
+ACCOUNT_EMAIL_CHANGE_REAUTH_WINDOW_SECONDS = 5 * 60
 
 PASSKEY_ENABLED = os.getenv("PASSKEY_ENABLED", "0") == "1"
 PASSKEY_RP_ID = os.getenv("PASSKEY_RP_ID", "").strip()

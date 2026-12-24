@@ -30,6 +30,7 @@ from .permissions import admin_required, editor_required, is_admin, is_huebers, 
 EMAIL_PREVIEW_SIGNING_SALT = "billing.manual-email-preview.v1"
 EMAIL_PREVIEW_RECIPIENT_HMAC_SALT = "billing.manual-email-preview.recipient-mapping.v1"
 EMAIL_PREVIEW_MAX_AGE_SECONDS = 60 * 60
+PRIVATE_SYSTEM_EMAIL_KINDS = (EmailBatch.Kind.ACCOUNT_RECOVERY, EmailBatch.Kind.EMAIL_CHANGE)
 
 
 def _recipient_mapping_digest(recipient_mapping: list[dict[str, object]]) -> str:
@@ -128,7 +129,7 @@ def email_settings(request):
         {
             "form": form,
             "configuration": configuration,
-            "recent_batches": EmailBatch.objects.exclude(kind=EmailBatch.Kind.ACCOUNT_RECOVERY)
+            "recent_batches": EmailBatch.objects.exclude(kind__in=PRIVATE_SYSTEM_EMAIL_KINDS)
             .select_related("camp", "created_by")
             .annotate(delivery_count=Count("deliveries"))[:20],
             "recent_test_logs": EmailTestLog.objects.select_related("requested_by")[:10],
@@ -381,7 +382,7 @@ def settlement_email_compose(request, run_id):
 def email_batch_detail(request, batch_id):
     """Show the recipient-level status of a manually confirmed batch."""
     batch = get_object_or_404(
-        EmailBatch.objects.exclude(kind=EmailBatch.Kind.ACCOUNT_RECOVERY).select_related("camp", "created_by"),
+        EmailBatch.objects.exclude(kind__in=PRIVATE_SYSTEM_EMAIL_KINDS).select_related("camp", "created_by"),
         pk=batch_id,
     )
     deliveries = (
@@ -412,7 +413,7 @@ def email_batch_detail(request, batch_id):
 def email_delivery_retry(request, delivery_id):
     """Requeue one failed delivery after an explicit administrator action."""
     delivery = get_object_or_404(
-        EmailDelivery.objects.exclude(batch__kind=EmailBatch.Kind.ACCOUNT_RECOVERY).select_related("batch"),
+        EmailDelivery.objects.exclude(batch__kind__in=PRIVATE_SYSTEM_EMAIL_KINDS).select_related("batch"),
         pk=delivery_id,
     )
     try:

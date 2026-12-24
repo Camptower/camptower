@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block site_header %}{% endblock %}
+{% block title %}Bestätigungslink ungültig | CampTower{% endblock %}
+{% block extra_styles %}{% if not user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}{% endblock %}
+{% block content %}
+  <section class="login-card system-form-card email-change-confirm-card">
+    {% include "includes/system_form_heading.html" with heading="Link ungültig oder abgelaufen" only %}
+    <div class="email-change-banner email-change-banner--error" role="alert">
+      <p>Dieser Bestätigungslink ist nur einmalig verwendbar und zeitlich begrenzt gültig, oder gehört zu einem anderen Konto.</p>
+    </div>
+    <footer class="login-card__footer">
+      <nav aria-label="Weitere Optionen">
+        {% if user.is_authenticated %}
+          <a href="{% url 'account-email-change' %}">Neue Änderung anfordern</a>
+          <a href="{% url 'own-profile' %}">Zurück zum Profil</a>
+        {% else %}
+          <a href="{% url 'login' %}">Zum Login</a>
+        {% endif %}
+      </nav>
+    </footer>
+    <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
+  </section>
+{% endblock %}

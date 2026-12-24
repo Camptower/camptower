@@ -24,6 +24,7 @@ from .models import (
     EmailBatch,
     EmailConfiguration,
     EmailDelivery,
+    LoginEmailChangeRequest,
     Participant,
     Settlement,
     SettlementRun,
@@ -81,6 +82,10 @@ class EmailDeliveryResult:
 
 class AccountRecoveryDeliveryError(ValueError):
     """Report that a queued recovery capability is no longer deliverable."""
+
+
+class LoginEmailChangeDeliveryError(ValueError):
+    """Report that a queued login email change confirmation is no longer deliverable."""
 
 
 class _MissingFrozenAttachmentError(ValueError):
@@ -295,6 +300,64 @@ def queue_account_recovery_email(
 
 
 @transaction.atomic
+def queue_login_email_change_confirmation_email(
+    *,
+    recipient_email: str,
+    recipient_name: str,
+    subject: str,
+    body: str,
+    login_email_change: LoginEmailChangeRequest,
+) -> EmailDelivery:
+    """Queue one system-generated login email change confirmation message."""
+    normalized_email = normalize_recipient_email(recipient_email)
+    clean_subject, clean_body = _validate_message(subject, body)
+    batch = EmailBatch.objects.create(
+        camp=None,
+        kind=EmailBatch.Kind.EMAIL_CHANGE,
+        subject=clean_subject,
+        body=clean_body,
+        created_by=None,
+    )
+    return EmailDelivery.objects.create(
+        batch=batch,
+        recipient_email=normalized_email,
+        recipient_names=[recipient_name],
+        dedupe_key=f"email-change-confirm:{login_email_change.pk}:{hashlib.sha256(clean_body.encode()).hexdigest()[:16]}",
+        subject=clean_subject,
+        body_text=clean_body,
+        login_email_change=login_email_change,
+    )
+
+
+@transaction.atomic
+def queue_login_email_change_notice_email(
+    *,
+    recipient_email: str,
+    recipient_name: str,
+    subject: str,
+    body: str,
+) -> EmailDelivery:
+    """Queue one security notice email sent to the previous login email address."""
+    normalized_email = normalize_recipient_email(recipient_email)
+    clean_subject, clean_body = _validate_message(subject, body)
+    batch = EmailBatch.objects.create(
+        camp=None,
+        kind=EmailBatch.Kind.EMAIL_CHANGE,
+        subject=clean_subject,
+        body=clean_body,
+        created_by=None,
+    )
+    return EmailDelivery.objects.create(
+        batch=batch,
+        recipient_email=normalized_email,
+        recipient_names=[recipient_name],
+        dedupe_key=f"email-change-notice:{hashlib.sha256(clean_body.encode()).hexdigest()}",
+        subject=clean_subject,
+        body_text=clean_body,
+    )
+
+
+@transaction.atomic
 def queue_settlement_email_batch(
     *,
     run: SettlementRun,
@@ -479,6 +542,19 @@ def _send_delivery(
         if raw_token is None or RECOVERY_TOKEN_PLACEHOLDER not in body_text:
             raise AccountRecoveryDeliveryError("Account recovery is no longer deliverable")
         body_text = body_text.replace(RECOVERY_TOKEN_PLACEHOLDER, raw_token)
+    if delivery.login_email_change_id is not None:
+        from .login_email_change import (
+            LOGIN_EMAIL_CHANGE_TOKEN_PLACEHOLDER,
+            activate_login_email_change_token,
+        )
+
+        raw_token = activate_login_email_change_token(
+            delivery.login_email_change_id,
+            recipient_email=delivery.recipient_email,
+        )
+        if raw_token is None or LOGIN_EMAIL_CHANGE_TOKEN_PLACEHOLDER not in body_text:
+            raise LoginEmailChangeDeliveryError("Login email change confirmation is no longer deliverable")
+        body_text = body_text.replace(LOGIN_EMAIL_CHANGE_TOKEN_PLACEHOLDER, raw_token)
     message = EmailMultiAlternatives(
         subject=delivery.subject,
         body=body_text,
@@ -549,6 +625,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                 continue
             delivery = EmailDelivery.objects.select_related(
                 "account_recovery",
+                "login_email_change",
                 "settlement",
                 "settlement__run",
                 "settlement__run__camp",
@@ -577,6 +654,28 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                         "updated_at",
                     ]
                 )
+                failed += 1
+                continue
+            except LoginEmailChangeDeliveryError:
+                delivery.attempts += 1
+                delivery.status = EmailDelivery.Status.FAILED
+                delivery.processing_started_at = None
+                delivery.last_error_code = "email_change_unavailable"
+                delivery.attachment_content = None
+                delivery.save(
+                    update_fields=[
+                        "attempts",
+                        "status",
+                        "processing_started_at",
+                        "last_error_code",
+                        "attachment_content",
+                        "updated_at",
+                    ]
+                )
+                if delivery.login_email_change_id is not None:
+                    from .login_email_change import invalidate_login_email_change_request
+
+                    invalidate_login_email_change_request(delivery.login_email_change_id)
                 failed += 1
                 continue
             except _MissingFrozenAttachmentError:
@@ -616,9 +715,26 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
                         token_digest__isnull=False,
                     ).exists()
                 )
-                if ambiguous_recovery_delivery or permanent or delivery.attempts > len(EMAIL_RETRY_DELAYS):
+                ambiguous_email_change_delivery = bool(
+                    delivery.login_email_change_id
+                    and smtp_code is None
+                    and LoginEmailChangeRequest.objects.filter(
+                        pk=delivery.login_email_change_id,
+                        token_digest__isnull=False,
+                    ).exists()
+                )
+                if (
+                    ambiguous_recovery_delivery
+                    or ambiguous_email_change_delivery
+                    or permanent
+                    or delivery.attempts > len(EMAIL_RETRY_DELAYS)
+                ):
                     delivery.status = EmailDelivery.Status.FAILED
                     failed += 1
+                    if delivery.login_email_change_id and not ambiguous_email_change_delivery:
+                        from .login_email_change import invalidate_login_email_change_request
+
+                        invalidate_login_email_change_request(delivery.login_email_change_id)
                 else:
                     delivery.status = EmailDelivery.Status.PENDING
                     delivery.next_attempt_at = now + timedelta(
