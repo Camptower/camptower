@@ -30,6 +30,7 @@ from .models import (
     PushSubscription,
     Settlement,
 )
+from .operator_policy import retention_policy
 from .recovery_tokens import RECOVERY_ARTIFACT_RETENTION
 
 logger = logging.getLogger(__name__)
@@ -93,9 +94,7 @@ def cleanup_email_deliveries(
         ValueError: If the effective retention period is less than 1 day.
     """
     cleanup_time = now or timezone.now()
-    effective_days = (
-        int(getattr(settings, "EMAIL_DELIVERY_RETENTION_DAYS", 90)) if retention_days is None else retention_days
-    )
+    effective_days = retention_policy().email_days if retention_days is None else retention_days
     if effective_days < 1:
         raise ValueError("retention_days must be at least 1.")
 
@@ -185,19 +184,17 @@ def cleanup_sensitive_records(
         ValueError: If ``email_retention_days`` or ``recovery_request_ttl_hours`` is less than 1.
     """
     cleanup_time = now or timezone.now()
-    effective_email_days = (
-        int(getattr(settings, "EMAIL_DELIVERY_RETENTION_DAYS", 90))
-        if email_retention_days is None
-        else email_retention_days
-    )
+    if email_retention_days is None or recovery_request_ttl_hours is None:
+        policy = retention_policy()
+        if email_retention_days is None:
+            email_retention_days = policy.email_days
+        if recovery_request_ttl_hours is None:
+            recovery_request_ttl_hours = policy.recovery_hours
+    effective_email_days = email_retention_days
     if effective_email_days < 1:
         raise ValueError("email_retention_days must be at least 1.")
 
-    effective_ttl_hours = (
-        int(getattr(settings, "ACCOUNT_RECOVERY_REQUEST_TTL_HOURS", 24))
-        if recovery_request_ttl_hours is None
-        else recovery_request_ttl_hours
-    )
+    effective_ttl_hours = recovery_request_ttl_hours
     if effective_ttl_hours < 1:
         raise ValueError("recovery_request_ttl_hours must be at least 1.")
 

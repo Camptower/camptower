@@ -29,6 +29,7 @@ from .models import (
     Shift,
     ShiftAssignment,
 )
+from .operator_policy import push_policy
 from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from .push_endpoints import is_allowed_push_endpoint
 from .recovery_tokens import (
@@ -225,7 +226,7 @@ def _queue_for_subscriptions(
     camp: Camp | None = None,
     feature_id: str = "",
 ) -> int:
-    if not settings.WEB_PUSH_ENABLED:
+    if not push_policy().enabled:
         return 0
     if category not in {*ALL_CATEGORIES, SECURITY_CATEGORY}:
         raise ValueError("Unsupported push category")
@@ -723,6 +724,8 @@ def generate_scheduled_notifications(*, now: Any | None = None) -> int:
 
 def send_due_push_messages(*, batch_size: int = 50) -> PushDeliveryResult:
     """Deliver one bounded outbox batch without exposing push capabilities in logs."""
+    if not push_policy().enabled:
+        return PushDeliveryResult(sent=0, retried=0, failed=0, removed_subscriptions=0)
     now = timezone.now()
     PushMessage.objects.filter(
         status=PushMessage.Status.PROCESSING,
@@ -740,6 +743,9 @@ def send_due_push_messages(*, batch_size: int = 50) -> PushDeliveryResult:
     sent = retried = failed = removed = 0
     with _NoRedirectSession() as requests_session:
         for message in messages:
+            policy = push_policy()
+            if not policy.enabled:
+                break
             claimed = PushMessage.objects.filter(
                 pk=message.pk,
                 status=PushMessage.Status.PENDING,
@@ -768,7 +774,7 @@ def send_due_push_messages(*, batch_size: int = 50) -> PushDeliveryResult:
                         ensure_ascii=False,
                     ),
                     vapid_private_key=settings.WEB_PUSH_VAPID_PRIVATE_KEY,
-                    vapid_claims={"sub": settings.WEB_PUSH_VAPID_SUBJECT},
+                    vapid_claims={"sub": policy.subject},
                     requests_session=requests_session,
                     timeout=PUSH_DELIVERY_TIMEOUT_SECONDS,
                     ttl=(

@@ -38,6 +38,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from src.config.updater_policy import PolicyStorageError, Snapshot, StaleRevision, UpdaterPolicyStore
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("deployment-agent")
@@ -171,6 +172,46 @@ RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS = positive_float_setting(
 )
 RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS = positive_float_setting("RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS", "5")
 MAX_REGISTRY_RESPONSE_BYTES = positive_int_setting("MAX_REGISTRY_RESPONSE_BYTES", "16777216")
+_POLICY_BASELINE = {
+    "UPDATE_ENVIRONMENT": UPDATE_ENVIRONMENT,
+    "UPDATE_HEALTH_TIMEOUT": HEALTH_TIMEOUT,
+    "LOG_LEVEL": os.getenv("LOG_LEVEL", "INFO").upper(),
+    "MAX_AGENT_CONCURRENT_REQUESTS": MAX_AGENT_CONCURRENT_REQUESTS,
+    "AGENT_READ_TIMEOUT_SECONDS": AGENT_READ_TIMEOUT_SECONDS,
+    "MAX_AGENT_BODY_BYTES": MAX_AGENT_BODY_BYTES,
+    "PORTAINER_REQUEST_TIMEOUT_SECONDS": PORTAINER_REQUEST_TIMEOUT_SECONDS,
+    "MAX_REGISTRY_RESPONSE_BYTES": MAX_REGISTRY_RESPONSE_BYTES,
+    "RECOVERY_CONVERGENCE_TIMEOUT_SECONDS": RECOVERY_CONVERGENCE_TIMEOUT_SECONDS,
+    "RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS": RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS,
+    "RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS": RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS,
+    "PORTAINER_STARTUP_TIMEOUT_SECONDS": PORTAINER_STARTUP_TIMEOUT_SECONDS,
+    "PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS": PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS,
+    "PORTAINER_STARTUP_MAX_BACKOFF_SECONDS": PORTAINER_STARTUP_MAX_BACKOFF_SECONDS,
+}
+_POLICY_CEILING = UPDATE_ENVIRONMENT
+_POLICY_STORE = UpdaterPolicyStore(
+    STATE_FILE.with_name("operator-settings.json"), baseline=_POLICY_BASELINE, ceiling=_POLICY_CEILING
+)
+# Offline recovery must remain available even if the updater state volume is damaged.
+if __name__ == "__main__" and sys.argv[1:]:
+    _ACTIVE_POLICY = Snapshot(0, dict(_POLICY_BASELINE), {}, False)
+else:
+    _ACTIVE_POLICY = _POLICY_STORE.snapshot()
+if "LOG_LEVEL" in _ACTIVE_POLICY.overrides:
+    logging.getLogger().setLevel(str(_ACTIVE_POLICY.values["LOG_LEVEL"]))
+UPDATE_ENVIRONMENT = _ACTIVE_POLICY.values["UPDATE_ENVIRONMENT"]
+HEALTH_TIMEOUT = _ACTIVE_POLICY.values["UPDATE_HEALTH_TIMEOUT"]
+MAX_AGENT_CONCURRENT_REQUESTS = _ACTIVE_POLICY.values["MAX_AGENT_CONCURRENT_REQUESTS"]
+AGENT_READ_TIMEOUT_SECONDS = _ACTIVE_POLICY.values["AGENT_READ_TIMEOUT_SECONDS"]
+MAX_AGENT_BODY_BYTES = _ACTIVE_POLICY.values["MAX_AGENT_BODY_BYTES"]
+PORTAINER_REQUEST_TIMEOUT_SECONDS = _ACTIVE_POLICY.values["PORTAINER_REQUEST_TIMEOUT_SECONDS"]
+MAX_REGISTRY_RESPONSE_BYTES = _ACTIVE_POLICY.values["MAX_REGISTRY_RESPONSE_BYTES"]
+RECOVERY_CONVERGENCE_TIMEOUT_SECONDS = _ACTIVE_POLICY.values["RECOVERY_CONVERGENCE_TIMEOUT_SECONDS"]
+RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS = _ACTIVE_POLICY.values["RECOVERY_CONVERGENCE_INITIAL_BACKOFF_SECONDS"]
+RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS = _ACTIVE_POLICY.values["RECOVERY_CONVERGENCE_MAX_BACKOFF_SECONDS"]
+PORTAINER_STARTUP_TIMEOUT_SECONDS = _ACTIVE_POLICY.values["PORTAINER_STARTUP_TIMEOUT_SECONDS"]
+PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS = _ACTIVE_POLICY.values["PORTAINER_STARTUP_INITIAL_BACKOFF_SECONDS"]
+PORTAINER_STARTUP_MAX_BACKOFF_SECONDS = _ACTIVE_POLICY.values["PORTAINER_STARTUP_MAX_BACKOFF_SECONDS"]
 MAX_REGISTRY_REDIRECTS = 3
 MAX_GITHUB_PACKAGE_VERSION_PAGES = 3
 GITHUB_PACKAGE_REQUEST_TIMEOUT_SECONDS = 5
@@ -359,10 +400,10 @@ ENVIRONMENT_CHANNELS = {
 }
 
 
-def environment_channels(environment: str = UPDATE_ENVIRONMENT) -> tuple[str, ...]:
+def environment_channels(environment: str | None = None) -> tuple[str, ...]:
     """Return the release channels visible to one configured environment."""
     try:
-        return ENVIRONMENT_CHANNELS[environment]
+        return ENVIRONMENT_CHANNELS[environment or UPDATE_ENVIRONMENT]
     except KeyError as error:
         raise AgentConfigError("UPDATE_ENVIRONMENT muss prod, staging oder dev sein.") from error
 
@@ -904,7 +945,8 @@ def latest_image_reference(image: str) -> str:
     return f"{registry}/{repository}:latest"
 
 
-def environment_image_reference(image: str, environment: str = UPDATE_ENVIRONMENT) -> str:
+def environment_image_reference(image: str, environment: str | None = None) -> str:
+    environment = environment or UPDATE_ENVIRONMENT
     """Derive the mutable release pointer for one configured environment."""
     registry, repository, _reference = parse_image_reference(image)
     tag = {"prod": "prod", "staging": "latest", "dev": "dev"}.get(environment)
@@ -1486,9 +1528,10 @@ def list_package_versions(
 
 
 def catalog_candidate_tags(
-    versions: list[dict[str, Any]], allowed_channels: tuple[str, ...], *, environment: str = UPDATE_ENVIRONMENT
+    versions: list[dict[str, Any]], allowed_channels: tuple[str, ...], *, environment: str | None = None
 ) -> list[tuple[str, str, str, bool]]:
     """Select at most twenty newest tags per channel with their trusted publication time."""
+    environment = environment or UPDATE_ENVIRONMENT
     selected: list[tuple[str, str, str, bool]] = []
     newest_first = sorted(versions, key=lambda version: version["created_at"], reverse=True)
     channel_pointers = {"prod": "prod", "staging": "latest", "dev": "dev"}
@@ -1525,7 +1568,7 @@ def catalog_candidates(
     allowed_channels: tuple[str, ...],
     *,
     deadline: float | None = None,
-    environment: str = UPDATE_ENVIRONMENT,
+    environment: str | None = None,
 ) -> list[tuple[str, str | None, str | None, bool]]:
     """Return bounded catalog tags and optional API-provided digest bindings.
 
@@ -1533,6 +1576,7 @@ def catalog_candidates(
     allowlisted registries use only the three release-channel pointers so the
     fallback stays deterministic and never scans an unbounded tag history.
     """
+    environment = environment or UPDATE_ENVIRONMENT
     registry, _repository, _reference = parse_image_reference(image)
     if registry == "ghcr.io":
         return catalog_candidate_tags(
@@ -1544,8 +1588,9 @@ def catalog_candidates(
     return [(channel_tags[channel], None, None, True) for channel in allowed_channels]
 
 
-def build_version_catalog(image: str, *, environment: str = UPDATE_ENVIRONMENT) -> list[dict[str, Any]]:
+def build_version_catalog(image: str, *, environment: str | None = None) -> list[dict[str, Any]]:
     """Return digest-verified versions within one fixed, bounded refresh budget."""
+    environment = environment or UPDATE_ENVIRONMENT
     allowed = environment_channels(environment)
     registry, repository, _reference = parse_image_reference(image)
     deadline = getattr(catalog_request_context, "deadline", None)
@@ -3401,7 +3446,7 @@ def perform_update(checked_state: dict[str, Any]) -> None:
         update_lock.release()
 
 
-def read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
+def read_json_body(handler: BaseHTTPRequestHandler, *, reject_duplicates: bool = False) -> dict[str, Any]:
     """Read a bounded JSON request body from a handler."""
     raw_length = handler.headers.get("Content-Length")
     if raw_length is None:
@@ -3427,9 +3472,18 @@ def read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
         raise AgentRequestError(HTTPStatus.BAD_REQUEST, "incomplete_body") from error
     if len(raw) != length:
         raise AgentRequestError(HTTPStatus.BAD_REQUEST, "incomplete_body")
+
+    def strict_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate")
+            result[key] = value
+        return result
+
     try:
-        payload = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        payload = json.loads(raw, object_pairs_hook=strict_object if reject_duplicates else None)
+    except (ValueError, RecursionError) as error:
         raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_json") from error
     if not isinstance(payload, dict):
         raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_json_body")
@@ -3507,13 +3561,53 @@ class RequestHandler(BaseHTTPRequestHandler):
         expected = f"Bearer {TOKEN}".encode("utf-8", "replace")
         return hmac.compare_digest(supplied, expected)
 
-    def respond(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+    def respond(self, status: HTTPStatus, payload: dict[str, Any], *, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def restart_updater(self) -> None:
+        """Accept a single pending revision, excluding all mutations through process replacement."""
+        payload = read_json_body(self, reject_duplicates=True)
+        if (
+            set(payload) != {"revision", "actor_id"}
+            or type(payload["revision"]) is not int
+            or not 0 <= payload["revision"] < 2**63 - 1
+            or type(payload["actor_id"]) is not int
+            or not 0 < payload["actor_id"] < 2**63
+        ):
+            raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_restart_request")
+        if not update_lock.acquire(blocking=False):
+            raise AgentRequestError(HTTPStatus.CONFLICT, "update_in_progress")
+        if not backup_lock.acquire(blocking=False):
+            update_lock.release()
+            raise AgentRequestError(HTTPStatus.CONFLICT, "backup_in_progress")
+        accepted = False
+        try:
+            ensure_update_mutations_allowed()
+            snapshot = _POLICY_STORE.snapshot()
+            if snapshot.revision != payload["revision"]:
+                raise StaleRevision
+            if snapshot.values == _ACTIVE_POLICY.values:
+                raise AgentRequestError(HTTPStatus.CONFLICT, "no_pending_changes")
+            updated = _POLICY_STORE.record_restart(expected_revision=payload["revision"], actor_id=payload["actor_id"])
+            accepted = True
+            self.respond(HTTPStatus.ACCEPTED, {"accepted": True, "revision": updated.revision})
+            self.wfile.flush()
+        finally:
+            if accepted:
+                # This is a request thread. Only the main loop can replace the process,
+                # after the 202 was sent or the client disconnected.
+                self.server.restart_requested = True
+                self.server.shutdown()
+            else:
+                backup_lock.release()
+                update_lock.release()
 
     def dispatch(self) -> None:
         if not self.authorized():
@@ -3525,6 +3619,59 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.respond(HTTPStatus.OK, {"status": "ok"})
             elif self.command == "GET" and parsed_path.path == "/status":
                 self.respond(HTTPStatus.OK, deployment_status())
+            elif self.command == "GET" and parsed_path.path == "/settings":
+                if parsed_path.query:
+                    raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_settings_request")
+                snapshot = _POLICY_STORE.snapshot()
+                self.respond(
+                    HTTPStatus.OK,
+                    {
+                        "revision": snapshot.revision,
+                        "values": snapshot.values,
+                        "effective": dict(_ACTIVE_POLICY.values),
+                        "ceiling": _POLICY_CEILING,
+                        "can_rollback": snapshot.can_rollback,
+                    },
+                    headers={"X-CampTower-Updater-Restart": "1"},
+                )
+            elif self.command == "POST" and parsed_path.path == "/settings/restart":
+                if parsed_path.query:
+                    raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_restart_request")
+                self.restart_updater()
+            elif self.command == "POST" and parsed_path.path == "/settings":
+                if parsed_path.query:
+                    raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_settings_request")
+                if not update_lock.acquire(blocking=False):
+                    self.respond(HTTPStatus.CONFLICT, {"error": "update_in_progress"})
+                    return
+                try:
+                    ensure_update_mutations_allowed()
+                    body = read_json_body(self, reject_duplicates=True)
+                    if set(body) != {"revision", "actor_id", "action", "values"}:
+                        raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_settings_payload")
+                    try:
+                        snapshot = _POLICY_STORE.change(
+                            expected_revision=body["revision"],
+                            actor_id=body["actor_id"],
+                            action=body["action"],
+                            overrides=body["values"],
+                        )
+                    except StaleRevision:
+                        raise
+                    except ValueError:
+                        raise AgentRequestError(HTTPStatus.BAD_REQUEST, "invalid_settings") from None
+                    self.respond(
+                        HTTPStatus.OK,
+                        {
+                            "revision": snapshot.revision,
+                            "values": snapshot.values,
+                            "effective": dict(_ACTIVE_POLICY.values),
+                            "ceiling": _POLICY_CEILING,
+                            "can_rollback": snapshot.can_rollback,
+                        },
+                    )
+                finally:
+                    update_lock.release()
             elif self.command == "GET" and parsed_path.path == "/versions":
                 values = urllib.parse.parse_qs(parsed_path.query, strict_parsing=True) if parsed_path.query else {}
                 if set(values) - {"selected"} or any(len(items) != 1 for items in values.values()):
@@ -3584,6 +3731,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.respond(HTTPStatus.OK, {"backup": backup_name})
             else:
                 self.respond(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+        except StaleRevision:
+            self.respond(HTTPStatus.CONFLICT, {"error": "stale_revision"})
+        except PolicyStorageError:
+            logger.error("Updater settings storage unavailable")
+            self.respond(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "settings_unavailable"})
         except AgentRequestError as error:
             self.respond(error.status, {"error": error.public_code})
         except RegistryMetadataError:
@@ -3613,6 +3765,7 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
         super().__init__(server_address, handler_class)
         if max_concurrent_requests <= 0:
             raise ValueError("max_concurrent_requests must be positive")
+        self.restart_requested = False
         self._request_slots = threading.BoundedSemaphore(max_concurrent_requests)
 
     def process_request(self, request: Any, client_address: Any) -> None:
@@ -3673,6 +3826,9 @@ def run_agent() -> None:
     )
     logger.info("Deployment-Agent gestartet fuer Portainer Stack %s", PORTAINER_STACK_ID)
     server.serve_forever()
+    if server.restart_requested is True:
+        server.server_close()
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -15,6 +15,7 @@
     <div>
       <div class="participant-heading__title">
         <h1>{{ participant.full_name }}</h1>
+        {% if participant.applied_tariff_group %}<span>Tarifgruppe {{ participant.tariff_group.name }} · {{ participant.tariff_group.subsidy_rate|percent }}</span>{% endif %}
         <span class="status-badge">{{ participant.get_status_display }}</span>
       </div>
       {% if can_view_profile_pii and participant.arrival_date and participant.departure_date %}

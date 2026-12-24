@@ -32,6 +32,7 @@ from .models import (
     ParticipantFamilyMember,
 )
 from .notifications import queue_account_recovery_push
+from .operator_policy import push_policy
 from .recovery_tokens import (
     RECOVERY_TOKEN_PLACEHOLDER,
     create_account_recovery_token,
@@ -218,7 +219,7 @@ def _has_delivery_channel(owner: Any, *, kind: str, email_enabled: bool) -> bool
     email = getattr(owner, "email", "")
     recovery_filter = {} if kind == AccountRecoveryToken.Kind.USER_PASSWORD else {"identity_verified": True}
     return (email_enabled and bool(email and has_valid_recipient_email(email))) or (
-        settings.WEB_PUSH_ENABLED and owner.push_subscriptions.filter(is_active=True, **recovery_filter).exists()
+        push_policy().enabled and owner.push_subscriptions.filter(is_active=True, **recovery_filter).exists()
     )
 
 

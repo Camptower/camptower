@@ -1074,9 +1074,18 @@ test("expense image receipts open in an accessible internal preview", async ({ p
   await page.goto(campUrl);
   await openCampExpenses(page);
   const createExpense = page.getByRole("link", { name: "Auslage erfassen" });
+  const formUrl = await createExpense.evaluate(link => link.href);
+  const formResponse = page.waitForResponse(response =>
+    response.url() === formUrl && response.request().method() === "GET"
+  );
   await createExpense.click();
   const expenseDialog = page.getByRole("dialog", { name: "Auslage erfassen" });
   await expect(expenseDialog).toBeVisible();
+  // The dialog shell opens before the form arrives. Escape cancels any pending load.
+  const response = await formResponse;
+  expect(response.status()).toBe(200);
+  expect(await response.finished()).toBeNull();
+  await expect(expenseDialog.getByLabel("Teilnehmer")).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(expenseDialog).toBeHidden();
   await expect(createExpense).toBeFocused();

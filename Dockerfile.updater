@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir -r /tmp/requirements-updater.txt \
 
 WORKDIR /opt/updater
 COPY --chown=updater:updater deployment_agent.py .
+COPY --chown=updater:updater src/config/updater_policy.py src/config/updater_policy.py
 RUN chown -R updater:updater /opt/updater
 
 ENV PYTHONUNBUFFERED=1

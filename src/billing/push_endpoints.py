@@ -74,4 +74,9 @@ def configured_push_endpoint_policy() -> PushEndpointPolicy:
 
 def is_allowed_push_endpoint(endpoint: object) -> bool:
     """Return whether the endpoint is currently allowed for Web Push delivery."""
-    return configured_push_endpoint_policy().allows(endpoint)
+    from .operator_policy import latest
+
+    if not configured_push_endpoint_policy().allows(endpoint):
+        return False
+    row = latest("push")
+    return not row or not row.provider or _canonical_origin(endpoint, require_origin=False) == row.provider

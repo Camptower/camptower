@@ -17,3 +17,30 @@ Die [Übersicht](../../src/templates/billing/camp_detail.html) unter `/camps/<id
 Die [Teilnehmerliste](../../src/templates/includes/camp_task_nav.html) führt über den Namen zur [Personenübersicht](../../src/templates/billing/participant_detail.html). Unter `/participants/<id>/` wählt `?section=` die Unterseite. Die [Personennavigation](../../src/templates/includes/person_links.html) erscheint nur im Detailkontext. Die serverseitige Abschnittsliste in [views.py](../../src/billing/views.py) begrenzt Stammdaten und Anwesenheit auf die bisher berechtigte Rolle. Nach Aktionen erzeugt der Server den Rückweg aus der betroffenen Person und dem zulässigen Abschnitt. Die Archivierung führt weiterhin zur Archivliste.
 
 Unter „Lager“ führen eigene Einträge zu den Lagerdaten, den vier Gruppen der Nutzerfunktionen und den Vorbestellungen. Die [Vorbestellungen](../../src/templates/billing/preorder_settings.html) verwenden für Frühstück und Abendessen je einen eigenen POST an `camp-quick-feature` des ausgewählten Lagers. [Regressionstests](../../tests/test_participant_sections.py) prüfen getrennte Inhalte und Rückwege, [Browsertests](../../tests/e2e/camp_setting_switches.spec.js) die Bestätigung und Rücknahme eines Schalterzustands.
+
+### Speicher und Kiosk
+
+Der [vorhandene Assistent](../../src/billing/views.py) speichert die fünf
+Grenzen automatisch zusammen mit dem ersten Konto. Die Übersicht unter
+Einstellungen → Betreiberbereich zeigt Integrationsschalter, verlinkt die
+bestehende Wartungsseite und führt über Erweitert zu [Speicher und Kiosk](../../src/billing/limit_settings.py)
+für aktive Superuser. Jede Änderung erfordert das aktuelle
+lokale Passwort. Die Admin-Gruppe reicht nicht aus. [Webtests](../../tests/test_limit_settings.py)
+prüfen Erstzugang, Rollen, SSO, CSRF und veraltete Formulare. Die
+[Betriebsanleitung](../../docs/runtime-settings.md) beschreibt den Übergang von
+der Umgebung zu versionierten Werten und die weiterhin externen Einstellungen.
+
+### Betreiberbereich
+
+Der [Betreiberbereich](../../src/billing/operator_views.py) erlaubt aktiven
+Superusern pro Abschnitt einen eigenen POST mit lokaler Passwortbestätigung.
+[Die effektive Konfiguration](../../src/billing/operator_policy.py) wird von
+App und Workern aufgelöst. Die allgemeinen Nutzer-, SMTP- und Lagerrechte
+bleiben unverändert. [Tests](../../tests/test_operator_policy.py) prüfen
+den Direktzugriff, Identitätsbindung, Löschvorschau, Wiederherstellung und
+Parallelität.
+
+Unter **Updates und Sicherungen → Erweitert** führt
+[`updater-advanced`](../../src/billing/urls.py) zur dienstspezifischen
+Konfiguration. Die [Zugriffstests](../../tests/test_updater_settings.py)
+prüfen direkte Aufrufe, HTTPS, CSRF, Passwort und Betreiberrolle.

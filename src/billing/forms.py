@@ -696,6 +696,15 @@ class ParticipantForm(forms.ModelForm):
             self.add_error("departure_date", "Die Abreise muss nach der Anreise liegen.")
         return cleaned_data
 
+    def save(self, commit: bool = True) -> Participant:
+        """Keep concurrent tariff assignments intact when editing a loaded participant."""
+        if not commit or self.instance._state.adding:
+            return super().save(commit=commit)
+        person = super().save(commit=False)
+        # Participant.save derives booked nights from the submitted travel dates.
+        person.save(update_fields={*self.fields, "booked_nights", "updated_at"})
+        return person
+
 
 class ParticipantProfileForm(ParticipantForm):
     """Edit only the profile fields displayed in the participant detail view."""
@@ -1251,6 +1260,11 @@ class SharedExpenseApprovalForm(forms.ModelForm):
             self.add_error("cost_center", "Bitte wähle eine Kostenstelle aus.")
 
         return cleaned_data
+
+
+class CustomTariffGroupForm(forms.Form):
+    name = forms.CharField(label="Name", max_length=80)
+    subsidy_rate = SubsidyPercentField(label="Gruppenfaktor (%)", required=True)
 
 
 class CustomCostCenterForm(forms.Form):

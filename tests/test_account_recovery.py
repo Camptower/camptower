@@ -1386,7 +1386,9 @@ def test_kiosk_recovery_identifier_prefix_prevents_participant_family_collision(
     participant = ParticipantFactory(email="")
     participant.pin.set_pin("2468")
     participant.pin.save()
+    # Make the intended ID collision independent of PostgreSQL sequence state.
     companion = ParticipantFamilyMemberFactory(
+        pk=participant.pk,
         guardian=participant,
         email="",
         role=ParticipantFamilyMember.Role.COMPANION,
