@@ -21,6 +21,7 @@ from .models import (
     CampFeatureOverride,
     Charge,
     CreditPayout,
+    CustomCostCenter,
     DailySettlementBackupSettings,
     DailyShiftTemplate,
     Expense,
@@ -42,6 +43,19 @@ from .models import (
 )
 from .roles import ROLE_ADMIN, ROLE_CHOICES, user_role
 from .upload_validation import validate_document_bytes
+
+
+def _cost_center_choices(camp_id: int | None, current_code: str = "") -> list[tuple[str, str]]:
+    """Include a retired code only when editing its existing expense in the same camp."""
+    choices: list[tuple[str, str]] = [("", "---------"), *Expense.CostCenter.choices]
+    if camp_id is not None:
+        available = models.Q(is_active=True)
+        if current_code:
+            available |= models.Q(code=current_code)
+        centers = CustomCostCenter.objects.filter(available, camp_id=camp_id)
+        choices.extend(centers.values_list("code", "name"))
+    return choices
+
 
 PERCENT_PLACES = Decimal("0.01")
 MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024
@@ -1092,6 +1106,23 @@ EXPENSE_CATEGORY_CHOICES = [
 class ExpenseAdminForm(forms.ModelForm):
     """Apply receipt boundary validation to Django's administrative expense form."""
 
+    def __init__(self, *args, camp: Camp | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        camp_id = camp.pk if camp else self.instance.camp_id or self.initial.get("camp")
+        if self.is_bound and "camp" in self.fields:
+            camp_id = self.data.get(self.add_prefix("camp"))
+        if isinstance(camp_id, Camp):
+            camp_id = camp_id.pk
+        try:
+            camp_id = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1).clean(camp_id)
+        except ValidationError:
+            camp_id = None  # The model choice field reports the invalid camp on submission.
+        self.fields["cost_center"] = forms.ChoiceField(
+            label="Kostenstelle",
+            required=False,
+            choices=_cost_center_choices(camp_id, self.instance.cost_center if self.instance.pk else ""),
+        )
+
     def clean_receipt(self) -> Any:
         receipt = self.cleaned_data.get("receipt")
         return validate_receipt_upload(receipt) if isinstance(receipt, UploadedFile) else receipt
@@ -1191,13 +1222,15 @@ class SharedExpenseApprovalForm(forms.ModelForm):
 
     def __init__(self, *args, camp=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if camp:
-            participants = Participant.objects.filter(camp=camp, archived_at__isnull=True).order_by(
+        camp_id = camp.pk if camp else self.instance.camp_id
+        self.fields["cost_center"] = forms.ChoiceField(
+            label="Kostenstelle", required=False, choices=_cost_center_choices(camp_id)
+        )
+        if camp_id:
+            participants = Participant.objects.filter(camp_id=camp_id, archived_at__isnull=True).order_by(
                 "last_name", "first_name"
             )
             self.fields["participant_ids"].choices = [(p.id, p.full_name) for p in participants]
-        # Only require cost center if the allocation method is COST_CENTER
-        self.fields["cost_center"].required = False
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1212,6 +1245,10 @@ class SharedExpenseApprovalForm(forms.ModelForm):
             self.add_error("cost_center", "Bitte wähle eine Kostenstelle aus.")
 
         return cleaned_data
+
+
+class CustomCostCenterForm(forms.Form):
+    name = forms.CharField(label="Name der Kostenstelle", max_length=80)
 
 
 class ParticipantImportForm(forms.Form):

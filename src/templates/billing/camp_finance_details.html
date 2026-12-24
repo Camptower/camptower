@@ -63,6 +63,59 @@
     </table></div>
   </section>
 
+  {% if can_manage_cost_centers %}
+    <section class="panel stack finance-table-section custom-cost-centers" id="custom-cost-centers" aria-labelledby="custom-cost-centers-title">
+      <div class="finance-table-heading">
+        <div>
+          <h2 id="custom-cost-centers-title">Eigene Kostenstellen</h2>
+          <p>Aktive Kostenstellen stehen bei der Freigabe von Auslagen zur Auswahl.</p>
+        </div>
+      </div>
+      <form class="custom-cost-centers__create" method="post" action="{% url 'camp-cost-centers' camp.pk %}#custom-cost-centers">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div class="custom-cost-centers__field">
+          <label for="{{ cost_center_form.name.id_for_label }}">{{ cost_center_form.name.label }}</label>
+          <input id="{{ cost_center_form.name.id_for_label }}" name="{{ cost_center_form.name.html_name }}" type="text" maxlength="80" placeholder="z. B. Bootswartung" value="{{ cost_center_form.name.value|default_if_none:'' }}" required{% if cost_center_form.name.errors %} autofocus aria-invalid="true" aria-describedby="id_name_error"{% endif %}>
+          {% if cost_center_form.name.errors %}
+            <ul class="errorlist" id="id_name_error" aria-live="polite">
+              {% for error in cost_center_form.name.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <button type="submit"><span aria-hidden="true">+</span> Kostenstelle hinzufügen</button>
+      </form>
+      {% if custom_cost_centers %}
+        <ul class="custom-cost-centers__list" aria-label="Eigene Kostenstellen">
+          {% for center in custom_cost_centers %}
+            <li class="custom-cost-centers__row">
+              <div class="custom-cost-centers__identity">
+                <strong>{{ center.name }}</strong>
+                <span class="custom-cost-centers__status"{% if center.is_active %} data-active="true"{% else %} data-active="false"{% endif %}>
+                  {% if center.is_active %}Aktiv{% else %}Inaktiv{% endif %}
+                </span>
+              </div>
+              <form method="post" action="{% url 'camp-cost-centers' camp.pk %}" data-confirm="Status der Kostenstelle ändern?">
+                {% csrf_token %}
+                <input type="hidden" name="cost_center_id" value="{{ center.pk }}">
+                {% if center.is_active %}
+                  <input type="hidden" name="action" value="deactivate">
+                  <button type="submit" class="button button-small button-secondary" aria-label="{{ center.name }} deaktivieren">Deaktivieren</button>
+                {% else %}
+                  <input type="hidden" name="action" value="activate">
+                  <button type="submit" class="button button-small button-secondary" aria-label="{{ center.name }} aktivieren">Aktivieren</button>
+                {% endif %}
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">Noch keine eigenen Kostenstellen angelegt.</p>
+      {% endif %}
+      <p class="hint">Deaktivierte Kostenstellen bleiben in bisherigen Abrechnungen erhalten. Vorgegebene Kostenstellen bleiben unverändert.</p>
+    </section>
+  {% endif %}
+
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
@@ -180,6 +233,11 @@
   </section>
 <script nonce="{{ request.csp_nonce }}">
   (() => {
+    document.querySelectorAll("form[data-confirm]").forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+      });
+    });
     document.querySelectorAll("[data-dialog-open]").forEach((button) => {
       button.addEventListener("click", () => {
         document.getElementById(button.dataset.dialogOpen)?.showModal();

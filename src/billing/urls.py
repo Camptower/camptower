@@ -224,6 +224,7 @@ urlpatterns = [
         name="camp-participant-settlements",
     ),
     path("camps/<int:camp_id>/finance-details/", views.camp_finance_details, name="camp-finance-details"),
+    path("camps/<int:camp_id>/cost-centers/", views.camp_cost_centers, name="camp-cost-centers"),
     path("camps/<int:camp_id>/", views.camp_detail, name="camp-detail"),
     path("camps/<int:camp_id>/downloads/", views.camp_downloads, name="camp-downloads"),
     path(
