@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
-from collections.abc import Callable, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from http.client import HTTPException, HTTPResponse
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -99,6 +101,88 @@ def full_ci_passed(payload: object) -> bool:
     return True
 
 
+def actions_api(path: str) -> dict:
+    """Read a GitHub Actions response without forwarding API diagnostics to the logs."""
+    result = subprocess.run(
+        ["gh", "api", f"repos/Camptower/camptower/actions/{path}"],
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    payload = json.loads(result.stdout)
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid GitHub Actions response.")
+    return payload
+
+
+def required_runs(sha: str) -> dict[str, dict]:
+    """Select one run per workflow, including pending attempts in the decision."""
+    response = actions_api(f"runs?branch=main&event=push&head_sha={sha}&per_page=100")
+    runs = response.get("workflow_runs")
+    if not isinstance(runs, list) or response.get("total_count") != len(runs):
+        raise ValueError("Incomplete workflow response.")
+    selected = {}
+    for path, name in (
+        (".github/workflows/ci.yml", "Tests"),
+        (".github/workflows/security.yml", "Security Scan"),
+        (".github/workflows/dast.yml", "DAST ZAP Scan"),
+    ):
+        matches = [run for run in runs if isinstance(run, dict) and run.get("path") == path]
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous main workflow.")
+        run = matches[0]
+        if (
+            run.get("name") != name
+            or run.get("head_branch") != "main"
+            or run.get("event") != "push"
+            or run.get("head_sha") != sha
+            or any(
+                not isinstance(run.get(key), dict) or run[key].get("full_name") != "Camptower/camptower"
+                for key in ("repository", "head_repository")
+            )
+            or any(type(run.get(key)) is not int or run[key] <= 0 for key in ("id", "run_attempt"))
+        ):
+            raise ValueError("Untrusted main workflow.")
+        selected[name] = run
+    return selected
+
+
+def verify_main_workflows(env: Mapping[str, str]) -> None:
+    """Require successful attempts for the exact push before approving the hook."""
+    sha = env["TESTED_SHA"]
+    if not _SHA_RE.fullmatch(sha):
+        raise ValueError("Invalid tested revision.")
+    for attempt in range(3):
+        runs = required_runs(sha)
+        tests = runs["Tests"]
+        if str(tests["id"]) != env["CI_RUN_ID"] or str(tests["run_attempt"]) != env["CI_RUN_ATTEMPT"]:
+            raise ValueError("Superseded Tests attempt.")
+        pending = False
+        for run in runs.values():
+            if run.get("status") in ("queued", "in_progress", "waiting", "pending") and run.get("conclusion") is None:
+                pending = True
+            elif run.get("status") != "completed" or run.get("conclusion") != "success":
+                raise ValueError("Unsuccessful main workflow.")
+        if not pending:
+            break
+        if attempt == 2:
+            raise ValueError("Main workflows still pending.")
+        time.sleep(20)
+
+    for workflow, required_job in (
+        ("Security Scan", "Trivy vulnerability scanner"),
+        ("DAST ZAP Scan", "OWASP ZAP Baseline Scan (trusted)"),
+    ):
+        run = runs[workflow]
+        response = actions_api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")
+        jobs = response.get("jobs")
+        if not isinstance(jobs, list) or response.get("total_count") != len(jobs):
+            raise ValueError("Incomplete jobs response.")
+        matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == required_job]
+        if len(matches) != 1 or matches[0].get("status") != "completed" or matches[0].get("conclusion") != "success":
+            raise ValueError("Required main job did not succeed.")
+
+
 def deploy(
     hook_url: str,
     digest: str,
@@ -148,9 +232,10 @@ def main(
             if not full_ci_passed(json.loads(Path(jobs_file).read_text())):
                 print("Docs-only CI run. Skipping staging.")
                 return 0
+            verify_main_workflows(environment)
             with Path(environment["GITHUB_OUTPUT"]).open("a") as output:
                 output.write("approved=true\n")
-        except (KeyError, OSError, ValueError):
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError):
             print("Full CI verification failed.", file=sys.stderr)
             return 1
         print("Full CI job verification passed.")

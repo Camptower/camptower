@@ -109,7 +109,15 @@ jobs:
         if: >-
           ${{ github.event_name == 'pull_request' ||
               (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push') }}
-        run: python scripts/ci/test_deploy_staging.py
+        run: |
+          set -euo pipefail
+          python scripts/ci/test_deploy_staging.py
+          python scripts/ci/test_image_revision.py
+          docker run --rm --network none --entrypoint /usr/local/bin/check-image-revision camptower:test
+          if docker run --rm --network none -e APP_REVISION=unknown --entrypoint /usr/local/bin/check-image-revision camptower:test; then
+            echo "The image accepted an overridden revision." >&2
+            exit 1
+          fi
 
       - name: Validate deployment example
         run: |
@@ -582,6 +590,7 @@ jobs:
         if: ${{ env.HAS_HOOK == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           CI_RUN_ID: ${{ github.event.workflow_run.id }}
           CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           CI_JOBS_FILE: ${{ runner.temp }}/ci-jobs.json

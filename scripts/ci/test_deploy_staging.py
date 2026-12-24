@@ -194,6 +194,45 @@ class MainEntryTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("Full CI verification failed", stderr.getvalue())
 
+
+class RequiredMainWorkflowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.runs = [
+            {
+                "id": index,
+                "run_attempt": 2,
+                "name": name,
+                "path": f".github/workflows/{path}.yml",
+                "event": "push",
+                "head_branch": "main",
+                "head_sha": SHA,
+                "status": "completed",
+                "conclusion": "success",
+                "repository": {"full_name": "Camptower/camptower"},
+                "head_repository": {"full_name": "Camptower/camptower"},
+            }
+            for index, (name, path) in enumerate(
+                (("Tests", "ci"), ("Security Scan", "security"), ("DAST ZAP Scan", "dast")), 1
+            )
+        ]
+        self.security = {"name": "Trivy vulnerability scanner", "status": "completed", "conclusion": "success"}
+        self.dast = {"name": "OWASP ZAP Baseline Scan (trusted)", "status": "completed", "conclusion": "success"}
+        self.pr = {"name": "OWASP ZAP Baseline Scan", "status": "completed", "conclusion": "skipped"}
+        self.env = {"TESTED_SHA": SHA, "CI_RUN_ID": "1", "CI_RUN_ATTEMPT": "2"}
+
+    def api(self, path: str) -> dict:
+        if path == f"runs?branch=main&event=push&head_sha={SHA}&per_page=100":
+            return {"total_count": len(self.runs), "workflow_runs": self.runs}
+        if path == "runs/2/attempts/2/jobs?per_page=100":
+            return {"total_count": 1, "jobs": [self.security]}
+        if path == "runs/3/attempts/2/jobs?per_page=100":
+            return {"total_count": 2, "jobs": [self.pr, self.dast]}
+        self.fail(f"Unexpected API path {path}")
+
+    def check(self) -> None:
+        with patch.object(deploy_staging, "actions_api", side_effect=self.api), patch("time.sleep"):
+            deploy_staging.verify_main_workflows(self.env)
+
     def test_ci_jobs_file_requires_complete_success_set(self) -> None:
         payload = {
             "jobs": [
@@ -206,13 +245,120 @@ class MainEntryTests(unittest.TestCase):
             path.write_text(json.dumps(payload))
             stdout = io.StringIO()
             output = Path(directory) / "output"
-            with contextlib.redirect_stdout(stdout):
+            with (
+                contextlib.redirect_stdout(stdout),
+                patch.object(deploy_staging, "actions_api", side_effect=self.api),
+            ):
                 result = deploy_staging.main(
-                    {"CI_JOBS_FILE": str(path), "GITHUB_OUTPUT": str(output)}, argv=["verify-ci"]
+                    dict(self.env, CI_JOBS_FILE=str(path), GITHUB_OUTPUT=str(output)), argv=["verify-ci"]
                 )
             self.assertEqual(output.read_text(), "approved=true\n")
         self.assertEqual(result, 0)
         self.assertIn("verification passed", stdout.getvalue())
+
+    def test_pending_workflow_wait_is_bounded(self) -> None:
+        self.runs[1].update(status="in_progress", conclusion=None)
+        with patch.object(deploy_staging, "actions_api", side_effect=self.api) as api, patch("time.sleep") as sleep:
+            with self.assertRaises(ValueError):
+                deploy_staging.verify_main_workflows(self.env)
+            self.assertEqual(api.call_count, 3)
+            self.assertEqual([call.args for call in sleep.call_args_list], [(20,), (20,)])
+
+    def test_pending_scan_can_complete_during_wait(self) -> None:
+        self.runs[2].update(status="queued", conclusion=None)
+
+        def finish(seconds: int) -> None:
+            self.assertEqual(seconds, 20)
+            self.runs[2].update(status="completed", conclusion="success")
+
+        with patch.object(deploy_staging, "actions_api", side_effect=self.api), patch("time.sleep", side_effect=finish):
+            deploy_staging.verify_main_workflows(self.env)
+
+    def test_incomplete_actions_response_cannot_approve(self) -> None:
+        with (
+            patch.object(deploy_staging, "actions_api", return_value={"total_count": 4, "workflow_runs": self.runs}),
+            self.assertRaises(ValueError),
+        ):
+            deploy_staging.verify_main_workflows(self.env)
+
+    def test_exact_attempt_and_main_jobs_allow_pr_only_skip(self) -> None:
+        self.check()
+
+    def test_wrong_run_or_attempt_does_not_approve(self) -> None:
+        for field, value in (("id", 99), ("run_attempt", 1)):
+            with self.subTest(field=field), patch.dict(self.runs[0], {field: value}), self.assertRaises(ValueError):
+                self.check()
+
+    def test_block_missing_duplicate_wrong_or_unsuccessful_workflows(self) -> None:
+        for index in (1, 2):
+            original = self.runs[index]
+            for field, value in (
+                ("event", "schedule"),
+                ("head_branch", "feature"),
+                ("head_sha", "f" * 40),
+                ("name", "Tests"),
+                ("path", ".github/workflows/other.yml"),
+                ("head_repository", {"full_name": "some/fork"}),
+                ("repository", None),
+                ("status", "queued"),
+                ("status", "in_progress"),
+                ("conclusion", "skipped"),
+                ("conclusion", "failure"),
+                ("conclusion", "cancelled"),
+                ("run_attempt", 0),
+            ):
+                with (
+                    self.subTest(index=index, field=field, value=value),
+                    patch.dict(original, {field: value}),
+                    self.assertRaises(ValueError),
+                ):
+                    self.check()
+            self.runs.append(original)
+            with self.assertRaises(ValueError):
+                self.check()
+            self.runs.pop()
+            self.runs.pop(index)
+            with self.assertRaises(ValueError):
+                self.check()
+            self.runs.insert(index, original)
+
+    def test_required_job_cannot_be_absent_incomplete_or_skipped(self) -> None:
+        for job in (self.security, self.dast):
+            for field, value in (
+                ("status", "in_progress"),
+                ("name", "wrong"),
+                ("conclusion", "failure"),
+                ("conclusion", "skipped"),
+            ):
+                with (
+                    self.subTest(job=job["name"], field=field),
+                    patch.dict(job, {field: value}),
+                    self.assertRaises(ValueError),
+                ):
+                    self.check()
+
+    def test_failure_cannot_write_approval(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "jobs.json"
+            output = Path(directory) / "output"
+            path.write_text(
+                json.dumps(
+                    {
+                        "jobs": [
+                            {"name": name, "status": "completed", "conclusion": "success"}
+                            for name in deploy_staging._FULL_CI_JOB_NAMES
+                        ]
+                    }
+                )
+            )
+            env = dict(self.env, CI_JOBS_FILE=str(path), GITHUB_OUTPUT=str(output))
+            with (
+                patch.object(deploy_staging, "actions_api", side_effect=self.api),
+                patch.dict(self.dast, conclusion="skipped"),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(deploy_staging.main(env, argv=["verify-ci"]), 1)
+            self.assertFalse(output.exists())
 
 
 class WorkflowTrustTests(unittest.TestCase):
@@ -272,6 +418,14 @@ class WorkflowTrustTests(unittest.TestCase):
         self.assertIn("RENDER_STAGING_DEPLOY_HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}", job)
         self.assertIn("hook is not configured; skipped", job)
         self.assertNotRegex(job, r"(?i)echo\s+.*RENDER_STAGING_DEPLOY_HOOK_URL")
+
+    def test_staging_checks_main_sha_without_render_secret(self) -> None:
+        job = self.workflow.split("      - name: Verify the exact full CI run attempt", 1)[1].split(
+            "      - name: Recheck", 1
+        )[0]
+        self.assertIn("TESTED_SHA: ${{ github.event.workflow_run.head_sha }}", job)
+        self.assertIn("python scripts/ci/deploy_staging.py verify-ci", job)
+        self.assertNotIn("RENDER_STAGING_DEPLOY_HOOK_URL", job)
 
 
 if __name__ == "__main__":
