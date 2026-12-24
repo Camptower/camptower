@@ -10,3 +10,10 @@ Erstanlage, Wiederholungen erhalten manuelle Änderungen.
 - `tests/test_seed_staging_demo.py` prüft Freigabe, Datenbankbindung,
   Rollen, Konflikte, Rollback, Wiederholung und ausbleibende Zustellung.
 - Die manuelle Ausführung in Staging bleibt ein eigener Betriebsschritt.
+
+Optional ergänzt `extend_staging_demo` das ursprüngliche aktive Demolager um
+Buchungen für drei Tage, Mahlzeiten, Anwesenheiten, Zahlungen, Dienste,
+bezahlte Spenden und zwei offene Auslagen. Bearbeitete Personenkonten werden
+ausgelassen. Die Erweiterung hat eine eigene Freigabe und prüft zusätzlich
+Host und Rolle. Die Regressionstests in `tests/test_extend_staging_demo.py`
+decken Konflikte, manuelle Änderungen, Rollback und Wiederholung ab.

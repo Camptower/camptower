@@ -51,7 +51,7 @@ STATUSES = {
 }
 
 
-def _require_staging(confirmation: str | None) -> str:
+def _require_staging(confirmation: str | None, *, approval: str = "once") -> str:
     database = os.environ.get("CAMPTOWER_STAGING_DATABASE", "")
     parts = re.split("[-_]", database)
     if (
@@ -60,7 +60,7 @@ def _require_staging(confirmation: str | None) -> str:
         or os.environ.get("CAMPTOWER_LOCAL_TEST_INSTANCE") == "1"
         or os.environ.get("CAMPTOWER_ENVIRONMENT") != "staging"
         or os.environ.get("UPDATE_ENVIRONMENT", "staging") != "staging"
-        or os.environ.get("CAMPTOWER_ALLOW_STAGING_SEED") != "once"
+        or os.environ.get("CAMPTOWER_ALLOW_STAGING_SEED") != approval
         or connection.vendor != "postgresql"
         or not re.fullmatch(r"[a-z0-9_-]+", database)
         or "staging" not in parts
@@ -72,9 +72,7 @@ def _require_staging(confirmation: str | None) -> str:
     return database
 
 
-def _already_seeded(database: str) -> bool:
-    # Django cannot attest the connected database or lock an empty table with select_for_update.
-    # Serialize initial runs and exclude concurrent manual camp/account creation until commit.
+def _require_database_label(database: str) -> None:
     with connection.cursor() as cursor:
         # Read the database owner's label from the catalog. A session option or
         # a role default must not make an unmarked database eligible.
@@ -92,6 +90,13 @@ def _already_seeded(database: str) -> bool:
             raise CommandError(
                 "Die Datenbank ist nicht als Staging markiert oder stimmt nicht mit der Freigabe überein."
             )
+
+
+def _already_seeded(database: str) -> bool:
+    _require_database_label(database)
+    # An empty table has no rows to lock with select_for_update.
+    # Exclude concurrent camp/account creation until commit.
+    with connection.cursor() as cursor:
         cursor.execute("LOCK TABLE billing_camp, auth_user IN SHARE ROW EXCLUSIVE MODE")
 
     markers = LocalSeedOwnership.objects.filter(seed_key=SEED_KEY)

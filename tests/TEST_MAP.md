@@ -185,6 +185,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_deployment_updates.py`](test_deployment_updates.py)
 - [`test_dev_promotion_migration.py`](test_dev_promotion_migration.py)
 - [`test_e2e_fixture_contract.py`](test_e2e_fixture_contract.py)
+- [`test_extend_staging_demo.py`](test_extend_staging_demo.py) (PostgreSQL 16, zusätzliche Buchungen im ursprünglichen Demolager)
 - [`test_gunicorn_logging.py`](test_gunicorn_logging.py)
 - [`test_gunicorn_parser_guard.py`](test_gunicorn_parser_guard.py)
 - [`test_local_test_script.py`](test_local_test_script.py)

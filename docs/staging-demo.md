@@ -88,3 +88,81 @@ und erhalten. Es gibt keine Option zum Erzwingen oder Zurücksetzen.
   Besitzmarkierungen und schreibt nichts. Manuelle Änderungen und gelöschte
   Detaildaten bleiben erhalten. Unvollständige Markierungen führen zum Abbruch.
   Für einen neuen Ausgangszustand eine separate leere Testumgebung verwenden.
+
+## Bestehendes Demolager einmalig erweitern
+
+`extend_staging_demo` ist ein separater, optionaler Schritt nach
+`seed_staging_demo`. Er setzt dieselbe Staging-Kennzeichnung im Dienst und im
+PostgreSQL-Katalog voraus. Die Freigabe der Erstanlage gilt dafür nicht.
+
+Verwende ausschließlich die **ursprüngliche Datenbank des ersten Laufs**.
+Die Erweiterung gleicht die Besitzmarkierungen von `staging-demo-v1` mit den
+Lager- und Konto-IDs ab. Da die erste Anlage keine einzelnen Personen markiert,
+prüft sie zusätzlich die PostgreSQL-Transaktionskennung `xmin` der jeweiligen
+Zeilenversion, die synthetischen Stammdaten und die ursprünglichen Buchungszahlen.
+Ein Restore oder ein Datenimport kann Transaktionskennungen neu vergeben und so
+die Herkunft unprüfbar machen. In diesem Fall abbrechen.
+
+Prüfe Host, Datenbank und Login-Rolle unabhängig in der Staging-Verwaltung.
+Ersetze die drei Beispielwerte und bestätige den Datenbanknamen separat.
+Verwende den Hostnamen der direkten Verbindung ohne Port und ohne Zugangsdaten.
+Behalte die bestehende Anwendungsverbindung bei. Führe den Befehl im Projektstamm
+in einem ruhigen Testfenster aus. PostgreSQL sperrt die betroffenen Tabellen
+während der Transaktion kurz gegen konkurrierende Schreibzugriffe. Die Wartezeit
+zum Erwerb einer Sperre ist auf drei Sekunden begrenzt.
+
+```sh
+CAMPTOWER_ALLOW_STAGING_SEED=extend-once \
+CAMPTOWER_STAGING_HOST=db.example.invalid \
+CAMPTOWER_STAGING_ROLE=example_role \
+python src/manage.py extend_staging_demo --confirm camptower_staging
+```
+
+Die Erweiterung fügt nur Daten zum aktiven ursprünglichen Lager hinzu. Sie
+überspringt bearbeitete Personen und Konten mit geänderten, entfernten oder
+zusätzlichen Buchungen. Änderungen an den ursprünglichen Lagern oder Rollenkonten,
+abweichende Preise, bereits geschlossene Essensbestellungen und Namenskonflikte
+bei Diensten oder Beispielauslagen können die Anlage ganz verhindern. Keine
+bestehenden Einträge zur Behebung eines Konflikts löschen oder zurücksetzen.
+
+Auf einem unveränderten Ausgangsbestand gelten folgende Vergleichswerte.
+
+| Einträge | Vorher | Nachher |
+| --- | ---: | ---: |
+| Buchungspositionen | 51 | 258 |
+| Essensanmeldungen | 34 | 136 |
+| Anwesenheitstage | 34 | 102 |
+| Zahlungen | 22 | 88 |
+| Dienste mit je einer Belegung | 0 | 3 |
+| Offene Auslagen ohne Erstattungsanspruch | 0 | 2 |
+
+Die 207 neuen Positionen umfassen je 102 Getränke- und Essensbuchungen an den
+ersten drei Lagertagen sowie drei vollständig bezahlte Spenden erwachsener
+Teilnehmender. Von den 34 aktiven Konten sind zwölf offen, elf teilweise und elf
+voll bezahlt. Je nach manuellen Tests fallen die Zahlen anders aus. Ein
+erfolgreicher Lauf hinterlegt die Besitzmarkierung `staging-demo-v2` für das Lager.
+Ein erneuter Aufruf mit passender Markierung fügt nichts hinzu. Es gibt weder
+einen automatischen Nachlauf noch eine Reparatur gelöschter Einträge.
+
+### Beträge und Storno prüfen
+
+Der Erweiterungsbefehl gibt vor und nach der Anlage jeweils die Anzahl der
+Positionen und Zahlungen sowie die Summen für die berücksichtigten Demokonten
+aus. Ausgelassene Konten und offene Auslagen sind darin nicht enthalten.
+
+| Kontrollwert bei unverändertem v1-Bestand | Vorher | Nachher |
+| --- | ---: | ---: |
+| Gebucht | 459,00 € | 1.127,00 € |
+| Bezahlt | 226,50 € | 555,00 € |
+| Offen | 232,50 € | 572,00 € |
+
+Bei den elf teilweise bezahlten Konten ergeben die Zahlungen an drei
+verschiedenen Tagen zusammen 186,50 € von 373,00 €. Es bleiben 186,50 € offen.
+Die beiden Auslagen über zusammen 24,90 € werden niemandem belastet.
+
+Der Regressionstest verwendet den normalen Kiosk-Endpunkt in der isolierten
+Testdatenbank. Er nimmt am dritten Lagertag ein Frühstück über 4,00 € auf einem
+unbezahlten Konto zurück und prüft, dass 568,00 € offen bleiben und das
+Vergleichskonto unverändert ist. Der Seed selbst führt keinen Storno aus.
+Die vier als abgerechnet archivierten Einträge im früheren Lager stammen aus
+der Erstanlage. Es werden keine Abrechnungsläufe oder Audit-Einträge nachgebildet.

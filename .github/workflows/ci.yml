@@ -247,7 +247,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://fliegerlager:test-password@127.0.0.1:5432/camptower_staging
         run: >-
-          pytest tests/test_security_concurrency.py tests/test_seed_staging_demo.py
+          pytest tests/test_security_concurrency.py tests/test_seed_staging_demo.py tests/test_extend_staging_demo.py
           tests/test_consent_guardian_access.py::test_issue_stores_only_scoped_digests_and_link_or_code_consumes_same_ticket
           tests/test_consent_guardian_delivery.py::test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext
           tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot
