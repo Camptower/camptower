@@ -72,6 +72,7 @@ from .forms import (
     ChargeForm,
     CreditPayoutForm,
     CustomCostCenterForm,
+    CustomTariffGroupForm,
     DailySettlementBackupSettingsForm,
     ExpenseForm,
     FirstAdminSetupForm,
@@ -133,6 +134,7 @@ from .models import (
     CampFeatureOverride,
     Charge,
     CustomCostCenter,
+    CustomTariffGroup,
     DailySettlementBackupLog,
     DailySettlementBackupSettings,
     Expense,
@@ -197,6 +199,7 @@ from .services import (
     ParticipantRegistrationConflict,
     add_shift_assignment,
     admin_interface_contacts,
+    assign_custom_tariff_group,
     calculate_camp_settlements,
     calculate_meal_overview,
     calculate_participant_settlement,
@@ -207,6 +210,7 @@ from .services import (
     create_booking_delete_audit_log,
     create_credit_payout,
     create_custom_cost_center,
+    create_custom_tariff_group,
     create_kiosk_action_audit_log,
     create_manual_charge,
     create_payment_delete_audit_log,
@@ -234,6 +238,8 @@ from .services import (
     restore_payment_from_audit_log,
     save_expense,
     set_custom_cost_center_active,
+    set_custom_tariff_group_active,
+    set_tariff_mode,
     sync_meal_signup_charges_for_camp,
     update_shift_capacity,
 )
@@ -1361,7 +1367,95 @@ def camp_cost_centers(request: HttpRequest, camp_id: int) -> HttpResponse:
     return redirect(f"{reverse('camp-finance-details', args=[camp.pk])}#custom-cost-centers")
 
 
-def _render_finance_details(request: HttpRequest, camp: Camp, form: CustomCostCenterForm | None = None) -> HttpResponse:
+@admin_required
+@require_POST
+def camp_tariff_groups(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """Manage camp tariffs and explicitly assign them to individual accounts."""
+    camp = get_object_or_404(Camp, pk=camp_id)
+    action = request.POST.get("action")
+    if action == "mode":
+        mode = request.POST.get("mode")
+        expected = request.POST.get("expected_mode")
+        if mode not in Camp.TariffMode.values or expected not in Camp.TariffMode.values:
+            return HttpResponse(status=400)
+        try:
+            updated = set_tariff_mode(camp=camp, mode=mode, expected_mode=expected, changed_by=request.user)
+        except ValidationError:
+            camp.refresh_from_db()
+            response = _render_finance_details(
+                request,
+                camp,
+                mode_error="Die Förderberechnung wurde zwischenzeitlich geändert. Bitte prüfe die aktuelle Auswahl.",
+            )
+            response.status_code = 409
+            return response
+        messages.success(
+            request, f"Förderberechnung für {camp.name} gespeichert – {updated.get_tariff_mode_display()}."
+        )
+    elif action == "create":
+        form = CustomTariffGroupForm(request.POST, auto_id="tariff_%s")
+        if form.is_valid():
+            try:
+                create_custom_tariff_group(camp=camp, created_by=request.user, **form.cleaned_data)
+            except ValidationError as error:
+                form.add_error("name", error.messages)
+        if form.errors:
+            return _render_finance_details(request, camp, tariff_form=form)
+        messages.success(request, "Tarifgruppe angelegt.")
+    elif action in {"assign", "activate", "deactivate"}:
+        identifier = IntegerFormField(min_value=1, max_value=2**63 - 1)
+        raw_group = request.POST.get("tariff_group_id")
+        try:
+            if action == "assign":
+                expected = request.POST.get("expected_mode")
+                if expected not in Camp.TariffMode.values:
+                    return HttpResponse(status=400)
+                participant_id = identifier.clean(request.POST.get("participant_id"))
+                group_id = None if raw_group == "personal" else identifier.clean(raw_group)
+            else:
+                status_group_id = identifier.clean(raw_group)
+        except ValidationError:
+            return HttpResponse(status=400)
+        if action == "assign":
+            try:
+                assign_custom_tariff_group(
+                    camp=camp,
+                    participant_id=participant_id,
+                    tariff_group_id=group_id,
+                    changed_by=request.user,
+                    expected_mode=expected,
+                )
+            except ValidationError as error:
+                if error.code == "stale_mode":
+                    camp.refresh_from_db()
+                    response = _render_finance_details(request, camp, mode_error=" ".join(error.messages))
+                    response.status_code = 409
+                    return response
+                return _render_finance_details(request, camp, assignment_error=" ".join(error.messages))
+            messages.success(request, "Tarifzuordnung gespeichert.")
+        else:
+            active = action == "activate"
+            try:
+                set_custom_tariff_group_active(
+                    camp=camp, tariff_group_id=status_group_id, is_active=active, changed_by=request.user
+                )
+            except CustomTariffGroup.DoesNotExist as error:
+                raise Http404 from error
+            messages.success(request, "Tarifgruppe aktiviert." if active else "Tarifgruppe deaktiviert.")
+    else:
+        return HttpResponse(status=400)
+    return redirect(f"{reverse('camp-finance-details', args=[camp.pk])}#tariff-groups")
+
+
+def _render_finance_details(
+    request: HttpRequest,
+    camp: Camp,
+    form: CustomCostCenterForm | None = None,
+    *,
+    tariff_form: CustomTariffGroupForm | None = None,
+    assignment_error: str = "",
+    mode_error: str = "",
+) -> HttpResponse:
     settlements = calculate_camp_settlements(camp)
     totals = {
         "gross": sum(result.total_gross for result in settlements),
@@ -1382,6 +1476,17 @@ def _render_finance_details(request: HttpRequest, camp: Camp, form: CustomCostCe
             "settlement_runs": camp.settlement_runs.select_related("calculated_by").all(),
             "cost_centers": get_cost_center_evaluation(camp),
             "can_manage_cost_centers": can_manage,
+            "tariff_form": (tariff_form or CustomTariffGroupForm(auto_id="tariff_%s")) if can_manage else None,
+            "tariff_groups": camp.custom_tariff_groups.all() if can_manage else (),
+            "tariff_participants": [
+                result.participant
+                for result in settlements
+                if result.participant.is_youth_group or result.participant.tariff_group_id
+            ]
+            if can_manage
+            else (),
+            "assignment_error": assignment_error,
+            "mode_error": mode_error,
             "custom_cost_centers": camp.custom_cost_centers.all() if can_manage else (),
             "cost_center_form": (form or CustomCostCenterForm()) if can_manage else None,
         },

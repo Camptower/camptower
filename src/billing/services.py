@@ -9,7 +9,7 @@ from functools import partial
 from typing import Any, TypedDict, cast
 from uuid import UUID
 
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Max, Prefetch, Q, Sum
 from django.utils import timezone
@@ -21,6 +21,7 @@ from .models import (
     Charge,
     CreditPayout,
     CustomCostCenter,
+    CustomTariffGroup,
     DailyShiftException,
     DailyShiftTemplate,
     DrinkEntry,
@@ -74,6 +75,83 @@ def set_custom_cost_center_active(
     center.changed_by = changed_by
     center.save(update_fields=["is_active", "changed_by", "updated_at"])
     return center
+
+
+def _lock_tariff_camp(camp: Camp, actor: Any) -> Camp:
+    if not is_admin(actor):
+        raise PermissionDenied
+    return Camp.objects.select_for_update().get(pk=camp.pk)
+
+
+def _validate_tariff_mode(locked: Camp, expected_mode: str) -> None:
+    if locked.tariff_mode != expected_mode:
+        raise ValidationError("Der Tarifmodus wurde bereits geändert. Bitte lade die Seite neu.", code="stale_mode")
+
+
+@transaction.atomic
+def set_tariff_mode(*, camp: Camp, mode: str, changed_by: Any, expected_mode: str | None = None) -> Camp:
+    """Switch the current calculation without changing assignments or settlement snapshots.
+
+    Raises PermissionDenied for non-admins and ValidationError for invalid or stale selections.
+    """
+    locked = _lock_tariff_camp(camp, changed_by)
+    if mode not in Camp.TariffMode.values:
+        raise ValidationError("Bitte wähle einen gültigen Tarifmodus.")
+    _validate_tariff_mode(locked, camp.tariff_mode if expected_mode is None else expected_mode)
+    locked.tariff_mode = mode
+    locked.save(update_fields=["tariff_mode", "updated_at"])
+    return locked
+
+
+@transaction.atomic
+def create_custom_tariff_group(*, camp: Camp, name: str, subsidy_rate: Decimal, created_by: Any) -> CustomTariffGroup:
+    """Create one named group with an immutable factor in the closed interval [0, 1]."""
+    locked_camp = _lock_tariff_camp(camp, created_by)
+    return CustomTariffGroup.objects.create(
+        camp=locked_camp, name=name, subsidy_rate=subsidy_rate, created_by=created_by, changed_by=created_by
+    )
+
+
+@transaction.atomic
+def set_custom_tariff_group_active(
+    *, camp: Camp, tariff_group_id: int, is_active: bool, changed_by: Any
+) -> CustomTariffGroup:
+    """Change availability for future assignments, retaining all current assignments."""
+    _lock_tariff_camp(camp, changed_by)
+    group = CustomTariffGroup.objects.select_for_update().get(pk=tariff_group_id, camp=camp)
+    group.is_active = is_active
+    group.changed_by = changed_by
+    group.save(update_fields=["is_active", "changed_by", "updated_at"])
+    return group
+
+
+@transaction.atomic
+def assign_custom_tariff_group(
+    *, camp: Camp, participant_id: int, tariff_group_id: int | None, changed_by: Any, expected_mode: str | None = None
+) -> Participant:
+    """Set or clear a participant's tariff atomically with respect to settlement runs.
+
+    Raises PermissionDenied for non-admins and ValidationError for stale or ineligible assignments.
+    """
+    locked = _lock_tariff_camp(camp, changed_by)
+    _validate_tariff_mode(locked, camp.tariff_mode if expected_mode is None else expected_mode)
+    participant = (
+        Participant.objects.select_for_update().filter(pk=participant_id, camp=camp, archived_at__isnull=True).first()
+    )
+    if participant is None:
+        raise ValidationError("Diese Person ist in diesem Lager nicht verfügbar.")
+    group = None
+    if tariff_group_id is not None:
+        if not participant.is_youth_group:
+            raise ValidationError("Nur Mitglieder der Jugendgruppe können eine Tarifgruppe erhalten.")
+        group = CustomTariffGroup.objects.filter(pk=tariff_group_id, camp=camp, is_active=True).first()
+        if group is None:
+            raise ValidationError("Diese Tarifgruppe ist in diesem Lager nicht verfügbar.")
+    participant.tariff_group = group
+    participant.tariff_group_changed_by = changed_by
+    participant.tariff_group_changed_at = timezone.now()
+    participant.save(update_fields=["tariff_group", "tariff_group_changed_by", "tariff_group_changed_at", "updated_at"])
+    return participant
 
 
 class ParticipantRegistrationConflict(Exception):
@@ -1895,7 +1973,9 @@ def participant_camp_flat_role(participant):
 def participant_subsidy_rate(participant, subsidy_rate):
     if not participant.is_youth_group:
         return ZERO
-    raw_rate = subsidy_rate * participant.hilfssatz * participant.berufssatz
+    group = participant.applied_tariff_group
+    factor = group.subsidy_rate if group else participant.hilfssatz * participant.berufssatz
+    raw_rate = subsidy_rate * factor
     return min(rate(raw_rate), Decimal("1.0000"))
 
 
@@ -2325,7 +2405,7 @@ def shared_expense_charge_lines(
 
 def calculate_participant_settlement(participant):
     participant = (
-        Participant.objects.select_related("camp")
+        Participant.objects.select_related("camp", "tariff_group")
         .prefetch_related(
             Prefetch(
                 "charges",
@@ -2400,7 +2480,7 @@ def calculate_participant_settlements(
 
     loaded_participants = (
         Participant.objects.filter(pk__in=participant_ids)
-        .select_related("camp")
+        .select_related("camp", "tariff_group")
         .prefetch_related(
             Prefetch(
                 "charges",
@@ -2541,11 +2621,12 @@ def calculate_camp_settlements(camp):
 
 
 def _settlement_snapshot_data(result: SettlementResult) -> dict[str, Any]:
-    data = {
+    data: dict[str, Any] = {
         "participant": {
             "name": result.participant.full_name,
             "status": result.participant.status,
             "status_label": result.participant.get_status_display(),
+            "tariff_mode": result.participant.camp.tariff_mode,
         },
         "lines": [
             {
@@ -2564,6 +2645,13 @@ def _settlement_snapshot_data(result: SettlementResult) -> dict[str, Any]:
             for line in result.lines
         ],
     }
+    group = result.participant.applied_tariff_group
+    if group:
+        data["participant"]["tariff_group"] = {
+            "id": group.pk,
+            "name": group.name,
+            "subsidy_rate": str(group.subsidy_rate),
+        }
     if result.total_payouts:
         data["total_payouts"] = str(result.total_payouts)
     return data
@@ -2978,7 +3066,7 @@ def get_cost_center_evaluation(camp):
             camp=camp,
             status__in=[Participant.Status.REGISTERED, Participant.Status.ACTIVE, Participant.Status.SETTLED],
         )
-        .select_related("camp")
+        .select_related("camp", "tariff_group")
         .prefetch_related(
             Prefetch(
                 "family_members",

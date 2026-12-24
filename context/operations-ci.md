@@ -36,3 +36,20 @@ HTTP 202 bestätigt die Annahme. Erst nach einem neuen Statusabruf stehen
 die wirksamen Werte fest. Ältere Updater erfordern einen manuellen Neustart.
 Die [Bildnachweise](../docs/design/stitch-review/limits-812/README.md#kontrollierter-updater-neustart)
 zeigen Entwürfe und Browserprüfung.
+
+[Migration 0112](../src/billing/migrations/0112_merge_tariffs_and_settings.py)
+verbindet den Tarifmodus aus `0110_camp_tariff_mode` mit dem Stand
+`0111_merge_login_email_and_settings`. Sie verändert keine Tabellen oder
+Daten. Die [Upgrade-Tests](../tests/test_migrations.py) prüfen die
+Tarifzuordnung, Kostenstelle, Anmelde-E-Mail und gespeicherten Einstellungen
+bei einem Upgrade aus beiden Richtungen.
+
+## Tarifbeispiele in der lokalen Testinstanz
+
+[Start der Testinstanz](../scripts/start-testinstanz.sh) setzt `CAMPTOWER_LOCAL_TEST_INSTANCE=1` und ruft `seed_local_test_db --consent-demo --visual-demo --realistic-demo --active-today` auf. Für die Tarifbeispiele sind SQLite, DEBUG, der lokale Schalter und `--realistic-demo` erforderlich. Die übrigen Seed-Aufrufe erhalten keine Tarifbeispiele.
+
+[Der Seed-Befehl](../src/billing/management/commands/seed_local_test_db.py) übergibt nach Aufbau des Personenbestands das aktive Demolager und das nach Vornamen indizierte Personenverzeichnis an [seed_local_tariffs](../src/billing/management/commands/_local_demo_tariffs.py). Die weiteren Parameter sind `fresh_camp` für die erstmalige Anlage, `seed_key` für den Eigentumsnachweis und `admin` für die Zuordnung. Der Helfer läuft einmal pro Lager innerhalb der Seed-Transaktion. Ein eigener Eintrag in `LocalSeedOwnership` verhindert erneute Änderungen. Weitere Demo-Helfer können dieselben Eingabedaten unabhängig nutzen.
+
+Bei einer neuen Datenbank verwendet das aktive Demolager den Gruppenfaktor, die anderen Lager persönliche Sätze. Für den Kletterkurs mit 20 € und 40 % Grundförderung ergeben sich bei Amira 6 € (75 %), Bela 4 € (50 %), Clara 2 € (25 %, Gruppe deaktiviert) und David 3,20 € (persönlich 50 % × 80 %). Das Workshopmaterial bleibt ungefördert. Bei einer bestehenden Datenbank bleiben Modus und persönliche Faktoren erhalten. Daher können dort andere Beträge erscheinen.
+
+[Beispieldaten und Wiederholung](../tests/test_local_demo_tariffs.py) · [Jahreswechsel und Jugendgruppenstatus](../tests/test_tariff_seed_launcher.py).

@@ -27,7 +27,7 @@ Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
 - [Integrationstests](../tests/test_operator_policy.py), [Worker-Tests](../tests/test_operator_push_worker.py),
   [Starttests](../tests/test_canonical_origin.py), [Berechtigungstests](../tests/test_limit_settings.py)
   und [Browsertests](../tests/e2e/limit_settings.spec.js) prüfen die Änderungen.
-- Die [visuelle Abnahme](../docs/design/stitch-review/limits-812/README.md) steht aus.
+- Die [Ansichten](../docs/design/stitch-review/limits-812/README.md) sind visuell freigegeben.
 - [Migration 0109](../src/billing/migrations/0109_merge_cost_centers_settings.py)
   verbindet beide Migrationspfade. Vorhandene Kostenstellen und gespeicherte
   Einstellungen bleiben erhalten.
@@ -36,6 +36,9 @@ Grenzen bleiben bis zur ersten Speicherung oder Übernahme mit
   Bestätigung mit einem Passkey gilt auch beim Einlösen die aktuelle
   Betreiberentscheidung. Der optionale SSO-Kontolink bleibt extern und
   wird nur an die Web-App übergeben.
+- [Migration 0112](../src/billing/migrations/0112_merge_tariffs_and_settings.py)
+  verbindet die Betreiberkonfiguration mit den Tarifgruppen. Bestehende
+  Gruppenfaktoren, Zuordnungen und Einstellungen bleiben erhalten.
 
 Unter **Updates und Sicherungen → Erweitert** lassen sich 14 Betriebswerte
 innerhalb fester Grenzen ändern. Der Updater übernimmt sie beim kontrollierten

@@ -1,5 +1,9 @@
 # Ersteinrichtung und Betreiberbereich
 
+Die visuelle Freigabe für den Betreiberbereich einschließlich des
+Updater-Neustarts liegt vor. Die Integration der Tarifgruppen hat diese
+Ansichten nicht verändert.
+
 ## Hinweise und Updater-Einstellungen
 
 Die neuen DESIGN_V2-Entwürfe des [CampTower-Projekts](https://stitch.withgoogle.com/projects/10047472687122415544)
@@ -23,7 +27,6 @@ Fußleiste der mobilen Stitch-Exporte verdeckt teils die Formularmitte.
 Die App belässt diese Inhalte im Seitenfluss. Der Updater zeigt zunächst
 nur die erste Gruppe geöffnet. Die Hinweise bleiben bis zur Auswahl
 geschlossen. Die Browserbilder zeigen jeweils einen geöffneten Hinweis.
-Die visuelle Freigabe steht noch aus.
 
 ## Bedienbare Integrationen, Aufbewahrung und Prüfintervalle
 
@@ -53,7 +56,7 @@ Tastatur, sichtbare Labels, Maskierung, Erreichbarkeit der Schaltflächen und
 horizontale Breite wurden geprüft. Das Revisionsformular verlangt nach
 der Löschvorschau erneut das Passwort und eine ausdrückliche Bestätigung.
 Der Browsertest prüft Speicherung über einen Reload sowie die Ablehnung
-der Push-Aktivierung über lokales HTTP. Visuelle Freigabe ausstehend.
+der Push-Aktivierung über lokales HTTP.
 
 ## Vorheriger Stand c30fe0c
 
@@ -98,7 +101,6 @@ die Struktur der Exporte mit lokalen Komponenten. Die mobile Stitch-Ansicht
 der Limits verdeckt die Aktion teilweise mit der Fußnavigation. Die App
 belässt den Speichern-Button im normalen Seitenfluss und ergänzt die Historie.
 Die dunklen Ansichten verwenden das vorhandene Farbschema der App.
-Die visuelle Freigabe steht aus.
 
 ## Kontrollierter Updater-Neustart
 
@@ -119,4 +121,3 @@ Formular und den Hinweis zur Gesundheitsprüfung. Vor der Bestätigung waren
 die Anfrage an und lud 220 Sekunden. Danach verschwand die Neustartaktion.
 Die Portainer-Anbindung war simuliert. Keine horizontale Überbreite.
 Referenz ist der Git-Baum `src` mit der ID `8d418aec4845309982513f90c8a29821e65a2dc5`.
-Die visuelle Freigabe steht aus.
