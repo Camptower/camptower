@@ -343,10 +343,15 @@
   padding-top: 4px;
 }
 .camp-create__actions :is(a, button) {
-  min-height: 44px;
   min-width: 132px;
   align-items: center;
   justify-content: center;
+}
+
+@media (max-width: 780px), (max-width: 900px) and (orientation: landscape) {
+  .camp-create__actions :is(a, button) {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 900px) {

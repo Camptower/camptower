@@ -245,11 +245,26 @@ def test_camp_create_get_uses_camp_settings_layout(client):
     assert any("camp-settings" in el.classes for el in elements)
     assert any("camp-create" in el.classes for el in elements)
 
+    assert html.count('aria-label="Verwaltung"') == 1
+
     headings = [el.normalized_text() for el in elements if el.tag in {"h2", "h3"}]
     for group_title in CAMP_CREATE_LOGICAL_GROUPS:
         assert group_title in headings
     for feature_group_title in CAMP_FEATURE_GROUP_TITLES:
         assert feature_group_title in headings
+
+    feature_group_sections = [
+        el for el in elements if el.tag == "section" and "camp-create__feature-group" in el.classes
+    ]
+    assert len(feature_group_sections) == len(CAMP_FEATURE_GROUP_TITLES)
+    for section, expected_title in zip(feature_group_sections, CAMP_FEATURE_GROUP_TITLES, strict=True):
+        assert "aria-label" not in section.attrs
+        labelled_by = section.attrs.get("aria-labelledby")
+        assert labelled_by
+        heading = _find_by_id(section.iter_all(), labelled_by)
+        assert heading is not None
+        assert heading.tag == "h3"
+        assert heading.normalized_text() == expected_title
 
     toggle_rows = [el for el in elements if "camp-toggle-row" in el.classes]
     for feature_id, label_text in FEATURE_LABELS.items():

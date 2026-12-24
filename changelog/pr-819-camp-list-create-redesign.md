@@ -16,5 +16,8 @@
   - `PWA_CACHE_VERSION` in `src/billing/pwa_views.py` bleibt bei `91` (erhöht von `90` wegen `src/static/billing/table_tools.js`; `camp-settings.css` ist nicht im Service Worker gelistet).
 - **Stitch-Referenz & Blocker:**
   - Im CampTower-Stitch-Projekt `10047472687122415544` (315 Screens) schlugen schreibende Aufrufe (`generate_screen_from_text` ×2, `generate_variants` ×1) mit `Precondition check failed.` fehl. Als Design-Grundlage wurden `DESIGN.md` (`assets/canvas_node_node_7408607041820979299`) sowie folgende schreibgeschützt exportierte Referenzscreens unter `docs/design/stitch-review/camp-list-create/` verwendet: `node_18099243520767366769`, `node_11195698697503179692`, `node_11850300215730521480`, `node_16983083423461306093`, `node_2665274088549019266`, `node_6517782070082115548`, `node_11586854899142249284`, `node_4327539066545838110`.
+- **CI-Korrekturen:**
+  - Die 4 Funktionsgruppen in `camp_create.html` werden über `aria-labelledby="camp-create-feature-group-<n>"` mit ihrer `<h3>`-Überschrift verknüpft, damit die globale Seitenleisten-Landmark `aria-label="Verwaltung"` eindeutig genau einmal auf der Seite erscheint.
+  - `.camp-create__actions :is(a, button)` setzt `min-height: 44px` nur noch innerhalb des Touch-Target-Breakpoints (`max-width: 780px` bzw. `max-width: 900px` im Querformat), sodass Desktop-Aktionsbuttons außerhalb des Breakpoints `< 44px` bleiben; alle 15 Schalter behalten unverändert `>= 44px` Touch-Fläche.
 - **Tests:**
   - `tests/test_camp_list_and_create_design.py`, `tests/e2e/camp_list_and_create.spec.js` und aktualisierte Cache-Namen in `tests/test_pwa.py`.

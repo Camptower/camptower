@@ -88,8 +88,8 @@
         </header>
         <div class="camp-create__feature-groups">
           {% for group_title, fields in feature_groups %}
-            <section class="camp-create__feature-group" aria-label="{{ group_title }}">
-              <h3>{{ group_title }}</h3>
+            <section class="camp-create__feature-group" aria-labelledby="camp-create-feature-group-{{ forloop.counter }}">
+              <h3 id="camp-create-feature-group-{{ forloop.counter }}">{{ group_title }}</h3>
               <div class="camp-create__feature-list">
                 {% for field in fields %}
                   <div class="camp-create__feature-item camp-toggle-row"{% if field.errors %} data-invalid="true"{% endif %}>

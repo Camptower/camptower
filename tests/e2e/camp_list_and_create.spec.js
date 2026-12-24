@@ -357,8 +357,13 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
     }
 
     for (const group of FEATURE_SWITCH_GROUPS) {
-      const groupSection = page.locator(`.camp-create__feature-group[aria-label="${group.title}"]`);
+      const groupSection = page
+        .locator("section.camp-create__feature-group")
+        .filter({ has: page.getByRole("heading", { level: 3, name: group.title, exact: true }) });
+      await expect(groupSection).toHaveCount(1);
       await expect(groupSection).toBeVisible();
+      await expect(groupSection).toHaveAccessibleName(group.title);
+      await expect(groupSection).not.toHaveAttribute("aria-label", /.+/);
       const maxRightDelta = await groupSection.evaluate((section) => {
         const rights = [...section.querySelectorAll('input[role="switch"]')].map(
           (el) => el.getBoundingClientRect().right,
