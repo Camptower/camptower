@@ -71,6 +71,118 @@
   }
 }
 
+.admin-shell .custom-cost-centers {
+  scroll-margin-block-start: 6rem;
+  gap: 24px;
+  padding: 24px;
+}
+
+.admin-shell .custom-cost-centers h2 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.admin-shell .custom-cost-centers p {
+  margin: 0;
+  font-size: .875rem;
+}
+
+.custom-cost-centers__create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+}
+
+.custom-cost-centers__field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-shell .custom-cost-centers__field label {
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.custom-cost-centers__field input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.custom-cost-centers__field input::placeholder {
+  color: var(--admin-muted);
+  opacity: 1;
+}
+
+.admin-shell .custom-cost-centers__create > button { gap: 8px; }
+
+.custom-cost-centers__create > button,
+.custom-cost-centers__row button {
+  min-height: 44px;
+}
+
+.custom-cost-centers__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius);
+  background: var(--admin-surface);
+}
+
+.custom-cost-centers__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.custom-cost-centers__row + .custom-cost-centers__row {
+  border-top: 1px solid var(--admin-line);
+}
+
+.custom-cost-centers__identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+}
+
+.custom-cost-centers__identity strong { overflow-wrap: anywhere; }
+
+.custom-cost-centers__status {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--admin-text) 9%, var(--admin-surface));
+}
+
+.custom-cost-centers__status[data-active="true"] {
+  color: color-mix(in srgb, var(--admin-success) 70%, var(--admin-text));
+  background: color-mix(in srgb, var(--admin-success) 8%, var(--admin-surface));
+}
+
+@media (max-width: 560px) {
+  .admin-shell .custom-cost-centers { padding: 16px; gap: 16px; }
+  .custom-cost-centers__create { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .custom-cost-centers__create > button { width: 100%; }
+  .custom-cost-centers__row { padding: 8px; gap: 8px; }
+  .custom-cost-centers__identity { flex-direction: column; align-items: flex-start; }
+  .custom-cost-centers__row form { flex: 0 0 auto; }
+}
+
+@media (max-width: 350px) {
+  .custom-cost-centers__identity strong { font-size: .875rem; }
+  .custom-cost-centers__row .button { padding-inline: 8px; }
+}
+
 .registration-review h2 { overflow-wrap: anywhere; min-width: 0; }
 .registration-review :is(form, fieldset) { min-width: 0; }
 .registration-review .contextual-dialog__content form { display: grid; gap: .85rem; }

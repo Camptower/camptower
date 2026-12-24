@@ -11,3 +11,9 @@
 Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen historischen Snapshot prüfen. Bei Schreibaktionen auch Rolle und Wiederholung prüfen; keine echten Zahlungs- oder Personendaten in Beispiele übernehmen.
 
 Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. „Finanzen → Abrechnungsläufe & Kostenstellen“ führt zur [Detailseite](../../src/templates/billing/camp_finance_details.html) mit den Summen und gespeicherten Läufen. Die [Übersicht](../../src/billing/dashboard_finance.py) zeigt positive offene Beträge und Guthaben getrennt. Der Saldo auf der Detailseite verrechnet beide Größen wie bisher. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft die Einstiege, die [Kennzahlentests](../../tests/test_dashboard_ui.py) prüfen die Beträge.
+
+## Eigene Kostenstellen je Lager
+
+Unter „Finanzen → Abrechnungsläufe & Kostenstellen“ können Admins [Kostenstellen anlegen und ihren Status ändern](../../src/billing/views.py). Eine Deaktivierung lässt den Namen und bestehende Auslagen unverändert. Admins und Bearbeiter wählen beim Freigeben einer Gemeinschaftsausgabe eine Vorgabe oder eine aktive Kostenstelle desselben Lagers. [Freigabe und Auswertung](../../src/billing/services.py) verwenden die stabile Kennung in `Expense.cost_center`. Eigene Kostenstellen werden separat ausgewertet. Sie verändern weder die Lagerpauschale noch die KJFP-Kategorien. Auch bei deaktivierten Kostenstellen behalten die aktuellen und gespeicherten Excel-Auswertungen den Namen.
+
+[Rollengrenzen, Zuordnung und Export](../../tests/test_cost_center_management.py) und [Validierung und Statuswechsel](../../tests/test_custom_cost_centers.py) prüfen diese Regeln.

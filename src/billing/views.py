@@ -19,6 +19,7 @@ from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, Suspici
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, Q, Value, When
 from django.forms import BaseForm
+from django.forms import IntegerField as IntegerFormField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
@@ -70,6 +71,7 @@ from .forms import (
     CampForm,
     ChargeForm,
     CreditPayoutForm,
+    CustomCostCenterForm,
     DailySettlementBackupSettingsForm,
     ExpenseForm,
     FirstAdminSetupForm,
@@ -130,6 +132,7 @@ from .models import (
     Camp,
     CampFeatureOverride,
     Charge,
+    CustomCostCenter,
     DailySettlementBackupLog,
     DailySettlementBackupSettings,
     Expense,
@@ -201,11 +204,13 @@ from .services import (
     create_booking_audit_log,
     create_booking_delete_audit_log,
     create_credit_payout,
+    create_custom_cost_center,
     create_kiosk_action_audit_log,
     create_manual_charge,
     create_payment_delete_audit_log,
     create_settlement_run,
     generate_shifts_from_templates,
+    get_cost_center_evaluation,
     is_meal_change_locked,
     kiosk_charge_audit_snapshot,
     kiosk_meal_signup_audit_snapshot,
@@ -226,6 +231,7 @@ from .services import (
     restore_booking_from_audit_log,
     restore_payment_from_audit_log,
     save_expense,
+    set_custom_cost_center_active,
     sync_meal_signup_charges_for_camp,
     update_shift_capacity,
 )
@@ -1306,8 +1312,45 @@ def camp_participant_settlements(request, camp_id):
 
 
 @editor_required
-def camp_finance_details(request, camp_id):
+def camp_finance_details(request: HttpRequest, camp_id: int) -> HttpResponse:
+    return _render_finance_details(request, get_object_or_404(Camp, pk=camp_id))
+
+
+@admin_required
+@require_POST
+def camp_cost_centers(request: HttpRequest, camp_id: int) -> HttpResponse:
+    """Create or change availability without rewriting previous expense assignments."""
     camp = get_object_or_404(Camp, pk=camp_id)
+    action = request.POST.get("action")
+    if action == "create":
+        form = CustomCostCenterForm(request.POST)
+        if form.is_valid():
+            try:
+                create_custom_cost_center(camp=camp, name=form.cleaned_data["name"], created_by=request.user)
+            except ValidationError as error:
+                form.add_error("name", error.messages)
+        if form.errors:
+            return _render_finance_details(request, camp, form)
+        messages.success(request, "Kostenstelle angelegt.")
+    elif action in {"activate", "deactivate"}:
+        try:
+            center_id = IntegerFormField(min_value=1, max_value=2**63 - 1).clean(request.POST.get("cost_center_id"))
+        except ValidationError:
+            return HttpResponse(status=400)
+        active = action == "activate"
+        try:
+            set_custom_cost_center_active(
+                camp=camp, cost_center_id=center_id, is_active=active, changed_by=request.user
+            )
+        except CustomCostCenter.DoesNotExist as error:
+            raise Http404 from error
+        messages.success(request, "Kostenstelle aktiviert." if active else "Kostenstelle deaktiviert.")
+    else:
+        return HttpResponse(status=400)
+    return redirect(f"{reverse('camp-finance-details', args=[camp.pk])}#custom-cost-centers")
+
+
+def _render_finance_details(request: HttpRequest, camp: Camp, form: CustomCostCenterForm | None = None) -> HttpResponse:
     settlements = calculate_camp_settlements(camp)
     totals = {
         "gross": sum(result.total_gross for result in settlements),
@@ -1317,7 +1360,7 @@ def camp_finance_details(request, camp_id):
         "advanced": sum(result.total_advanced for result in settlements),
         "balance": sum(result.balance for result in settlements),
     }
-    from .services import get_cost_center_evaluation
+    can_manage = is_admin(request.user)
 
     return render(
         request,
@@ -1327,6 +1370,9 @@ def camp_finance_details(request, camp_id):
             "totals": totals,
             "settlement_runs": camp.settlement_runs.select_related("calculated_by").all(),
             "cost_centers": get_cost_center_evaluation(camp),
+            "can_manage_cost_centers": can_manage,
+            "custom_cost_centers": camp.custom_cost_centers.all() if can_manage else (),
+            "cost_center_form": (form or CustomCostCenterForm()) if can_manage else None,
         },
     )
 
