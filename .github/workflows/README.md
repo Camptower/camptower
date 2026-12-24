@@ -12,6 +12,30 @@ keine Cache-Layer. Bei `workflow_run` kann dem Laufzeittoken ein beschreibbarer
 Cache-Scope fehlen; das darf die Containerabnahme nicht blockieren. Die
 Publish-Builds behalten ihre Cache-Exporte.
 
+## Optionales Staging nach der Main-Promotion
+
+Der Job `deploy-staging` in [docker.yml](docker.yml) verwendet den
+[Render Deploy Hook](https://render.com/docs/deploy-hooks#deploying-from-an-image-registry)
+eines imagebasierten Staging-Dienstes. Dessen Image muss aus
+`ghcr.io/camptower/camptower` stammen. Hinterlege die vollständige Hook-URL
+ausschließlich als GitHub-Actions-Secret `RENDER_STAGING_DEPLOY_HOOK_URL`.
+Ohne dieses Secret entfällt der Aufruf.
+
+Der Job übernimmt den verifizierten App-Digest erst nach erfolgreicher
+Promotion des Image-Paars. Er prüft für den auslösenden Push auf `main`
+den konkreten Versuch von [Tests](ci.yml). Ein grünes `CI gate` allein
+reicht bei übersprungenen Prüfungen wie reinen Dokumentationsänderungen
+nicht aus. Prüfe bei Änderungen an Jobnamen oder Matrizen auch die
+[Staging-Tests](../../scripts/ci/test_deploy_staging.py).
+
+Unmittelbar vor dem POST muss `main` noch auf den geprüften Commit zeigen.
+`imgURL` enthält den URL-kodierten Image-Verweis mit SHA-256-Digest.
+HTTP 200 bedeutet gestartet, 202 vorgemerkt. Ob die Revision tatsächlich
+läuft, muss separat geprüft werden. Bei 409 ist der Dienst suspendiert oder
+ein Deploy anderweitig blockiert. Der Job wiederholt den Aufruf nicht und
+reaktiviert keinen Dienst. Bei einem Timeout zuerst den Deployment-Verlauf
+prüfen, weil Render den Auftrag bereits angenommen haben könnte.
+
 ## Veraltete Dev-Pointer einmalig migrieren
 
 `dev-migration.yml` bietet einen manuellen Lauf auf `main`, um ausschließlich das

@@ -105,6 +105,12 @@ jobs:
       - name: Test updater image
         run: docker run --rm --entrypoint python camptower-updater:test -m py_compile deployment_agent.py
 
+      - name: Test staging deploy hook contract
+        if: >-
+          ${{ github.event_name == 'pull_request' ||
+              (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push') }}
+        run: python scripts/ci/test_deploy_staging.py
+
       - name: Validate deployment example
         run: |
           cp deploy/.env.example deploy/.env
@@ -216,6 +222,8 @@ jobs:
   docker-publish:
     name: Publish containers
     needs: docker-test
+    outputs:
+      app_digest: ${{ steps.latest-promotion.outcome == 'success' && steps.app-build.outputs.digest || '' }}
     if: >-
       ${{ needs.docker-test.result == 'success' &&
           github.event_name == 'workflow_run' &&
@@ -426,6 +434,7 @@ jobs:
           done
 
       - name: Promote latest image pair
+        id: latest-promotion
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           VERIFIED_APP_DIGEST: ${{ steps.app-build.outputs.digest }}
@@ -528,6 +537,78 @@ jobs:
           test "$FINAL_APP_LATEST_DIGEST" = "$APP_TARGET_DIGEST"
           test "$FINAL_UPDATER_LATEST_DIGEST" = "$UPDATER_TARGET_DIGEST"
           trap - EXIT INT TERM
+
+  deploy-staging:
+    name: Deploy verified image to Render staging
+    needs: docker-publish
+    if: >-
+      ${{ needs.docker-publish.result == 'success' &&
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.repository == 'Camptower/camptower' &&
+          github.event.workflow_run.actor.login != 'dependabot[bot]' &&
+          github.event.workflow_run.triggering_actor.login != 'dependabot[bot]' &&
+          github.actor != 'dependabot[bot]' &&
+          github.triggering_actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HAS_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL != '' }}
+    concurrency:
+      group: render-staging-deploy
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Skip staging trigger when hook is not configured
+        if: ${{ env.HAS_HOOK != 'true' }}
+        run: echo 'Staging deploy hook is not configured; skipped.'
+
+      - name: Checkout tested main revision
+        if: ${{ env.HAS_HOOK == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Verify the exact full CI run attempt
+        id: ci
+        if: ${{ env.HAS_HOOK == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CI_JOBS_FILE: ${{ runner.temp }}/ci-jobs.json
+        run: |
+          set -euo pipefail
+          [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$CI_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/attempts/$CI_RUN_ATTEMPT/jobs?per_page=100" > "$CI_JOBS_FILE"
+          python scripts/ci/deploy_staging.py verify-ci
+
+      - name: Recheck tested revision is current main
+        if: ${{ env.HAS_HOOK == 'true' && steps.ci.outputs.approved == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          latest_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')"
+          test "$latest_sha" = "$TESTED_SHA"
+
+      - name: Trigger Render staging deploy
+        if: ${{ env.HAS_HOOK == 'true' && steps.ci.outputs.approved == 'true' }}
+        env:
+          RENDER_STAGING_DEPLOY_HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+          IMAGE_DIGEST: ${{ needs.docker-publish.outputs.app_digest }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python scripts/ci/deploy_staging.py
 
   docker-publish-dev:
     name: Publish development containers
