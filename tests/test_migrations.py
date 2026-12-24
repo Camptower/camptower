@@ -1228,3 +1228,43 @@ def test_position_report_description_migration_backfills_only_proven_kiosk_descr
         )
     finally:
         _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first_branch", ["0107_customcostcenter", "0107_login_email_change"])
+def test_cost_centers_and_login_email_upgrade_from_either_branch(first_branch: str) -> None:
+    """Join either 0107 history without replaying its schema changes or losing existing data."""
+    base = [("billing", "0106_passkeyauthenticationattempt")]
+    branch = [("billing", first_branch)]
+    merged = [("billing", "0108_merge_cost_centers_and_login_email")]
+    try:
+        MigrationExecutor(connection).migrate(base)
+        old = MigrationExecutor(connection).migrate(branch).apps
+        user = old.get_model("auth", "User").objects.create(username="migration-user", email="old@example.test")
+        profile = old.get_model("billing", "UserProfile").objects.create(user=user, phone="0106")
+        if first_branch == "0107_customcostcenter":
+            camp = old.get_model("billing", "Camp").objects.create(name="Migration", year=2049)
+            old.get_model("billing", "CustomCostCenter").objects.create(
+                camp=camp, code="custom-784", name="Material", name_key="material", created_by=user
+            )
+        else:
+            old.get_model("billing", "LoginEmailChangeRequest").objects.create(
+                user=user, previous_email=user.email, new_email="new@example.test", account_state_fingerprint="a" * 64
+            )
+
+        joined = MigrationExecutor(connection).migrate(merged).apps
+        assert joined.get_model("billing", "UserProfile").objects.get(pk=profile.pk).external_identity_managed is False
+        centers = joined.get_model("billing", "CustomCostCenter").objects
+        changes = joined.get_model("billing", "LoginEmailChangeRequest").objects
+        if first_branch == "0107_customcostcenter":
+            assert centers.get(created_by_id=user.pk).name == "Material"
+            assert not changes.exists()
+        else:
+            assert changes.get(user_id=user.pk).new_email == "new@example.test"
+            assert not centers.exists()
+
+        restored = MigrationExecutor(connection).migrate(base).apps
+        assert restored.get_model("auth", "User").objects.get(pk=user.pk).email == "old@example.test"
+        assert restored.get_model("billing", "UserProfile").objects.get(pk=profile.pk).phone == "0106"
+    finally:
+        _restore_current_migration_state()
