@@ -194,6 +194,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_release_integrity.py`](test_release_integrity.py)
 - [`test_security_concurrency.py`](test_security_concurrency.py)
 - [`test_seed_local_test_db.py`](test_seed_local_test_db.py)
+- [`test_seed_staging_demo.py`](test_seed_staging_demo.py) (SQLite sowie PostgreSQL 16 mit Staging-Testdatenbank)
 - [`test_workflow_action_pins.py`](test_workflow_action_pins.py)
 - [`test_zap_configuration.py`](test_zap_configuration.py)
 
