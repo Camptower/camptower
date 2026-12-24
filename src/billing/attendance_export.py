@@ -14,9 +14,9 @@ from openpyxl.utils import get_column_letter
 
 from .attendance import attendance_window, iter_overnight_dates, target_stay_for
 from .models import AttendanceDay, Participant, ParticipantFamilyMember
+from .spreadsheet_security import safe_spreadsheet_cell as _safe_cell_value
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-_FORMULA_PREFIXES = ("=", "+", "-", "@")
 _ACTIVE_PARTICIPANT_STATUSES = (
     Participant.Status.REGISTERED,
     Participant.Status.ACTIVE,
@@ -33,13 +33,6 @@ _STATUS_STYLES = {
     _STATUS_ABSENT: ("Abwesend", "FFFFC7CE", "FF9C0006"),
     _STATUS_NOT_RELEVANT: ("Außerhalb des Aufenthaltszeitraums", "FFE7E6E6", "FF595959"),
 }
-
-
-def _safe_cell_value(value: Any) -> Any:
-    """Return a value that cannot be interpreted as a spreadsheet formula."""
-    if isinstance(value, str) and value.lstrip().startswith(_FORMULA_PREFIXES):
-        return "'" + value
-    return value
 
 
 def _camp_dates(camp: Any) -> list[date]:
