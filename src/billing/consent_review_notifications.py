@@ -105,7 +105,7 @@ def _deliver_return_notice(
             connection=_smtp_connection(configuration),
         )
         message.attach_alternative(f"<p>{escape(body)}</p>", "text/html")
-        _check_recipient(recipient)
+        _check_recipient(recipient, configuration)
         if message.send(fail_silently=False) != 1:
             logger.warning("Consent return notice delivery was not accepted by the mail service.")
     except Exception:

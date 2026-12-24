@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import pytest
 from django.core.mail import EmailMultiAlternatives
 
-from billing.cloudflare_email import CloudflareBackend, CloudflareDeliveryError
+from billing.cloudflare_email import CloudflareBackend, CloudflareDeliveryError, cloudflare_address
 
 
 def _message(**kwargs):
@@ -226,6 +226,59 @@ def test_client_refuses_dangerous_filename_and_non_ascii_token_before_connect():
         https.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("person@bücher.example", "person@xn--bcher-kva.example"),
+        ("MiXeD@xn--bcher-kva.example", "MiXeD@xn--bcher-kva.example"),
+        ("person@example.test", "person@example.test"),
+    ],
+)
+def test_cloudflare_address_canonicalizes_domain_without_changing_local_part(value, expected):
+    assert cloudflare_address(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Person <person@example.test>",
+        "person@example.test,other@example.test",
+        "person@bücher.example.",
+        "person@xn--.example",
+        "üser@example.test",
+        "person@-invalid.example",
+        "person@example.test ",
+    ],
+)
+def test_cloudflare_address_rejects_ambiguous_or_lossy_input(value):
+    with pytest.raises(CloudflareDeliveryError):
+        cloudflare_address(value)
+
+
+def test_recipient_and_reply_to_use_same_canonical_address_in_request_and_result():
+    response = _Response(
+        200,
+        {
+            "success": True,
+            "errors": [],
+            "result": {
+                "delivered": ["person@xn--bcher-kva.example"],
+                "queued": [],
+                "permanent_bounces": [],
+                "suppressed_recipients": [],
+            },
+        },
+    )
+    connection = Mock()
+    connection.getresponse.return_value = response
+    message = _message(to=["person@bücher.example"], reply_to=["response@bücher.example"])
+    with patch("billing.cloudflare_email.http.client.HTTPSConnection", return_value=connection):
+        assert CloudflareBackend("account-123", "synthetic-token").send_messages([message]) == 1
+    payload = json.loads(connection.request.call_args.kwargs["body"])
+    assert payload["to"] == "person@xn--bcher-kva.example"
+    assert payload["reply_to"] == "response@xn--bcher-kva.example"
+
+
 def test_pre_post_connection_failure_can_safely_retry():
     with patch("billing.cloudflare_email.http.client.HTTPSConnection") as https:
         https.return_value.connect.side_effect = TimeoutError("private connection detail")
@@ -250,3 +303,36 @@ def test_service_errors_only_retry_recovery_on_definite_failure(status, errors, 
             CloudflareBackend("account-123", "synthetic-token").send_messages([_message()])
     assert caught.value.permanent is permanent
     assert caught.value.ambiguous is ambiguous
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "a@ex\u200bample.test",
+        "a@xn--a.test",
+        "a@bad..test",
+        "a" * 65 + "@müller.test",
+        "a" * 64 + "@" + "b" * 63 + "." + "c" * 63 + "." + "d" * 54 + ".müller.test",
+        "a@bücher.test,other@example.test",
+        "a@bücher.test\r\nTo: other@example.test",
+        "a@bücher.test (multiple)",
+    ],
+)
+def test_cloudflare_invalid_or_overlong_addresses_fail_before_network(invalid):
+    with patch("billing.cloudflare_email.http.client.HTTPSConnection") as https:
+        with pytest.raises(CloudflareDeliveryError) as caught:
+            CloudflareBackend("account-123", "synthetic-token").send_messages([_message(to=[invalid])])
+        assert caught.value.permanent
+        https.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "sender",
+    ["one@example.test, two@example.test", "Team <one@example.test>, <two@example.test>", "one@example.test (extra)"],
+)
+def test_cloudflare_rejects_ambiguous_sender_headers(sender):
+    with patch("billing.cloudflare_email.http.client.HTTPSConnection") as https:
+        with pytest.raises(CloudflareDeliveryError) as caught:
+            CloudflareBackend("account-123", "synthetic-token").send_messages([_message(from_email=sender)])
+        assert caught.value.permanent
+        https.assert_not_called()

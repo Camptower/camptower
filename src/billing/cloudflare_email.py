@@ -7,6 +7,7 @@ import http.client
 import json
 import re
 import ssl
+import unicodedata
 from collections.abc import Sequence
 from email.header import decode_header, make_header
 from email.utils import parseaddr
@@ -126,11 +127,12 @@ def _message_payload(message: Any) -> dict[str, Any]:
     recipients = list(message.recipients())
     if len(recipients) != 1 or len(message.to) != 1 or message.cc or message.bcc:
         raise CloudflareDeliveryError("recipient_count", permanent=True)
-    recipient = _clean_address(recipients[0])
+    recipient = cloudflare_address(recipients[0])
     from_value = str(message.from_email or "")
     _reject_controls(from_value)
-    display_name, sender = parseaddr(from_value)
-    sender = _clean_address(sender)
+    # Only the sender may have the display-name form produced by formataddr.
+    display_name, sender = parseaddr(from_value, strict=True) if from_value.endswith(">") else ("", from_value)
+    sender = cloudflare_address(sender)
     payload: dict[str, Any] = {
         "to": recipient,
         "from": {"address": sender},
@@ -151,9 +153,7 @@ def _message_payload(message: Any) -> dict[str, Any]:
     if message.reply_to:
         if len(message.reply_to) != 1:
             raise CloudflareDeliveryError("reply_to_count", permanent=True)
-        reply_to = message.reply_to[0]
-        _reject_controls(str(reply_to))
-        payload["reply_to"] = _clean_address(reply_to)
+        payload["reply_to"] = cloudflare_address(message.reply_to[0])
 
     attachments = []
     total_bytes = 0
@@ -195,17 +195,33 @@ def _message_payload(message: Any) -> dict[str, Any]:
     return payload
 
 
-def _clean_address(value: str) -> str:
-    raw = str(value)
-    _reject_controls(raw)
-    address = parseaddr(raw)[1].strip()
-    if not address or len(address) > 254 or "@" not in address:
-        raise CloudflareDeliveryError("invalid_address", permanent=True)
+def cloudflare_address(value: str) -> str:
+    """Encode only the domain of a single bare mailbox for Cloudflare's ASCII schema.
 
+    Reject malformed A-labels and lossy IDNA mappings instead of silently changing
+    the destination. The local part must already be printable ASCII.
+    """
+    if not isinstance(value, str) or value.count("@") != 1:
+        raise CloudflareDeliveryError("invalid_address", permanent=True)
+    local, domain = value.split("@")
+    if not re.fullmatch(r"[!-~]{1,64}", local) or '"' in local or not domain or len(value) > 254:
+        raise CloudflareDeliveryError("invalid_address", permanent=True)
     try:
+        validate_email(value)
+        labels = unicodedata.normalize("NFC", domain).lower().split(".")
+        encoded = []
+        for label in labels:
+            ascii_label = label.encode("idna")
+            decoded = ascii_label.decode("idna")
+            if not label.isascii() and decoded != label:
+                raise CloudflareDeliveryError("invalid_address", permanent=True)
+            encoded.append(ascii_label.decode("ascii"))
+        address = local + "@" + ".".join(encoded)
         validate_email(address)
-    except ValidationError:
+    except (UnicodeError, ValidationError):
         raise CloudflareDeliveryError("invalid_address", permanent=True) from None
+    if len(address) > 254:
+        raise CloudflareDeliveryError("invalid_address", permanent=True)
     return address
 
 

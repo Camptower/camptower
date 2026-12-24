@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from email.utils import formataddr
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -29,6 +28,7 @@ from .consent_guardian_access import (
 )
 from .email_delivery import (
     _check_recipient,
+    _formatted_sender,
     _html_body,
     _smtp_connection,
     is_email_configuration_usable,
@@ -301,13 +301,13 @@ def _send_invitation(
                 message = EmailMultiAlternatives(
                     subject="Zugang zu einer angeforderten Erklärung",
                     body=body,
-                    from_email=formataddr((fresh_configuration.from_name, fresh_configuration.from_email)),
+                    from_email=_formatted_sender(fresh_configuration),
                     to=[recipient_email],
                     reply_to=[fresh_configuration.reply_to] if fresh_configuration.reply_to else None,
                     connection=_smtp_connection(fresh_configuration),
                 )
                 message.attach_alternative(_html_body(body), "text/html")
-                _check_recipient(recipient_email)
+                _check_recipient(recipient_email, fresh_configuration)
                 if message.send(fail_silently=False) != 1:
                     raise GuardianInvitationDeliveryError("Der E-Mail-Dienst hat die Nachricht nicht angenommen.")
                 ConsentGuardianInvite.objects.filter(pk=issued.ticket_id).update(delivered_at=timezone.now())

@@ -240,7 +240,7 @@ def send_missing_consent_reminders(
             )
             message.attach_alternative(f"<p>{escape(REMINDER_BODY)}</p>", "text/html")
             try:
-                _check_recipient(checked[0])
+                _check_recipient(checked[0], configuration)
                 if message.send(fail_silently=False) == 1:
                     ConsentReminderDelivery.objects.filter(pk=delivery.pk).update(status="sent")
                     sent += 1

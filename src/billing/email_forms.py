@@ -2,6 +2,7 @@ from typing import Any, cast
 
 from django import forms
 
+from .cloudflare_email import CloudflareDeliveryError, cloudflare_address
 from .email_credentials import EmailCredentialError
 from .email_delivery import has_valid_recipient_email
 from .models import CampAnnouncement, EmailConfiguration
@@ -173,6 +174,11 @@ class EmailConfigurationForm(forms.ModelForm):
             self.data.get("provider", self.instance.provider) if self.is_bound else self.instance.provider
         )
         if selected_provider == EmailConfiguration.Provider.CLOUDFLARE:
+            # Native email inputs may rewrite an IDN while parsing the initial
+            # HTML, before the provider switcher runs. Keep Django's EmailField.
+            for name in ("from_email", "reply_to", "test_recipient"):
+                field = self.fields[name]
+                field.widget = forms.TextInput(attrs={**field.widget.attrs, "inputmode": "email"})
             for field_name in ("host", "port", "username", "password", "security", "timeout"):
                 self.fields[field_name].disabled = True
         else:
@@ -185,6 +191,12 @@ class EmailConfigurationForm(forms.ModelForm):
         cleaned_data["provider"] = provider
         password = cleaned_data.get("password")
         if provider == EmailConfiguration.Provider.CLOUDFLARE:
+            for field in ("from_email", "reply_to", "test_recipient"):
+                if address := cleaned_data.get(field):
+                    try:
+                        cloudflare_address(address)
+                    except CloudflareDeliveryError:
+                        self.add_error(field, "Diese E-Mail-Adresse ist für Cloudflare ungültig.")
             account_id = cleaned_data.get("cloudflare_account_id", "").strip()
             if len(account_id) != 32 or any(character not in "0123456789abcdefABCDEF" for character in account_id):
                 self.add_error(
@@ -209,7 +221,7 @@ class EmailConfigurationForm(forms.ModelForm):
                             "cloudflare_token",
                             "Das gespeicherte API-Token ist nicht mehr gültig. Bitte ein neues Token eingeben.",
                         )
-            if not cleaned_data.get("from_email"):
+            if "from_email" not in self.errors and not cleaned_data.get("from_email"):
                 self.add_error("from_email", "Für Cloudflare ist eine Absenderadresse erforderlich.")
             return cleaned_data
         if provider != EmailConfiguration.Provider.SMTP:

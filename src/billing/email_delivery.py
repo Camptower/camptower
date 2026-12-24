@@ -18,7 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.html import escape
 
-from .cloudflare_email import CloudflareBackend, CloudflareDeliveryError
+from .cloudflare_email import CloudflareBackend, CloudflareDeliveryError, cloudflare_address
 from .email_credentials import EmailCredentialError
 from .exporters import settlement_snapshot_pdf_bytes
 from .models import (
@@ -433,8 +433,26 @@ class _RecipientBlocked(OSError):
     """The deployment does not permit this envelope recipient."""
 
 
-def _check_recipient(recipient: str) -> None:
+def _formatted_sender(configuration: EmailConfiguration) -> str:
+    """Encode the API sender before formataddr enforces its ASCII requirement."""
+    address = configuration.from_email
+    if configuration.provider == EmailConfiguration.Provider.CLOUDFLARE:
+        address = cloudflare_address(address)
+    return formataddr((configuration.from_name, address))
+
+
+def _check_recipient(recipient: str, configuration: EmailConfiguration) -> None:
     allowed = settings.EMAIL_STAGING_ALLOWLIST
+    if allowed is not None and configuration.provider == EmailConfiguration.Provider.CLOUDFLARE:
+        # Keep the deployment's existing case-insensitive comparison local to
+        # this policy. A malformed entry must never authorize a destination.
+        try:
+            target = cloudflare_address(recipient).casefold()
+            if any(cloudflare_address(item).casefold() == target for item in allowed):
+                return
+        except CloudflareDeliveryError:
+            raise _RecipientBlocked("recipient_blocked") from None
+        raise _RecipientBlocked("recipient_blocked")
     if allowed is not None and (
         not has_valid_recipient_email(recipient) or recipient.strip().casefold() not in allowed
     ):
@@ -467,14 +485,18 @@ def _html_body(body: str) -> str:
 
 def send_configuration_test_email(configuration: EmailConfiguration, recipient: str) -> None:
     """Send one explicit test message for the saved configuration."""
-    normalized_recipient = normalize_recipient_email(recipient)
-    _check_recipient(normalized_recipient)
+    normalized_recipient = (
+        cloudflare_address(recipient)
+        if configuration.provider == EmailConfiguration.Provider.CLOUDFLARE
+        else normalize_recipient_email(recipient)
+    )
+    _check_recipient(normalized_recipient, configuration)
     body = f"Diese Test-E-Mail bestätigt den Versand über {configuration.get_provider_display()}."
     connection = _smtp_connection(configuration)
     message = EmailMultiAlternatives(
         subject="Test der Fliegerlager-E-Mail-Einstellungen",
         body=body,
-        from_email=formataddr((configuration.from_name, configuration.from_email)),
+        from_email=_formatted_sender(configuration),
         to=[normalized_recipient],
         reply_to=[configuration.reply_to] if configuration.reply_to else None,
         connection=connection,
@@ -559,7 +581,7 @@ def _send_delivery(
     configuration: EmailConfiguration,
     connection: Any,
 ) -> str:
-    _check_recipient(delivery.recipient_email)
+    _check_recipient(delivery.recipient_email, configuration)
     body_text = delivery.body_text
     if delivery.account_recovery_id is not None:
         raw_token = activate_account_recovery_token(
@@ -585,7 +607,7 @@ def _send_delivery(
     message = EmailMultiAlternatives(
         subject=delivery.subject,
         body=body_text,
-        from_email=formataddr((configuration.from_name, configuration.from_email)),
+        from_email=_formatted_sender(configuration),
         to=[delivery.recipient_email],
         reply_to=[configuration.reply_to] if configuration.reply_to else None,
         connection=connection,

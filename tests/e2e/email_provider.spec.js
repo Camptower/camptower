@@ -49,3 +49,33 @@ test("Admin switches mail provider without exposing credentials @cross-browser",
   await expect(provider).toHaveValue("smtp");
   expect(issues).toEqual([]);
 });
+
+test("Cloudflare accepts internationalized domains in all three settings fields @cross-browser", async ({ page }) => {
+  await openAdmin(page);
+  await page.goto("/settings/email/");
+  const provider = page.locator("#id_provider");
+  await provider.selectOption("cloudflare");
+  await page.locator("#id_cloudflare_account_id").fill("c".repeat(32));
+  await page.getByLabel("Cloudflare API-Token").fill("synthetic-browser-token");
+  const sender = page.locator("#id_from_email");
+  const reply = page.locator("#id_reply_to");
+  const recipient = page.locator("#id_test_recipient");
+  await sender.fill("Team@bücher.test");
+  await reply.fill("Antwort@bücher.test");
+  await recipient.fill("Parent+Test@müller.test");
+  await page.getByRole("button", { name: "Einstellungen speichern" }).click();
+  await expect(page.getByText("E-Mail-Einstellungen wurden gespeichert.")).toBeVisible();
+  await expect(sender).toHaveValue("Team@bücher.test");
+  await expect(reply).toHaveValue("Antwort@bücher.test");
+  await provider.selectOption("smtp");
+  for (const field of [sender, reply, recipient]) {
+    await expect(field).toHaveAttribute("type", "email");
+  }
+  // Restore the shared worker's SMTP defaults using synthetic configuration.
+  await sender.fill("sender@example.test");
+  await reply.fill("");
+  await page.getByLabel("SMTP-Host").fill("smtp.example.test");
+  await page.getByLabel("SMTP-Passwort").fill("synthetic-smtp-password");
+  await page.getByRole("button", { name: "Einstellungen speichern" }).click();
+  await expect(provider).toHaveValue("smtp");
+});

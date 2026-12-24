@@ -356,7 +356,7 @@ def _send_pending_recipients(
                 )
                 message.attach_alternative(f"<p>{escape(NOTICE_BODY)}</p>", "text/html")
                 try:
-                    _check_recipient(current_email)
+                    _check_recipient(current_email, configuration)
                     if message.send(fail_silently=False) == 1:
                         ConsentPublicationNoticeRecipient.objects.filter(pk=item.pk).update(status="sent")
                         sent_ids.append(item.pk)

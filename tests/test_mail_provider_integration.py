@@ -273,3 +273,120 @@ def test_api_result_never_falls_back_to_smtp_after_provider_switch(api, outcome)
     EmailDelivery.objects.update(next_attempt_at=timezone.now() - timedelta(days=1))
     assert send_due_email_deliveries().sent == 0
     assert connection.request.call_count == 1
+
+
+def test_cloudflare_idna_settings_test_preserves_display_and_original_config(api, client, settings):
+    config, connection = api
+    client.force_login(SuperUserFactory())
+    settings.EMAIL_STAGING_ALLOWLIST = ("parent+case@xn--mller-kva.test",)
+    recipient = "Parent+Case@xn--mller-kva.test"
+    response(
+        connection,
+        200,
+        {
+            "success": True,
+            "errors": [],
+            "result": {
+                "queued": [recipient],
+                "delivered": [],
+                "permanent_bounces": [],
+                "suppressed_recipients": [],
+            },
+        },
+    )
+    result = client.post(
+        reverse("email-settings"),
+        {
+            "action": "test",
+            "enabled": "on",
+            "provider": "cloudflare",
+            "cloudflare_account_id": config.cloudflare_account_id,
+            "from_email": "Team@bücher.test",
+            "from_name": "Törchen",
+            "reply_to": "Antwort@bücher.test",
+            "test_recipient": "Parent+Case@müller.test",
+        },
+    )
+    assert result.status_code == 302
+    assert EmailTestLog.objects.get().status == "success"
+    config.refresh_from_db()
+    assert config.from_email == "Team@bücher.test" and config.reply_to == "Antwort@bücher.test"
+    payload = json.loads(connection.request.call_args.kwargs["body"])
+    assert payload["from"] == {"address": "Team@xn--bcher-kva.test", "name": "Törchen"}
+    assert payload["reply_to"] == "Antwort@xn--bcher-kva.test"
+    assert payload["to"] == recipient
+
+
+@pytest.mark.parametrize("allowlist", [(), ("other@müller.test",), ("parent@muller.test",), ("parent@xn--.test",)])
+def test_cloudflare_idna_does_not_bypass_allowlist(api, settings, allowlist):
+    config, connection = api
+    settings.EMAIL_STAGING_ALLOWLIST = allowlist
+    with pytest.raises(OSError, match="recipient_blocked"):
+        send_configuration_test_email(config, "parent@müller.test")
+    connection.request.assert_not_called()
+
+
+def test_cloudflare_idna_outbox_keeps_unicode_recipient_and_matches_ascii_result(api, settings):
+    config, connection = api
+    config.from_email = "team@bücher.test"
+    config.save()
+    participant = ParticipantFactory(email="parent@müller.test")
+    settings.EMAIL_STAGING_ALLOWLIST = ("parent@müller.test",)
+    batch = queue_information_email_batch(
+        camp=participant.camp,
+        participant_ids=[participant.pk],
+        subject="Info",
+        body="Text",
+        created_by=SuperUserFactory(),
+    )
+    response(
+        connection,
+        200,
+        {
+            "success": True,
+            "errors": [],
+            "result": {
+                "delivered": ["parent@xn--mller-kva.test"],
+                "queued": [],
+                "permanent_bounces": [],
+                "suppressed_recipients": [],
+            },
+        },
+    )
+    assert send_due_email_deliveries().sent == 1
+    assert batch.deliveries.get().recipient_email == participant.email
+    assert json.loads(connection.request.call_args.kwargs["body"])["to"] == "parent@xn--mller-kva.test"
+
+
+def test_smtp_keeps_existing_literal_allowlist_and_recipient_normalization(api, settings):
+    config, connection = api
+    config.provider = "smtp"
+    settings.LOCAL_TEST_INSTANCE = True
+    settings.EMAIL_STAGING_ALLOWLIST = ("parent@xn--mller-kva.test",)
+    with pytest.raises(OSError, match="recipient_blocked"):
+        send_configuration_test_email(config, "Parent@müller.test")
+    settings.EMAIL_STAGING_ALLOWLIST = ("parent@müller.test",)
+    send_configuration_test_email(config, "Parent@müller.test")
+    assert mail.outbox[0].to == ["parent@müller.test"]
+    connection.request.assert_not_called()
+
+
+@pytest.mark.parametrize("field", ["from_email", "reply_to", "test_recipient"])
+def test_cloudflare_settings_refuse_invalid_idna_without_saving(api, client, field):
+    config, connection = api
+    client.force_login(SuperUserFactory())
+    data = {
+        "action": "test",
+        "provider": "cloudflare",
+        "enabled": "on",
+        "cloudflare_account_id": config.cloudflare_account_id,
+        "from_email": "updated@example.test",
+        "reply_to": "reply@example.test",
+        "test_recipient": "parent@example.test",
+    }
+    data[field] = "person@xn--a.test"
+    result = client.post(reverse("email-settings"), data)
+    assert field in result.context["form"].errors
+    config.refresh_from_db()
+    assert config.from_email == "sender@example.test"
+    connection.request.assert_not_called()
