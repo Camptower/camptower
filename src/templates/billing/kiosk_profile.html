@@ -68,6 +68,12 @@
         <p>Diese Angaben dienen der Berechnung deiner Förderung.</p>
       </div>
       <dl>
+        {% if subsidy_profile.tariff_group %}
+        <div>
+          <dt>Gruppenfaktor</dt>
+          <dd>{{ subsidy_profile.tariff_group.subsidy_rate|percent }}</dd>
+        </div>
+        {% else %}
         <div>
           <dt>Hilfssatz</dt>
           <dd>{{ subsidy_profile.hilfssatz|percent }}</dd>
@@ -76,6 +82,7 @@
           <dt>Berufssatz</dt>
           <dd>{{ subsidy_profile.berufssatz|percent }}</dd>
         </div>
+        {% endif %}
       </dl>
       <h3 id="profile-rules-title">Förderung je Preisregel</h3>
       {% if subsidy_profile.price_rules %}

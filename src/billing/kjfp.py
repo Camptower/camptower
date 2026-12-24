@@ -792,7 +792,7 @@ def build_kjfp_report(camp: Camp) -> KjfpReport:
             archived_at__isnull=True,
             status__in=_ACTIVE_PARTICIPANT_STATUSES,
         )
-        .select_related("camp")
+        .select_related("camp", "tariff_group")
         .order_by("last_name", "first_name", "pk")
     )
     participants_by_id: dict[int, Participant] = {participant.pk: participant for participant in participants}
