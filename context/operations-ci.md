@@ -46,6 +46,11 @@ Daten. Die [Upgrade-Tests](../tests/test_migrations.py) prüfen die
 Tarifzuordnung, Kostenstelle, Anmelde-E-Mail und gespeicherten Einstellungen
 bei einem Upgrade aus beiden Richtungen.
 
+[Migration 0113](../src/billing/migrations/0113_merge_email_provider_and_settings.py)
+verbindet die E-Mail-Provider-Migration 0109 mit dem Tarif- und Einstellungszweig
+0112 ohne erneute Schemaoperationen. [Regressionstests](../tests/test_email_provider_migrations.py)
+prüfen einen gemeinsamen Billing-Endknoten und beide Upgrade-Pfade mit bestehenden Mail-Konfigurationen.
+
 ## Tarifbeispiele in der lokalen Testinstanz
 
 [Start der Testinstanz](../scripts/start-testinstanz.sh) setzt `CAMPTOWER_LOCAL_TEST_INSTANCE=1` und ruft `seed_local_test_db --consent-demo --visual-demo --realistic-demo --active-today` auf. Für die Tarifbeispiele sind SQLite, DEBUG, der lokale Schalter und `--realistic-demo` erforderlich. Die übrigen Seed-Aufrufe erhalten keine Tarifbeispiele.

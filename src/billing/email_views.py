@@ -8,6 +8,7 @@ from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .email_credentials import EmailCredentialError
@@ -79,9 +80,10 @@ def _matches_preview_token(token: str, payload: dict[str, object]) -> bool:
     return signed_payload == payload
 
 
+@sensitive_post_parameters("cloudflare_token", "password")
 @admin_required
 def email_settings(request):
-    """Allow administrators to manage the encrypted global SMTP configuration."""
+    """Allow administrators to manage the encrypted global mail configuration."""
     configuration = EmailConfiguration.load()
     form = EmailConfigurationForm(
         request.POST or None,
@@ -95,13 +97,20 @@ def email_settings(request):
         elif action in {"save", "test"}:
             configuration = form.save(updated_by=request.user)
             if action == "test":
+                audit_recipient = (
+                    form.cleaned_data["test_recipient"].strip().casefold()
+                    if configuration.provider == EmailConfiguration.Provider.SMTP
+                    else ""
+                )
                 try:
                     send_configuration_test_email(configuration, form.cleaned_data["test_recipient"])
                 except (EmailCredentialError, smtplib.SMTPException, OSError) as error:
-                    error_code = getattr(error, "smtp_code", None) or type(error).__name__
+                    error_code = (
+                        getattr(error, "smtp_code", None) or getattr(error, "code", None) or type(error).__name__
+                    )
                     EmailTestLog.objects.create(
                         requested_by=request.user,
-                        recipient_email=form.cleaned_data["test_recipient"].strip().casefold(),
+                        recipient_email=audit_recipient,
                         status=EmailTestLog.Status.FAILED,
                         error_code=str(error_code)[:40],
                     )
@@ -112,13 +121,18 @@ def email_settings(request):
                 else:
                     EmailTestLog.objects.create(
                         requested_by=request.user,
-                        recipient_email=form.cleaned_data["test_recipient"].strip().casefold(),
+                        recipient_email=audit_recipient,
                         status=EmailTestLog.Status.SUCCESS,
                     )
                     configuration.last_tested_at = timezone.now()
                     configuration.last_tested_by = request.user
                     configuration.save(update_fields=["last_tested_at", "last_tested_by", "updated_at"])
-                    messages.success(request, "Die Test-E-Mail wurde gesendet.")
+                    messages.success(
+                        request,
+                        "Cloudflare hat die Test-E-Mail angenommen."
+                        if configuration.provider == EmailConfiguration.Provider.CLOUDFLARE
+                        else "Die Test-E-Mail wurde gesendet.",
+                    )
                     return redirect("email-settings")
             else:
                 messages.success(request, "E-Mail-Einstellungen wurden gespeichert.")

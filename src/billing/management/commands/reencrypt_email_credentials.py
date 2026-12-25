@@ -1,4 +1,4 @@
-"""Idempotent management command to re-encrypt legacy or rotated SMTP credentials."""
+"""Idempotent management command to re-encrypt legacy or rotated mail credentials."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
-    """Re-encrypt legacy v1 or fallback-keyed SMTP credentials onto the active primary key."""
+    """Re-encrypt legacy v1 or fallback-keyed mail credentials onto the active primary key."""
 
-    help = "Verschlüsselt gespeicherte SMTP-Passwörter im Altformat oder mit Fallback-Schlüsseln neu."
+    help = "Verschlüsselt gespeicherte SMTP-Passwörter und API-Token im Altformat oder mit Fallback-Schlüsseln neu."
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
@@ -43,33 +43,29 @@ class Command(BaseCommand):
 
         for config_pk in EmailConfiguration.objects.order_by("pk").values_list("pk", flat=True):
             try:
-                if dry_run:
-                    config = EmailConfiguration.objects.filter(pk=config_pk).first()
-                    if config is None:
-                        continue
-                    if not config.password_encrypted:
-                        counts["skipped_empty"] += 1
-                        continue
-                    _plaintext, needs_reencryption = decrypt_email_password_with_status(config.password_encrypted)
-                    if not needs_reencryption:
-                        counts["already_current"] += 1
-                        continue
-                    counts["reencrypted"] += 1
-                    continue
-
                 with transaction.atomic():
-                    config = EmailConfiguration.objects.select_for_update().filter(pk=config_pk).first()
+                    queryset = EmailConfiguration.objects.all()
+                    if not dry_run:
+                        queryset = queryset.select_for_update()
+                    config = queryset.filter(pk=config_pk).first()
                     if config is None:
                         continue
-                    if not config.password_encrypted:
+                    fields = ("password_encrypted", "cloudflare_token_encrypted")
+                    if not any(getattr(config, field) for field in fields):
                         counts["skipped_empty"] += 1
                         continue
-                    plaintext, needs_reencryption = decrypt_email_password_with_status(config.password_encrypted)
-                    if not needs_reencryption:
+                    changed = []
+                    for field in fields:
+                        plaintext, needs_reencryption = decrypt_email_password_with_status(getattr(config, field))
+                        if needs_reencryption:
+                            changed.append(field)
+                            if not dry_run:
+                                setattr(config, field, encrypt_email_password(plaintext))
+                    if not changed:
                         counts["already_current"] += 1
                         continue
-                    config.password_encrypted = encrypt_email_password(plaintext)
-                    config.save(update_fields=["password_encrypted", "updated_at"])
+                    if not dry_run:
+                        config.save(update_fields=[*changed, "updated_at"])
                 counts["reencrypted"] += 1
             except EmailCredentialError as error:
                 counts["failed"] += 1
@@ -86,4 +82,4 @@ class Command(BaseCommand):
             f"failed={counts['failed']}"
         )
         if counts["failed"] > 0:
-            raise CommandError("Mindestens ein gespeichertes SMTP-Passwort konnte nicht entschlüsselt werden.")
+            raise CommandError("Mindestens ein gespeichertes E-Mail-Geheimnis konnte nicht entschlüsselt werden.")

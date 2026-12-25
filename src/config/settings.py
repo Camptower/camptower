@@ -293,6 +293,15 @@ def _env_bool(name: str, default: bool = False) -> bool:
     raise ImproperlyConfigured(f"{name} must be a boolean value (0/1 or true/false).")
 
 
+# Unset in production. An explicitly empty list (or staging without a list)
+# denies every recipient. Membership never rewrites an envelope address.
+_mail_allowlist = os.getenv("CAMPTOWER_EMAIL_ALLOWLIST")
+EMAIL_STAGING_ALLOWLIST = (
+    tuple(item.strip().casefold() for item in (_mail_allowlist or "").split(",") if item.strip())
+    if _env_bool("CAMPTOWER_EMAIL_STAGING") or _mail_allowlist is not None
+    else None
+)
+
 DJANGO_DB_SSL_REQUIRE = _env_bool("DJANGO_DB_SSL_REQUIRE", False)
 DATABASES = {
     "default": dj_database_url.config(
