@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any, Literal
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 from openpyxl import Workbook
 
@@ -37,6 +37,7 @@ from .services import (
     calculate_camp_settlements,
     charge_audit_snapshot,
     money,
+    payment_audit_snapshot,
 )
 from .spreadsheet_security import safe_spreadsheet_cell
 
@@ -131,7 +132,19 @@ def _finance_charge_label(charge: Charge, snapshot: dict[str, Any], current: dic
         kiosk_origin = bool(
             charge.kiosk_booked_by_id or charge.meal_signups.all() or charge.kiosk_action_audit_logs.all()
         )
-        if not kiosk_origin or ("family_member" not in snapshot and charge.family_member_id is None):
+        # A non-family QUICK_BOOKED audit is created only for a linked target.
+        # Its immutable provenance survives clearing the nullable actor relation.
+        linked_creations = [
+            audit
+            for audit in charge.kiosk_action_audit_logs.all()
+            if audit.action == KioskActionAuditLog.Action.QUICK_BOOKED and audit.target_family_member_id is None
+        ]
+        linked_participant = bool(linked_creations) or (
+            charge.kiosk_booked_by_id is not None and charge.kiosk_booked_by_id != charge.participant_id
+        )
+        if not kiosk_origin or (
+            "family_member" not in snapshot and charge.family_member_id is None and not linked_participant
+        ):
             return label
         if " für " not in label:
             return label
@@ -143,6 +156,24 @@ def _finance_charge_label(charge: Charge, snapshot: dict[str, Any], current: dic
             suffix = " für " + historical_name
             if label.endswith(suffix) and len(label) > len(suffix):
                 return label[: -len(suffix)]
+        # For legacy linked-participant quick bookings, the dedicated creation
+        # audit retains a non-mutable target name and financial source state.
+        # Never substitute the participant's current name for historical proof.
+        if snapshot is not current and linked_participant and charge.family_member_id is None:
+            expected = {
+                key: value for key, value in snapshot.items() if key not in {"description", "family_member", provenance}
+            }
+            for audit in linked_creations:
+                if (
+                    audit.target_participant_id == charge.participant_id
+                    and audit.actor_participant_id != charge.participant_id
+                    and audit.camp_id == charge.participant.camp_id
+                    and audit.after == {**expected, "deleted_at": None}
+                    and audit.target_display_name_snapshot
+                ):
+                    suffix = " für " + audit.target_display_name_snapshot
+                    if label.endswith(suffix) and label[: -len(suffix)].endswith(" (Kiosk)"):
+                        return label[: -len(suffix)]
         raise ValueError(error)
     if isinstance(canonical, str) and canonical and (label == canonical or label.startswith(canonical + " für ")):
         return canonical
@@ -151,7 +182,11 @@ def _finance_charge_label(charge: Charge, snapshot: dict[str, Any], current: dic
 
 def _kiosk_deletions(charge: Charge, events: list[BookingAuditLog]) -> list[KioskActionAuditLog]:
     """Retain meal cancellations consumed by restores, as well as a current cancellation."""
-    audits = list(charge.kiosk_action_audit_logs.all())
+    audits = [
+        audit
+        for audit in charge.kiosk_action_audit_logs.all()
+        if audit.action != KioskActionAuditLog.Action.QUICK_BOOKED
+    ]
     signups = list(charge.meal_signups.all())
     if not signups:
         return [audit for audit in audits if audit.action != KioskActionAuditLog.Action.MEAL_BOOKED]
@@ -282,7 +317,7 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
     rows: list[FinanceExportRow] = []
     charges = (
         Charge.objects.filter(participant__camp=camp)
-        .select_related("participant", "family_member")
+        .select_related("participant__camp", "participant__tariff_group", "family_member")
         .prefetch_related(
             "audit_logs",
             "meal_signups",
@@ -290,6 +325,7 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
                 "kiosk_action_audit_logs",
                 queryset=KioskActionAuditLog.objects.filter(
                     action__in=[
+                        KioskActionAuditLog.Action.QUICK_BOOKED,
                         KioskActionAuditLog.Action.QUICK_CANCELLED,
                         KioskActionAuditLog.Action.MEAL_RETRACTED,
                         KioskActionAuditLog.Action.MEAL_BOOKED,
@@ -413,7 +449,11 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
     # The settlement rounds per drink/price/subsidy group. Cumulative differences
     # preserve the same cent total when a group spans several export periods.
     groups: dict[tuple[Any, ...], tuple[int, Decimal]] = {}
-    drinks = DrinkEntry.objects.filter(participant__camp=camp).select_related("participant").order_by("booked_at", "pk")
+    drinks = (
+        DrinkEntry.objects.filter(participant__camp=camp)
+        .select_related("participant__camp", "participant__tariff_group")
+        .order_by("booked_at", "pk")
+    )
     for entry in drinks:
         group = (entry.participant_id, entry.drink, entry.unit_price, entry.foerdersatz)
         quantity, previous = groups.get(group, (0, Decimal("0")))
@@ -443,6 +483,139 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
     return rows
 
 
+def _payment_state(payment: Payment, snapshot: object, error: str) -> tuple[Decimal, date, str]:
+    """Decode only the immutable financial values needed by the export."""
+    try:
+        if not isinstance(snapshot, dict):
+            raise ValueError
+        if "payment_reference" in snapshot and snapshot["payment_reference"] != payment.payment_reference:
+            raise ValueError
+        if not isinstance(snapshot["amount"], str) or not isinstance(snapshot["paid_on"], str):
+            raise ValueError
+        amount = Decimal(snapshot["amount"])
+        if (
+            not amount.is_finite()
+            or not 0 <= amount <= Decimal("99999999.99")
+            or snapshot["amount"] != str(_money(amount))
+        ):
+            raise ValueError
+        paid_on = date.fromisoformat(snapshot["paid_on"])
+        if snapshot["paid_on"] != paid_on.isoformat():
+            raise ValueError
+        method = snapshot["method"]
+        if not isinstance(method, str) or len(method) > 80:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise ValueError(error) from exc
+    return amount, paid_on, method
+
+
+def _payment_rows(camp: Camp) -> list[FinanceExportRow]:
+    """Replay immutable payment changes, keeping the original receipt and signed corrections."""
+    rows: list[FinanceExportRow] = []
+    # Historical ownership must agree with the camp being exported, including
+    # a payment moved away from this camp. Never silently omit the old ledger.
+    ownership_error = "Zahlungs-Audit K#{:05d}: Lagerübergreifende Zuordnung prüfen und Zahlung manuell abstimmen."
+    ownership_scope = Q(participant__camp=camp) | Q(before__camp_id=str(camp.pk)) | Q(after__camp_id=str(camp.pk))
+    ownership_conflict = (
+        PaymentAuditLog.objects.filter(
+            (ownership_scope & ~Q(payment__participant__camp=camp))
+            | (Q(payment__participant__camp=camp) & ~Q(participant__camp=camp))
+        )
+        .order_by("pk")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if ownership_conflict is not None:
+        raise ValueError(ownership_error.format(ownership_conflict))
+    payments = Payment.objects.filter(participant__camp=camp).prefetch_related("audit_logs").order_by("paid_on", "pk")
+    for payment in payments:
+        error = f"Zahlungs-Audit {payment.payment_reference} prüfen. Betrag, Buchungstag oder Zahlungsart ungültig."
+        events = sorted(payment.audit_logs.all(), key=lambda event: (event.created_at, event.pk))
+        current = _payment_state(payment, payment_audit_snapshot(payment), error)
+        state = _payment_state(payment, events[0].before, error) if events else current
+        amount, paid_on, method = state
+        original = f"payment:{payment.pk}"
+        rows.append(
+            FinanceExportRow(
+                original,
+                "payment",
+                paid_on,
+                "Zahlung",
+                amount,
+                "EUR",
+                payment.payment_reference,
+                str(payment.pk),
+                category=method,
+            )
+        )
+        active = True
+
+        def correction(
+            event: PaymentAuditLog,
+            values: tuple[Decimal, date, str],
+            sign: int,
+            label: str,
+            related_id: str,
+            suffix: str = "",
+        ) -> None:
+            rows.append(
+                FinanceExportRow(
+                    f"payment-audit:{event.pk}{suffix}",
+                    "correction",
+                    timezone.localdate(event.created_at),
+                    label,
+                    sign * values[0],
+                    "EUR",
+                    f"K#{event.pk:05d}",
+                    related_id,
+                    category=values[2],
+                )
+            )
+
+        for event in events:
+            if event.action not in PaymentAuditLog.Action.values:
+                raise ValueError(error)
+            if event.action == PaymentAuditLog.Action.UPDATED:
+                # The new format contains explicit ownership on each side.
+                # This also catches a transfer out and back, where the final
+                # participant's current camp alone would conceal the move.
+                if (
+                    not isinstance(event.before, dict)
+                    or not isinstance(event.after, dict)
+                    or event.before.get("participant_id") != str(event.participant_id)
+                    or any(
+                        snapshot.get("camp_id") != str(camp.pk)
+                        or not isinstance(snapshot.get("participant_id"), str)
+                        or not snapshot["participant_id"].isdecimal()
+                        for snapshot in (event.before, event.after)
+                    )
+                ):
+                    raise ValueError(ownership_error.format(event.pk))
+                before = _payment_state(payment, event.before, error)
+                after = _payment_state(payment, event.after, error)
+                if not active or before != state:
+                    raise ValueError(error)
+                if before != after:
+                    correction(event, before, -1, "Zahlung korrigiert (Storno)", original, ":reverse")
+                    correction(event, after, 1, "Zahlung korrigiert", original, ":apply")
+                state = after
+            elif event.action == PaymentAuditLog.Action.DELETED:
+                if not active or _payment_state(payment, event.before, error) != state:
+                    raise ValueError(error)
+                correction(event, state, -1, "Zahlung gelöscht", original)
+                active = False
+            else:
+                if active:
+                    raise ValueError(error)
+                state = _payment_state(payment, event.after, error)
+                correction(event, state, 1, "Zahlung wiederhergestellt", original)
+                active = True
+        if active != (payment.deleted_at is None) or state != current:
+            raise ValueError(f"Zahlungs-Audit {payment.payment_reference} unvollständig. Zahlungshistorie prüfen.")
+    return rows
+
+
 def build_finance_export_data(*, camp: Camp, period_start: date, period_end: date) -> FinanceExportData:
     """Build deterministic camp and period scoped booking and cash movements.
 
@@ -450,8 +623,8 @@ def build_finance_export_data(*, camp: Camp, period_start: date, period_end: dat
     rules. Lines without a source date, including generated default and family
     charges, use ``camp.ends_on`` as an explicit current-state reporting date.
     No participant names, contact details, payment notes, or receipt URLs are
-    exported. Deleted payments are retained as source rows with a separate
-    signed correction at each immutable audit event date.
+    exported. Audited payments retain the original dated source row and
+    signed corrections at each immutable edit, deletion and restoration date.
 
     Raises:
         ValueError: If period bounds are invalid or a generated settlement line
@@ -546,74 +719,7 @@ def build_finance_export_data(*, camp: Camp, period_start: date, period_end: dat
             )
         )
 
-    payments = Payment.objects.filter(participant__camp=camp).order_by("paid_on", "pk")
-    payments_by_id = {payment.pk: payment for payment in payments}
-    deleted_ids = {payment.pk for payment in payments if payment.deleted_at is not None}
-    audit_deleted: set[int] = set()
-    for payment in payments:
-        if not _within_period(payment.paid_on, period_start, period_end):
-            continue
-        rows.append(
-            FinanceExportRow(
-                id=f"payment:{payment.pk}",
-                kind="payment",
-                date=payment.paid_on,
-                description="Zahlung",
-                amount=_money(payment.amount),
-                currency=FINANCE_EXPORT_CURRENCY,
-                reference=payment.payment_reference,
-                related_id=str(payment.pk),
-                category=payment.method,
-            )
-        )
-
-    audits = PaymentAuditLog.objects.filter(payment_id__in=payments_by_id).order_by("created_at", "pk")
-    for audit in audits:
-        if audit.payment_id is None or audit.action not in PaymentAuditLog.Action.values:
-            raise ValueError(f"Zahlungs-Audit K#{audit.pk:05d} ohne gültigen Bezug.")
-        is_deletion = audit.action == PaymentAuditLog.Action.DELETED
-        if is_deletion == (audit.payment_id in audit_deleted):
-            raise ValueError(f"Zahlungs-Audit K#{audit.pk:05d} in unerwarteter Reihenfolge.")
-        if is_deletion:
-            audit_deleted.add(audit.payment_id)
-        else:
-            audit_deleted.discard(audit.payment_id)
-        event_date = timezone.localdate(audit.created_at)
-        if not _within_period(event_date, period_start, period_end):
-            continue
-        snapshot = audit.before if audit.action == PaymentAuditLog.Action.DELETED else audit.after
-        try:
-            amount = _money(Decimal(snapshot["amount"]))
-            payment = payments_by_id[audit.payment_id]
-            historic_method = snapshot["method"]
-            if (
-                amount != payment.amount
-                or date.fromisoformat(snapshot["paid_on"]) != payment.paid_on
-                or not isinstance(historic_method, str)
-                or len(historic_method) > 80
-            ):
-                raise ValueError
-        except (KeyError, TypeError, ValueError, InvalidOperation) as error:
-            raise ValueError(
-                f"Zahlungs-Audit K#{audit.pk:05d} prüfen. Betrag, Buchungstag oder Zahlungsart ungültig."
-            ) from error
-        correction_amount = -amount if is_deletion else amount
-        rows.append(
-            FinanceExportRow(
-                id=f"payment-audit:{audit.pk}",
-                kind="correction",
-                date=event_date,
-                description="Zahlung gelöscht" if is_deletion else "Zahlung wiederhergestellt",
-                amount=correction_amount,
-                currency=FINANCE_EXPORT_CURRENCY,
-                reference=f"K#{audit.pk:05d}",
-                related_id=f"payment:{audit.payment_id}",
-                category=historic_method,
-            )
-        )
-
-    if audit_deleted != deleted_ids:
-        raise ValueError("Zahlungs-Audit unvollständig. Gelöschte Zahlungen und Wiederherstellungen prüfen.")
+    rows.extend(row for row in _payment_rows(camp) if period_start <= row.date <= period_end)
 
     payouts = CreditPayout.objects.filter(participant__camp=camp).order_by("created_at", "pk")
     for payout in payouts:

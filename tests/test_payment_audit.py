@@ -755,3 +755,37 @@ def test_restore_rejects_invalid_snapshot_without_partial_write(before):
     assert payment.deleted_at is not None
     assert payment.amount == Decimal("42.50")
     assert PaymentAuditLog.objects.filter(action=PaymentAuditLog.Action.RESTORED).count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_payment_edit_audit_migration_preserves_existing_history():
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    previous = ("billing", "0113_merge_email_provider_and_settings")
+    target = ("billing", "0114_payment_audit_updated")
+    payment = PaymentFactory(amount=Decimal("3.45"), method="Bar")
+    snapshot = payment_audit_snapshot(payment)
+    try:
+        old_apps = MigrationExecutor(connection).migrate([previous]).apps
+        old_audit = old_apps.get_model("billing", "PaymentAuditLog")
+        deleted = old_audit.objects.create(
+            participant_id=payment.participant_id, payment_id=payment.pk, action="deleted", before=snapshot, after={}
+        )
+        restored = old_audit.objects.create(
+            participant_id=payment.participant_id,
+            payment_id=payment.pk,
+            action="restored",
+            before=snapshot,
+            after=snapshot,
+        )
+        current_apps = MigrationExecutor(connection).migrate([target]).apps
+        current_audit = current_apps.get_model("billing", "PaymentAuditLog")
+        assert current_audit.objects.get(pk=deleted.pk).before == snapshot
+        assert current_audit.objects.get(pk=restored.pk).after == snapshot
+        assert current_audit.objects.get(pk=deleted.pk).action == "deleted"
+        assert current_audit.objects.get(pk=restored.pk).action == "restored"
+        assert dict(current_audit._meta.get_field("action").choices)["updated"] == "Geändert"
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

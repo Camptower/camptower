@@ -243,7 +243,7 @@
     <div class="toolbar compact-toolbar">
       <div>
         <h2>Zahlungsprotokoll</h2>
-        <p>Protokoll gelöschter Zahlungen und deren Wiederherstellung.</p>
+        <p>Protokoll geänderter, gelöschter und wiederhergestellter Zahlungen.</p>
       </div>
     </div>
     <div class="admin-table-scroll person-table" role="region" aria-label="Zahlungsprotokoll" tabindex="0"><table class="responsive-record-table" data-sortable>
@@ -269,6 +269,9 @@
             <td data-label="Nachher">
               {% if log.action == "deleted" %}
                 Gelöscht
+              {% elif log.action == "updated" %}
+                {{ log.after.amount }} EUR · {{ log.after.paid_on|default:"-" }} ·
+                {{ log.after.method|default:"-" }} · {{ log.after.note|default:"-" }}
               {% else %}
                 Wiederhergestellt
               {% endif %}
@@ -291,7 +294,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">Noch keine Zahlungen gelöscht oder wiederhergestellt.</td></tr>
+          <tr><td colspan="6">Noch keine Zahlungen geändert, gelöscht oder wiederhergestellt.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

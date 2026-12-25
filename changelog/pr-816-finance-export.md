@@ -8,4 +8,6 @@ Nach der Wiederherstellung einer selbst stornierten Kiosk-Buchung bleibt der urs
 
 Erneute Essensanmeldungen nach einer Wiederherstellung behalten erforderliche Stornos und Preisänderungen. Django-Admin-Änderungen an Buchungen werden atomar protokolliert. DATEV meldet eine erforderliche Trennung am 31. Dezember; Excel unterstützt weiterhin jahresübergreifende Zeiträume.
 
-Maschinell erzeugte Kiosk-Familienbezeichnungen enthalten im Finanzexport keine automatisch angehängten Personennamen. Historische kanonische Bezeichnungen bleiben erhalten; nicht sicher auflösbare alte Beschreibungen werden gemeldet. Manuelle Freitexte werden nicht umgeschrieben.
+Maschinell erzeugte Kiosk-Bezeichnungen für Familienmitglieder und verknüpfte Teilnehmer enthalten im Finanzexport keine automatisch angehängten Personennamen. Historische kanonische Bezeichnungen bleiben erhalten; nicht sicher auflösbare alte Beschreibungen werden gemeldet. Manuelle Freitexte werden nicht umgeschrieben.
+
+Änderungen an Zahlungen werden auch nach einer Wiederherstellung atomar protokolliert. Betrag, Zahltag und Zahlungsart bleiben historisch nachvollziehbar; Excel und DATEV erfassen Storno und Neuansatz am Änderungstag. Reine Notiz- und Teilnehmeränderungen innerhalb desselben Lagers erzeugen keine Zahlungsbewegung. Widersprüchliche lagerübergreifende Zuordnungen erfordern eine manuelle Abstimmung. Fördergruppen werden ohne zusätzliche Abfragen pro Buchung geladen.

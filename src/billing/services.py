@@ -1307,8 +1307,15 @@ def charge_audit_snapshot(charge: Charge) -> dict[str, str | None]:
     family_member = charge.family_member
     if family_member is not None:
         snapshot["family_member"] = family_member.full_name
-        if charge.position_report_description is not None:
-            snapshot["position_report_description"] = charge.position_report_description
+    canonical = charge.position_report_description
+    if canonical is not None and (
+        family_member is not None
+        or charge.kiosk_booked_by_id is not None
+        or charge.description.startswith(canonical + " für ")
+    ):
+        # The canonical label remains reliable even if a nullable kiosk actor
+        # relation was later cleared. Do not copy unrelated report labels.
+        snapshot["position_report_description"] = canonical
     return snapshot
 
 
@@ -1367,7 +1374,11 @@ def create_booking_audit_log(
     after = charge_audit_snapshot(charge)
     if (
         changed_by is not None
-        and charge.family_member_id is not None
+        and (
+            charge.family_member_id is not None
+            or charge.kiosk_booked_by_id is not None
+            or before.get("position_report_description") is not None
+        )
         and charge.position_report_description is None
         and before.get("description") != after.get("description")
     ):
@@ -1836,6 +1847,34 @@ def payment_audit_snapshot(payment: Payment) -> dict[str, str | None]:
         "method": payment.method,
         "note": payment.note,
     }
+
+
+def create_payment_update_audit_log(
+    payment: Payment,
+    original: Payment,
+    changed_by: Any,
+) -> PaymentAuditLog | None:
+    """Append a snapshot pair for an active payment edit, including ownership provenance."""
+    before = {
+        **payment_audit_snapshot(original),
+        "participant_id": str(original.participant_id),
+        "camp_id": str(original.participant.camp_id),
+    }
+    after = {
+        **payment_audit_snapshot(payment),
+        "participant_id": str(payment.participant_id),
+        "camp_id": str(payment.participant.camp_id),
+    }
+    if before == after:
+        return None
+    return PaymentAuditLog.objects.create(
+        participant_id=original.participant_id,
+        payment=payment,
+        changed_by=changed_by,
+        action=PaymentAuditLog.Action.UPDATED,
+        before=before,
+        after=after,
+    )
 
 
 def create_payment_delete_audit_log(

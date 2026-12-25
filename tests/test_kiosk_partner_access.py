@@ -3903,3 +3903,146 @@ def test_partner_consent_rejected_if_camp_ends_before_lock(kiosk_client):
     assert response.status_code == 302
     pending_link.refresh_from_db()
     assert pending_link.status == ParticipantBookingLink.Status.PENDING
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", ["current", "legacy", "actor-removed", "legacy-actor-removed"])
+def test_linked_participant_quick_booking_uses_private_label_in_both_finance_exports(kiosk_client, case):
+    from datetime import UTC
+    from io import BytesIO
+
+    from django.test import Client
+    from openpyxl import load_workbook
+
+    from billing.datev_export import DatevExportConfig, DatevHeader, DatevPostingRule, serialize_datev_buchungsstapel
+    from billing.finance_export import finance_workbook_bytes
+
+    day = timezone.localdate()
+    camp = CampFactory(is_active=True, starts_on=day, ends_on=day)
+    actor = ParticipantFactory(camp=camp)
+    partner = ParticipantFactory(camp=camp, first_name="Synthetic", last_name="Partner")
+    ParticipantBookingLink.objects.create(inviter=actor, invitee=partner, status=ParticipantBookingLink.Status.ACCEPTED)
+    rule = PriceRuleFactory(camp=camp, kind=PriceRule.Kind.DRINK, name="Wasser", unit_price=Decimal("1.50"))
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, actor)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "quick",
+                "quick-price_rule": rule.pk,
+                "quick-quantity": 1,
+                "quick-target": [f"participant-{partner.pk}"],
+                "quick-booking-token": _rendered_quick_booking_token(kiosk_client),
+            },
+        ).status_code
+        == 302
+    )
+    charge = Charge.objects.get()
+    assert charge.description == "Wasser (Kiosk) für Synthetic Partner"
+    assert charge.position_report_description == "Wasser (Kiosk)"
+
+    def assert_export(expected):
+        data = build_finance_export_data(camp=camp, period_start=day, period_end=day)
+        assert sorted(row.description for row in data.rows) == sorted(expected)
+        workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+        assert sorted(line[3] for line in list(workbook["Buchungen"].values)[1:]) == sorted(expected)
+        conf = DatevExportConfig(
+            header=DatevHeader(
+                consultant_number="12345",
+                client_number="67890",
+                fiscal_year_start=date(day.year, 1, 1),
+                account_length=4,
+                chart_of_accounts="42",
+                batch_name="Synthetic partner",
+                created_at=datetime.now(UTC),
+                currency="EUR",
+            ),
+            rules=(
+                DatevPostingRule(
+                    kind="income",
+                    category="charge:drink",
+                    account="8400",
+                    counter_account="1200",
+                    side="H",
+                    kost1_sphere="1",
+                ),
+            ),
+        )
+        payload = serialize_datev_buchungsstapel(data, conf)
+        assert b"Synthetic Partner" not in payload and b"Renamed Partner" not in payload
+        for label in expected:
+            assert label.encode("cp1252") in payload
+
+    assert_export(["Wasser (Kiosk)"])
+    partner.first_name = "Renamed"
+    partner.save(update_fields=["first_name"])
+    if "actor-removed" in case:
+        charge.kiosk_booked_by = None
+        charge.save(update_fields=["kiosk_booked_by"])
+        assert_export(["Wasser (Kiosk)"])
+    manager = Client()
+    manager.force_login(SuperUserFactory())
+    from tests.test_booking_audit import _charge_admin_change_payload
+
+    if case.startswith("legacy"):
+        from billing.models import BookingAuditLog
+        from billing.services import charge_audit_snapshot
+
+        before = charge_audit_snapshot(charge)
+        before.pop("position_report_description")
+        charge.description = "Manueller Text für Workshop"
+        charge.position_report_description = None
+        charge.save(update_fields=["description", "position_report_description"])
+        BookingAuditLog.objects.create(
+            charge=charge,
+            participant=partner,
+            action=BookingAuditLog.Action.UPDATED,
+            before=before,
+            after=charge_audit_snapshot(charge),
+        )
+        expected = ["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Manueller Text für Workshop"]
+    elif case == "actor-removed":
+        assert (
+            manager.post(
+                reverse("admin:billing_charge_change", args=[charge.pk]),
+                _charge_admin_change_payload(charge, description="Manueller Text für Workshop"),
+            ).status_code
+            == 302
+        )
+        expected = ["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Manueller Text für Workshop"]
+    else:
+        from unittest.mock import MagicMock
+
+        from django.contrib.admin import AdminSite
+        from django.test import RequestFactory
+
+        from billing.admin import ChargeAdmin
+
+        assert (
+            kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk}).status_code
+            == 302
+        )
+        assert_export(["Wasser (Kiosk)", "Storno Wasser (Kiosk)"])
+        request = RequestFactory().post("/admin/billing/charge/")
+        request.user = SuperUserFactory()
+        request._messages = MagicMock()
+        ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+        charge.refresh_from_db()
+        assert_export(["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Wasser (Kiosk)"])
+        assert (
+            manager.post(
+                reverse("admin:billing_charge_change", args=[charge.pk]),
+                _charge_admin_change_payload(charge, description="Manueller Text für Workshop"),
+            ).status_code
+            == 302
+        )
+        expected = [
+            "Wasser (Kiosk)",
+            "Storno Wasser (Kiosk)",
+            "Korrektur Wasser (Kiosk)",
+            "Storno Wasser (Kiosk)",
+            "Korrektur Manueller Text für Workshop",
+        ]
+    assert_export(expected)

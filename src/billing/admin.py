@@ -48,6 +48,7 @@ from .services import (
     create_booking_audit_log,
     create_booking_delete_audit_log,
     create_payment_delete_audit_log,
+    create_payment_update_audit_log,
     generate_shifts_from_templates,
     payment_audit_snapshot,
     restore_booking_from_audit_log,
@@ -473,6 +474,24 @@ class PaymentAdmin(admin.ModelAdmin):
         """Disable hard deletes so payments remain auditable via soft-delete."""
         return False
 
+    def save_model(self, request, obj, form, change):
+        """Keep edits and immutable audit snapshots in the same transaction."""
+        with transaction.atomic():
+            if not change:
+                super().save_model(request, obj, form, change)
+                return
+            original = Payment.objects.select_for_update(of=("self",)).select_related("participant").get(pk=obj.pk)
+            # A stale edit form must never undo a concurrent deletion or overwrite
+            # untouched fields changed by another administrator.
+            obj.deleted_at = original.deleted_at
+            obj.deleted_by_id = original.deleted_by_id
+            for field in ("participant", "amount", "paid_on", "method", "note"):
+                if original.deleted_at is not None or field not in form.changed_data:
+                    setattr(obj, field, getattr(original, field))
+            super().save_model(request, obj, form, change)
+            if original.deleted_at is None:
+                create_payment_update_audit_log(obj, original, request.user)
+
     @admin.display(description="Zahlungsnr.", ordering="id")
     def payment_reference(self, payment: Payment) -> str:
         """Return the formatted payment reference for the admin changelist."""
@@ -482,12 +501,14 @@ class PaymentAdmin(admin.ModelAdmin):
     def soft_delete_selected_payments(self, request, queryset):
         if not is_admin(request.user):
             raise PermissionDenied
-        active_payments = list(queryset.filter(deleted_at__isnull=True))
-        if not active_payments:
-            self.message_user(request, "Keine aktiven Zahlungen zum Löschen ausgewählt.", level="warning")
-            return
-        now = timezone.now()
         with transaction.atomic():
+            active_payments = list(
+                queryset.filter(deleted_at__isnull=True).select_for_update(of=("self",)).order_by("pk")
+            )
+            if not active_payments:
+                self.message_user(request, "Keine aktiven Zahlungen zum Löschen ausgewählt.", level="warning")
+                return
+            now = timezone.now()
             for payment in active_payments:
                 before = payment_audit_snapshot(payment)
                 create_payment_delete_audit_log(payment, before, request.user)
