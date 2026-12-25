@@ -198,7 +198,7 @@ test("/camps/ empty state spans panel width without shadows or table tools", asy
   expect(failedRequests).toEqual([]);
 });
 
-test("/camps/ filled state supports German dates, wide search, sorting, empty filter, and keyboard", async ({ page, isolatedApp, browserName }) => {
+test("/camps/ filled state supports German dates, wide search, sorting, empty filter, and keyboard", { tag: "@cross-browser" }, async ({ page, isolatedApp, browserName }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   isolatedApp.runShell(
     [
