@@ -482,6 +482,7 @@ class CampForm(forms.ModelForm):
                 label=FEATURE_LABELS[feature_id],
                 required=False,
                 initial=states[feature_id],
+                widget=forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
             )
             if feature_id == "consent":
                 self.fields[field_name].help_text = CAMP_CONSENT_HELP
@@ -520,9 +521,14 @@ class CampForm(forms.ModelForm):
             "show_kiosk_invoices": "Rechnungen im Kiosk anzeigen",
         }
         widgets = {
-            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "ends_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "meal_booking_cutoff_time": forms.TimeInput(attrs={"type": "time"}),
+            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "lang": "de-DE"}),
+            "ends_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "lang": "de-DE"}),
+            "meal_booking_cutoff_time": forms.TimeInput(
+                format="%H:%M",
+                attrs={"type": "time", "lang": "de-DE", "step": "60"},
+            ),
+            "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
+            "show_kiosk_invoices": forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
         }
 
     def clean_meal_booking_cutoff_time(self):

@@ -58,6 +58,7 @@ from .exporters import (
     settlement_snapshot_pdf_response,
 )
 from .feature_controls import (
+    CAMP_FEATURE_GROUPS,
     CAMP_PREORDER_SWITCH_KEYS,
     CAMP_SWITCH_LABELS,
     FEATURE_LABELS,
@@ -1195,7 +1196,15 @@ def camp_create(request):
         camp = form.save()
         messages.success(request, "Lager wurde angelegt.")
         return redirect("camp-detail", camp_id=camp.pk)
-    return render(request, "billing/form.html", {"form": form, "title": "Lager anlegen"})
+    feature_groups = [
+        (title, [form[f"feature_{key}"] for key in keys if f"feature_{key}" in form.fields])
+        for title, keys in CAMP_FEATURE_GROUPS
+    ]
+    return render(
+        request,
+        "billing/camp_create.html",
+        {"form": form, "title": "Lager anlegen", "feature_groups": feature_groups},
+    )
 
 
 @admin_required
@@ -1230,19 +1239,13 @@ def camp_edit(request, camp_id):
 def camp_features(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     switches = camp_switch_settings(camp)
-    groups = (
-        ("Zugriff und Profile", ("self_registration", "consent", "profile", "family", "partners")),
-        ("Angebote und Lageralltag", ("meals", "drinks", "attendance", "shifts", "notifications")),
-        ("Finanzen", ("expenses", "donations")),
-        ("Verwaltung", ("kjfp",)),
-    )
     return render(
         request,
         "billing/camp_features.html",
         {
             "camp": camp,
             "camp_switches": {key: switches[key] for key in FEATURE_LABELS},
-            "feature_groups": [(title, [switches[key] for key in keys]) for title, keys in groups],
+            "feature_groups": [(title, [switches[key] for key in keys]) for title, keys in CAMP_FEATURE_GROUPS],
         },
     )
 

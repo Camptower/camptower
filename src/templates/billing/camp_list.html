@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Alle Lager{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}">{% endblock %}
 {% block content %}
   <header class="page-heading camp-list-heading" data-admin-directory-heading>
@@ -8,37 +9,57 @@
       <div class="actions"><a class="button" href="{% url 'camp-create' %}">Lager anlegen</a></div>
     {% endif %}
   </header>
-  <section class="panel camp-list-panel" aria-label="Lagerliste">
-  <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Lagertabelle">
-    <table class="responsive-record-table" role="table" data-sortable data-filterable data-filter-placeholder="Lager suchen …">
-    <thead role="rowgroup">
-      <tr role="row">
-        <th scope="col" role="columnheader">Name</th>
-        <th scope="col" role="columnheader" data-sort-type="number">Jahr</th>
-        <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
-        <th scope="col" role="columnheader">Status</th>
-      </tr>
-    </thead>
-    <tbody role="rowgroup">
-      {% for camp in camps %}
-        <tr role="row">
-          <td role="cell" data-label="Name" class="camp-list-name">
-            {% if user|is_huebers_user %}
-              <a href="{% url 'camp-meal-overview' camp.pk %}">{{ camp.name }}</a>
-            {% else %}
-              <a href="{% url 'camp-detail' camp.pk %}">{{ camp.name }}</a>
-            {% endif %}
-          </td>
-          <td role="cell" data-label="Jahr"><span class="responsive-record-table__label" aria-hidden="true">Jahr</span>{{ camp.year }}</td>
-          <td role="cell" data-label="Zeitraum"><span class="responsive-record-table__label" aria-hidden="true">Zeitraum</span>{{ camp.starts_on|default:"" }} - {{ camp.ends_on|default:"" }}</td>
-          <td role="cell" data-label="Status" class="camp-list-status">
-            {% if camp.is_active %}<span class="status-badge status-badge--ok">Aktiv</span>{% else %}<span class="status-badge status-badge--muted">Archiv</span>{% endif %}
-          </td>
-        </tr>
-      {% empty %}
-        <tr role="row"><td role="cell" colspan="4">Noch keine Lager vorhanden.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
+  <section class="panel camp-list-panel{% if not camps %} camp-list-panel--empty{% endif %}" aria-label="Lagerliste">
+    <div class="table-responsive responsive-record-viewport" role="region" tabindex="0" aria-label="Lagertabelle">
+      <table class="responsive-record-table" role="table" data-sortable data-filterable data-filter-placeholder="Lager suchen …">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Name</th>
+            <th scope="col" role="columnheader" data-sort-type="number">Jahr</th>
+            <th scope="col" role="columnheader" data-sort-type="date">Zeitraum</th>
+            <th scope="col" role="columnheader">Status</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for camp in camps %}
+            <tr role="row">
+              <td role="cell" data-label="Name" class="camp-list-name">
+                {% if user|is_huebers_user %}
+                  <a href="{% url 'camp-meal-overview' camp.pk %}">{{ camp.name }}</a>
+                {% else %}
+                  <a href="{% url 'camp-detail' camp.pk %}">{{ camp.name }}</a>
+                {% endif %}
+              </td>
+              <td role="cell" data-label="Jahr"><span class="responsive-record-table__label" aria-hidden="true">Jahr</span>{{ camp.year }}</td>
+              <td role="cell" data-label="Zeitraum" data-sort-value="{{ camp.starts_on|date:'Ymd'|default:'' }}"><span class="responsive-record-table__label" aria-hidden="true">Zeitraum</span>{% if camp.starts_on and camp.ends_on %}{{ camp.starts_on|date:"d.m.Y" }} – {{ camp.ends_on|date:"d.m.Y" }}{% elif camp.starts_on %}Ab {{ camp.starts_on|date:"d.m.Y" }}{% elif camp.ends_on %}Bis {{ camp.ends_on|date:"d.m.Y" }}{% else %}Nicht angegeben{% endif %}</td>
+              <td role="cell" data-label="Status" class="camp-list-status">
+                {% if camp.is_active %}<span class="status-badge status-badge--ok">Aktiv</span>{% else %}<span class="status-badge status-badge--muted">Archiv</span>{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr role="row" class="camp-list-empty-row" data-camp-list-empty>
+              <td role="cell" colspan="4" class="camp-list-empty-cell">
+                <div class="camp-list-empty">
+                  <span class="camp-list-empty__icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 20h18" />
+                      <path d="M5 20L12 5l7 15" />
+                      <path d="M9.5 20L12 13l2.5 7" />
+                    </svg>
+                  </span>
+                  <h2 class="camp-list-empty__title">Noch keine Lager vorhanden</h2>
+                  {% if user|can_manage_users %}
+                    <p class="camp-list-empty__copy">Lege oben über „Lager anlegen“ das erste Lager an, um Teilnehmende, Verpflegung und Abrechnungen zu verwalten.</p>
+                  {% else %}
+                    <p class="camp-list-empty__copy">Sobald ein Lager angelegt und freigegeben wurde, erscheint es hier.</p>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="camp-list-filter-empty" data-table-empty-filter hidden role="status"><p>Keine passenden Lager gefunden.</p></div>
   </section>
 {% endblock %}
