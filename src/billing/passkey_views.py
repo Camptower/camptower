@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 from webauthn.helpers.exceptions import WebAuthnException
 
 from .models import PasskeyCredential
+from .operator_policy import passkey_policy
 from .passkey_security import (
     consume_passkey_authentication_challenge_budget,
     finish_challenge_session,
@@ -33,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 def _require_passkeys_enabled() -> None:
-    if not settings.PASSKEY_ENABLED:
+    if not passkey_policy().enabled:
         raise Http404
 
 

@@ -121,6 +121,7 @@ def test_registration_verifies_and_persists_only_verified_credential_data(monkey
 
 
 @PASSKEY_SETTINGS
+@pytest.mark.django_db
 def test_authentication_options_are_discoverable_and_require_user_verification():
     passkeys = importlib.import_module("billing.passkeys")
     assert callable(getattr(passkeys, "begin_passkey_authentication", None))
@@ -487,6 +488,7 @@ def test_authentication_rejects_a_challenge_timestamp_from_the_future(client, mo
     PASSKEY_RP_NAME="Fliegerlager Test",
     PASSKEY_ORIGIN="http://example.test",
 )
+@pytest.mark.django_db
 def test_passkey_configuration_rejects_insecure_non_local_origin():
     passkeys = importlib.import_module("billing.passkeys")
 
@@ -501,6 +503,7 @@ def test_passkey_configuration_rejects_insecure_non_local_origin():
         ("::1", "http://[::1]:8000"),
     ],
 )
+@pytest.mark.django_db
 def test_passkey_configuration_rejects_ip_address_rp_ids(rp_id: str, origin: str) -> None:
     passkeys = importlib.import_module("billing.passkeys")
 
@@ -520,6 +523,7 @@ def test_passkey_configuration_rejects_ip_address_rp_ids(rp_id: str, origin: str
     PASSKEY_RP_NAME="Fliegerlager Test",
     PASSKEY_ORIGIN="https://user@example.test",
 )
+@pytest.mark.django_db
 def test_passkey_configuration_rejects_origin_with_embedded_credentials():
     passkeys = importlib.import_module("billing.passkeys")
 

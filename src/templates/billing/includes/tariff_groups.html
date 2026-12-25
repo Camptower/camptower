@@ -1,0 +1,103 @@
+{% load billing_format %}
+{% url 'camp-tariff-groups' camp.pk as manage_tariffs %}
+<section class="panel stack finance-table-section custom-cost-centers" id="tariff-groups" aria-labelledby="tariff-title">
+  <div>
+    <h2 id="tariff-title">Eigene Tarifgruppen</h2>
+    <p>Aktive Berechnung für {{ camp.name }} · {{ camp.year }} – <strong>{{ camp.get_tariff_mode_display }}</strong></p>
+  </div>
+  <form class="stack tariff-mode" method="post" action="{{ manage_tariffs }}#tariff-groups" data-confirm="Förderberechnung für die gesamte laufende Abrechnung dieses Lagers speichern?">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="mode">
+    <input type="hidden" name="expected_mode" value="{{ camp.tariff_mode }}">
+    {% if mode_error %}<p role="alert" class="errorlist">{{ mode_error }}</p>{% endif %}
+    <fieldset aria-describedby="tariff-example">
+      <legend>Förderberechnung im Lager</legend>
+      <p id="tariff-example">Beispiel für ein Jugendgruppenmitglied bei 100 € Kosten und 40 % Grundförderung</p>
+      <div class="tariff-options">
+        <label>
+          <input type="radio" name="mode" value="personal" required{% if camp.tariff_mode == "personal" %} checked{% endif %}>
+          <span><strong>Persönliche Sätze (Standard)</strong>
+          Hilfssatz und Berufssatz gelten auch bei einer Zuordnung.
+          <b>40 € × 50 % × 80 % = 16 € Förderung</b></span>
+        </label>
+        <label>
+          <input type="radio" name="mode" value="group" required{% if camp.tariff_mode == "group" %} checked{% endif %}>
+          <span><strong>Gruppenfaktor</strong>
+          Ersetzt beide Sätze. Ohne Zuordnung gelten die persönlichen Sätze.
+          <b>40 € × 75 % = 30 € Förderung</b></span>
+        </label>
+      </div>
+    </fieldset>
+    <div class="tariff-mode-actions">
+      <p>Die Auswahl gilt für die gesamte laufende Abrechnung. Gespeicherte Läufe bleiben unverändert.</p>
+      <button type="submit">Berechnung speichern</button>
+    </div>
+  </form>
+  <h3>Tarifgruppe anlegen</h3>
+  <form class="tariff-fields" method="post" action="{{ manage_tariffs }}#tariff-groups">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    {% for field in tariff_form %}
+      <div class="custom-cost-centers__field">
+        {{ field.label_tag }}{{ field }}{{ field.errors }}
+      </div>
+    {% endfor %}
+    <button type="submit">Tarifgruppe hinzufügen</button>
+  </form>
+  {% if tariff_groups %}
+    <div class="stack">
+      <h3>Vorhandene Tarifgruppen</h3>
+      <p>Deaktivierte Gruppen bleiben für bisherige Zuordnungen gültig. Für einen anderen Faktor legst du eine neue Gruppe an.</p>
+      <ul class="custom-cost-centers__list">
+        {% for group in tariff_groups %}
+          <li class="custom-cost-centers__row">
+            <div class="custom-cost-centers__identity">
+              <strong>{{ group.name }}</strong>
+              <span>{{ group.subsidy_rate|percent }}</span>
+              <span class="custom-cost-centers__status" data-active="{{ group.is_active|yesno:'true,false' }}">{{ group.is_active|yesno:"Aktiv,Inaktiv" }}</span>
+            </div>
+            <form method="post" action="{{ manage_tariffs }}#tariff-groups" data-confirm="Verfügbarkeit der Tarifgruppe ändern?">
+              {% csrf_token %}
+              <input type="hidden" name="tariff_group_id" value="{{ group.pk }}">
+              <button type="submit" class="button button-small button-secondary" name="action" value="{{ group.is_active|yesno:'deactivate,activate' }}" aria-label="{{ group.name }} {{ group.is_active|yesno:'deaktivieren,aktivieren' }}">{{ group.is_active|yesno:"Deaktivieren,Aktivieren" }}</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="stack">
+      <h3>Zuordnung</h3>
+      {% if assignment_error %}<p role="alert" class="errorlist">{{ assignment_error }}</p>{% endif %}
+      {% if tariff_participants %}
+        <p>{% if camp.tariff_mode == "personal" %}Zuordnungen werden gespeichert und wirken erst, wenn du „Gruppenfaktor“ aktivierst.{% else %}Die Zuordnung gilt für die gesamte laufende Abrechnung. Gespeicherte Läufe bleiben unverändert.{% endif %}</p>
+        <form class="tariff-fields" method="post" action="{{ manage_tariffs }}#tariff-groups" data-confirm="Tarifzuordnung für die laufende Abrechnung ändern?">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="assign">
+          <input type="hidden" name="expected_mode" value="{{ camp.tariff_mode }}">
+          <div class="custom-cost-centers__field">
+            <label for="tariff-person">Jugendgruppenmitglied</label>
+            <select id="tariff-person" name="participant_id" required>
+              <option value="">Person wählen</option>
+              {% for person in tariff_participants %}
+                <option value="{{ person.pk }}">{{ person.full_name }} (#{{ person.pk }}) · {{ person.tariff_group.name|default:"Persönliche Sätze" }}{% if not person.is_youth_group %} (ohne Förderung){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="custom-cost-centers__field">
+            <label for="tariff-selection">Tarifgruppe</label>
+            <select id="tariff-selection" name="tariff_group_id" required>
+              <option value="" disabled selected>Tarif wählen</option>
+              <option value="personal">Zuordnung entfernen</option>
+              {% for group in tariff_groups %}
+                {% if group.is_active %}<option value="{{ group.pk }}">{{ group.name }} · {{ group.subsidy_rate|percent }}</option>{% endif %}
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit">Zuordnung speichern</button>
+        </form>
+      {% else %}
+        <p>Für die Zuordnung muss eine Person zur Jugendgruppe gehören.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>

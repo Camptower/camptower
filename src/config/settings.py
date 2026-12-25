@@ -1,4 +1,6 @@
 import os
+import re
+from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,7 +28,9 @@ if not DEBUG and any(key == "dev-only-change-me" or len(key) < 50 for key in SEC
 
 default_hosts = "localhost,127.0.0.1" if DEBUG else ""
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", default_hosts).split(",") if host.strip()]
-if not DEBUG and not ALLOWED_HOSTS:
+# Explicit hosts select the existing multi-host / development configuration.
+_derive_public_settings = not DEBUG and not os.getenv("DJANGO_ALLOWED_HOSTS")
+if not DEBUG and not _derive_public_settings and not ALLOWED_HOSTS:
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must be configured when DJANGO_DEBUG=0.")
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
 
@@ -34,7 +38,10 @@ CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORI
 def _validate_account_recovery_public_origin(value: str) -> str:
     """Return one exact public origin suitable for bearer recovery links."""
     origin = value.strip().rstrip("/")
-    parts = urlsplit(origin)
+    try:
+        parts = urlsplit(origin)
+    except ValueError as error:
+        raise ImproperlyConfigured("ACCOUNT_RECOVERY_PUBLIC_ORIGIN is invalid.") from error
     if not origin or parts.scheme not in {"http", "https"} or not parts.hostname:
         raise ImproperlyConfigured("ACCOUNT_RECOVERY_PUBLIC_ORIGIN must be an absolute HTTP(S) origin.")
     if parts.username or parts.password or parts.path or parts.query or parts.fragment:
@@ -56,7 +63,48 @@ ACCOUNT_RECOVERY_PUBLIC_ORIGIN = _validate_account_recovery_public_origin(
     os.getenv("ACCOUNT_RECOVERY_PUBLIC_ORIGIN", "http://localhost" if DEBUG else "")
 )
 
-HTTPS_ENABLED = os.getenv("DJANGO_HTTPS", "0") == "1"
+
+def canonical_https_host(origin: str) -> str:
+    """Accept one ASCII DNS host and optional port, never Django host patterns."""
+    parts = urlsplit(origin)
+    host = parts.hostname or ""
+    labels = host.split(".")
+    port = f":{parts.port}" if parts.port is not None else ""
+    if (
+        origin != f"https://{host}{port}"
+        or len(host) > 253
+        or len(labels) < 2
+        or not labels[-1].isalpha()
+        or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)
+    ):
+        raise ImproperlyConfigured("Set one exact HTTPS DNS origin or configure DJANGO_ALLOWED_HOSTS explicitly.")
+    return host
+
+
+if _derive_public_settings:
+    if os.environ["ACCOUNT_RECOVERY_PUBLIC_ORIGIN"] not in {
+        ACCOUNT_RECOVERY_PUBLIC_ORIGIN,
+        ACCOUNT_RECOVERY_PUBLIC_ORIGIN + "/",
+    }:
+        raise ImproperlyConfigured("Use an exact HTTPS origin.")
+    ALLOWED_HOSTS = [canonical_https_host(ACCOUNT_RECOVERY_PUBLIC_ORIGIN)]
+    if not CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS = [ACCOUNT_RECOVERY_PUBLIC_ORIGIN]
+    if os.getenv("DJANGO_HTTPS") not in {None, "", "1"}:
+        raise ImproperlyConfigured("The canonical public origin requires DJANGO_HTTPS=1.")
+    if os.getenv("DJANGO_TRUST_PROXY_SSL_HEADER") == "1":
+        raise ImproperlyConfigured("Use exact proxy IPs with the canonical origin, not unconditional header trust.")
+    proxies = os.getenv("KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES")
+    if proxies:
+        try:
+            for proxy in proxies.split(","):
+                if "%" in proxy:
+                    raise ValueError
+                ip_address(proxy)
+        except ValueError as error:
+            raise ImproperlyConfigured("Configure only exact proxy IPs, separated by commas.") from error
+
+HTTPS_ENABLED = _derive_public_settings or os.getenv("DJANGO_HTTPS") == "1"
 SECURE_SSL_REDIRECT = HTTPS_ENABLED
 SESSION_COOKIE_SECURE = HTTPS_ENABLED
 CSRF_COOKIE_SECURE = HTTPS_ENABLED
@@ -111,6 +159,11 @@ PASSKEY_ENABLED = os.getenv("PASSKEY_ENABLED", "0") == "1"
 PASSKEY_RP_ID = os.getenv("PASSKEY_RP_ID", "").strip()
 PASSKEY_RP_NAME = os.getenv("PASSKEY_RP_NAME", "Fliegerlager-Abrechnung").strip()
 PASSKEY_ORIGIN = os.getenv("PASSKEY_ORIGIN", "").strip()
+if _derive_public_settings and PASSKEY_ENABLED:
+    if PASSKEY_RP_ID not in {"", ALLOWED_HOSTS[0]} or PASSKEY_ORIGIN not in {"", ACCOUNT_RECOVERY_PUBLIC_ORIGIN}:
+        raise ImproperlyConfigured("Passkeys must use the exact canonical host and origin.")
+    PASSKEY_RP_ID = ALLOWED_HOSTS[0]
+    PASSKEY_ORIGIN = ACCOUNT_RECOVERY_PUBLIC_ORIGIN
 PASSKEY_CHALLENGE_TTL_SECONDS = 300
 PASSKEY_ANONYMOUS_SESSION_TTL_SECONDS = PASSKEY_CHALLENGE_TTL_SECONDS
 PASSKEY_AUTHENTICATION_CLIENT_MAX_REQUESTS = 10
@@ -123,9 +176,13 @@ WEB_PUSH_ALLOWED_ORIGINS = tuple(
     origin.strip() for origin in os.getenv("WEB_PUSH_ALLOWED_ORIGINS", "").split(",") if origin.strip()
 )
 try:
-    _web_push_keys = load_webpush_keys(os.environ, WEB_PUSH_KEY_DIR) if WEB_PUSH_ENABLED else None
-except WebPushKeyError as error:
-    raise ImproperlyConfigured(str(error)) from error
+    _web_push_keys = (
+        load_webpush_keys(os.environ, WEB_PUSH_KEY_DIR) if WEB_PUSH_ENABLED or WEB_PUSH_ALLOWED_ORIGINS else None
+    )
+except (WebPushKeyError, UnicodeError) as error:
+    if WEB_PUSH_ENABLED:
+        raise ImproperlyConfigured("Web Push key pair unavailable or invalid.") from error
+    _web_push_keys = None
 WEB_PUSH_VAPID_PUBLIC_KEY = _web_push_keys.public_key if _web_push_keys else ""
 WEB_PUSH_VAPID_PRIVATE_KEY = _web_push_keys.private_key if _web_push_keys else ""
 WEB_PUSH_VAPID_SUBJECT = os.getenv("WEB_PUSH_VAPID_SUBJECT", "mailto:admin@example.invalid").strip()
@@ -181,6 +238,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if _derive_public_settings:
+    MIDDLEWARE.insert(0, "config.middleware.InternalHealthProbeMiddleware")
 if LOCAL_TEST_LIVE_UI:
     MIDDLEWARE.insert(0, "config.middleware.LocalTestNoStoreMiddleware")
 

@@ -45,9 +45,14 @@ WORKDIR /app
 COPY --chown=app:app src ./src
 COPY scripts/build_migration_manifest.py ./scripts/build_migration_manifest.py
 COPY --chown=app:app docker/app-entrypoint.sh /usr/local/bin/app-entrypoint
+COPY docker/check-image-revision.sh /usr/local/bin/check-image-revision
 
 RUN DJANGO_DEBUG=1 python scripts/build_migration_manifest.py --verify-label "$MIGRATION_MANIFEST" \
     && chmod 0755 /usr/local/bin/app-entrypoint \
+    && chmod 0555 /usr/local/bin/check-image-revision \
+    && mkdir -p /usr/local/share \
+    && printf '%s\n' "$APP_REVISION" > /usr/local/share/camptower-revision \
+    && chmod 0444 /usr/local/share/camptower-revision \
     && mkdir -p /app/src/media /app/src/staticfiles \
     && chown -R app:app /app
 

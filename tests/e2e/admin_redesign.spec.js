@@ -35,7 +35,7 @@ test("profile and settings open independently above an unchanged header", { tag:
     const url = page.url();
     for (const [trigger, link] of [
       [profile, page.getByRole("link", { name: /: Profileinstellungen$/ })],
-      [settings, page.getByRole("link", { name: "Updates", exact: true })],
+      [settings, page.getByRole("link", { name: "Betreiberbereich", exact: true })],
     ]) {
       await trigger.press("Enter");
       await expect(link).toBeVisible();
@@ -735,6 +735,7 @@ test("pending registration review wraps long identity and date fields without hi
   await page.locator("#id_departure_date").fill("2026-07-09");
   await page.locator('input[name="_save"]').click();
 
+  await expect(page).toHaveURL(/\/admin\/billing\/participant\/$/);
   await page.goto(campUrl);
   await page.getByRole("link", { name: /Offene Registrierungsanfragen/ }).click();
   await expect(page.getByRole("heading", { name: /Registrierungsanfragen/ })).toBeVisible();

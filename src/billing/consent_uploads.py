@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.db.models import F, Sum
@@ -15,6 +14,7 @@ from .feature_controls import feature_enabled
 from .models import Camp, ConsentSubmission
 from .permissions import is_admin
 from .profile_views import _active_identity
+from .runtime_limits import current_limits
 
 MAX_CONSENT_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_CONSENT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png"}
@@ -52,11 +52,12 @@ def enforce_camp_attachment_quota(camp_id: int, incoming_bytes: int) -> None:
         return
     if not connection.in_atomic_block:
         raise RuntimeError("Camp attachment quotas must be checked inside the camp transaction.")
+    limits = current_limits()
     used_bytes = (
         ConsentSubmission.objects.filter(definition__camp_id=camp_id).aggregate(total=Sum("attachment_size"))["total"]
         or 0
     )
-    if used_bytes + incoming_bytes > settings.CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES:
+    if used_bytes + incoming_bytes > limits.consent_bytes:
         raise ConsentCampAttachmentQuotaExceeded
 
 

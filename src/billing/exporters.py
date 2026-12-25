@@ -435,6 +435,18 @@ def drink_entries_csv(camp):
     )
 
 
+def _write_tariff_columns(sheet, tariffs: dict[int, tuple[str, Decimal]]) -> None:
+    """Append group details only for workbooks containing applied group factors."""
+    if not tariffs:
+        return
+    column = sheet.max_column + 1
+    sheet.cell(1, column, "Tarifgruppe")
+    sheet.cell(1, column + 1, "Gruppenfaktor")
+    for row, (name, factor) in tariffs.items():
+        sheet.cell(row, column, safe_spreadsheet_cell(name))
+        sheet.cell(row, column + 1, factor).number_format = "0.0000"
+
+
 def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> HttpResponse:
     workbook = Workbook()
     summary = workbook.active
@@ -455,7 +467,11 @@ def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> H
             ]
         )
     )
-    for result in calculate_camp_settlements(camp):
+    tariffs = {}
+    for row, result in enumerate(calculate_camp_settlements(camp), start=2):
+        group = result.participant.applied_tariff_group
+        if group:
+            tariffs[row] = (group.name, group.subsidy_rate)
         summary.append(
             safe_csv_row(
                 [
@@ -472,6 +488,8 @@ def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> H
                 ]
             )
         )
+
+    _write_tariff_columns(summary, tariffs)
 
     participants = workbook.create_sheet("Teilnehmer")
     participant_headers = ["Nachname", "Vorname"]
@@ -978,7 +996,11 @@ def settlement_run_workbook_bytes(run: SettlementRun) -> bytes:
             ]
         )
     )
-    for snapshot in run.settlements.all():
+    tariffs = {}
+    for row, snapshot in enumerate(run.settlements.all(), start=2):
+        group = snapshot.data.get("participant", {}).get("tariff_group")
+        if group:
+            tariffs[row] = (group["name"], Decimal(group["subsidy_rate"]))
         summary.append(
             safe_csv_row(
                 [
@@ -1001,6 +1023,8 @@ def settlement_run_workbook_bytes(run: SettlementRun) -> bytes:
                 ]
             )
         )
+
+    _write_tariff_columns(summary, tariffs)
 
     cost_centers_sheet = workbook.create_sheet("Kostenstellen")
     _write_cost_center_sheet_from_snapshot(cost_centers_sheet, run.cost_center_data or [])

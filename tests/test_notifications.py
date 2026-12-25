@@ -994,7 +994,9 @@ def test_companion_subscription_is_owned_by_companion_and_recovery_stays_scoped(
 def test_companion_cannot_reassign_participant_device_on_pk_collision(kiosk_client, settings):
     settings.WEB_PUSH_ENABLED = True
     participant = ParticipantFactory()
+    # PostgreSQL uses independent sequences that do not roll back between tests.
     companion = ParticipantFamilyMemberFactory(
+        pk=participant.pk,
         guardian=participant,
         role=ParticipantFamilyMember.Role.COMPANION,
     )

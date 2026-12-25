@@ -125,6 +125,10 @@
     const responsive = table.classList.contains("responsive-record-table");
     const sortableHeaders = sortable ? headerCells(table).filter(isSortableHeader) : [];
 
+    if (state.totalRows === 0 && table.closest(".camp-list-panel--empty")) {
+      return;
+    }
+
     if (sortable) {
       sortableHeaders.forEach((th) => enhanceHeader(state, th));
     }
@@ -208,6 +212,10 @@
     if (state.countEl) {
       state.countEl.hidden = !query;
       state.countEl.textContent = query ? `${visible} von ${state.totalRows} Zeilen` : "";
+    }
+    const emptyFilterEl = state.table.closest(".panel")?.querySelector("[data-table-empty-filter]");
+    if (emptyFilterEl) {
+      emptyFilterEl.hidden = !(query && visible === 0);
     }
     scheduleResponsiveTableState();
   }

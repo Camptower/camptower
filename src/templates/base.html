@@ -18,7 +18,7 @@
     <script src="{% static 'billing/admin-mobile-menu.js' %}"></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
-    {% block passkey_scripts %}{% if passkey_enabled and user.is_authenticated %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
+    {% block passkey_scripts %}{% if user.is_authenticated and passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
     <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
     <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
     {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}
@@ -66,8 +66,8 @@
                   </div>
                 </details>
               {% endif %}
-              {% if user.is_superuser %}
-                <a data-nav-icon="download" class="button button-secondary nav-link{% if request.resolver_match.url_name == 'deployment-update' %} is-active{% endif %}" href="{% url 'deployment-update' %}"{% if request.resolver_match.url_name == 'deployment-update' %} aria-current="page"{% endif %}>Updates</a>
+              {% if user.is_active and user.is_superuser %}
+                <a data-nav-icon="settings" class="button button-secondary nav-link{% if route == 'operator-settings' %} is-active{% endif %}" href="{% url 'operator-settings' %}"{% if route == 'operator-settings' %} aria-current="page"{% endif %}>Betreiberbereich</a>
               {% endif %}
 
             </div>

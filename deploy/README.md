@@ -9,12 +9,12 @@ cp .env.example .env
 mkdir -p /srv/fliegerlager
 ```
 
-In `.env` müssen mindestens `DJANGO_SECRET_KEY`, `UPDATE_AGENT_TOKEN`, `UPDATE_AGENT_URL`, `POSTGRES_PASSWORD`,
-`DATABASE_URL`, `DJANGO_ALLOWED_HOSTS`, `ACCOUNT_RECOVERY_PUBLIC_ORIGIN`, `CSRF_TRUSTED_ORIGINS`, `PORTAINER_URL`, `PORTAINER_API_KEY`,
-`PORTAINER_ENDPOINT_ID` und `PORTAINER_STACK_ID` angepasst werden. `POSTGRES_PASSWORD` und das Passwort innerhalb von
-`DATABASE_URL` müssen identisch sein.
+Die [neun Pflichtwerte und alle erweiterten Einstellungen](../docs/runtime-settings.md)
+sind getrennt beschrieben. Für den HTTPS-Proxy zusätzlich dessen direkte IP
+festlegen und für den GHCR-Katalog einen dedizierten Lesetoken bereitstellen.
+Die Portainer-Vorlage führt außerdem Image, Speicherort und Backup-Schlüssel auf.
 
-Pflichtvariablen für den Update-Agent:
+Konfiguration für den Update-Agent einschließlich Compose-Standardwerten
 
 - `UPDATE_AGENT_TOKEN`: internes Bearer-Token zwischen Django und Updater.
 - `UPDATE_AGENT_URL`: interne Django-Adresse des Updaters; im Compose-Beispiel `http://updater:8080`.
@@ -83,9 +83,10 @@ Prozess benötigten Variablen:
 `updater`-Service vorkommen. Änderungen an der Allowlist müssen durch die Compose-Konfigurationstests abgesichert
 werden.
 
-`DJANGO_ALLOWED_HOSTS` wird für den `app`-Service weiterhin zwingend aus `.env` verlangt. Die vier Worker verwenden
-dieselbe Variable und fallen bei einem isolierten Start sicher auf `localhost,127.0.0.1` zurück; eine Wildcard wird
-nicht verwendet.
+Ohne explizite `DJANGO_ALLOWED_HOSTS` leiten App und Worker den Host aus der
+kanonischen HTTPS-Adresse ab. Der App-Dienst aktiviert dann automatisch
+HTTPS-Weiterleitung und sichere Cookies. Bei expliziter Hostliste gelten die
+bisherigen Schalter und Listen.
 
 `ACCOUNT_RECOVERY_PUBLIC_ORIGIN` ist der exakte öffentliche HTTPS-Origin für bearbeitbare Recovery-Links. Er wird vom
 App- und Account-Recovery-Worker zwingend aus `.env` gelesen und darf nicht aus Request- oder Proxy-Host-Headern
@@ -113,6 +114,7 @@ Optionale Variablen mit Defaults:
 - `MAX_AGENT_BODY_BYTES`: maximales JSON-Request-Body-Limit des Update-Agents; Default `1048576` Bytes.
 - `AGENT_READ_TIMEOUT_SECONDS`: maximale Lesedauer für einen Request-Body; Default `10` Sekunden.
 - `MAX_AGENT_CONCURRENT_REQUESTS`: maximale Zahl paralleler Update-Agent-Requests; Default `8`.
+- [Speicher und Kiosk](../docs/runtime-settings.md) verwaltet die fünf Grenzwerte für Anhänge, Belege und offene Anträge. Die folgenden Umgebungswerte greifen nur bis zur ersten Speicherung. Bei Bestandsinstallationen zuerst die Übernahme prüfen, dann die fünf alten Einträge entfernen.
 - `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`: kumulatives Limit für private Consent-Dateien pro Lager, einschließlich aller unveränderlichen Revisionen; Default `536870912` Bytes (512 MiB). Das Limit betrifft Anhänge, nicht PDF-Vorlagen. Bei bestehenden Lagern bleiben alle Daten lesbar; liegt ein Bestand über dem Limit, werden weitere Anhänge abgewiesen, bis der Betreiber den Grenzwert anhebt. Vor dem Rollout den vorhandenen Datenbestand und die verfügbare Datenbankkapazität prüfen. Retention oder Löschen alter Revisionen ist eine separate Betreiberentscheidung; die Anwendung löscht keine vorhandenen Daten.
 - `PERSISTENCE_DIR`: absoluter Host-Pfad für alle persistenten Daten; für Portainer wird `/srv/fliegerlager` empfohlen.
 - `BACKUP_DIR`: bisheriger Host-Pfad der Backups; dient nur als Quelle bei der einmaligen Speichermigration.
@@ -211,7 +213,8 @@ curl http://127.0.0.1:8000/healthz/
 
 Standardmäßig bindet die App nur an `127.0.0.1:8000`, passend für einen Reverse Proxy auf demselben Host. Für einen
 direkten Zugriff im lokalen Netz kann `APP_BIND_ADDRESS=0.0.0.0` gesetzt werden. Bei HTTPS hinter einem kontrollierten
-Proxy bleiben `DJANGO_HTTPS=1` und `DJANGO_TRUST_PROXY_SSL_HEADER=1` aktiv.
+Proxy müssen Forwarding-Header bereinigt und die direkten Proxy-IPs konfiguriert sein.
+Im abgeleiteten Modus bleibt `DJANGO_TRUST_PROXY_SSL_HEADER=0`.
 
 Damit fehlgeschlagene Lager-PIN-Eingaben pro Kiosk statt gemeinsam für alle Proxy-Clients begrenzt werden, muss
 `KIOSK_ACCESS_TRUSTED_PROXY_ADDRESSES` die kommaseparierten, exakten Quell-IP-Adressen der direkten Proxys enthalten.
@@ -269,7 +272,10 @@ spaeter deaktiviert wird.
 
 ## Passkey-/WebAuthn-Anmeldung
 
-Passkeys werden erst nach vollständiger Konfiguration aktiviert:
+Im [Betreiberbereich](../docs/runtime-settings.md#was-sich-im-betreiberbereich-ändern-lässt)
+lassen sich Passkeys und deren Anzeigename für die exakte, verifizierte
+HTTPS-Adresse verwalten. Die folgende ältere Konfiguration bleibt vor
+der Übernahme wirksam. Explizite RP-IDs und Origins vor einem Wechsel prüfen.
 
 ```dotenv
 PASSKEY_ENABLED=1
@@ -287,11 +293,26 @@ der Passwort- oder Authelia-Fallback geprüft werden. Weitere Sicherheits- und R
 
 ## PWA und Web Push
 
-Die PWA funktioniert ohne zusätzliche Konfiguration. Für Push-Benachrichtigungen
-`WEB_PUSH_VAPID_PUBLIC_KEY` und `WEB_PUSH_VAPID_PRIVATE_KEY` leer lassen, `WEB_PUSH_VAPID_SUBJECT` auf eine betreute
-`mailto:`-Adresse setzen und `WEB_PUSH_ENABLED=1` aktivieren. Beim ersten App-Start wird ein Schlüsselpaar unter
-`PERSISTENCE_DIR/secrets/webpush/` erzeugt und bei weiteren Starts wiederverwendet. Bereits explizit konfigurierte
-Schlüssel haben weiterhin Vorrang.
+Die PWA funktioniert ohne zusätzliche Konfiguration. Für Push wird das
+bestehende VAPID-Schlüsselpaar außerhalb der Datenbank benötigt. Bereits
+konfigurierte `WEB_PUSH_VAPID_PUBLIC_KEY` und `WEB_PUSH_VAPID_PRIVATE_KEY`
+haben Vorrang vor den Dateien in `PERSISTENCE_DIR/secrets/webpush/`.
+Bei einer neuen Installation ohne Paar kann der Betreiber nach der
+Speichereinrichtung das vorhandene Werkzeug einmalig im App-Container
+ausführen. Die Aktivierung gilt nur für diesen Werkzeugaufruf. Bei einer
+Wiederherstellung zuerst die gesicherten Dateien einspielen.
+
+```bash
+docker compose run --rm --no-deps -e WEB_PUSH_ENABLED=1 --entrypoint python app -m config.webpush_keys
+```
+
+Anschließend die erlaubten Push-Dienste festlegen und App, Push- und
+Recovery-Worker neu erstellen. Unter **Betreiberbereich → Web Push**
+den öffentlichen VAPID-Kontakt und das Intervall bestätigen, dann aktivieren.
+Bisherige `WEB_PUSH_ENABLED`, `WEB_PUSH_VAPID_SUBJECT` und
+`WEB_PUSH_WORKER_INTERVAL_SECONDS` erst nach der Übernahme entfernen.
+Bei über die Umgebung aktiviertem Push bleibt die bisherige
+Schlüsselinitialisierung beim App-Start erhalten.
 
 Der private Schlüssel darf nicht in Git, Logs oder Screenshots gelangen. Der gesamte persistente Ordner muss in die
 Host-Backupstrategie aufgenommen werden. Eine Schlüsselrotation macht bestehende Browser-Subscriptions unbrauchbar;

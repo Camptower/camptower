@@ -131,6 +131,7 @@ def kiosk_profile(request: HttpRequest, participant_id: int, kiosk_mode: str = "
             kiosk_mode=kiosk_mode,
             subsidy_profile=(
                 {
+                    "tariff_group": actor.applied_tariff_group,
                     "hilfssatz": actor.hilfssatz,
                     "berufssatz": actor.berufssatz,
                     "price_rules": participant_profile_subsidies(actor),

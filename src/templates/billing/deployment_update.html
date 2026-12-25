@@ -9,6 +9,7 @@
         {% if current.version %}<span class="status-badge">Installiert: {{ current.version }}</span>{% endif %}
       </div>
       <p>Prüft und installiert das neueste veröffentlichte GHCR-Image.</p>
+      {% if user.is_active and user.is_superuser %}<a href="{% url 'updater-advanced' %}">Erweitert · Updater-Einstellungen</a>{% endif %}
     </div>
     <form method="post" action="{% url 'deployment-update-check' %}">
       {% csrf_token %}
