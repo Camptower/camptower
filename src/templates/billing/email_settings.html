@@ -1,9 +1,13 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}
+  <script src="{% static 'billing/email-settings.js' %}?v=2" defer></script>
+{% endblock %}
 {% block content %}
   <div class="toolbar">
     <div>
       <h1>E-Mail &amp; SMTP</h1>
-      <p>Postausgangsserver für Informations- und Rechnungs-E-Mails.</p>
+      <p>Versand von Systemnachrichten, Informationen und Rechnungen.</p>
     </div>
     <button class="button" type="submit" form="smtp-settings" name="action" value="save">Einstellungen speichern</button>
   </div>
@@ -12,21 +16,34 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
     <section class="panel stack" aria-labelledby="smtp-heading">
-      <h2 id="smtp-heading">SMTP-Server</h2>
+      <h2 id="smtp-heading">E-Mail-Versand</h2>
       <div class="smtp-settings__enabled">{{ form.enabled.as_field_group }}</div>
-      <fieldset class="smtp-settings__fields">
+      <div>{{ form.provider.as_field_group }}</div>
+      <fieldset class="smtp-settings__fields" data-mail-provider="smtp"{% if form.provider.value == "cloudflare" %} hidden disabled{% endif %}>
         <legend>Verbindung</legend>
         <div>{{ form.host.as_field_group }}</div>
         <div>{{ form.port.as_field_group }}</div>
         <div>{{ form.security.as_field_group }}</div>
         <div>{{ form.timeout.as_field_group }}</div>
       </fieldset>
-      <fieldset class="smtp-settings__fields">
+      <fieldset class="smtp-settings__fields" data-mail-provider="smtp"{% if form.provider.value == "cloudflare" %} hidden disabled{% endif %}>
         <legend>Anmeldung</legend>
         <div>{{ form.username.as_field_group }}</div>
         <div>{{ form.password.errors }}{{ form.password.label_tag }}{{ form.password }}
           <span class="helptext" id="{{ form.password.auto_id }}_helptext">{{ form.password.help_text }}</span>
         </div>
+      </fieldset>
+      <fieldset class="smtp-settings__fields" data-mail-provider="cloudflare"{% if form.provider.value != "cloudflare" %} hidden disabled{% endif %}>
+        <legend>API-Zugang</legend>
+        <div>{{ form.cloudflare_account_id.as_field_group }}</div>
+        <div>{{ form.cloudflare_token.errors }}{{ form.cloudflare_token.label_tag }}{{ form.cloudflare_token }}
+          <span class="helptext" id="{{ form.cloudflare_token.auto_id }}_helptext">{{ form.cloudflare_token.help_text }}</span>
+        </div>
+        <details>
+          <summary>Cloudflare einrichten</summary>
+          <p>Aktiviere Email Sending für die Absenderdomain und erstelle ein API-Token mit Senderecht.
+            Im Free-Tarif muss jede Zieladresse bei Cloudflare verifiziert sein.</p>
+        </details>
       </fieldset>
       <fieldset class="smtp-settings__fields">
         <legend>Absender</legend>
@@ -51,7 +68,7 @@
           <summary>Letzte Verbindungstests</summary>
           <ul>
             {% for test_log in recent_test_logs %}
-              <li>{{ test_log.created_at }} · {{ test_log.recipient_email }} · {{ test_log.get_status_display }}</li>
+              <li>{{ test_log.created_at }} · {% if test_log.recipient_email %}{{ test_log.recipient_email }} · {% endif %} {{ test_log.get_status_display }}</li>
             {% endfor %}
           </ul>
         </details>

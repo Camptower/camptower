@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.utils.html import escape
 
 from .consent_email_binding import consent_recipient_matches
-from .email_delivery import _smtp_connection, is_email_configuration_usable, normalize_recipient_email
+from .email_delivery import _check_recipient, _smtp_connection, is_email_configuration_usable, normalize_recipient_email
 from .models import ConsentGuardianContact, ConsentSubmission, EmailConfiguration
 
 logger = logging.getLogger(__name__)
@@ -105,6 +105,7 @@ def _deliver_return_notice(
             connection=_smtp_connection(configuration),
         )
         message.attach_alternative(f"<p>{escape(body)}</p>", "text/html")
+        _check_recipient(recipient, configuration)
         if message.send(fail_silently=False) != 1:
             logger.warning("Consent return notice delivery was not accepted by the mail service.")
     except Exception:

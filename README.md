@@ -26,7 +26,7 @@ Web-App zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfre
 - Installierbare PWA für Verwaltung, private Teilnehmergeräte und zentrale Kiosk-Tablets mit explizitem Offline-Hinweis ohne Caching sensibler Anwendungsdaten
 - Teilnehmer-Kiosk: gemeinsamer, zentral widerrufbarer Lager-PIN vor allen Kiosk-Seiten; danach persönlicher PIN-Login unter `/kiosk/` beziehungsweise zentraler 120-Sekunden-Kiosk unter `/central/kiosk/`
 - Optionale Push-Benachrichtigungen für private Teilnehmer- und Verwaltungsgeräte zu Diensten, Buchungen, Essensfristen, Auslagen und offenen Verwaltungsaufgaben
-- Manueller E-Mail-Versand mit verschlüsselter SMTP-Konfiguration im Webinterface, expliziter Empfängervorschau sowie versionsgebundenen Rechnungs-PDFs
+- Manueller E-Mail-Versand über SMTP oder die optionale Cloudflare Email Sending API mit verschlüsselten Zugangsdaten, expliziter Empfängervorschau sowie versionsgebundenen Rechnungs-PDFs
 - Dienstpläne: Anlage täglicher Vorlagen durch Admins, selbstständige Übernahme und Tausch von Diensten durch Teilnehmer im Kiosk sowie Tracking von Pflichtdiensten per Fortschrittsbalken
 - Admin-Bearbeitung, Löschung und Wiederherstellung von Buchungen mit Änderungsprotokoll der abrechnungsrelevanten Felder
 - CSV-/Excel-Import mit Vorschau und Validierung
