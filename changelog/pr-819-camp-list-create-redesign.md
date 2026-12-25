@@ -19,5 +19,6 @@
 - **CI-Korrekturen:**
   - Die 4 Funktionsgruppen in `camp_create.html` werden über `aria-labelledby="camp-create-feature-group-<n>"` mit ihrer `<h3>`-Überschrift verknüpft, damit die globale Seitenleisten-Landmark `aria-label="Verwaltung"` eindeutig genau einmal auf der Seite erscheint.
   - `.camp-create__actions :is(a, button)` setzt `min-height: 44px` nur noch innerhalb des Touch-Target-Breakpoints (`max-width: 780px` bzw. `max-width: 900px` im Querformat), sodass Desktop-Aktionsbuttons außerhalb des Breakpoints `< 44px` bleiben; alle 15 Schalter behalten unverändert `>= 44px` Touch-Fläche.
+  - `.admin-shell .camp-list-panel .responsive-record-table thead` in `src/static/billing/camp-list.css` nutzt bis `780px` wieder die visuell abgeschnittene, für Screenreader zugängliche Ausblendung (Spaltenüberschriften bleiben als `columnheader` im Accessibility Tree erhalten) und setzt `display: none` nur noch auf Desktop (`>= 781px`), damit `table_tools.js` keine unsichtbaren Tab-Stopps erzeugt.
 - **Tests:**
   - `tests/test_camp_list_and_create_design.py`, `tests/e2e/camp_list_and_create.spec.js` und aktualisierte Cache-Namen in `tests/test_pwa.py`.

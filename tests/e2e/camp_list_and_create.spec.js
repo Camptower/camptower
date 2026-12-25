@@ -229,8 +229,73 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
     }
   });
 
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await setTheme(page, "light");
+  const table = page.getByRole("table");
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    for (const mobileViewport of [
+      { width: 390, height: 844 },
+      { width: 780, height: 900 },
+    ]) {
+      await page.setViewportSize(mobileViewport);
+      await setTheme(page, "light");
+      // Allow table_tools.js requestAnimationFrame handler to update tabindex values after resize.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await assertNoHorizontalOverflow(page);
+
+      const theadStyle = await table.locator("thead").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          display: style.display,
+          position: style.position,
+          width: style.width,
+          height: style.height,
+          overflow: style.overflow,
+        };
+      });
+      expect(theadStyle.display, `mobile thead display at ${mobileViewport.width}px`).not.toBe("none");
+      expect(theadStyle.position, `mobile thead position at ${mobileViewport.width}px`).toBe("absolute");
+      expect(theadStyle.width, `mobile thead width at ${mobileViewport.width}px`).toBe("1px");
+      expect(theadStyle.height, `mobile thead height at ${mobileViewport.width}px`).toBe("1px");
+      expect(theadStyle.overflow, `mobile thead overflow at ${mobileViewport.width}px`).toBe("hidden");
+
+      const { nodes: axNodes } = await cdp.send("Accessibility.getFullAXTree");
+      const columnHeaderNames = axNodes
+        .filter((node) => !node.ignored && node.role?.value === "columnheader")
+        .map((node) => node.name?.value || "");
+      for (const headerName of ["Name", "Jahr", "Zeitraum", "Status"]) {
+        const headerPattern = new RegExp(`^${headerName}(?:\\s+[↕↑↓])?$`);
+        await expect(
+          table.getByRole("columnheader", { name: headerPattern }),
+          `columnheader ${headerName} at ${mobileViewport.width}px`,
+        ).toHaveCount(1);
+        expect(
+          columnHeaderNames.some((name) => headerPattern.test(name)),
+          `Chromium AX columnheader ${headerName} at ${mobileViewport.width}px`,
+        ).toBe(true);
+      }
+
+      const sortButtons = table.locator("thead .table-sort-button");
+      const sortButtonCount = await sortButtons.count();
+      expect(sortButtonCount).toBe(4);
+      for (let idx = 0; idx < sortButtonCount; idx += 1) {
+        await expect(sortButtons.nth(idx)).toHaveAttribute("tabindex", "-1");
+      }
+
+      for (const labelText of ["Jahr", "Zeitraum"]) {
+        const inlineLabel = table.locator(
+          `tbody td[data-label="${labelText}"] .responsive-record-table__label`,
+        ).first();
+        await expect(inlineLabel).toBeVisible();
+        await expect(inlineLabel).toHaveAttribute("aria-hidden", "true");
+      }
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await setTheme(page, "light");
+    await expect(table.locator("thead")).toHaveCSS("display", "none");
+  } finally {
+    await cdp.detach();
+  }
 
   const sortSelect = page.locator(".table-tools__sort select");
   await sortSelect.selectOption("0:ascending");
