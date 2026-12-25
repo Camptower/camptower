@@ -65,6 +65,7 @@
   </section>
 
   {% if can_manage_cost_centers %}
+    {% include "billing/includes/tariff_groups.html" %}
     <section class="panel stack finance-table-section custom-cost-centers" id="custom-cost-centers" aria-labelledby="custom-cost-centers-title">
       <div class="finance-table-heading">
         <div>

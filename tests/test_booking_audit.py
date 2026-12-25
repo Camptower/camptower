@@ -990,3 +990,73 @@ def test_admin_cannot_restore_deleted_booking_without_participant(client):
     assert deleted_log.charge is None
     assert Charge.objects.count() == 0
     assert BookingAuditLog.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_django_admin_edit_produces_financial_audit_after_previous_edit(client):
+    from billing.finance_export import build_finance_export_data
+    from billing.services import charge_audit_snapshot, create_booking_audit_log
+
+    today = timezone.localdate()
+    admin = SuperUserFactory()
+    charge = ChargeFactory(unit_price=Decimal("10.00"), quantity=1, occurred_on=today, foerdersatz=0)
+    before = charge_audit_snapshot(charge)
+    charge.unit_price = Decimal("12.00")
+    charge.save()
+    earlier = create_booking_audit_log(charge, before, admin)
+    client.force_login(admin)
+    response = client.post(
+        reverse("admin:billing_charge_change", args=[charge.pk]),
+        _charge_admin_change_payload(charge, description="Material", quantity="2.00", unit_price="8.00"),
+    )
+    assert response.status_code == 302
+    charge.refresh_from_db()
+    export = build_finance_export_data(camp=charge.participant.camp, period_start=today, period_end=today)
+    entries = [row for row in export.rows if row.reference == charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [
+        Decimal("-12.00"),
+        Decimal("-10.00"),
+        Decimal("10.00"),
+        Decimal("12.00"),
+        Decimal("16.00"),
+    ]
+    assert export.totals["income"] == Decimal("16.00")
+    latest = charge.audit_logs.latest("pk")
+    assert latest.changed_by == admin
+    assert latest.before == earlier.after
+    assert latest.after == charge_audit_snapshot(charge)
+
+
+@pytest.mark.django_db
+def test_admin_manual_family_text_preserves_explicit_text_without_leaking_prior_kiosk_name(client):
+    from billing.finance_export import build_finance_export_data
+    from tests.factories import ParticipantFamilyMemberFactory
+
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    family = ParticipantFamilyMemberFactory(guardian=participant, first_name="Synthetic", last_name="Name")
+    charge = ChargeFactory(
+        participant=participant,
+        family_member=family,
+        kiosk_booked_by=participant,
+        kind=Charge.Kind.DRINK,
+        occurred_on=today,
+        description="Wasser (Kiosk) für Synthetic Name",
+        position_report_description="Wasser (Kiosk)",
+        unit_price=Decimal("3.00"),
+        foerdersatz=0,
+    )
+    client.force_login(SuperUserFactory())
+    assert (
+        client.post(
+            reverse("admin:billing_charge_change", args=[charge.pk]),
+            _charge_admin_change_payload(charge, description="Manueller Text für Synthetic Name"),
+        ).status_code
+        == 302
+    )
+    data = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+    assert sorted(row.description for row in data.rows) == [
+        "Korrektur Manueller Text für Synthetic Name",
+        "Storno Wasser (Kiosk)",
+        "Wasser (Kiosk)",
+    ]

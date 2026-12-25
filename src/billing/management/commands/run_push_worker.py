@@ -1,9 +1,9 @@
 import time
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from billing.notifications import cleanup_push_messages, generate_scheduled_notifications, send_due_push_messages
+from billing.operator_policy import push_policy
 
 
 class Command(BaseCommand):
@@ -16,27 +16,29 @@ class Command(BaseCommand):
         parser.add_argument(
             "--interval",
             type=int,
-            default=settings.WEB_PUSH_WORKER_INTERVAL_SECONDS,
+            default=None,
             help="Sekunden zwischen Worker-Durchläufen",
         )
 
     def handle(self, *args, **options):
-        if not settings.WEB_PUSH_ENABLED:
-            self.stdout.write("Push-Benachrichtigungen sind deaktiviert.")
-            if options["loop"]:
-                while True:
-                    time.sleep(max(5, options["interval"]))
-            return
-        interval = max(5, options["interval"])
+        explicit_interval = options["interval"]
+        disabled_notice_sent = False
         while True:
-            scheduled = generate_scheduled_notifications()
-            result = send_due_push_messages()
-            cleanup_push_messages()
-            self.stdout.write(
-                "Push-Durchlauf abgeschlossen: "
-                f"{scheduled} geplant, {result.sent} gesendet, {result.retried} erneut eingeplant, "
-                f"{result.failed} fehlgeschlagen, {result.removed_subscriptions} Geräte entfernt."
-            )
+            policy = push_policy()
+            if policy.enabled:
+                disabled_notice_sent = False
+                scheduled = generate_scheduled_notifications()
+                result = send_due_push_messages()
+                cleanup_push_messages()
+                self.stdout.write(
+                    "Push-Durchlauf abgeschlossen: "
+                    f"{scheduled} geplant, {result.sent} gesendet, {result.retried} erneut eingeplant, "
+                    f"{result.failed} fehlgeschlagen, {result.removed_subscriptions} Geräte entfernt."
+                )
+            elif not disabled_notice_sent:
+                self.stdout.write("Push-Benachrichtigungen sind deaktiviert.")
+                disabled_notice_sent = True
             if not options["loop"]:
                 return
+            interval = max(5, explicit_interval if explicit_interval is not None else policy.interval)
             time.sleep(interval)

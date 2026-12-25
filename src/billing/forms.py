@@ -482,6 +482,7 @@ class CampForm(forms.ModelForm):
                 label=FEATURE_LABELS[feature_id],
                 required=False,
                 initial=states[feature_id],
+                widget=forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
             )
             if feature_id == "consent":
                 self.fields[field_name].help_text = CAMP_CONSENT_HELP
@@ -520,9 +521,14 @@ class CampForm(forms.ModelForm):
             "show_kiosk_invoices": "Rechnungen im Kiosk anzeigen",
         }
         widgets = {
-            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "ends_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "meal_booking_cutoff_time": forms.TimeInput(attrs={"type": "time"}),
+            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "lang": "de-DE"}),
+            "ends_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "lang": "de-DE"}),
+            "meal_booking_cutoff_time": forms.TimeInput(
+                format="%H:%M",
+                attrs={"type": "time", "lang": "de-DE", "step": "60"},
+            ),
+            "is_active": forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
+            "show_kiosk_invoices": forms.CheckboxInput(attrs={"role": "switch", "class": "camp-toggle-input"}),
         }
 
     def clean_meal_booking_cutoff_time(self):
@@ -689,6 +695,15 @@ class ParticipantForm(forms.ModelForm):
         if arrival_date and departure_date and departure_date <= arrival_date:
             self.add_error("departure_date", "Die Abreise muss nach der Anreise liegen.")
         return cleaned_data
+
+    def save(self, commit: bool = True) -> Participant:
+        """Keep concurrent tariff assignments intact when editing a loaded participant."""
+        if not commit or self.instance._state.adding:
+            return super().save(commit=commit)
+        person = super().save(commit=False)
+        # Participant.save derives booked nights from the submitted travel dates.
+        person.save(update_fields={*self.fields, "booked_nights", "updated_at"})
+        return person
 
 
 class ParticipantProfileForm(ParticipantForm):
@@ -1245,6 +1260,11 @@ class SharedExpenseApprovalForm(forms.ModelForm):
             self.add_error("cost_center", "Bitte wähle eine Kostenstelle aus.")
 
         return cleaned_data
+
+
+class CustomTariffGroupForm(forms.Form):
+    name = forms.CharField(label="Name", max_length=80)
+    subsidy_rate = SubsidyPercentField(label="Gruppenfaktor (%)", required=True)
 
 
 class CustomCostCenterForm(forms.Form):

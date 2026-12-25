@@ -2150,7 +2150,8 @@ def test_partner_can_cancel_partners_own_recent_quick_booking(
 
 
 @pytest.mark.django_db
-def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, monkeypatch):
+@pytest.mark.parametrize("rebook_amount", [Decimal("5.00"), Decimal("6.00")])
+def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, monkeypatch, rebook_amount):
     fixed_now = timezone.make_aware(datetime(2026, 6, 30, 10, 0))
     monkeypatch.setattr("billing.services.timezone.localtime", lambda value=None, timezone=None: fixed_now)
     monkeypatch.setattr("billing.services.timezone.localdate", lambda value=None, timezone=None: fixed_now.date())
@@ -2172,7 +2173,7 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
         invitee=partner,
         status=ParticipantBookingLink.Status.ACCEPTED,
     )
-    PriceRuleFactory(
+    price_rule = PriceRuleFactory(
         camp=camp,
         kind=PriceRule.Kind.MEAL,
         meal_type=MealSignup.Meal.DINNER,
@@ -2208,6 +2209,48 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
     assert partner_child.full_name not in created_log.description
     assert partner_child.full_name not in str(created_log.after)
 
+    from datetime import UTC
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from billing.datev_export import DatevExportConfig, DatevHeader, DatevPostingRule, serialize_datev_buchungsstapel
+    from billing.finance_export import finance_workbook_bytes
+
+    def assert_private_export(data):
+        expected_names = ("Kind Hopper", "Renamed Member")
+        rows = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+        assert rows
+        assert all(not any(name in row.description for name in expected_names) for row in rows)
+        workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+        assert all(not any(name in str(line[3]) for name in expected_names) for line in workbook["Buchungen"].values)
+        config = DatevExportConfig(
+            header=DatevHeader(
+                consultant_number="12345",
+                client_number="67890",
+                fiscal_year_start=date(2026, 1, 1),
+                account_length=4,
+                chart_of_accounts="42",
+                batch_name="Synthetic privacy",
+                created_at=datetime(2026, 7, 1, 12, 0, tzinfo=UTC),
+                currency="EUR",
+            ),
+            rules=(
+                DatevPostingRule(
+                    kind="income",
+                    category="charge:food",
+                    account="8400",
+                    counter_account="1200",
+                    side="H",
+                    kost1_sphere="1",
+                ),
+            ),
+        )
+        payload = serialize_datev_buchungsstapel(data, config)
+        assert all(name.encode("cp1252") not in payload for name in expected_names)
+
+    assert_private_export(build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on))
+
     session = kiosk_client.session
     authenticate_kiosk_session(session, partner)
     session.save()
@@ -2234,6 +2277,112 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
     entries = [row for row in data.rows if row.reference == signup.charge.booking_reference]
     assert sorted(row.amount for row in entries) == [Decimal("-5.00"), Decimal("5.00")]
     assert len({row.id for row in entries}) == 2
+    assert_private_export(data)
+
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    cancellation_ids = {row.id for row in entries}
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=signup.charge_id))
+    price_rule.unit_price = rebook_amount
+    if rebook_amount != Decimal("5.00"):
+        from django.test import Client
+
+        manager = Client()
+        manager.force_login(request.user)
+        response = manager.post(
+            reverse("participant-family-member-edit", args=[partner.pk, partner_child.pk]),
+            {
+                "first_name": "Renamed",
+                "last_name": "Member",
+                "role": partner_child.role,
+                "is_active": "on",
+                "confirm_settlement_change": "1",
+            },
+        )
+        assert response.status_code == 302
+        partner_child.refresh_from_db()
+        assert partner_child.full_name == "Renamed Member"
+        price_rule.name = "Abendessen Neu"
+    price_rule.save(update_fields=["unit_price", "name"])
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "meal",
+                "meal-meal_dates": "2026-07-02",
+                "meal-meal": MealSignup.Meal.DINNER,
+                "meal-variant": MealSignup.Variant.NORMAL,
+                "meal-target": [f"family-{partner_child.pk}"],
+                f"meal-variant-family-{partner_child.pk}": MealSignup.Variant.NORMAL_CHILD,
+            },
+        ).status_code
+        == 302
+    )
+    signup.refresh_from_db()
+    assert signup.status == MealSignup.Status.ACTIVE
+    assert signup.retracted_at is None
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+    expected = [Decimal("-5.00"), Decimal("5.00"), Decimal("5.00")]
+    if rebook_amount != Decimal("5.00"):
+        expected.extend([Decimal("-5.00"), rebook_amount])
+    assert sorted(row.amount for row in entries) == sorted(expected)
+    assert cancellation_ids < {row.id for row in entries}
+    assert_private_export(data)
+    if rebook_amount != Decimal("5.00"):
+        descriptions = {entry.description for entry in entries}
+        assert "Abendessen Kind Abendessen" in descriptions
+        assert "Korrektur Abendessen Neu Abendessen" in descriptions
+    assert data == build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+
+    rebook_ids = {row.id for row in entries}
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, partner)
+    session.save()
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "meal_retract", "meal_signup_id": signup.pk}).status_code
+        == 302
+    )
+    cancelled = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in cancelled.rows if row.reference == signup.charge.booking_reference]
+    assert sum(row.amount for row in entries) == 0
+    assert rebook_ids < {row.id for row in entries}
+    cancelled_ids = {row.id for row in entries}
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "meal",
+                "meal-meal_dates": "2026-07-02",
+                "meal-meal": MealSignup.Meal.DINNER,
+                "meal-variant": MealSignup.Variant.NORMAL,
+                "meal-target": [f"family-{partner_child.pk}"],
+                f"meal-variant-family-{partner_child.pk}": MealSignup.Variant.NORMAL_CHILD,
+            },
+        ).status_code
+        == 302
+    )
+    signup.refresh_from_db()
+    replayed = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in replayed.rows if row.reference == signup.charge.booking_reference]
+    assert sum(row.amount for row in entries) == rebook_amount
+    assert cancelled_ids < {row.id for row in entries}
+    assert_private_export(replayed)
 
 
 @pytest.mark.django_db

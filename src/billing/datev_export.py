@@ -219,6 +219,8 @@ def _validate_header(header: DatevHeader, data: FinanceExportData, errors: list[
         fiscal_year_end = date(header.fiscal_year_start.year + 1, 3, 1)
     if data.period_start < header.fiscal_year_start or data.period_end >= fiscal_year_end:
         errors.append("DATEV-Exportzeitraum muss innerhalb des konfigurierten Wirtschaftsjahres liegen")
+    if data.period_start.year != data.period_end.year:
+        errors.append("DATEV-Export am 31. Dezember trennen und je Kalenderjahr einen Buchungsstapel erstellen")
     if data.period_start > data.period_end:
         errors.append("Exportzeitraum: Beginn muss vor dem Ende liegen")
 

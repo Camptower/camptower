@@ -89,28 +89,118 @@ def _money(value: Decimal) -> Decimal:
     return money(Decimal(value))
 
 
-def _same_charge_state(left: dict[str, Any], right: dict[str, Any]) -> bool:
-    """Compare the stable booking fields while ignoring mutable display labels."""
-    return {key: value for key, value in left.items() if key != "family_member"} == {
-        key: value for key, value in right.items() if key != "family_member"
+def _same_charge_state(left: object, right: object) -> bool:
+    """Compare stable booking fields, ignoring display metadata absent in old audits."""
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return False
+    display_keys = {"family_member", "position_report_description"}
+    return {key: value for key, value in left.items() if key not in display_keys} == {
+        key: value for key, value in right.items() if key not in display_keys
     }
 
 
-def _kiosk_deletions(charge: Charge) -> list[KioskActionAuditLog]:
-    """Meal rebooking reuses the charge. Only the current signup belongs to this replay."""
+def _next_charge_state(event: BookingAuditLog, previous: dict[str, Any]) -> dict[str, Any]:
+    """Carry proven label provenance across legacy audit snapshots without modifying them."""
+    snapshot = event.after
+    if isinstance(snapshot, dict) and "position_report_description" not in snapshot:
+        if snapshot.get("description") == previous.get("description"):
+            if "position_report_description" in previous:
+                return {**snapshot, "position_report_description": previous["position_report_description"]}
+        elif event.action == BookingAuditLog.Action.UPDATED:
+            # In the old format only the administrative editor recorded
+            # description changes. New kiosk edits record their canonical label.
+            return {**snapshot, "position_report_description": None}
+    return snapshot
+
+
+def _finance_charge_label(charge: Charge, snapshot: dict[str, Any], current: dict[str, Any]) -> str:
+    """Use a non-identifying system label, never guess a renamed historical family identity."""
+    label = snapshot.get("description")
+    error = f"Buchungsbeschreibung für {charge.booking_reference}: kanonischen Text prüfen."
+    if not isinstance(label, str):
+        raise ValueError(error)
+    provenance = "position_report_description"
+    if provenance in snapshot:
+        canonical = snapshot[provenance]
+        if canonical is None:
+            return label  # Explicitly entered free text; not a generated suffix.
+    elif snapshot.get("description") == current.get("description") and current.get(provenance) is not None:
+        # The exact same persisted description still has its generated label.
+        canonical = current[provenance]
+    else:
+        kiosk_origin = bool(
+            charge.kiosk_booked_by_id or charge.meal_signups.all() or charge.kiosk_action_audit_logs.all()
+        )
+        if not kiosk_origin or ("family_member" not in snapshot and charge.family_member_id is None):
+            return label
+        if " für " not in label:
+            return label
+        # Legacy audits have no canonical field. Accept only the exact machine
+        # suffix with the immutable name from that historical snapshot. A
+        # current mutable family name cannot establish a historical label.
+        historical_name = snapshot.get("family_member")
+        if snapshot is not current and isinstance(historical_name, str) and historical_name:
+            suffix = " für " + historical_name
+            if label.endswith(suffix) and len(label) > len(suffix):
+                return label[: -len(suffix)]
+        raise ValueError(error)
+    if isinstance(canonical, str) and canonical and (label == canonical or label.startswith(canonical + " für ")):
+        return canonical
+    raise ValueError(error)
+
+
+def _kiosk_deletions(charge: Charge, events: list[BookingAuditLog]) -> list[KioskActionAuditLog]:
+    """Retain meal cancellations consumed by restores, as well as a current cancellation."""
     audits = list(charge.kiosk_action_audit_logs.all())
     signups = list(charge.meal_signups.all())
     if not signups:
-        return audits
+        return [audit for audit in audits if audit.action != KioskActionAuditLog.Action.MEAL_BOOKED]
     if len(signups) != 1:
         raise ValueError(f"Kiosk-Audit für {charge.booking_reference} prüfen.")
     signup = signups[0]
-    if signup.status != MealSignup.Status.RETRACTED or signup.retracted_at is None:
-        return []
-    return [audit for audit in audits if audit.created_at >= signup.retracted_at]
+    # An ordinary meal rebooking replaces the current signup/charge. Its earlier
+    # cancellations do not belong to the remaining ledger unless an admin
+    # restoration explicitly consumed one. Only the last unsuperseded
+    # retraction preceding that restoration can supply its missing transition.
+    candidates: list[KioskActionAuditLog] = []
+    pending: list[KioskActionAuditLog] = []
+    timeline: list[BookingAuditLog | KioskActionAuditLog] = [*events, *audits]
+    for event in sorted(timeline, key=lambda item: (item.created_at, item.pk)):
+        if isinstance(event, KioskActionAuditLog):
+            if event.action == KioskActionAuditLog.Action.MEAL_RETRACTED:
+                pending.append(event)
+            elif event.action == KioskActionAuditLog.Action.MEAL_BOOKED:
+                pending.clear()
+            else:
+                raise ValueError(f"Kiosk-Audit für {charge.booking_reference} prüfen.")
+        else:
+            if event.action == BookingAuditLog.Action.RESTORED and pending:
+                # A recorded self-service deletion time may refer to a later
+                # cancellation, not to an older superseded partner retraction.
+                if isinstance(event.before, dict) and "deleted_at" in event.before:
+                    matching = [
+                        audit
+                        for audit in pending
+                        if isinstance(audit.after, dict)
+                        and isinstance(audit.after.get("charge"), dict)
+                        and audit.after["charge"].get("deleted_at") == event.before["deleted_at"]
+                    ]
+                else:
+                    matching = pending
+                if len(matching) > 1:
+                    raise ValueError(f"Kiosk-Audit für {charge.booking_reference} prüfen.")
+                candidates.extend(matching)
+            pending.clear()
+    if signup.status == MealSignup.Status.RETRACTED and signup.retracted_at is not None:
+        current = [audit for audit in pending if audit.created_at >= signup.retracted_at]
+        if len(current) > 1:
+            raise ValueError(f"Kiosk-Audit für {charge.booking_reference} prüfen.")
+        candidates.extend(current)
+
+    return candidates
 
 
-def _supported_kiosk_charge(charge: Charge, deleted_at: datetime) -> bool:
+def _supported_kiosk_charge(charge: Charge, deleted_at: datetime, *, historical: bool = False) -> bool:
     signups = list(charge.meal_signups.all())
     if not signups:
         return charge.kind in {Charge.Kind.DRINK, Charge.Kind.FOOD} and charge.kiosk_booked_by_id is not None
@@ -119,9 +209,14 @@ def _supported_kiosk_charge(charge: Charge, deleted_at: datetime) -> bool:
         charge.kind == Charge.Kind.FOOD
         and signup.participant_id == charge.participant_id
         and signup.family_member_id == charge.family_member_id
-        and signup.status == MealSignup.Status.RETRACTED
-        and signup.retracted_at is not None
-        and signup.retracted_at <= deleted_at
+        and (
+            historical
+            or (
+                signup.status == MealSignup.Status.RETRACTED
+                and signup.retracted_at is not None
+                and signup.retracted_at <= deleted_at
+            )
+        )
     )
 
 
@@ -138,17 +233,34 @@ def _kiosk_deletion_time(charge: Charge, audit: KioskActionAuditLog, state: dict
     ):
         raise ValueError(error)
     before, after = audit.before, audit.after
+    retracted_at = None
     if meal:
+        signup = charge.meal_signups.all()[0]
         if (
             not isinstance(before, dict)
             or not isinstance(after, dict)
             or before.get("status") != MealSignup.Status.ACTIVE
             or after.get("status") != MealSignup.Status.RETRACTED
+            or signup.participant_id != charge.participant_id
+            or signup.family_member_id != charge.family_member_id
+            or charge.kind != Charge.Kind.FOOD
+            or any(
+                snapshot.get("meal_date") != signup.meal_date.isoformat() or snapshot.get("meal") != signup.meal
+                for snapshot in (before, after)
+            )
         ):
+            raise ValueError(error)
+        try:
+            retracted_at = datetime.fromisoformat(after["retracted_at"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(error) from exc
+        if timezone.is_naive(retracted_at):
             raise ValueError(error)
         before, after = before.get("charge"), after.get("charge")
     # kiosk_charge_audit_snapshot deliberately omits the two display fields.
-    expected = {k: v for k, v in state.items() if k not in {"description", "family_member"}}
+    expected = {
+        k: v for k, v in state.items() if k not in {"description", "family_member", "position_report_description"}
+    }
     if not isinstance(after, dict) or before != {**expected, "deleted_at": None}:
         raise ValueError(error)
     try:
@@ -159,7 +271,7 @@ def _kiosk_deletion_time(charge: Charge, audit: KioskActionAuditLog, state: dict
         timezone.is_naive(deleted_at)
         or deleted_at > audit.created_at
         or after != {**expected, "deleted_at": deleted_at.isoformat()}
-        or not _supported_kiosk_charge(charge, deleted_at)
+        or (retracted_at > deleted_at if retracted_at is not None else not _supported_kiosk_charge(charge, deleted_at))
     ):
         raise ValueError(error)
     return deleted_at
@@ -177,7 +289,11 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
             Prefetch(
                 "kiosk_action_audit_logs",
                 queryset=KioskActionAuditLog.objects.filter(
-                    action__in=[KioskActionAuditLog.Action.QUICK_CANCELLED, KioskActionAuditLog.Action.MEAL_RETRACTED]
+                    action__in=[
+                        KioskActionAuditLog.Action.QUICK_CANCELLED,
+                        KioskActionAuditLog.Action.MEAL_RETRACTED,
+                        KioskActionAuditLog.Action.MEAL_BOOKED,
+                    ]
                 ),
             ),
         )
@@ -203,7 +319,7 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
         kiosk_deleted_at = None
         self_cancel_id = f"kiosk-cancel:{charge.pk}"
         active_since = charge.created_at
-        timeline: list[BookingAuditLog | KioskActionAuditLog] = [*events, *_kiosk_deletions(charge)]
+        timeline: list[BookingAuditLog | KioskActionAuditLog] = [*events, *_kiosk_deletions(charge, events)]
         for event in sorted(timeline, key=lambda item: (item.created_at, item.pk)):
             if isinstance(event, KioskActionAuditLog):
                 if not active:
@@ -234,8 +350,8 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
                     timezone.is_naive(deleted_at)
                     or not active_since <= deleted_at <= event.created_at
                     or not _same_charge_state(state_before_delete, state)
-                    or charge.kiosk_booked_by_id != charge.participant_id
-                    or not _supported_kiosk_charge(charge, deleted_at)
+                    or (not charge.meal_signups.all() and charge.kiosk_booked_by_id != charge.participant_id)
+                    or not _supported_kiosk_charge(charge, deleted_at, historical=True)
                 ):
                     raise ValueError(error)
                 entries.append((self_cancel_id, timezone.localdate(deleted_at), state, -1, "Storno "))
@@ -243,11 +359,11 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
                 self_cancel_id = f"kiosk-cancel:{charge.pk}:after:{event.pk}"
                 active = False
             if event.action != BookingAuditLog.Action.DELETED:
-                if active or not event.after:
+                if active or not isinstance(event.after, dict) or not event.after:
                     raise ValueError(f"Buchungs-Audit für {charge.booking_reference} prüfen.")
                 kiosk_deleted_at = None
                 active_since = event.created_at
-                state = event.after
+                state = _next_charge_state(event, state)
                 entries.append((prefix + ":apply", day, state, 1, "Korrektur "))
                 active = True
         if kiosk_deleted_at is not None and (kiosk_deleted_at != charge.deleted_at or charge.deleted_by_id is not None):
@@ -265,9 +381,10 @@ def _document_rows(camp: Camp) -> list[FinanceExportRow]:
         if active != (charge.deleted_at is None) or not _same_charge_state(state, current):
             raise ValueError(f"Buchungs-Audit für {charge.booking_reference} unvollständig.")
         for key, day, snapshot, sign, prefix in entries:
+            label = _finance_charge_label(charge, snapshot, current)
             try:
                 line = build_settlement_line(
-                    label=snapshot["description"],
+                    label=label,
                     quantity=Decimal(snapshot["quantity"]),
                     unit_price=Decimal(snapshot["unit_price"]),
                     source=original,

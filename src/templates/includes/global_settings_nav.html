@@ -1,4 +1,15 @@
-{% if show_settings_nav %}
+{% if operator_area %}
+<details class="camp-task-nav global-settings-nav" id="admin-sidebar" open>
+  <summary>Betrieb</summary>
+  <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Betrieb">
+    <section>
+      <a data-nav-icon="settings" href="{% url 'operator-settings' %}"{% if current_route == 'operator-settings' %} aria-current="page"{% endif %}>Übersicht</a>
+      <a data-nav-icon="download" href="{% url 'deployment-update' %}"{% if current_route == 'deployment-update' %} aria-current="page"{% endif %}>Updates</a>
+      {% include "includes/camp_directory_link.html" %}
+    </section>
+  </nav>
+</details>
+{% elif show_settings_nav %}
 <details class="camp-task-nav global-settings-nav" id="admin-sidebar" open>
   <summary>Verwaltung</summary>
   <nav class="camp-task-nav__groups" id="admin-sidebar-items" aria-label="Verwaltung">

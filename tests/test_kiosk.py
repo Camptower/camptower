@@ -3768,6 +3768,64 @@ def test_kiosk_retracts_meal_signup_and_soft_deletes_food_charge(kiosk_client, m
 
 
 @pytest.mark.django_db
+def test_restored_self_meal_remains_exportable_after_kiosk_rebooking(kiosk_client, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    _freeze_meal_lock_time(monkeypatch, timezone.make_aware(datetime(2026, 7, 1, 10, 0)))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 10))
+    participant = ParticipantFactory(camp=camp)
+    PriceRuleFactory(
+        camp=camp,
+        kind=PriceRule.Kind.MEAL,
+        meal_type=MealSignup.Meal.DINNER,
+        is_default=True,
+        unit_price=Decimal("7.00"),
+        name="Abendessen",
+        foerdersatz=0,
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    payload = {
+        "action": "meal",
+        "meal-meal_dates": date(2026, 7, 2).isoformat(),
+        "meal-meal": MealSignup.Meal.DINNER,
+        "meal-variant": MealSignup.Variant.NORMAL,
+    }
+    assert kiosk_client.post(reverse("kiosk-home"), payload).status_code == 302
+    signup = MealSignup.objects.get(participant=participant)
+    charge = signup.charge
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "meal_retract", "meal_signup_id": signup.pk}).status_code
+        == 302
+    )
+    charge.refresh_from_db()
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    old_ids = {row.id for row in data.rows if row.reference == charge.booking_reference}
+    assert sorted(row.amount for row in data.rows if row.reference == charge.booking_reference) == [
+        Decimal("-7.00"),
+        Decimal("7.00"),
+    ]
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+    assert kiosk_client.post(reverse("kiosk-home"), payload).status_code == 302
+    signup.refresh_from_db()
+    assert signup.status == MealSignup.Status.ACTIVE
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [Decimal("-7.00"), Decimal("7.00"), Decimal("7.00")]
+    assert old_ids < {row.id for row in entries}
+
+
+@pytest.mark.django_db
 def test_kiosk_allows_meal_retraction_after_charge_appeared_in_settlement_snapshot(kiosk_client, monkeypatch):
     _freeze_meal_lock_time(monkeypatch, timezone.make_aware(datetime(2026, 7, 1, 10, 0)))
     camp = CampFactory()

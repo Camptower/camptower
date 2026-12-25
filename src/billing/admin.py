@@ -45,6 +45,7 @@ from .recovery_tokens import revoke_owner_recovery_push_subscriptions
 from .services import (
     booking_restore_snapshot,
     charge_audit_snapshot,
+    create_booking_audit_log,
     create_booking_delete_audit_log,
     create_payment_delete_audit_log,
     generate_shifts_from_templates,
@@ -338,10 +339,17 @@ class ChargeAdmin(admin.ModelAdmin):
         return False
 
     def save_model(self, request, obj, form, change):
-        """Discard a generated report label when an admin edits the ledger description."""
-        if change and "description" in form.changed_data:
-            obj.position_report_description = None
-        super().save_model(request, obj, form, change)
+        """Save editable ledger values with their immutable financial audit."""
+        with transaction.atomic():
+            before = None
+            if change:
+                original = Charge.objects.select_for_update().get(pk=obj.pk)
+                before = charge_audit_snapshot(original)
+                if "description" in form.changed_data:
+                    obj.position_report_description = None
+            super().save_model(request, obj, form, change)
+            if before is not None:
+                create_booking_audit_log(obj, before, request.user)
 
     @admin.display(description="Buchungsnr.", ordering="id")
     def booking_reference(self, charge: Charge) -> str:

@@ -302,3 +302,27 @@ def test_rejects_empty_sphere_and_invalid_batch_header():
             serialize_datev_buchungsstapel(
                 sample_data(row()), replace(profile, header=replace(profile.header, **changes))
             )
+
+
+def test_non_calendar_fiscal_year_requires_separate_datev_files_at_calendar_year_boundary():
+    december = replace(row(id="dec"), date=date(2025, 12, 31))
+    january = replace(row(id="jan", amount="-5.00"), date=date(2026, 1, 2))
+    data = replace(sample_data(december, january), period_start=december.date, period_end=january.date)
+    cfg = config(rule())
+    cfg = replace(cfg, header=replace(cfg.header, fiscal_year_start=date(2025, 7, 1)))
+    with pytest.raises(DatevExportError, match="31. Dezember"):
+        serialize_datev_buchungsstapel(data, cfg)
+    # The cross-year limitation belongs to DATEV, not the shared workbook.
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from billing.finance_export import finance_workbook_bytes
+
+    workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+    assert {line[0] for line in list(workbook["Buchungen"].values)[1:]} == {"dec", "jan"}
+    for movement, expected in [(december, ["12,30", "H"]), (january, ["5,00", "S"])]:
+        period = replace(data, period_start=movement.date, period_end=movement.date, rows=(movement,))
+        batch = parse_lines(serialize_datev_buchungsstapel(period, cfg))
+        assert batch[2][0:2] == expected
+        assert batch[2][9] == movement.date.strftime("%d%m")

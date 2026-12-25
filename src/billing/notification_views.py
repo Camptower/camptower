@@ -22,6 +22,7 @@ from .notifications import (
     _queue_for_subscriptions,
     allowed_categories,
 )
+from .operator_policy import push_policy
 from .push_endpoints import PUSH_ENDPOINT_ERROR, is_allowed_push_endpoint
 from .pwa_views import pwa_template_context
 from .recovery_tokens import credential_fingerprint, lock_push_subscription_registration, revoke_owned_push_subscription
@@ -103,7 +104,7 @@ def _notification_settings_context(owner: Any, *, participant_owner: bool) -> di
     return {
         "subscriptions": subscriptions,
         "notification_categories": allowed_categories(participant_owner=participant_owner),
-        "web_push_public_key": settings.WEB_PUSH_VAPID_PUBLIC_KEY,
+        "web_push_public_key": settings.WEB_PUSH_VAPID_PUBLIC_KEY if push_policy().enabled else "",
         "notification_subscribe_url": (
             "/kiosk/notifications/subscriptions/" if participant_owner else "/notifications/subscriptions/"
         ),
@@ -158,7 +159,7 @@ def kiosk_notification_settings(request: HttpRequest) -> HttpResponse:
 
 @transaction.atomic
 def _subscribe(request: HttpRequest, owner: Any, *, participant_owner: bool) -> JsonResponse:
-    if not settings.WEB_PUSH_ENABLED:
+    if not push_policy().enabled:
         return JsonResponse({"error": "Push-Benachrichtigungen sind deaktiviert."}, status=503)
     payload = _json_payload(request)
     if payload is None:

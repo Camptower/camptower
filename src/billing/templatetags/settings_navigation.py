@@ -2,8 +2,10 @@ from django import template
 
 from billing.models import Camp
 from billing.permissions import is_admin, is_editor
+from billing.runtime_limits import mib_text
 
 register = template.Library()
+register.filter("mib", mib_text)
 
 # Include global administration and authenticated account settings, not public or kiosk routes.
 ADMIN_SECTIONS = {
@@ -11,6 +13,8 @@ ADMIN_SECTIONS = {
     "camp-create": "camp-list",
     "admin-guide": "",
     "deployment-update": "",
+    "limit-settings": "",
+    "operator-settings": "",
     "preorder-settings": "",
     "passkey-manage": "",
     "own-profile": "own-profile",
@@ -28,6 +32,9 @@ ADMIN_SECTIONS = {
 def global_settings_navigation(current_route: str, user) -> dict:
     can_manage_users = is_admin(user)
     return {
+        "operator_area": user.is_active
+        and user.is_superuser
+        and current_route in {"operator-settings", "limit-settings", "deployment-update"},
         "show_settings_nav": current_route in ADMIN_SECTIONS and (can_manage_users or current_route == "camp-list"),
         "can_manage_users": can_manage_users,
         "current_route": current_route,

@@ -327,7 +327,8 @@ def test_recovery_push_activation_locks_owner_token_then_subscription(monkeypatc
 
 @pytest.mark.django_db
 @patch("billing.notifications.webpush")
-def test_recovery_push_acceptance_locks_subscription_before_message(webpush, monkeypatch):
+def test_recovery_push_acceptance_locks_subscription_before_message(webpush, monkeypatch, settings):
+    settings.WEB_PUSH_ENABLED = True
     user = UserFactory()
     subscription = PushSubscription.objects.create(
         user=user, endpoint="https://push.example.test/recovery-lock-order", p256dh="key", auth="auth"

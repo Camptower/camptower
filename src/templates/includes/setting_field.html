@@ -1,0 +1,11 @@
+<div class="setting-field">
+  <div class="setting-label">{{ field.label_tag }}{% if effective != None %}<span class="status-badge">{% if different %}Nach Neustart{% else %}Wirksam{% endif %}</span>{% endif %}</div>
+  {{ field.errors }}
+  {{ field }}
+  {% if field.help_text %}
+    <details class="setting-help">
+      <summary aria-label="Hinweis zu {{ field.label }}">Hinweis</summary>
+      <p id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+    </details>
+  {% endif %}
+</div>

@@ -47,8 +47,8 @@
             <header class="camp-settings__card-heading">
               <div><h2 id="camp-settings-kiosk-title">Kiosk- &amp; Verpflegungsregeln</h2><p>Buchungshinweise und Anzeige</p></div>
             </header>
-            <div class="camp-settings__field-grid camp-settings__field-grid--single">
-              {% include "includes/camp_settings_field.html" with field=form.meal_booking_cutoff_time %}
+            <div class="camp-settings__field-grid">
+              {% include "includes/camp_settings_field.html" with field=form.meal_booking_cutoff_time field_help="24-Stunden-Format, Standard 12:00 Uhr" %}
               {% include "includes/camp_settings_field.html" with field=form.shift_ratio_per_night %}
             </div>
             <div class="camp-settings__check-row">
@@ -59,10 +59,12 @@
             <header class="camp-settings__card-heading">
               <div><h2 id="camp-settings-payments-title">Zahlung &amp; Notizen</h2><p>Angaben für die Abrechnung</p></div>
             </header>
-            <div class="camp-settings__field-grid camp-settings__field-grid--single">
+            <div class="camp-settings__field-grid">
               {% include "includes/camp_settings_field.html" with field=form.iban %}
               {% include "includes/camp_settings_field.html" with field=form.paypal_link %}
-              {% include "includes/camp_settings_field.html" with field=form.notes %}
+              <div class="camp-settings__field--full">
+                {% include "includes/camp_settings_field.html" with field=form.notes %}
+              </div>
             </div>
           </section>
 

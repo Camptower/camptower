@@ -475,3 +475,101 @@ def test_legacy_self_restore_without_recorded_cancellation_time_is_not_backdated
         build_finance_export_data(camp=target.camp, period_start=day, period_end=day)
     log.refresh_from_db()
     assert log.before == log.after == snapshot
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("ambiguous", [False, True])
+def test_legacy_kiosk_family_label_uses_historical_name_or_fails_closed(ambiguous):
+    from billing.services import charge_audit_snapshot
+
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    family = ParticipantFamilyMemberFactory(guardian=participant, first_name="Old", last_name="Name")
+    charge = ChargeFactory(
+        participant=participant,
+        family_member=family,
+        kiosk_booked_by=participant,
+        kind=Charge.Kind.DRINK,
+        occurred_on=today,
+        description="Wasser (Kiosk) für Old Name",
+        position_report_description="Wasser (Kiosk)",
+        quantity=1,
+        unit_price=Decimal("3.00"),
+        foerdersatz=0,
+    )
+    before = charge_audit_snapshot(charge)
+    before.pop("position_report_description", None)  # Legacy audit format.
+    if ambiguous:
+        before["family_member"] = "Already Renamed"
+    family.first_name = "New"
+    family.save(update_fields=["first_name"])
+    charge.description = "Saft (Kiosk) für New Name"
+    charge.position_report_description = "Saft (Kiosk)"
+    charge.unit_price = Decimal("4.00")
+    charge.save()
+    after = charge_audit_snapshot(charge)
+    BookingAuditLog.objects.create(
+        charge=charge,
+        participant=participant,
+        action=BookingAuditLog.Action.UPDATED,
+        before=before,
+        after=after,
+    )
+    if ambiguous:
+        with pytest.raises(ValueError, match="Buchungsbeschreibung.*kanonisch"):
+            build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+    else:
+        data = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+        assert sorted(row.description for row in data.rows) == [
+            "Korrektur Saft (Kiosk)",
+            "Storno Wasser (Kiosk)",
+            "Wasser (Kiosk)",
+        ]
+        assert data.totals["income"] == Decimal("4.00")
+
+
+@pytest.mark.django_db
+def test_manual_family_charge_lookalike_description_is_not_rewritten():
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    family = ParticipantFamilyMemberFactory(guardian=participant, first_name="Synthetic", last_name="Name")
+    ChargeFactory(
+        participant=participant,
+        family_member=family,
+        occurred_on=today,
+        description="Manueller Text für Synthetic Name",
+        position_report_description=None,
+    )
+    data = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+    assert [row.description for row in data.rows] == ["Manueller Text für Synthetic Name"]
+    assert load_workbook(BytesIO(finance_workbook_bytes(data)))["Buchungen"]["D2"].value == (
+        "Manueller Text für Synthetic Name"
+    )
+
+    from datetime import UTC, datetime
+
+    from billing.datev_export import DatevExportConfig, DatevHeader, DatevPostingRule, serialize_datev_buchungsstapel
+
+    config = DatevExportConfig(
+        header=DatevHeader(
+            consultant_number="12345",
+            client_number="67890",
+            fiscal_year_start=date(today.year, 1, 1),
+            account_length=4,
+            chart_of_accounts="42",
+            batch_name="Synthetic free text",
+            created_at=datetime.now(UTC),
+            currency="EUR",
+        ),
+        rules=(
+            DatevPostingRule(
+                kind="income",
+                category="charge:other",
+                account="8400",
+                counter_account="1200",
+                side="H",
+                kost1_sphere="1",
+            ),
+        ),
+    )
+    assert "Manueller Text für Synthetic Name".encode("cp1252") in serialize_datev_buchungsstapel(data, config)
