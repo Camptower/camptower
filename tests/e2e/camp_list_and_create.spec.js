@@ -198,7 +198,7 @@ test("/camps/ empty state spans panel width without shadows or table tools", asy
   expect(failedRequests).toEqual([]);
 });
 
-test("/camps/ filled state supports German dates, wide search, sorting, empty filter, and keyboard", async ({ page, isolatedApp }) => {
+test("/camps/ filled state supports German dates, wide search, sorting, empty filter, and keyboard", async ({ page, isolatedApp, browserName }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   isolatedApp.runShell(
     [
@@ -230,7 +230,8 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
   });
 
   const table = page.getByRole("table");
-  const cdp = await page.context().newCDPSession(page);
+  // CDP exposes Chromium-specific accessibility data. Keep all portable checks on every browser.
+  const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   try {
     for (const mobileViewport of [
       { width: 390, height: 844 },
@@ -258,20 +259,25 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
       expect(theadStyle.height, `mobile thead height at ${mobileViewport.width}px`).toBe("1px");
       expect(theadStyle.overflow, `mobile thead overflow at ${mobileViewport.width}px`).toBe("hidden");
 
-      const { nodes: axNodes } = await cdp.send("Accessibility.getFullAXTree");
-      const columnHeaderNames = axNodes
-        .filter((node) => !node.ignored && node.role?.value === "columnheader")
-        .map((node) => node.name?.value || "");
+      let columnHeaderNames = null;
+      if (cdp) {
+        const { nodes: axNodes } = await cdp.send("Accessibility.getFullAXTree");
+        columnHeaderNames = axNodes
+          .filter((node) => !node.ignored && node.role?.value === "columnheader")
+          .map((node) => node.name?.value || "");
+      }
       for (const headerName of ["Name", "Jahr", "Zeitraum", "Status"]) {
         const headerPattern = new RegExp(`^${headerName}(?:\\s+[↕↑↓])?$`);
         await expect(
           table.getByRole("columnheader", { name: headerPattern }),
           `columnheader ${headerName} at ${mobileViewport.width}px`,
         ).toHaveCount(1);
-        expect(
-          columnHeaderNames.some((name) => headerPattern.test(name)),
-          `Chromium AX columnheader ${headerName} at ${mobileViewport.width}px`,
-        ).toBe(true);
+        if (columnHeaderNames !== null) {
+          expect(
+            columnHeaderNames.some((name) => headerPattern.test(name)),
+            `Chromium AX columnheader ${headerName} at ${mobileViewport.width}px`,
+          ).toBe(true);
+        }
       }
 
       const sortButtons = table.locator("thead .table-sort-button");
@@ -294,7 +300,7 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
     await setTheme(page, "light");
     await expect(table.locator("thead")).toHaveCSS("display", "none");
   } finally {
-    await cdp.detach();
+    if (cdp) await cdp.detach();
   }
 
   const sortSelect = page.locator(".table-tools__sort select");
