@@ -201,6 +201,7 @@ from .services import (
     add_shift_assignment,
     admin_interface_contacts,
     assign_custom_tariff_group,
+    booking_restore_snapshot,
     calculate_camp_settlements,
     calculate_meal_overview,
     calculate_participant_settlement,
@@ -4620,9 +4621,19 @@ def _book_meal_for_target(
                 "updated_at",
             ]
         )
+    # Rebooking normally replaces the current meal charge. Once a booking
+    # audit exists, however, changing or restoring that same charge must also
+    # extend its immutable ledger history.
     charge = signup.charge
+    ledger_before = None
+    ledger_was_deleted = False
     if charge is None:
         charge = Charge(participant=participant, kind=Charge.Kind.FOOD)
+    else:
+        charge = Charge.objects.select_for_update(of=("self",)).get(pk=charge.pk)
+        if charge.audit_logs.exists():
+            ledger_was_deleted = charge.deleted_at is not None
+            ledger_before = booking_restore_snapshot(charge)
     charge.participant = participant
     charge.family_member = family_member
     charge.kind = Charge.Kind.FOOD
@@ -4636,6 +4647,17 @@ def _book_meal_for_target(
     charge.deleted_at = None
     charge.deleted_by = None
     charge.save()
+    if ledger_before is not None:
+        if ledger_was_deleted:
+            BookingAuditLog.objects.create(
+                participant=charge.participant,
+                charge=charge,
+                action=BookingAuditLog.Action.RESTORED,
+                before=ledger_before,
+                after=charge_audit_snapshot(charge),
+            )
+        else:
+            create_booking_audit_log(charge, ledger_before, None)
     if signup.charge_id != charge.pk:
         signup.charge = charge
         signup.save(update_fields=["charge", "updated_at"])

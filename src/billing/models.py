@@ -2045,11 +2045,12 @@ class _AppendOnlyPaymentAuditQuerySet(models.QuerySet):
 
 
 class PaymentAuditLog(models.Model):
-    """Record administrative deletions and restorations of recorded payments."""
+    """Record immutable administrative edits, deletions and restorations of payments."""
 
     class Action(models.TextChoices):
         DELETED = "deleted", "Gelöscht"
         RESTORED = "restored", "Wiederhergestellt"
+        UPDATED = "updated", "Geändert"
 
     participant = models.ForeignKey(
         Participant,

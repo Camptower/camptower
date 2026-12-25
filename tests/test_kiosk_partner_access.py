@@ -15,6 +15,7 @@ from django.db.models.deletion import ProtectedError
 from django.urls import resolve, reverse
 from django.utils import timezone
 
+from billing.finance_export import build_finance_export_data
 from billing.forms import KioskBookingLinkInviteForm
 from billing.kiosk_access import KIOSK_FAMILY_MEMBER_SESSION_KEY
 from billing.models import (
@@ -2149,7 +2150,8 @@ def test_partner_can_cancel_partners_own_recent_quick_booking(
 
 
 @pytest.mark.django_db
-def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, monkeypatch):
+@pytest.mark.parametrize("rebook_amount", [Decimal("5.00"), Decimal("6.00")])
+def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, monkeypatch, rebook_amount):
     fixed_now = timezone.make_aware(datetime(2026, 6, 30, 10, 0))
     monkeypatch.setattr("billing.services.timezone.localtime", lambda value=None, timezone=None: fixed_now)
     monkeypatch.setattr("billing.services.timezone.localdate", lambda value=None, timezone=None: fixed_now.date())
@@ -2171,7 +2173,7 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
         invitee=partner,
         status=ParticipantBookingLink.Status.ACCEPTED,
     )
-    PriceRuleFactory(
+    price_rule = PriceRuleFactory(
         camp=camp,
         kind=PriceRule.Kind.MEAL,
         meal_type=MealSignup.Meal.DINNER,
@@ -2207,6 +2209,48 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
     assert partner_child.full_name not in created_log.description
     assert partner_child.full_name not in str(created_log.after)
 
+    from datetime import UTC
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from billing.datev_export import DatevExportConfig, DatevHeader, DatevPostingRule, serialize_datev_buchungsstapel
+    from billing.finance_export import finance_workbook_bytes
+
+    def assert_private_export(data):
+        expected_names = ("Kind Hopper", "Renamed Member")
+        rows = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+        assert rows
+        assert all(not any(name in row.description for name in expected_names) for row in rows)
+        workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+        assert all(not any(name in str(line[3]) for name in expected_names) for line in workbook["Buchungen"].values)
+        config = DatevExportConfig(
+            header=DatevHeader(
+                consultant_number="12345",
+                client_number="67890",
+                fiscal_year_start=date(2026, 1, 1),
+                account_length=4,
+                chart_of_accounts="42",
+                batch_name="Synthetic privacy",
+                created_at=datetime(2026, 7, 1, 12, 0, tzinfo=UTC),
+                currency="EUR",
+            ),
+            rules=(
+                DatevPostingRule(
+                    kind="income",
+                    category="charge:food",
+                    account="8400",
+                    counter_account="1200",
+                    side="H",
+                    kost1_sphere="1",
+                ),
+            ),
+        )
+        payload = serialize_datev_buchungsstapel(data, config)
+        assert all(name.encode("cp1252") not in payload for name in expected_names)
+
+    assert_private_export(build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on))
+
     session = kiosk_client.session
     authenticate_kiosk_session(session, partner)
     session.save()
@@ -2229,6 +2273,116 @@ def test_linked_family_meal_booking_and_retraction_are_audited(kiosk_client, mon
     assert partner_child.full_name not in retracted_log.description
     assert partner_child.full_name not in str(retracted_log.before)
     assert partner_child.full_name not in str(retracted_log.after)
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [Decimal("-5.00"), Decimal("5.00")]
+    assert len({row.id for row in entries}) == 2
+    assert_private_export(data)
+
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    cancellation_ids = {row.id for row in entries}
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=signup.charge_id))
+    price_rule.unit_price = rebook_amount
+    if rebook_amount != Decimal("5.00"):
+        from django.test import Client
+
+        manager = Client()
+        manager.force_login(request.user)
+        response = manager.post(
+            reverse("participant-family-member-edit", args=[partner.pk, partner_child.pk]),
+            {
+                "first_name": "Renamed",
+                "last_name": "Member",
+                "role": partner_child.role,
+                "is_active": "on",
+                "confirm_settlement_change": "1",
+            },
+        )
+        assert response.status_code == 302
+        partner_child.refresh_from_db()
+        assert partner_child.full_name == "Renamed Member"
+        price_rule.name = "Abendessen Neu"
+    price_rule.save(update_fields=["unit_price", "name"])
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "meal",
+                "meal-meal_dates": "2026-07-02",
+                "meal-meal": MealSignup.Meal.DINNER,
+                "meal-variant": MealSignup.Variant.NORMAL,
+                "meal-target": [f"family-{partner_child.pk}"],
+                f"meal-variant-family-{partner_child.pk}": MealSignup.Variant.NORMAL_CHILD,
+            },
+        ).status_code
+        == 302
+    )
+    signup.refresh_from_db()
+    assert signup.status == MealSignup.Status.ACTIVE
+    assert signup.retracted_at is None
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == signup.charge.booking_reference]
+    expected = [Decimal("-5.00"), Decimal("5.00"), Decimal("5.00")]
+    if rebook_amount != Decimal("5.00"):
+        expected.extend([Decimal("-5.00"), rebook_amount])
+    assert sorted(row.amount for row in entries) == sorted(expected)
+    assert cancellation_ids < {row.id for row in entries}
+    assert_private_export(data)
+    if rebook_amount != Decimal("5.00"):
+        descriptions = {entry.description for entry in entries}
+        assert "Abendessen Kind Abendessen" in descriptions
+        assert "Korrektur Abendessen Neu Abendessen" in descriptions
+    assert data == build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+
+    rebook_ids = {row.id for row in entries}
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, partner)
+    session.save()
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "meal_retract", "meal_signup_id": signup.pk}).status_code
+        == 302
+    )
+    cancelled = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in cancelled.rows if row.reference == signup.charge.booking_reference]
+    assert sum(row.amount for row in entries) == 0
+    assert rebook_ids < {row.id for row in entries}
+    cancelled_ids = {row.id for row in entries}
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "meal",
+                "meal-meal_dates": "2026-07-02",
+                "meal-meal": MealSignup.Meal.DINNER,
+                "meal-variant": MealSignup.Variant.NORMAL,
+                "meal-target": [f"family-{partner_child.pk}"],
+                f"meal-variant-family-{partner_child.pk}": MealSignup.Variant.NORMAL_CHILD,
+            },
+        ).status_code
+        == 302
+    )
+    signup.refresh_from_db()
+    replayed = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in replayed.rows if row.reference == signup.charge.booking_reference]
+    assert sum(row.amount for row in entries) == rebook_amount
+    assert cancelled_ids < {row.id for row in entries}
+    assert_private_export(replayed)
 
 
 @pytest.mark.django_db
@@ -3749,3 +3903,146 @@ def test_partner_consent_rejected_if_camp_ends_before_lock(kiosk_client):
     assert response.status_code == 302
     pending_link.refresh_from_db()
     assert pending_link.status == ParticipantBookingLink.Status.PENDING
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", ["current", "legacy", "actor-removed", "legacy-actor-removed"])
+def test_linked_participant_quick_booking_uses_private_label_in_both_finance_exports(kiosk_client, case):
+    from datetime import UTC
+    from io import BytesIO
+
+    from django.test import Client
+    from openpyxl import load_workbook
+
+    from billing.datev_export import DatevExportConfig, DatevHeader, DatevPostingRule, serialize_datev_buchungsstapel
+    from billing.finance_export import finance_workbook_bytes
+
+    day = timezone.localdate()
+    camp = CampFactory(is_active=True, starts_on=day, ends_on=day)
+    actor = ParticipantFactory(camp=camp)
+    partner = ParticipantFactory(camp=camp, first_name="Synthetic", last_name="Partner")
+    ParticipantBookingLink.objects.create(inviter=actor, invitee=partner, status=ParticipantBookingLink.Status.ACCEPTED)
+    rule = PriceRuleFactory(camp=camp, kind=PriceRule.Kind.DRINK, name="Wasser", unit_price=Decimal("1.50"))
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, actor)
+    session.save()
+    assert (
+        kiosk_client.post(
+            reverse("kiosk-home"),
+            {
+                "action": "quick",
+                "quick-price_rule": rule.pk,
+                "quick-quantity": 1,
+                "quick-target": [f"participant-{partner.pk}"],
+                "quick-booking-token": _rendered_quick_booking_token(kiosk_client),
+            },
+        ).status_code
+        == 302
+    )
+    charge = Charge.objects.get()
+    assert charge.description == "Wasser (Kiosk) für Synthetic Partner"
+    assert charge.position_report_description == "Wasser (Kiosk)"
+
+    def assert_export(expected):
+        data = build_finance_export_data(camp=camp, period_start=day, period_end=day)
+        assert sorted(row.description for row in data.rows) == sorted(expected)
+        workbook = load_workbook(BytesIO(finance_workbook_bytes(data)))
+        assert sorted(line[3] for line in list(workbook["Buchungen"].values)[1:]) == sorted(expected)
+        conf = DatevExportConfig(
+            header=DatevHeader(
+                consultant_number="12345",
+                client_number="67890",
+                fiscal_year_start=date(day.year, 1, 1),
+                account_length=4,
+                chart_of_accounts="42",
+                batch_name="Synthetic partner",
+                created_at=datetime.now(UTC),
+                currency="EUR",
+            ),
+            rules=(
+                DatevPostingRule(
+                    kind="income",
+                    category="charge:drink",
+                    account="8400",
+                    counter_account="1200",
+                    side="H",
+                    kost1_sphere="1",
+                ),
+            ),
+        )
+        payload = serialize_datev_buchungsstapel(data, conf)
+        assert b"Synthetic Partner" not in payload and b"Renamed Partner" not in payload
+        for label in expected:
+            assert label.encode("cp1252") in payload
+
+    assert_export(["Wasser (Kiosk)"])
+    partner.first_name = "Renamed"
+    partner.save(update_fields=["first_name"])
+    if "actor-removed" in case:
+        charge.kiosk_booked_by = None
+        charge.save(update_fields=["kiosk_booked_by"])
+        assert_export(["Wasser (Kiosk)"])
+    manager = Client()
+    manager.force_login(SuperUserFactory())
+    from tests.test_booking_audit import _charge_admin_change_payload
+
+    if case.startswith("legacy"):
+        from billing.models import BookingAuditLog
+        from billing.services import charge_audit_snapshot
+
+        before = charge_audit_snapshot(charge)
+        before.pop("position_report_description")
+        charge.description = "Manueller Text für Workshop"
+        charge.position_report_description = None
+        charge.save(update_fields=["description", "position_report_description"])
+        BookingAuditLog.objects.create(
+            charge=charge,
+            participant=partner,
+            action=BookingAuditLog.Action.UPDATED,
+            before=before,
+            after=charge_audit_snapshot(charge),
+        )
+        expected = ["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Manueller Text für Workshop"]
+    elif case == "actor-removed":
+        assert (
+            manager.post(
+                reverse("admin:billing_charge_change", args=[charge.pk]),
+                _charge_admin_change_payload(charge, description="Manueller Text für Workshop"),
+            ).status_code
+            == 302
+        )
+        expected = ["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Manueller Text für Workshop"]
+    else:
+        from unittest.mock import MagicMock
+
+        from django.contrib.admin import AdminSite
+        from django.test import RequestFactory
+
+        from billing.admin import ChargeAdmin
+
+        assert (
+            kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk}).status_code
+            == 302
+        )
+        assert_export(["Wasser (Kiosk)", "Storno Wasser (Kiosk)"])
+        request = RequestFactory().post("/admin/billing/charge/")
+        request.user = SuperUserFactory()
+        request._messages = MagicMock()
+        ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+        charge.refresh_from_db()
+        assert_export(["Wasser (Kiosk)", "Storno Wasser (Kiosk)", "Korrektur Wasser (Kiosk)"])
+        assert (
+            manager.post(
+                reverse("admin:billing_charge_change", args=[charge.pk]),
+                _charge_admin_change_payload(charge, description="Manueller Text für Workshop"),
+            ).status_code
+            == 302
+        )
+        expected = [
+            "Wasser (Kiosk)",
+            "Storno Wasser (Kiosk)",
+            "Korrektur Wasser (Kiosk)",
+            "Storno Wasser (Kiosk)",
+            "Korrektur Manueller Text für Workshop",
+        ]
+    assert_export(expected)

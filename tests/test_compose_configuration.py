@@ -31,6 +31,7 @@ EXPECTED_SERVICE_ENVIRONMENT_KEYS = {
         "CSRF_TRUSTED_ORIGINS",
         "CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES",
         "DATABASE_URL",
+        "DATEV_EXPORT_CONFIG",
         "DJANGO_ALLOWED_HOSTS",
         "DJANGO_DB_SSL_REQUIRE",
         "DJANGO_DEBUG",
@@ -251,6 +252,7 @@ def test_django_services_use_explicit_secret_scoped_environment_allowlists(compo
     for name, service in services.items():
         if name != "app":
             assert "FIRST_ADMIN_SETUP_TOKEN" not in service.get("environment", {})
+            assert "DATEV_EXPORT_CONFIG" not in service.get("environment", {})
             assert "AUTHELIA_SSO_ACCOUNT_URL" not in service.get("environment", {})
     assert services["app"]["environment"]["AUTHELIA_SSO_ACCOUNT_URL"] == "${AUTHELIA_SSO_ACCOUNT_URL:-}"
 

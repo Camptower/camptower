@@ -6,6 +6,7 @@
     <header class="toolbar camp-detail-heading">
       <div><h1>Abrechnungsläufe und Kostenstellen</h1><p>{{ camp.name }} · {{ camp.year }}</p></div>
       <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a>
+      <a class="button" href="{% url 'camp-finance-export' camp.pk %}">Finanzdaten exportieren</a>
     </header>
   <section class="camp-overview-finances" aria-label="Finanzübersicht">
     <dl class="metrics camp-overview-finances__primary">
