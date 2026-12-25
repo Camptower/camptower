@@ -121,6 +121,11 @@ async function openIsolatedAdmin(page, setupToken) {
   await page.locator("#id_setup_token").fill(setupToken);
   await page.getByRole("button", { name: "Admin anlegen" }).click();
   await expect(page).toHaveURL(/\/camps\/$/);
+  // A URL match can precede completion of the redirected document's font loads.
+  await page.waitForLoadState("load");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
 }
 
 function trackPageIssues(page) {
@@ -172,7 +177,6 @@ test("/camps/ empty state spans panel width without shadows or table tools", asy
   const { browserErrors, failedRequests } = trackPageIssues(page);
   isolatedApp.runShell("from billing.models import Camp; Camp.objects.all().delete()");
   await openIsolatedAdmin(page, isolatedApp.setupToken);
-  await page.goto("/camps/");
 
   await assertAcrossViewportsAndThemes(page, async () => {
     const tableShadow = await page.locator("table").evaluate((el) => getComputedStyle(el).boxShadow);
@@ -211,7 +215,15 @@ test("/camps/ filled state supports German dates, wide search, sorting, empty fi
     ].join("\n"),
   );
   await openIsolatedAdmin(page, isolatedApp.setupToken);
-  await page.goto("/camps/");
+  // The dated rows use this local font. Verify the Latin face really loads,
+  // rather than measuring the layout with a fallback font.
+  const dateFontStatuses = await page.evaluate(async () => {
+    const faces = await document.fonts.load('400 16px "Spline Sans Mono"', "2026");
+    await document.fonts.ready;
+    return faces.map((face) => face.status);
+  });
+  expect(dateFontStatuses.length).toBeGreaterThan(0);
+  expect(dateFontStatuses.every((status) => status === "loaded")).toBe(true);
 
   await assertAcrossViewportsAndThemes(page, async (viewport) => {
     await expect(page.getByText("01.07.2026 – 12.07.2026")).toBeVisible();

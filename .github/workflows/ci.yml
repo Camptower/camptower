@@ -219,13 +219,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: fliegerlager_test
+          POSTGRES_DB: camptower_staging
           POSTGRES_USER: fliegerlager
           POSTGRES_PASSWORD: test-password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U fliegerlager -d fliegerlager_test"
+          --health-cmd "pg_isready -U fliegerlager -d camptower_staging"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -245,9 +245,9 @@ jobs:
 
       - name: PostgreSQL concurrency regression tests
         env:
-          DATABASE_URL: postgresql://fliegerlager:test-password@127.0.0.1:5432/fliegerlager_test
+          DATABASE_URL: postgresql://fliegerlager:test-password@127.0.0.1:5432/camptower_staging
         run: >-
-          pytest tests/test_security_concurrency.py
+          pytest tests/test_security_concurrency.py tests/test_seed_staging_demo.py tests/test_extend_staging_demo.py
           tests/test_consent_guardian_access.py::test_issue_stores_only_scoped_digests_and_link_or_code_consumes_same_ticket
           tests/test_consent_guardian_delivery.py::test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext
           tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot

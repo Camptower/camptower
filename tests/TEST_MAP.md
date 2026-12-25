@@ -185,6 +185,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_deployment_updates.py`](test_deployment_updates.py)
 - [`test_dev_promotion_migration.py`](test_dev_promotion_migration.py)
 - [`test_e2e_fixture_contract.py`](test_e2e_fixture_contract.py)
+- [`test_extend_staging_demo.py`](test_extend_staging_demo.py) (PostgreSQL 16, Staging-Erweiterung mit Kiosk-Storno, Winterabrechnung und Vorabzugang)
 - [`test_gunicorn_logging.py`](test_gunicorn_logging.py)
 - [`test_gunicorn_parser_guard.py`](test_gunicorn_parser_guard.py)
 - [`test_local_test_script.py`](test_local_test_script.py)
@@ -194,6 +195,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_release_integrity.py`](test_release_integrity.py)
 - [`test_security_concurrency.py`](test_security_concurrency.py)
 - [`test_seed_local_test_db.py`](test_seed_local_test_db.py)
+- [`test_seed_staging_demo.py`](test_seed_staging_demo.py) (SQLite sowie PostgreSQL 16 mit Staging-Testdatenbank)
 - [`test_workflow_action_pins.py`](test_workflow_action_pins.py)
 - [`test_zap_configuration.py`](test_zap_configuration.py)
 
