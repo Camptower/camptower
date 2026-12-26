@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 function e2eDatabaseUrl(workerIndex, basePort = Number(process.env.PLAYWRIGHT_PORT || 3101)) {
-  const dbPath = path.join(os.tmpdir(), `e2e_${basePort}_${workerIndex}.sqlite3`);
+  const dbPath = path.join(process.env.E2E_DB_SNAPSHOT_DIR || os.tmpdir(), `e2e_${basePort}_${workerIndex}.sqlite3`);
   return `sqlite:////${dbPath.replace(/^\//, "")}`;
 }
 
@@ -124,7 +124,7 @@ const test = base.extend({
     const dbPath = workerEnv.DATABASE_URL.slice("sqlite:///".length);
     const baseURL = `http://localhost:${port}`;
 
-    if (fs.existsSync(dbPath)) {
+    if (!process.env.E2E_DB_SNAPSHOT_DIR && fs.existsSync(dbPath)) {
       fs.unlinkSync(dbPath);
     }
 

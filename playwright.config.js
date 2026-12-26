@@ -3,6 +3,7 @@ const { defineConfig, devices } = require("@playwright/test");
 
 module.exports = defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/globalSetup.js",
   timeout: 30_000,
   expect: {
     timeout: 5_000,

@@ -1,5 +1,5 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
+const { fillSetupToken, runDjangoShell, expect, test, waitForPageFonts } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -319,19 +319,26 @@ test("date helpers keep the Europe/Berlin calendar date across DST boundaries", 
   }
 });
 
+// A worker owns one database. Only remember that this account was used
+// successfully here. Every new page still signs in through the real form.
+let sharedAdminReady = false;
+
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
-    // Other specs can create their own superuser without creating the shared test admin.
-    runDjangoShell(test.info().workerIndex, `
+    if (!sharedAdminReady) {
+      // Another spec may have initialized this worker with a different superuser.
+      runDjangoShell(test.info().workerIndex, `
 from django.contrib.auth import get_user_model
 
 users = get_user_model().objects
 if not users.filter(email__iexact="admin@example.test").exists():
     users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
 `);
-    await loginAsAdmin(page);
+    }
+    await submitAdminLogin(page);
     await expect(page).toHaveURL(/\/camps\/?$/);
+    sharedAdminReady = true;
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
@@ -347,6 +354,7 @@ if not users.filter(email__iexact="admin@example.test").exists():
 
   await expect(page).toHaveURL(/\/camps\/?$/);
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+  sharedAdminReady = true;
 }
 
 async function logout(page) {
@@ -359,6 +367,11 @@ async function logout(page) {
 
 async function loginAsAdmin(page) {
   await page.goto("/login/");
+  await submitAdminLogin(page);
+}
+
+async function submitAdminLogin(page) {
+  await expect(page).toHaveURL(/\/login\/$/);
   await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
   await page.locator("#id_username").fill("admin@example.test");
   await page.locator("#id_password").fill("strong-test-pass-123");
@@ -2352,7 +2365,8 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
   await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  await waitForPageFonts(page, /\/kiosk\/$/);
+  await expect(page.locator("[data-kiosk-masonry]")).toBeVisible();
   browserErrors.length = 0;
   failedRequests.length = 0;
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2531,10 +2545,10 @@ test("Theme switch persists across kiosk and admin layouts", async ({ page }) =>
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("Theme follows the system preference without a saved selection", { tag: "@cross-browser" }, async ({ page, browserName }) => {
-  test.skip(browserName === "firefox", "Firefox does not support Playwright color-scheme emulation.");
+test("Theme follows the system preference without a saved selection", { tag: "@cross-browser" }, async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openKiosk(page, "/kiosk/login/");
+  expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(true);
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("[data-theme-toggle]")).toHaveAttribute("aria-checked", "true");

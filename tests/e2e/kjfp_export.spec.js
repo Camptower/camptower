@@ -176,7 +176,8 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   });
 
   // Add eligible child family member via Django Admin
-  await page.goto("/admin/billing/participantfamilymember/add/", { waitUntil: "networkidle" });
+  await page.goto("/admin/billing/participantfamilymember/add/");
+  await waitForPageFonts(page, /\/admin\/billing\/participantfamilymember\/add\/$/);
   await page.locator("#id_guardian").selectOption(guardianId);
   await page.locator("#id_first_name").fill("Lukas");
   await page.locator("#id_last_name").fill("Beispiel");
@@ -186,7 +187,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await page.locator("#id_gender").selectOption("m");
   await page.locator('input[name="_save"]').click();
   await expect(page).toHaveURL(/\/admin\/billing\/participantfamilymember\/$/);
-  await page.waitForLoadState("networkidle");
+  await waitForPageFonts(page, /\/admin\/billing\/participantfamilymember\/$/);
 
   await page.goto(`/camps/${campId}/`);
   await openCampGroup(page, "finance");
@@ -225,7 +226,7 @@ test("KJFP export and pre-check view supports desktop, mobile, light/dark themes
   await expect(kjfpLink).toBeVisible();
   await kjfpLink.click();
   await expect(page).toHaveURL(new RegExp(`/camps/${campId}/export/kjfp/$`));
-  await page.waitForLoadState("networkidle");
+  await waitForPageFonts(page, new RegExp(`/camps/${campId}/export/kjfp/$`));
   await expect(page.getByRole("heading", { name: "KJFP-Export & Vorab-Prüfung" })).toBeVisible();
 
   const viewports = [

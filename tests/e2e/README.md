@@ -4,9 +4,15 @@ Die [Test-Landkarte](../TEST_MAP.md) ordnet die Spezifikationen nach Fachgebiet 
 
 ## Server und Daten
 
-[fixtures.js](fixtures.js) startet über [start-e2e.sh](../../scripts/start-e2e.sh) je Worker einen Django-Prozess auf einem eigenen Port. Die Basis ist `PLAYWRIGHT_PORT` oder 3101, dazu kommt der Worker-Index. Die SQLite-Datei `e2e_<Basisport>_<Worker-Index>.sqlite3` liegt im temporären Verzeichnis des Systems. Django-Shell und Browser verwenden dieselbe Worker-Datenbank. [camp_list_and_create.spec.js](camp_list_and_create.spec.js) verwendet für die Ersteinrichtung je Test einen freien Port und eine eigene Datenbank.
+[globalSetup.js](globalSetup.js) migriert einmal pro Playwright-Aufruf eine leere SQLite-Datenbank in einem privaten temporären Verzeichnis. Sie enthält zu diesem Zeitpunkt weder Camp noch Konto noch Sitzung. [sqlite_snapshot.py](sqlite_snapshot.py) überprüft die Vorlage und kopiert sie mit der SQLite-Backup-API. Die Kopie wird erst nach dem Schließen beider Verbindungen unter einem neuen Dateinamen verfügbar. Existierende Ziele und fremde Pfade sind unzulässig.
 
-Nur unbenutzte Testports und entbehrliche Testdaten verwenden. Das Startskript räumt belegte Ports und die angegebene SQLite-Datei vor der Einrichtung auf. Die Fixtures geben die lokale Basis-URL vor. Ein externer Dienst ist für diese Tests nicht vorgesehen.
+[fixtures.js](fixtures.js) startet über [start-e2e.sh](../../scripts/start-e2e.sh) je Worker einen Django-Prozess auf einem eigenen Port. Die Basis ist `PLAYWRIGHT_PORT` oder 3101, dazu kommt der Worker-Index. Django-Shell und Server verwenden dieselbe Datei `e2e_<Basisport>_<Worker-Index>.sqlite3` im Verzeichnis des Laufs. [camp_list_and_create.spec.js](camp_list_and_create.spec.js) behält für jede Ersteinrichtung einen eigenen Port, eine eigene Kopie und ein eigenes Setup-Token. Jeder Server führt erneut `migrate --noinput` aus und legt erst dann das minimale Testlager mit eigenem PIN-Hash an. Ein optionaler Demo-Seed folgt danach.
+
+[server_settings.py](server_settings.py) lädt die Anwendungseinstellungen und legt `MEDIA_ROOT` sowie `BACKUP_DIR` neben der jeweiligen SQLite-Kopie an. Die Verzeichnisse sind pro Datenbank getrennt. Auch gleichnamige Uploads verschiedener Browser oder gleichzeitig laufender Python-Tests können damit getrennt gespeichert und entfernt werden. Die Playwright-Umgebung wird beim Abschluss des Laufs zurückgesetzt.
+
+Die Fixtures verwenden ausschließlich lokale Testserver. Bei einem belegten Port mit einem freien Basisport neu starten. Beim regulären Abschluss sowie bei fehlgeschlagener Vorlagenmigration entfernt Playwright das Verzeichnis. Nach hartem Prozessabbruch kann ein verwaistes Verzeichnis verbleiben. Der nächste Aufruf erstellt eine neue Vorlage. Der [direkte Start ohne Playwright](../../scripts/README.md) behält sein bisheriges Aufräumverhalten.
+
+In `fliegerlager.spec.js` ist die erfolgreiche Einrichtung des gemeinsamen Testkontos nur dem jeweiligen Worker bekannt. Die Anmeldung findet für jede neue Sitzung im echten Formular statt. Die Weiterleitung von `/setup/` führt bereits dorthin. Ein notwendiger Aufruf von `/login/` nach Abmeldung oder Fehlversuch bleibt separat. Für Darstellungs- und Download-Tests wartet `waitForPageFonts` auf die erwartete Adresse, das geladene Dokument und die tatsächlich benötigten Schriften. Diese Hilfe setzt aktiviertes JavaScript voraus.
 
 ## Ausführung
 
