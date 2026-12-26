@@ -34,3 +34,13 @@ tmp/
 .agents/skills/*
 !.agents/skills/cost-aware-subagent-orchestrator/
 !.agents/skills/cost-aware-subagent-orchestrator/**
+!.agents/skills/camptower-context-lake/
+!.agents/skills/camptower-context-lake/**
+!.agents/skills/frontend-design/
+!.agents/skills/frontend-design/**
+!.agents/skills/ponytail/
+!.agents/skills/ponytail/**
+!.agents/skills/workers/
+!.agents/skills/workers/**
+!.agents/skills/icm-architect/
+!.agents/skills/icm-architect/**

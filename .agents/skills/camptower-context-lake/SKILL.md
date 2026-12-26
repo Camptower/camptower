@@ -1,11 +1,10 @@
 ---
 name: camptower-context-lake
-description: Route CampTower codebase questions, handovers, and domain rule changes to the relevant context card and verify the cited code and tests.
+description: Find CampTower domain contracts and their current code or test evidence.
 ---
 
 # CampTower Context Lake
 
-1. Folge [AGENTS.md](../../../AGENTS.md) und den näheren Repo-Anweisungen. Öffne den [Kontextindex](../../../context/index.md) und nur die passende Karte. Bei einer Übergabe lies auch das zugehörige Issue oder den Draft-PR.
-2. Nutze Graphify nach den Repo-Regeln, wenn der Graph verfügbar ist. Fehlt er oder liefert er keinen Beleg, öffne die gezielt verlinkten Stellen. Prüfe Aussagen am aktuellen Code und am passenden Test. Trenne gelesene von ausgeführten Tests.
-3. Ändert dein PR eine Fachregel, einen Einstieg oder den Nachweistest, aktualisiere die betroffene Karte im selben PR. Sonst genügt „Context Delta: keiner“.
-4. Wechsle nach zwei gleichartigen Fehlschlägen Hypothese oder Methode. Scheitert derselbe Weg ein drittes Mal, beende diesen Weg. Dokumentiere Beleg und nächsten prüfbaren Schritt. Leite keine Tokenersparnis aus Abrufen, Bytes oder Zeit ab.
+Use [context/index.md](../../../context/index.md) to find the relevant card, then verify its claims against the actual code and tests. Read the issue or draft PR when handing over work. Use an available Graphify query when helpful. Update only a card with a changed domain rule, entrypoint or evidence in the same PR; otherwise note "Context Delta: keiner." Distinguish inspected tests from executed checks.
+
+For redesigning the context structure rather than looking up a contract use ICM Architect; no second context index.
