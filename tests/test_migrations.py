@@ -123,6 +123,15 @@ def _restore_current_migration_state() -> None:
     executor.migrate(executor.loader.graph.leaf_nodes())
 
 
+@pytest.fixture
+def restore_current_schema(transactional_db: None) -> Iterator[None]:
+    """Restore the current schema before pytest-django flushes the historical data."""
+    yield
+    _restore_current_migration_state()
+    executor = MigrationExecutor(connection)
+    assert not executor.migration_plan(executor.loader.graph.leaf_nodes())
+
+
 @pytest.mark.django_db(transaction=True)
 def test_finance_constraints_preflight_preserves_invalid_rows_and_allows_corrected_boundaries() -> None:
     charge_pk = payment_pk = None
@@ -687,6 +696,8 @@ def test_legacy_charge_cancellation_columns_are_migrated_and_removed() -> None:
 
 @pytest.mark.django_db(transaction=True)
 def test_legacy_charge_cleanup_is_a_noop_for_current_schema() -> None:
+    executor = MigrationExecutor(connection)
+    assert not executor.migration_plan(executor.loader.graph.leaf_nodes())
     before = charge_columns()
 
     with connection.schema_editor() as schema_editor:
@@ -708,6 +719,7 @@ def test_legacy_charge_cleanup_removes_a_partial_legacy_schema() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_price_element_subsidy_migration_preserves_existing_camp_rate() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0013_remove_legacy_charge_cancellation_columns")]
@@ -801,6 +813,7 @@ def test_booking_link_permissions_migration_removes_existing_role_mutation_right
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_kiosk_audit_migration_snapshots_existing_family_member_names() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0049_protect_kiosk_audit_family_members")]
@@ -846,6 +859,7 @@ def test_kiosk_audit_migration_snapshots_existing_family_member_names() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_family_member_youth_group_migration_defaults_false_and_rolls_back() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0058_charge_family_member_attribution")]
@@ -881,11 +895,10 @@ def test_family_member_youth_group_migration_defaults_false_and_rolls_back() -> 
             for column in connection.introspection.get_table_description(cursor, "billing_participantfamilymember")
         }
     assert "is_youth_group" not in columns
-    executor = MigrationExecutor(connection)
-    executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_shift_assignment_migration_preserves_legacy_null_identity() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0059_participantfamilymember_is_youth_group")]
@@ -910,8 +923,6 @@ def test_shift_assignment_migration_preserves_legacy_null_identity() -> None:
     )
 
     assert new_assignment.family_member_id is None
-    executor = MigrationExecutor(connection)
-    executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db(transaction=True)
