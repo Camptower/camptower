@@ -25,7 +25,7 @@ Start Django with `.venv/bin/python src/manage.py runserver`. For containers, co
 4. Run the verification commands below.
 5. Submit a Conventional Commit and a pull request with rationale and verification evidence.
 
-`npm run test:local` uses four portable pytest worker processes by default and keeps migration tests serial. Set `PYTEST_WORKERS=2` on a constrained system or `PYTEST_WORKERS=0` for the previous fully serial behavior when diagnosing failures.
+By default, `npm run test:local` runs four regular pytest workers. With at least two workers, standard Django settings, no `.env` file and no `DATABASE_URL`, the serial migration tests run alongside them with a separate in-memory SQLite database and pytest cache. Playwright can start at the same time if Node reports at least two more CPUs than the regular worker count. Otherwise it runs after both Python steps. On a four-core machine, use `PYTEST_WORKERS=2` for concurrent execution. Use `PYTEST_WORKERS=0` for serial Python execution. See the [local test guide](tests/README.md#lokal-ausführen) for isolation and logging.
 
 Do not commit `.env`, credentials, participant data, payment details, PINs, generated test artifacts, or local databases.
 

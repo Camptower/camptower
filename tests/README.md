@@ -14,7 +14,11 @@ node --test tests/requestFailureFilter.test.js
 
 Qualitätschecks laufen mit `.venv/bin/python -m ruff check .`, `.venv/bin/python -m ruff format --check .` und `.venv/bin/python -m mypy src`. CI lässt die regulären Python-Tests parallel laufen und `tests/test_migrations.py` seriell. Der PostgreSQL-Job prüft das Verhalten bei konkurrierenden Zugriffen. Details zur Testauswahl stehen in der [Landkarte](TEST_MAP.md).
 
-Der Sammellauf `npm run test:local` speichert Logs unter `.test-local-logs/<timestamp>/`. Standardmäßig nutzt er vier Python-Prozesse und führt Migrationstests danach seriell aus. `PYTEST_WORKERS=2` reduziert die Workerzahl. `PYTEST_WORKERS=0 npm run test:local` erzwingt den seriellen Fallback. Der direkte pytest-Aufruf bleibt seriell.
+Der Sammellauf `npm run test:local` schreibt für jede Stufe Log und Dauer nach `.test-local-logs/<timestamp>/`. Die regulären Python-Tests laufen standardmäßig mit vier xdist-Workern. Ab zwei Workern, mit den Standard-Einstellungen `config.settings`, ohne `.env` und ohne gesetzte `DATABASE_URL` startet gleichzeitig ein weiterer Prozess für `tests/test_migrations.py`. Er verwendet eine eigene SQLite-Datenbank im Arbeitsspeicher und einen eigenen pytest-Cache. Die Migrationsfälle laufen darin weiterhin nacheinander.
+
+Wenn Node mit `os.availableParallelism()` mindestens zwei CPUs mehr als die Anzahl der regulären Worker meldet, starten in diesem Modus auch die beiden lokalen Playwright-Worker gleichzeitig mit den Python-Prozessen. Bei weniger CPUs oder unbekannter Kapazität beginnt Playwright danach. Der Runner wertet jeden Schritt aus, auch bei mehreren Fehlern. Jeder Fehler macht den Gesamtlauf rot. Für die Laufzeit zählt die verstrichene Zeit, da sich die Schritte überschneiden können.
+
+Auf einem Rechner mit vier Kernen ermöglicht `PYTEST_WORKERS=2 npm run test:local` die gleichzeitige Ausführung. Mit `PYTEST_WORKERS=0 npm run test:local` laufen alle Python-Tests seriell. Bei weniger als zwei Workern, einer `.env`, einer gesetzten Datenbank-URL oder anderen Django-Einstellungen folgen die Migrationsfälle nach den regulären Tests und Playwright nach beiden. Der direkte pytest-Aufruf bleibt seriell. Für den vollständigen Nachweis gehören auch PostgreSQL, die beiden Positionsbericht-Benchmarks, der direkte Node-Test und die Qualitätsprüfungen im [Bereinigungsbericht](../docs/architecture/repo-cleanup-report.md#wiederholung) dazu.
 
 ## Lokale Beispieldatenbank
 
