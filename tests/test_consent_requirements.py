@@ -77,6 +77,23 @@ def test_missing_birth_or_camp_start_is_unresolved_for_minor_target():
 
 
 @pytest.mark.django_db
+def test_minor_target_uses_completed_age_for_participants_and_family_members():
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    turned_eighteen = ParticipantFactory(camp=camp, birth_date=date(2008, 8, 1))
+    still_seventeen = ParticipantFamilyMemberFactory(
+        guardian=ParticipantFactory(camp=camp), birth_date=date(2008, 8, 2)
+    )
+    future_dated_member = ParticipantFamilyMemberFactory(
+        guardian=ParticipantFactory(camp=camp), birth_date=date(2026, 8, 2)
+    )
+    make_definition(camp, target_group="minors")
+
+    assert get_consent_requirements(turned_eighteen)[0].status == "not_required"
+    assert get_consent_requirements(still_seventeen)[0].status == "missing"
+    assert get_consent_requirements(future_dated_member)[0].status == "unresolved"
+
+
+@pytest.mark.django_db
 def test_self_requirement_uses_only_latest_published_version_and_latest_revision():
     camp = CampFactory(starts_on=date(2026, 8, 1))
     child = ParticipantFactory(camp=camp, birth_date=date(2000, 1, 1))
