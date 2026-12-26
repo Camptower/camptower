@@ -15,7 +15,6 @@ from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -24,6 +23,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from .models import Gender, KjfpRole, Participant
+from .secret_settings import get_configured_secret_keys
 
 XLSX_MAGIC = b"PK\x03\x04"
 MAX_IMPORT_ROWS = 5000
@@ -454,20 +454,6 @@ class ImportPreviewTokenError(ValueError):
     """Report an expired, tampered, or context-mismatched import preview token."""
 
 
-def _configured_import_preview_secrets() -> tuple[str, tuple[str, ...]]:
-    """Return the active primary secret and deduplicated fallback secrets."""
-    primary = str(settings.SECRET_KEY)
-    seen = {primary}
-    fallbacks: list[str] = []
-    for candidate in getattr(settings, "SECRET_KEY_FALLBACKS", ()):
-        normalized = str(candidate).strip()
-        if not normalized or normalized in seen:
-            continue
-        seen.add(normalized)
-        fallbacks.append(normalized)
-    return primary, tuple(fallbacks)
-
-
 def _derive_import_preview_v2_key(secret: str) -> bytes:
     """Derive a 256-bit AES key for v2 import preview tokens via HKDF-SHA256."""
     return HKDF(
@@ -495,7 +481,7 @@ def _decode_import_preview_b64(encoded: str) -> bytes:
 
 def _legacy_import_preview_cipher() -> MultiFernet:
     """Build a legacy v1 MultiFernet cipher for decrypting in-flight preview tokens."""
-    primary, fallbacks = _configured_import_preview_secrets()
+    primary, fallbacks = get_configured_secret_keys()
     fernets: list[Fernet] = []
     for secret in (primary, *fallbacks):
         derived_key = HKDF(
@@ -510,7 +496,7 @@ def _legacy_import_preview_cipher() -> MultiFernet:
 
 def encode_import_preview_token(rows: list[ImportRow], *, camp_id: int, user_id: int) -> str:
     """Encrypt and bind parsed participant import preview rows to a camp and user."""
-    primary, _fallbacks = _configured_import_preview_secrets()
+    primary, _fallbacks = get_configured_secret_keys()
     envelope = {
         "v": 2,
         "iat": int(time.time()),
@@ -554,7 +540,7 @@ def decode_import_preview_token(
         nonce = raw[:_IMPORT_PREVIEW_NONCE_SIZE]
         ciphertext = raw[_IMPORT_PREVIEW_NONCE_SIZE:]
         aad = _import_preview_v2_aad(camp_id=camp_id, user_id=user_id)
-        primary, fallbacks = _configured_import_preview_secrets()
+        primary, fallbacks = get_configured_secret_keys()
 
         decrypted: bytes | None = None
         for secret in (primary, *fallbacks):
