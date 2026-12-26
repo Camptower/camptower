@@ -58,3 +58,173 @@ Für die ADR sind gemeinsame PostgreSQL-Tabellen mit erzwungener Isolation, getr
 **Offene PRs beim Stichtag.** Sechs Versionsänderungen, alle ungemergt. [#821](https://github.com/Camptower/camptower/pull/821) betrifft Playwright 1.66.1, daher Lockfile, CI-Image und `scripts/check_playwright_image.py` zusammen prüfen. [#822](https://github.com/Camptower/camptower/pull/822) (ReportLab 5.2.0) und [#824](https://github.com/Camptower/camptower/pull/824) (pypdf 7.4.2) berühren PDF-Erzeugung und Prüfung. [#825](https://github.com/Camptower/camptower/pull/825) (dj-database-url 3.2.0) berührt DB-Konfiguration. [#823](https://github.com/Camptower/camptower/pull/823) (mypy 2.5.0) und [#826](https://github.com/Camptower/camptower/pull/826) (Ruff 0.17.8) verschieben Entwicklungsuntergrenzen. Die Python-Bereiche erlauben bereits neuere Auflösungen. Vor #669 Versionen erneut festhalten und diese PRs getrennt lassen.
 
 **Externe Abstimmung.** [Website #21](https://github.com/Camptower/camptower.com/issues/21) ist offen. Die drei Modelle Veranstaltungspauschale, tatsächliche Teilnehmertage und Jahreslizenz ohne Veranstaltungslimit gehören gemeinsam in Website, Verträge, Rechnung und Tests. Vor Veröffentlichung Definition der Tage, Vorauszahlung, Schätzung und Abgleich, Ablaufwarnungen, Erstattungen und Preisstand freigeben. Es liegt hier kein belastbarer Verkaufs-, Rechts- oder Zahlungsbereitschaftsnachweis vor.
+
+## Qualitätsbaseline
+
+### Bestehende CI für den geprüften Main-Commit
+
+[Tests #1854, Versuch 1](https://github.com/Camptower/camptower/actions/runs/51859238684) war mit zehn erfolgreichen Jobs grün, einschließlich [Änderungsumfang](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330078052) und [CI gate](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160338536920). Die Jobzeit enthält die Einrichtung. Die rechte Spalte verwendet die Laufzeit aus dem Testprotokoll, soweit verfügbar.
+
+| Job | Jobzeit | Ergebnis und reine Laufzeit |
+| --- | ---: | --- |
+| [Qualität](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330167977) | 27 s | Ruff, Format und mypy grün |
+| [Python](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330167947) | 557 s | Django-Check grün. Zwei Worker, 3.753 bestanden, 65 übersprungen, 1.907 Warnungen in 342,44 s. Separat 32 Migrationstests in 188,45 s bestanden. |
+| [PostgreSQL 16](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330168006) | 96 s | 76 bestanden, 1 übersprungen, 17 Warnungen in 43,53 s. Teilmenge aus Parallelität, synthetischem Staging und Sorgeberechtigten. `test_seed_staging_demo.py` enthält einen Fall nur für andere Backends. |
+| [Chromium](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330168075) | 834 s | 210 bestanden in 13,0 min |
+| [Firefox](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330168020) | 1.392 s | 209 bestanden, 1 übersprungen in 22,3 min. `fliegerlager.spec.js` nimmt die Systemfarbmodus-Emulation in Firefox explizit aus. |
+| [WebKit](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330168041) | 1.095 s | 210 bestanden in 17,4 min |
+| [SQLite-Benchmark](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330167987) | 113 s | 1 bestanden in 64,88 s |
+| [PostgreSQL-Benchmark](https://github.com/Camptower/camptower/actions/runs/51859238684/job/160330168033) | 131 s | 1 bestanden in 81,58 s |
+
+Die beiden weiteren Push-Workflows waren erfolgreich. [DAST](https://github.com/Camptower/camptower/actions/runs/51859238599) führte den vertrauenswürdigen Main-Job aus, der PR-Job war ereignisbedingt inaktiv. [Trivy](https://github.com/Camptower/camptower/actions/runs/51859238613) bestand. Der nachgelagerte [Docker-Lauf](https://github.com/Camptower/camptower/actions/runs/51861906951) meldet Build, Publikation und Staging erfolgreich, die Entwicklungspublikation war übersprungen. Das sind bestehende CI-Belege. Diese Analyse hat kein Deployment ausgelöst.
+
+Die GitHub-API für `repos/Camptower/camptower/rules/branches/main` meldete PR-Pflicht, `CI gate` als erforderlichen Status, Code-Scanning, Copilot-Review-Regel sowie Schutz gegen Löschen und nicht vorspulbare Updates. Die Check-Runs der Revision für Python, JavaScript/TypeScript und Actions waren grün. Das belegt keine bestimmte menschliche Freigabe. Die [Release-Dokumentation](../release-security.md) und `SECURITY.md` liegen inzwischen vor. #722 muss den Stand gegenüber seiner Ausgangslage vom 9. Dezember nachführen.
+
+Für den Vergleich zählt die [Workflow-Auswahl](../../.github/workflows/ci.yml). Auf Main laufen alle drei Browser vollständig. Bei regulären Code-PRs laufen Chromium vollständig und Firefox/WebKit mit `@cross-browser`. Reine Doku-PRs dürfen nach der Pfadprüfung die teuren Testjobs überspringen. Ein solcher PR-Lauf misst keine neue Suite-Laufzeit. Die PostgreSQL-Teilmenge überschneidet sich mit der regulären Sammlung. Bestandszahlen daher nicht addieren.
+
+### Positionsbericht und Ressourcenbedarf
+
+Die Artefakte [SQLite](https://github.com/Camptower/camptower/actions/runs/51859238684/artifacts/17876644251) und [PostgreSQL](https://github.com/Camptower/camptower/actions/runs/51859238684/artifacts/17876479418) nennen Python 3.13.18, den geprüften SHA und einen sauberen Arbeitsbaum. Beide SHA-256-Werte für `services.py` stimmen mit der ausgecheckten Datei überein. `tests/test_position_report_performance.py` vergleicht den vollständigen Bericht mit der eingebetteten Referenz `faad22a`. Die [frühere Messung](../performance/position-report.md) bleibt historisch.
+
+| DB | Buchungen | Referenz p50 (s) | Aktuell p50 (s) | Aktuell p95 (s) | Python-Spitze (Byte) | DB-Größe (Byte) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SQLite | 10.000 | 0,279 | 0,059 | 0,063 | 878.407 | 4.157.440 |
+| SQLite | 50.000 | 1,134 | 0,259 | 0,343 | 1.175.975 | 11.530.240 |
+| SQLite | 100.000 | 2,282 | 0,503 | 0,535 | 1.175.589 | 20.897.792 |
+| PostgreSQL | 10.000 | 0,505 | 0,085 | 0,092 | 1.638.182 | 16.817.175 |
+| PostgreSQL | 50.000 | 1,367 | 0,266 | 0,276 | 1.820.406 | 24.452.119 |
+| PostgreSQL | 100.000 | 2,432 | 0,579 | 0,653 | 1.799.459 | 34.110.487 |
+
+Synthetisch je 1.000 Teilnehmende und Familienmitglieder, 30 Tage, 100 Artikelgruppen. Nach der Aufwärmphase fünf Zeitmessungen je Variante ohne Datenaufbau. p50 ist der Median, p95 nach nächstem Rang (aufgerundet) bei fünf Werten das Maximum. Diese Stichprobe reicht nicht für eine Zusage zur Antwortzeit. `tracemalloc` misst separat Python-Allokationen, keine Prozess- oder DB-Server-Spitze. Beide 100.000er-Fälle halten 5 s Median und 128 MiB ein. Für #715 fehlen noch gleichzeitige Camps, Worker-Rückstau, Exportlast und Wiederanlauf unter Last.
+
+Zur Wiederholung in einer leeren Testumgebung pro Backend `POSITION_REPORT_PERFORMANCE=1`, `POSITION_REPORT_BENCHMARK_JSON` (Ergebnisdatei) und `DATABASE_URL` wie im Benchmark-Job setzen und `.venv/bin/python -m pytest tests/test_position_report_performance.py -m position_report_performance -q` ausführen. Für PostgreSQL ausschließlich eine isolierte Testdatenbank verwenden. JSON vor Ablauf der Artefakte auswerten, `base_commit`, `worktree_dirty`, `optimized_services_sha256`, Backend und Stichprobengröße abgleichen.
+
+### Lokale Gegenproben und Abfragezahlen
+
+Python 3.13.5, Django 6.1.4, SQLite, Ruff 0.17.8 und mypy 2.5.0. Die lokale Umgebung hatte ein CPU-Kontingent von vier Kernen und ein Speicherlimit von 16 GiB. Das sind Obergrenzen. `ruff check .`, `ruff format --check .` (710 Dateien), `python src/manage.py check`, `mypy src --warn-unreachable` (252 Dateien) und `node --test tests/requestFailureFilter.test.js` bestanden. `pyproject.toml` aktiviert die Prüfung unerreichbaren Codes bereits. mypy weist auf ungeprüfte untypisierte Funktionskörper in `importers.py`, `admin.py` und `views.py` hin. Ein grünes Ergebnis beweist keine vollständige Erreichbarkeit.
+
+| Pytest-Fall unter `tests/` | Stichprobe | SQL-Abfragen |
+| --- | --- | ---: |
+| `test_position_report.py::test_position_report_query_budget_is_bounded_as_camp_size_grows` | 1 bzw. 4 Personen mit Familie, Mahlzeit und Buchung | 5 / 5 |
+| `test_finance_export.py::test_finance_document_query_count_is_constant_with_group_tariff_rows` | 2 bzw. 14 Zeilen, Gruppentarif | 21 / 21 |
+| `test_family_billing.py::test_tracked_attendance_keeps_batch_settlements_query_bounded` | 3 Familien mit erfasster Anwesenheit | 11 |
+| `test_settlements.py::test_participant_kiosk_summaries_batch_partner_billing_queries` | 3 Personen mit Buchungen und Auslagen | 9 |
+
+Alle vier Fälle bestanden. Für die exakte Wiederholung die obigen Node-IDs als Argumente übergeben. Die Messung ergänzt die bereits vorhandenen Abfrage-Kontexte um die Anzahl nach dem regulären Abschluss. Sie protokolliert keinen SQL-Inhalt.
+
+```bash
+.venv/bin/python - tests/test_position_report.py::test_position_report_query_budget_is_bounded_as_camp_size_grows <<'PY'
+import sys
+import pytest
+from django.test.utils import CaptureQueriesContext
+
+original = CaptureQueriesContext.__exit__
+def count(context, *args):
+    result = original(context, *args)
+    print("queries", len(context))
+    return result
+
+CaptureQueriesContext.__exit__ = count
+raise SystemExit(pytest.main(["-qs", *sys.argv[1:]]))
+PY
+```
+
+Die Stichproben zeigen keine Zunahme in den beiden Größenvergleichen. Erst ein gemessener Anstieg oder ein langsamer Abfrageplan rechtfertigt zusätzliche Indizes oder Caches.
+
+### Abdeckung kritischer Pfade
+
+Der reguläre SQLite-Lauf mit Branch-Coverage (pytest 9.2.0, pytest-cov 7.1.0, coverage.py 7.18.0, zwei Worker) ergab **3.753 bestanden, 65 übersprungen, 1.909 Warnungen in 963,94 s**. Gemessen wurde der Anwendungscode von `472c65b` mit reinem Dokumentationsdiff. Die Messung umfasst weder den separaten Migrationslauf noch die PostgreSQL-Matrix oder Browser. Die Instrumentierung verändert die Laufzeit. Dieser Wert lässt sich nur mit einer gleich instrumentierten Wiederholung vergleichen.
+
+Im ersten Versuch sperrte die Sandbox das Erzeugen lokaler Sockets. 3.713 Fälle bestanden, 65 wurden übersprungen, 31 scheiterten und 9 meldeten Einrichtungsfehler (Exit 1 nach 1.029,55 s). Alle 40 betroffenen Fälle in `test_deployment_agent.py`, `test_sbom.py`, `test_gunicorn_parser_guard.py`, `test_gunicorn_logging.py` und `test_updater_policy.py` bestanden mit lokalen Sockets in 33,80 s. Danach folgte der oben ausgewiesene vollständige Wiederholungslauf ohne Teständerung.
+
+**Messgrenze in `pyproject.toml`.** Der Ausschlussausdruck `pass` trifft auch `password` und `user_passes_test`. Damit kann die Auswertung ganze Authentifizierungsfunktionen ausblenden. Die Gegenprobe liest dieselben Ausführungsdaten mit einer temporären Konfiguration, die nur alleinstehende `pass`-Zeilen ausschließt. Beide Auswertungen zeigen getroffen/gezählt. „–“ bedeutet keine von coverage.py gezählten Zweige. Die Funktionszeilen sind Ausschnitte der Module. Sie dürfen nicht zu den Modulwerten addiert werden.
+
+| Bereich | Projekt · Anweisungen | Projekt · Zweige | Gegenprobe · Anweisungen | Gegenprobe · Zweige |
+| --- | ---: | ---: | ---: | ---: |
+| Verwaltungslogin · `auth.py` | 11/14 | 0/2 | 38/43 | 6/8 |
+| Rollen · `permissions.py` | 17/19 | 0/2 | 22/24 | 0/2 |
+| Gerätezugang · `kiosk_access.py` | 73/79 | 15/18 | 73/79 | 15/18 |
+| Kiosk · `kiosk_security.py` | 138/145 | 39/48 | 138/145 | 39/48 |
+| Einwilligung · `consent_requirements.py` | 95/97 | 38/40 | 95/97 | 38/40 |
+| Fachlogik · `services.py` | 1258/1347 | 430/510 | 1258/1347 | 430/510 |
+| Finanzexport · `finance_export.py` | 344/392 | 141/186 | 344/392 | 141/186 |
+| Förderung · `kjfp_export.py` | 387/392 | 62/66 | 387/392 | 62/66 |
+| Mail · `email_delivery.py` | 357/371 | 98/114 | 357/372 | 98/116 |
+| Aufbewahrung · `retention.py` | 214/219 | 43/52 | 214/219 | 43/52 |
+| `views.kiosk_self_register` | 35/44 | 13/18 | 35/44 | 13/18 |
+| `views.approve_participant_registration` | 17/20 | 4/4 | 17/20 | 4/4 |
+| `services.calculate_participant_settlement` | 12/12 | – | 12/12 | – |
+| `services.calculate_participant_settlements` | 23/24 | 7/8 | 23/24 | 7/8 |
+| `services.create_credit_payout` | 26/30 | 12/16 | 26/30 | 12/16 |
+| `services.restore_payment_from_audit_log` | 24/30 | 6/8 | 24/30 | 6/8 |
+| `services.calculate_position_report` | 96/98 | 52/56 | 96/98 | 52/56 |
+| `consent_views._age_on_camp_start` | 0/6 | 0/2 | 0/6 | 0/2 |
+
+Wiederholung aus der Repository-Wurzel, ohne Änderung an der Projektkonfiguration. Vorherige lokale Coverage-Daten bei Bedarf separat sichern.
+
+```bash
+.venv/bin/python -m pytest -n 2 --dist=loadfile --ignore=tests/test_migrations.py --durations=25 \
+  --cov=billing --cov-report=json:coverage-project.json -q
+.venv/bin/python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
+import sys
+
+source = Path("pyproject.toml").read_text()
+assert source.count('"pass",') == 1
+with TemporaryDirectory() as directory:
+    alternate = Path(directory) / "coverage.toml"
+    alternate.write_text(source.replace('"pass",', r'"^\\s*pass\\s*$",'))
+    subprocess.run([sys.executable, "-m", "coverage", "json", f"--rcfile={alternate}",
+                    "-o", "coverage-comparison.json"], check=True)
+PY
+```
+
+#669 sollte zuerst diese Messgrenze mit einem kleinen Regressionstest für beide Namensformen klären. Bei einer Änderung des Nenners beide Stände mit derselben Regel erneut auswerten. Für #720 zählen weiterhin beobachtbare Rollen-, Wiederholungs- und Fehlerfälle. Auch ein vollständig durchlaufener Zweig belegt keine fachlich richtige Assertion.
+
+## Bereinigungsplan für #669
+
+Die Reihenfolge gilt innerhalb **eines** PRs. P0 schützt Verträge und beseitigt nachgewiesene Blocker. P1 bezeichnet gezielte Verbesserungen, die bei fehlender Sicherheit zurückstehen. Vor jeder Verhaltensänderung Regression mit unverändertem Anwendungscode reproduzieren. Bei reiner Konsolidierung zunächst beide bestehenden Verträge charakterisieren. Jede Änderung separat prüfen und zuordnen.
+
+| Reihenfolge | Fundstelle und Befund | Risiko, Abhängigkeit und Abnahme |
+| --- | --- | --- |
+| 1 · P0 | Referenzbestand auf neuem grünem Main einfrieren. `tests/TEST_MAP.md` nennt historische 119 Python-Module, 19 Specs und einen Node-Test. Heute sind es 173, 38 und 1. In der Datei fehlen 52 Python- und 19 Spec-Dateinamen, u. a. `test_finance_export.py`. | Je Pfad aus `git ls-files 'tests/test_*.py' 'tests/e2e/*.spec.js' 'tests/*.test.js'` den Basisnamen gegen die Landkarte prüfen. Jede Datei einem Fachgebiet zuordnen, historische Zahlen als solche bewahren. Direkte Node-Tests, Rollengrenzen, Migrationszweige und Backend-Auswahl gesondert ausweisen. |
+| 2 · P0 | `services.py` berechnet in `calculate_participant_settlement` und `calculate_participant_settlements` Summen und Saldo parallel. Der Stapelpfad lädt gezielt vor. `test_family_billing.py`, `test_credit_payout.py`, `test_settlements.py` und `test_settlement_runs.py` bilden den Ausgangspunkt. | Nur die gemeinsame reine Rechnung nach Paritätstest zusammenführen. Einzel- und Stapelpfad mit Familie, Tarifwechsel, Storno, Zahlung, Auslage, Guthaben und leerer Liste vergleichen. Kein geändertes Runden, keine zusätzliche Abfrage, unveränderte historische Exporte und Auditfolge. Bei Abweichung vor #718 fachlich klären. |
+| 3 · P0 | `Camp.save`, `signals.py`, `permissions.py`, `feature_controls.py`, `kiosk_access.py`, `urls.py` und `src/config/middleware.py` bestimmen heute globale und lagerbezogene Grenzen. `operator_policy.py` und `runtime_limits.py` verwalten installationsweite Vorgaben. | Für #713/#714 erhalten. Ein mehrfacher Check kann unterschiedliche Einstiege oder eine erneute Prüfung unter Sperre schützen. Aufruf über URL, Template, Admin, Worker und Wiederholung prüfen. Nur nach gleichwertigen Positiv- und Negativtests ändern. Keine Organisationsgrenze vorwegnehmen. |
+| 4 · P1 | In `models.py` sind `Participant.clean` und `ParticipantFamilyMember.clean` (1205/1375) sowie beide `age_on` (1230/1410) jeweils identisch. | Die Geburtstags-, Schalttags- und Zukunftsfälle aus `test_daily_attendance.py` wiederverwenden. Fehlende Varianten für beide Modelle einschließlich leerem Datum und PLZ-Leerraum ergänzen. Feldbezogene Validierung und Aufruf von `super().clean()` erhalten. In `test_forms.py` und `test_family_billing.py` den ergänzten Vertrag nachweisen. |
+| 5 · P1 | `email_credentials.py:30`, `importers.py:457` und `receipt_storage.py:50` normalisieren die Liste der Ersatzschlüssel identisch. | Hohes Schadenspotenzial bei Rotation. Nur die Auswertung der Konfiguration erwägen. Fachliche Formate, Schlüsselzwecke und historische Lesbarkeit getrennt erhalten. `test_email_delivery.py` und `test_upload_storage_hardening.py` mit Wechsel, Duplikaten, ungültigen Werten und Wiederherstellung prüfen. Bei Unsicherheit zurückstellen, damit #713 Daten weiter zuordnen kann. |
+| 6 · P1 | `test_cost_center_management.py:21` und `test_tariff_management.py:16` erstellen dieselbe angemeldete Gruppenrolle. `tests/factories.py` und `tests/conftest.py` sind die gemeinsamen Einstiege. | Jeder Test erhält weiterhin eigene Daten und einen eigenen Client. Keinen Superuser für die normale Admin-Gruppe einsetzen. Nur Setup zusammenführen, Kostenstellen- und Tarifassertionen getrennt lassen. Laufzeitgewinn nur bei Messnachweis angeben. |
+| 7 · P1 | Wiederholte lokale Testhilfen in `test_credit_payout.py:265/307`, `test_kiosk_partner_access.py:1150/1194`, `test_meal_booking_overrides.py:276/344` und `test_security_concurrency.py:542/704` sowie `:633/783`. | Nur identische Vorbereitung bündeln. Identische und abweichende Wiederholung, Einladung und Annahme, Buchung und Rücknahme sowie manuelles Schließen und Bestellversand separat prüfen. Unabhängige PostgreSQL-Verbindungen, Synchronisationspunkte und klare Fehlerorte bewahren. |
+| 8 · P1 | `e2e/fixtures.js` bietet `openAdmin`. `camp_feature_controls.spec.js`, `legal_pages.spec.js` und `kjfp_export.spec.js` enthalten eigene Setup-Sequenzen. In der Main-CI ist Firefox der längste Job. | Gleichwertigen Login teilen, echte Setup-/CSRF-Tests, unterschiedliche Konten, Administrationsoberfläche, Gastzugang, PIN, private und zentrale Geräte trennen. Navigationen und isolierte DB-Starts je Szenario vor und nach zählen. Je Engine gleiche Auswahl, keine geteilte veränderliche Sitzung. |
+| 9 · P1 | Templates, JS, CSS, Icons und Manifest gegen `pwa_views.service_worker` und `src/templates/billing/service_worker.js` prüfen. `app-v8.css` hat aktive Template-Verbraucher. `package.json` deklariert Playwright. Python-Abhängigkeiten verteilen sich auf App, Updater und Entwicklung. | Vor Entfernung alle URL-Namen, Template-Tags, über CSS geladene Dateien, dynamischen Imports, optionale Dienstkonfiguration und Container prüfen. `collectstatic`, Offline-Start und Browser belegen. Bei Änderung gecachter Assets Version und exakten Cache-Test aktualisieren. Kein Paket allein wegen fehlendem Python-Import entfernen. |
+| 10 · P1 | `docs/development.html` nennt pytest-mock, obwohl `requirements-dev.txt` und die Tests es nicht voraussetzen. CONTRIBUTING verweist auf zwei fehlende Adapter (CLAUDE.md und .agents/rules/repository-guidelines.md). `GEMINI.md` verweist inzwischen portabel auf AGENTS. `docs/README.md` verkürzt Rollen und Förderformel. | Unter #722 kanonische Quellen verlinken, Rollen und Gruppentarife nachziehen, veraltete Hinweise entfernen. CI-Befehle, Compose-Mounts, [Laufzeitoptionen](../runtime-settings.md) und Upgradeanleitung abgleichen. Unterschiedliche Worker-Rechte und Konfigurationen beibehalten. Keine neue parallele Dokumentationsstruktur. |
+
+**Duplikatmessung.** Python 3.13, 284 Dateien in `src/billing/` ohne Migrationen und in `tests/`. Neun Gruppen gleicher Funktionskörper, drei in der Anwendung und sechs in Testhilfen (Zeilen 4–7). Verglichen wurden auch verschachtelte Funktionen, mit Docstrings, ohne äußere Signatur, Dekoratoren und Positionen. Ähnliche Teilberechnungen wie die Saldoformel werden von diesem Vergleich nicht erfasst.
+
+```python
+import ast
+from collections import defaultdict
+from pathlib import Path
+
+groups = defaultdict(list)
+for root in (Path("src/billing"), Path("tests")):
+    for path in root.rglob("*.py"):
+        if "migrations" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and len(node.body) >= 4:
+                key = ast.dump(ast.Module(body=node.body, type_ignores=[]))
+                groups[key].append((str(path), node.lineno))
+print([items for items in groups.values() if len(items) > 1])
+```
+
+**Löschgrenze.** Ein einzelner statischer Treffer oder fehlende Coverage reicht nicht aus. In #669 Querverweise mit Django-Registrierung, Vorwärts- und Rückwärtsauflösung von URLs, gerenderten Templates, Signals, Commands, optionalen Integrationen und externen Upgradepfaden abgleichen. Für jede Entfernung den bisherigen Aufrufer oder sein nachgewiesenes Ende, verbleibende Assertions und Rückfallweg dokumentieren. Unklare Pfade mit Grund und Wirkung auf #713 erhalten.
+
+**Vergleichsprotokoll.** Bei gleicher Revision der Tools, Datenmenge, Workerzahl, Engine und Auswahl getrennt messen. Fokussierte Kandidaten nach einem Aufwärmlauf mehrfach vor und nach dem Eingriff ausführen und Einzelzeiten, Median und Streuung festhalten. Dazu Abfragen, Browsernavigationen, Aufbauten, getroffene Zweige, Fehlschläge und Skips ausweisen. Migrationslauf seriell lassen. Die in der Test-Landkarte bereits eingesparten Manifestaufrufe und Workbook-Aufbauten gehören zur Ausgangslage. Es gibt noch keine #669-Einsparung.
+
+### Ein möglicher verwaister Helfer
+
+Von 2.030 Dateien aus `git ls-tree -r --name-only 472c65b` waren 1.166 als UTF-8 ohne NUL lesbar. Die AST-Suche in `src/billing/` und `src/config/` ergab 425 modulweite private Funktionen mit 419 verschiedenen Namen. Gezählt wurden synchrone und asynchrone Definitionen mit einfachem führendem Unterstrich, ohne Klassenmethoden, verschachtelte Funktionen und Migrationsdefinitionen. Für die Referenzsuche zählten alle Textdateien einschließlich Migrationen.
+
+Nur ein Name kam als eigenständiges Wort genau einmal vor. `git grep -w _age_on_camp_start 472c65b` liefert die Definition in `consent_views.py:53`. Die Funktion kam mit #683 und hat keinen Dekorator. Im instrumentierten SQLite-Lauf wurde keine ihrer sechs Anweisungen ausgeführt. `consent_menu` nutzt heute die Altersprüfung in `consent_requirements.py:148–150`. Der ähnlich benannte Test in `test_daily_attendance.py` ruft die Modellmethoden auf. In #669 zuerst Laufzeit und externe Verwendung klären. `test_consent_requirements.py::test_missing_birth_or_camp_start_is_unresolved_for_minor_target` und die Tests für Sorgeberechtigte müssen weiterhin ein ungeklärtes Alter korrekt behandeln. Nur den überzähligen Helfer entfernen, falls der Nachweis gelingt.
