@@ -18,12 +18,12 @@ from billing.forms import ShiftForm
 from billing.models import Participant, ParticipantFamilyMember, Settlement, Shift, ShiftAssignment, ShiftAuditLog
 from billing.permissions import EDITOR_GROUP
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     GroupFactory,
     ParticipantFactory,
     ParticipantFamilyMemberFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -33,7 +33,7 @@ def test_shift_assignment_audit_is_append_only_and_revisioned():
     ShiftAuditLog = models.ShiftAuditLog
     camp = CampFactory()
     shift = Shift.objects.create(camp=camp, name="Küchendienst", date="2026-08-24")
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     assert shift.assignment_revision == 0
     audit_log = ShiftAuditLog.objects.create(
@@ -63,7 +63,7 @@ def test_shift_assignment_audit_keeps_shift_snapshot_after_shift_deletion():
     audit_log = ShiftAuditLog.objects.create(
         shift=shift,
         camp=camp,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
         action=ShiftAuditLog.Action.CAPACITY_OVERRIDE,
         before={"required_slots": 2},
         after={"required_slots": 1},
@@ -91,7 +91,7 @@ def test_shift_audit_stores_operational_reference_without_name_pii():
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=True,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     audit_log = ShiftAuditLog.objects.get()
@@ -144,7 +144,7 @@ def test_admin_adds_registered_participant_atomically_with_audit_and_revision():
         required_slots=2,
     )
     participant = ParticipantFactory(camp=camp, status=Participant.Status.REGISTERED)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     assignment = services.add_shift_assignment(
         shift_id=shift.pk,
@@ -193,7 +193,7 @@ def test_admin_add_locks_camp_before_participant_and_shift(monkeypatch):
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     assert models.Camp in locked_models
@@ -231,7 +231,7 @@ def test_admin_add_locks_guardian_and_companion_before_shift_like_kiosk_signup(m
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     assert locked_models.index(models.Camp) < locked_models.index(Participant)
@@ -260,7 +260,7 @@ def test_admin_adds_active_companion_as_operational_identity():
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     assert assignment.participant == guardian
@@ -281,7 +281,7 @@ def test_admin_removes_assignment_with_audit_and_revision():
         assignment_revision=4,
     )
     assignment = ShiftAssignment.objects.create(shift=shift, participant=participant)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     services.remove_shift_assignment(
         shift_id=shift.pk,
@@ -327,7 +327,7 @@ def test_admin_remove_locks_camp_before_participant_and_shift(monkeypatch):
         assignment_id=assignment.pk,
         expected_revision=2,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     assert locked_models.index(models.Camp) < locked_models.index(Participant)
@@ -369,7 +369,7 @@ def test_admin_remove_locks_only_assignment_row_with_nullable_companion_join(mon
         assignment_id=assignment.pk,
         expected_revision=shift.assignment_revision,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     assert ("self",) in assignment_lock_targets
@@ -431,7 +431,7 @@ def test_admin_add_rejects_ineligible_participant_without_side_effect(participan
             expected_revision=0,
             allow_over_capacity=False,
             confirm_historical=False,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
         )
 
     shift.refresh_from_db()
@@ -463,7 +463,7 @@ def test_admin_add_rejects_duplicate_without_revision_or_extra_audit():
         date=timezone.localdate() + datetime.timedelta(days=1),
         required_slots=2,
     )
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     services.add_shift_assignment(
         shift_id=shift.pk,
         identity_token=f"participant-{participant.pk}",
@@ -501,7 +501,7 @@ def test_admin_add_requires_and_audits_explicit_capacity_override():
         required_slots=1,
     )
     ShiftAssignment.objects.create(shift=shift, participant=existing)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     with pytest.raises(ValidationError, match="Überbelegung ausdrücklich"):
         services.add_shift_assignment(
@@ -534,7 +534,7 @@ def test_past_shift_add_requires_and_audits_historical_confirmation():
         name="Vergangener Dienst",
         date=timezone.localdate() - datetime.timedelta(days=1),
     )
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     with pytest.raises(ValidationError, match="historischer Bestätigung"):
         services.add_shift_assignment(
@@ -567,7 +567,7 @@ def test_settled_assignment_remove_requires_historical_confirmation():
         date=timezone.localdate() + datetime.timedelta(days=1),
     )
     assignment = ShiftAssignment.objects.create(shift=shift, participant=participant)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
 
     with pytest.raises(ValidationError, match="historischer Bestätigung"):
         services.remove_shift_assignment(
@@ -618,7 +618,7 @@ def test_stale_assignment_revision_rejects_second_admin_change_without_side_effe
         date=timezone.localdate() + datetime.timedelta(days=1),
         required_slots=2,
     )
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     services.add_shift_assignment(
         shift_id=shift.pk,
         identity_token=f"participant-{first.pk}",
@@ -1012,7 +1012,7 @@ def test_remove_shift_assignment_locks_identity_before_shift_and_assignment():
             assignment_id=assignment.pk,
             expected_revision=shift.assignment_revision,
             confirm_historical=True,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
         )
 
     queries = [query["sql"].lower() for query in query_context.captured_queries]
@@ -1049,7 +1049,7 @@ def test_remove_shift_assignment_locks_companion_identity_before_shift_and_assig
             assignment_id=assignment.pk,
             expected_revision=shift.assignment_revision,
             confirm_historical=True,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
         )
 
     queries = [query["sql"].lower() for query in query_context.captured_queries]
@@ -1072,7 +1072,7 @@ def test_shift_audit_log_rejects_camp_mismatch():
         ShiftAuditLog.objects.create(
             shift=shift,
             camp=other_camp,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
             action=ShiftAuditLog.Action.CAPACITY_OVERRIDE,
             before={},
             after={},
@@ -1298,7 +1298,7 @@ def test_only_admin_can_add_shift_assignment_through_post_endpoint(client):
         "identity_token": f"participant-{participant.pk}",
         "expected_revision": 0,
     }
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
@@ -1307,7 +1307,7 @@ def test_only_admin_can_add_shift_assignment_through_post_endpoint(client):
     assert reverse("login") in editor_response.url
     assert not ShiftAssignment.objects.exists()
 
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     client.force_login(admin)
     get_response = client.get(endpoint)
     assert get_response.status_code == 405
@@ -1328,7 +1328,7 @@ def test_shift_assignment_add_endpoint_enforces_csrf():
     )
     participant = ParticipantFactory(camp=camp, status=Participant.Status.ACTIVE)
     csrf_client = Client(enforce_csrf_checks=True)
-    csrf_client.force_login(SuperUserFactory())
+    csrf_client.force_login(SuperUserActorFactory())
 
     response = csrf_client.post(
         f"/shifts/{shift.pk}/assignments/add/",
@@ -1422,7 +1422,7 @@ def test_rejected_assignment_add_preserves_validated_search_query(admin_client):
 def test_django_admin_shift_assignments_and_audit_are_read_only():
     assert hasattr(billing_admin, "ShiftAuditLogAdmin")
     request = RequestFactory().get("/admin/billing/shift/1/change/")
-    request.user = SuperUserFactory()
+    request.user = SuperUserActorFactory()
     inline = billing_admin.ShiftAssignmentInline(Shift, django_admin.site)
     audit_admin = billing_admin.ShiftAuditLogAdmin(ShiftAuditLog, django_admin.site)
 
@@ -1456,14 +1456,14 @@ def test_remove_endpoint_scopes_assignment_to_shift_and_admin(client):
     participant = ParticipantFactory(camp=camp, status=Participant.Status.ACTIVE)
     assignment = ShiftAssignment.objects.create(shift=second_shift, participant=participant)
     endpoint = reverse("shift-assignment-remove", args=[first_shift.pk, assignment.pk])
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
     assert client.post(endpoint, {"expected_revision": 0}).status_code == 302
     assert ShiftAssignment.objects.filter(pk=assignment.pk).exists()
 
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     response = client.post(endpoint, {"expected_revision": 0, "confirm_removal": "on"}, follow=True)
 
     assert response.status_code == 200
@@ -1520,7 +1520,7 @@ def test_assignment_audit_keeps_minimal_identity_snapshot_after_profile_changes(
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     Participant.objects.filter(pk=participant.pk).update(first_name="AdaNeu", email="changed@example.test")
@@ -1561,7 +1561,7 @@ def test_assignment_changes_progress_but_not_money_or_existing_settlement_snapsh
         expected_revision=0,
         allow_over_capacity=False,
         confirm_historical=False,
-        changed_by=SuperUserFactory(),
+        changed_by=SuperUserActorFactory(),
     )
 
     participant.refresh_from_db()
@@ -1587,7 +1587,7 @@ def test_shift_edit_staffing_context_has_fixed_query_budget(django_assert_num_qu
         )
         ShiftAssignment.objects.create(shift=shift, participant=participant)
     request = RequestFactory().get(reverse("shift-edit", args=[shift.pk]), {"q": "Suchperson"})
-    request.user = SuperUserFactory()
+    request.user = SuperUserActorFactory()
 
     with django_assert_num_queries(3):
         context = views._shift_edit_context(request, shift, ShiftForm(instance=shift))
@@ -1618,7 +1618,7 @@ def test_kiosk_style_identity_change_invalidates_stale_admin_revision():
             assignment_id=assignment.pk,
             expected_revision=revision_before_takeover,
             confirm_historical=False,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
         )
     assert ShiftAssignment.objects.get(pk=assignment.pk).participant == replacement
 
@@ -1632,7 +1632,7 @@ def test_service_rejects_editor_even_with_valid_ids():
         name="Adminschutz",
         date=timezone.localdate() + datetime.timedelta(days=1),
     )
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
 
     with pytest.raises(ValidationError, match="Nur Administratoren"):
@@ -1666,7 +1666,7 @@ def test_past_shift_remove_requires_historical_confirmation():
             assignment_id=assignment.pk,
             expected_revision=shift.assignment_revision,
             confirm_historical=False,
-            changed_by=SuperUserFactory(),
+            changed_by=SuperUserActorFactory(),
         )
     assert ShiftAssignment.objects.filter(pk=assignment.pk).exists()
 

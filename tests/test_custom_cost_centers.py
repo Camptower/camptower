@@ -12,13 +12,13 @@ from billing.services import (
     get_cost_center_evaluation,
     set_custom_cost_center_active,
 )
-from tests.factories import CampFactory, ExpenseFactory, ParticipantFactory, UserFactory
+from tests.factories import ActorFactory, CampFactory, ExpenseFactory, ParticipantFactory
 
 
 @pytest.mark.django_db
 def test_admin_can_create_custom_cost_center_and_name_is_immutable():
     camp = CampFactory()
-    admin = UserFactory()
+    admin = ActorFactory()
 
     center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=admin)
 
@@ -51,23 +51,25 @@ def test_custom_cost_center_rejects_blank_reserved_control_and_long_names(name):
     camp = CampFactory()
 
     with pytest.raises(ValidationError):
-        create_custom_cost_center(camp=camp, name=name, created_by=UserFactory())
+        create_custom_cost_center(camp=camp, name=name, created_by=ActorFactory())
 
 
 @pytest.mark.django_db
 def test_custom_cost_center_names_are_unique_per_camp_case_insensitively():
     camp = CampFactory()
-    create_custom_cost_center(camp=camp, name="Straße", created_by=UserFactory())
+    create_custom_cost_center(camp=camp, name="Straße", created_by=ActorFactory())
 
     with pytest.raises(ValidationError):
-        create_custom_cost_center(camp=camp, name="STRASSE", created_by=UserFactory())
+        create_custom_cost_center(camp=camp, name="STRASSE", created_by=ActorFactory())
 
 
 @pytest.mark.django_db
 def test_custom_cost_center_name_can_repeat_in_another_camp():
     name = "Bastelmaterial"
-    first = create_custom_cost_center(camp=CampFactory(name="Lager A", year=2025), name=name, created_by=UserFactory())
-    second = create_custom_cost_center(camp=CampFactory(name="Lager B", year=2025), name=name, created_by=UserFactory())
+    first = create_custom_cost_center(camp=CampFactory(name="Lager A", year=2025), name=name, created_by=ActorFactory())
+    second = create_custom_cost_center(
+        camp=CampFactory(name="Lager B", year=2025), name=name, created_by=ActorFactory()
+    )
 
     assert first.pk != second.pk
 
@@ -75,11 +77,11 @@ def test_custom_cost_center_name_can_repeat_in_another_camp():
 @pytest.mark.django_db
 def test_approval_form_offers_builtin_and_only_active_custom_centers_for_camp():
     camp = CampFactory()
-    active = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=UserFactory())
-    inactive = create_custom_cost_center(camp=camp, name="Alte Ausrüstung", created_by=UserFactory())
-    set_custom_cost_center_active(camp=camp, cost_center_id=inactive.pk, is_active=False, changed_by=UserFactory())
+    active = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=ActorFactory())
+    inactive = create_custom_cost_center(camp=camp, name="Alte Ausrüstung", created_by=ActorFactory())
+    set_custom_cost_center_active(camp=camp, cost_center_id=inactive.pk, is_active=False, changed_by=ActorFactory())
     other_camp = create_custom_cost_center(
-        camp=CampFactory(name="Fremdes Lager", year=2026), name="Fremde Ausrüstung", created_by=UserFactory()
+        camp=CampFactory(name="Fremdes Lager", year=2026), name="Fremde Ausrüstung", created_by=ActorFactory()
     )
 
     form = SharedExpenseApprovalForm(camp=camp)
@@ -102,7 +104,7 @@ def test_approval_form_rejects_custom_center_from_another_camp():
     camp = CampFactory()
     expense = ExpenseFactory(camp=camp, participant=ParticipantFactory(camp=camp), status=Expense.Status.PENDING)
     foreign_center = create_custom_cost_center(
-        camp=CampFactory(name="Fremdes Lager", year=2026), name="Fremd", created_by=UserFactory()
+        camp=CampFactory(name="Fremdes Lager", year=2026), name="Fremd", created_by=ActorFactory()
     )
     form = SharedExpenseApprovalForm(
         data={"allocation_method": Expense.AllocationMethod.COST_CENTER, "cost_center": foreign_center.code},
@@ -117,9 +119,9 @@ def test_approval_form_rejects_custom_center_from_another_camp():
 @pytest.mark.django_db
 def test_expense_admin_form_offers_centers_for_selected_camp():
     camp = CampFactory()
-    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=ActorFactory())
     foreign = create_custom_cost_center(
-        camp=CampFactory(name="Fremdes Lager", year=2026), name="Andere", created_by=UserFactory()
+        camp=CampFactory(name="Fremdes Lager", year=2026), name="Andere", created_by=ActorFactory()
     )
     expense = ExpenseFactory(camp=camp, participant=ParticipantFactory(camp=camp))
 
@@ -132,7 +134,7 @@ def test_expense_admin_form_offers_centers_for_selected_camp():
 @pytest.mark.django_db
 def test_bound_expense_admin_form_accepts_active_custom_center_for_selected_camp():
     camp = CampFactory()
-    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=ActorFactory())
     form = ExpenseAdminForm(
         data={
             "camp": str(camp.pk),
@@ -179,9 +181,9 @@ def test_bound_expense_admin_form_rejects_unknown_cost_center_without_lookup_err
 @pytest.mark.django_db
 def test_expense_admin_form_keeps_existing_inactive_custom_assignment_available():
     camp = CampFactory()
-    center = create_custom_cost_center(camp=camp, name="Alte Ausrüstung", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Alte Ausrüstung", created_by=ActorFactory())
     expense = ExpenseFactory(camp=camp, participant=ParticipantFactory(camp=camp), cost_center=center.code)
-    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=UserFactory())
+    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=ActorFactory())
 
     form = ExpenseAdminForm(instance=expense, initial={"camp": camp.pk})
 
@@ -195,11 +197,11 @@ def test_expense_admin_form_keeps_existing_inactive_custom_assignment_available(
 def test_approval_service_accepts_active_custom_center_for_expense_camp():
     camp = CampFactory()
     expense = ExpenseFactory(camp=camp, participant=ParticipantFactory(camp=camp), status=Expense.Status.PENDING)
-    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=ActorFactory())
 
     approve_shared_expense(
         expense,
-        approved_by=UserFactory(),
+        approved_by=ActorFactory(),
         allocation_method=Expense.AllocationMethod.COST_CENTER,
         cost_center=center.code,
     )
@@ -222,7 +224,7 @@ def test_approval_with_non_cost_center_method_clears_stale_assignment():
 
     approve_shared_expense(
         expense,
-        approved_by=UserFactory(),
+        approved_by=ActorFactory(),
         allocation_method=Expense.AllocationMethod.NONE,
     )
 
@@ -239,15 +241,15 @@ def test_approval_service_rejects_foreign_or_inactive_custom_center(foreign_or_i
     center = create_custom_cost_center(
         camp=CampFactory(name="Fremdes Lager", year=2026) if foreign_or_inactive == "foreign" else camp,
         name="Kletterausrüstung",
-        created_by=UserFactory(),
+        created_by=ActorFactory(),
     )
     if foreign_or_inactive == "inactive":
-        set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=UserFactory())
+        set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=ActorFactory())
 
     with pytest.raises(ValidationError):
         approve_shared_expense(
             expense,
-            approved_by=UserFactory(),
+            approved_by=ActorFactory(),
             allocation_method=Expense.AllocationMethod.COST_CENTER,
             cost_center=center.code,
         )
@@ -259,7 +261,7 @@ def test_approval_service_rejects_foreign_or_inactive_custom_center(foreign_or_i
 @pytest.mark.django_db
 def test_approval_service_rejects_inactive_center_even_when_already_on_pending_expense():
     camp = CampFactory()
-    center = create_custom_cost_center(camp=camp, name="Vorhanden", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Vorhanden", created_by=ActorFactory())
     expense = ExpenseFactory(
         camp=camp,
         participant=ParticipantFactory(camp=camp),
@@ -267,10 +269,10 @@ def test_approval_service_rejects_inactive_center_even_when_already_on_pending_e
         allocation_method=Expense.AllocationMethod.COST_CENTER,
         cost_center=center.code,
     )
-    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=UserFactory())
+    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=ActorFactory())
 
     with pytest.raises(ValidationError):
-        approve_shared_expense(expense, approved_by=UserFactory())
+        approve_shared_expense(expense, approved_by=ActorFactory())
 
     expense.refresh_from_db()
     assert expense.status == Expense.Status.PENDING
@@ -287,17 +289,17 @@ def test_deactivated_center_keeps_existing_assignment_and_is_in_settlement_snaps
         allocation_method=Expense.AllocationMethod.COST_CENTER,
         amount=Decimal("42.50"),
     )
-    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=UserFactory())
+    center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=ActorFactory())
     expense.cost_center = center.code
     expense.save(update_fields=["cost_center"])
 
-    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=UserFactory())
+    set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=ActorFactory())
 
     evaluation = get_cost_center_evaluation(camp)
     assert evaluation[center.code]["label"] == "Kletterausrüstung"
     assert evaluation[center.code]["expense_total"] == Decimal("42.50")
 
-    run = create_settlement_run(camp, calculated_by=UserFactory())
+    run = create_settlement_run(camp, calculated_by=ActorFactory())
     snapshot = next(item for item in run.cost_center_data if item["code"] == center.code)
     assert snapshot["label"] == "Kletterausrüstung"
     assert snapshot["expense_total"] == "42.50"
@@ -306,10 +308,10 @@ def test_deactivated_center_keeps_existing_assignment_and_is_in_settlement_snaps
 @pytest.mark.django_db
 def test_deactivation_records_actor_and_cannot_reactivate_foreign_center():
     camp = CampFactory()
-    admin = UserFactory()
+    admin = ActorFactory()
     center = create_custom_cost_center(camp=camp, name="Kletterausrüstung", created_by=admin)
 
-    changed_by = UserFactory()
+    changed_by = ActorFactory()
     set_custom_cost_center_active(camp=camp, cost_center_id=center.pk, is_active=False, changed_by=changed_by)
     center.refresh_from_db()
 
@@ -321,5 +323,5 @@ def test_deactivation_records_actor_and_cannot_reactivate_foreign_center():
             camp=CampFactory(name="Fremdes Lager", year=2026),
             cost_center_id=center.pk,
             is_active=True,
-            changed_by=UserFactory(),
+            changed_by=ActorFactory(),
         )

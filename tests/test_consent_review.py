@@ -14,7 +14,7 @@ from billing.models import (
     ConsentProfile,
     ConsentSubmission,
 )
-from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
+from tests.factories import CampFactory, ParticipantFactory, SuperUserActorFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
 
 pytestmark = pytest.mark.django_db
@@ -58,7 +58,7 @@ def test_admin_can_approve_latest_pending_submission(client):
     participant = ParticipantFactory(camp=camp)
     definition = make_published_definition(camp)
     submission = make_submission(participant, definition)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(review_url(camp, submission), {"decision": "approved"})
 
@@ -76,7 +76,7 @@ def test_review_resume_preserves_filtered_position_across_ten_decisions(client):
     definition = make_published_definition(camp)
     for _ in range(12):
         make_submission(ParticipantFactory(camp=camp), definition)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     path = reverse("consent-submissions", args=[camp.pk])
     response = client.get(path, {"status": "submitted", "page": 1})
 
@@ -122,7 +122,7 @@ def test_admin_cannot_approve_kiosk_upload_after_signer_assignment_is_revoked(cl
         name="Synthetische Vertretung",
         status=ConsentGuardianContact.Status.VERIFIED,
         verification_basis="Synthetische Prüfung",
-        verified_by=SuperUserFactory(),
+        verified_by=SuperUserActorFactory(),
         verified_at=timezone.now(),
     )
     submission = ConsentSubmission.objects.create(
@@ -150,7 +150,7 @@ def test_admin_cannot_approve_kiosk_upload_after_signer_assignment_is_revoked(cl
         unowned_submission.clean()
     signer.status = ConsentGuardianContact.Status.REVOKED
     signer.save(update_fields=["status"])
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(review_url(camp, submission), {"decision": "approved"})
 
@@ -173,7 +173,7 @@ def test_rejection_notifies_only_the_current_verified_submitting_guardian(
         email="guardian@example.test",
         status=ConsentGuardianContact.Status.VERIFIED,
         verification_basis="Synthetic administrator review",
-        verified_by=SuperUserFactory(),
+        verified_by=SuperUserActorFactory(),
         verified_at=timezone.now(),
     )
     definition = CampConsentDefinitionVersion.objects.create(
@@ -194,7 +194,7 @@ def test_rejection_notifies_only_the_current_verified_submitting_guardian(
     config.save()
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(
@@ -223,7 +223,7 @@ def test_rejection_delivery_failure_does_not_break_saved_decision(client, settin
         email="guardian@example.test",
         status=ConsentGuardianContact.Status.VERIFIED,
         verification_basis="Synthetic administrator review",
-        verified_by=SuperUserFactory(),
+        verified_by=SuperUserActorFactory(),
         verified_at=timezone.now(),
     )
     definition = CampConsentDefinitionVersion.objects.create(
@@ -245,7 +245,7 @@ def test_rejection_delivery_failure_does_not_break_saved_decision(client, settin
     monkeypatch.setattr(
         "billing.consent_review_notifications._smtp_connection", lambda _config: (_ for _ in ()).throw(OSError())
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
 
@@ -268,7 +268,7 @@ def test_rejection_does_not_notify_self_submission(client, settings, monkeypatch
     config.save()
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
@@ -289,7 +289,7 @@ def test_rolled_back_rejection_does_not_send_notice(client, settings, monkeypatc
         email="guardian@example.test",
         status=ConsentGuardianContact.Status.VERIFIED,
         verification_basis="Synthetic administrator review",
-        verified_by=SuperUserFactory(),
+        verified_by=SuperUserActorFactory(),
         verified_at=timezone.now(),
     )
     definition = CampConsentDefinitionVersion.objects.create(
@@ -310,7 +310,7 @@ def test_rolled_back_rejection_does_not_send_notice(client, settings, monkeypatc
     config.save()
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with transaction.atomic():
         response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
@@ -330,7 +330,7 @@ def test_changed_and_reverified_guardian_address_does_not_receive_old_submission
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)
     profile, _ = ConsentProfile.objects.get_or_create(participant=participant)
-    verifier = SuperUserFactory()
+    verifier = SuperUserActorFactory()
     contact = ConsentGuardianContact.objects.create(
         profile=profile,
         name="Synthetic Guardian",
@@ -360,7 +360,7 @@ def test_changed_and_reverified_guardian_address_does_not_receive_old_submission
     config.save()
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
         response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
@@ -393,7 +393,7 @@ def test_legacy_guardian_submission_without_address_binding_is_not_emailed(
         email="guardian@example.test",
         status=ConsentGuardianContact.Status.VERIFIED,
         verification_basis="Synthetic administrator review",
-        verified_by=SuperUserFactory(),
+        verified_by=SuperUserActorFactory(),
         verified_at=timezone.now(),
     )
     definition = CampConsentDefinitionVersion.objects.create(
@@ -415,7 +415,7 @@ def test_legacy_guardian_submission_without_address_binding_is_not_emailed(
     config.save()
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     monkeypatch.setattr("billing.consent_review_notifications._smtp_connection", lambda _config: None)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
         response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": "Synthetic reason"})
@@ -448,7 +448,7 @@ def test_admin_records_scanned_paper_against_current_requirement(client):
     pdf = Canvas(output)
     pdf.drawString(40, 100, "Synthetischer Papiernachweis")
     pdf.save()
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("consent-paper-intake", args=[camp.pk]),
@@ -532,7 +532,7 @@ def test_paper_intake_rejects_person_from_another_camp(client):
     pdf = Canvas(output)
     pdf.drawString(40, 100, "Synthetischer Papiernachweis")
     pdf.save()
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("consent-paper-intake", args=[camp.pk]),
@@ -581,7 +581,7 @@ def test_paper_intake_rejects_superseded_version(client):
     pdf = Canvas(output)
     pdf.drawString(40, 100, "Synthetischer Papiernachweis")
     pdf.save()
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("consent-paper-intake", args=[camp.pk]),
@@ -616,7 +616,7 @@ def test_review_status_update_does_not_select_attachment_blob(client):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)
     submission = make_submission(participant, make_published_definition(camp))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     with CaptureQueriesContext(connection) as queries:
         response = client.post(review_url(camp, submission), {"decision": "approved"})
@@ -634,7 +634,7 @@ def test_review_queue_paginates_latest_submissions_stably(client):
     definition = make_published_definition(camp)
     for _ in range(51):
         make_submission(ParticipantFactory(camp=camp), definition)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("consent-submissions", args=[camp.pk])
 
     first_page = client.get(url)
@@ -662,7 +662,7 @@ def test_submission_history_is_loaded_only_when_requested_and_paginated(client):
             rejection_reason="Bitte korrigieren.",
         )
     latest = make_submission(participant, definition, revision=23)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(
         reverse("consent-submissions", args=[camp.pk]),
@@ -679,7 +679,7 @@ def test_rejection_requires_a_reason_and_records_reviewer(client):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp)
     submission = make_submission(participant, make_published_definition(camp))
-    reviewer = SuperUserFactory()
+    reviewer = SuperUserActorFactory()
     client.force_login(reviewer)
 
     response = client.post(review_url(camp, submission), {"decision": "rejected", "reason": ""})
@@ -705,7 +705,7 @@ def test_review_rejects_non_pending_and_superseded_submissions_with_conflict(cli
     participant = ParticipantFactory(camp=camp)
     version_one = make_published_definition(camp)
     pending = make_submission(participant, version_one)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     assert client.post(review_url(camp, pending), {"decision": "approved"}).status_code in {200, 302}
     assert client.post(review_url(camp, pending), {"decision": "rejected", "reason": "Später"}).status_code == 409
@@ -772,12 +772,12 @@ def test_resubmission_rejects_stale_previous_revision(kiosk_client):
 def test_review_permissions_and_camp_isolation(client, role):
     from django.contrib.auth.models import Group
 
-    from tests.factories import UserFactory
+    from tests.factories import ActorFactory
 
     camp = CampFactory()
     item = make_submission(ParticipantFactory(camp=camp), make_published_definition(camp))
     if role != "anonymous":
-        user = UserFactory(is_staff=role == "staff")
+        user = ActorFactory(is_staff=role == "staff")
         if role in ("editor", "admin"):
             user.groups.add(Group.objects.get_or_create(name="Admin" if role == "admin" else "Bearbeiter")[0])
         client.force_login(user)
@@ -804,7 +804,7 @@ def test_review_roundtrip_preserves_signature_and_displays_history(client, kiosk
     definition = make_published_definition(camp)
     first = make_submission(participant, definition, signature_strokes=[[[10, 20], [30, 40]]])
     kiosk_sign_in(kiosk_client, participant)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse(f"{route}-consent")
     response = kiosk_client.get(url)
     assert response.status_code == 200

@@ -15,6 +15,7 @@ from billing.services import (
     set_tariff_mode,
 )
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     DrinkEntryFactory,
@@ -23,7 +24,6 @@ from tests.factories import (
     ParticipantFamilyMemberFactory,
     PaymentFactory,
     PriceRuleFactory,
-    UserFactory,
 )
 
 
@@ -253,7 +253,7 @@ def test_settlement_allows_overpayment():
 @pytest.mark.django_db
 def test_single_and_batch_settlement_totals_match_across_finance_inputs():
     camp = CampFactory(tariff_mode="group", starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 5))
-    admin = UserFactory()
+    admin = ActorFactory()
     tariff_group = CustomTariffGroup.objects.create(
         camp=camp,
         name="Ermäßigt",
@@ -380,7 +380,7 @@ def test_tariff_mode_change_keeps_single_batch_parity():
     assert grouped_single.total_subsidy == Decimal("1.00")
     assert grouped_single.total_due == Decimal("9.00")
 
-    admin = UserFactory(is_superuser=True)
+    admin = ActorFactory(is_superuser=True)
     set_tariff_mode(camp=camp, mode="personal", changed_by=admin)
     personal_single = calculate_participant_settlement(participant)
     personal_batch = calculate_participant_settlements([participant])[participant.pk]
@@ -569,7 +569,7 @@ def test_reject_shared_expense_locks_pending_expense_and_updates_caller():
     from billing.services import reject_shared_expense
 
     expense = ExpenseFactory(status=Expense.Status.PENDING)
-    rejected_by = UserFactory()
+    rejected_by = ActorFactory()
 
     with (
         patch("billing.services.Expense.objects.select_for_update", wraps=Expense.objects.select_for_update) as locked,
@@ -612,7 +612,7 @@ def test_reject_shared_expense_rechecks_stale_status_after_approval():
         patch("billing.services.transaction.on_commit") as queue_notification,
         pytest.raises(ValidationError, match="Nur ausstehende Ausgaben können abgelehnt werden"),
     ):
-        reject_shared_expense(stale_expense, rejected_by=UserFactory(), rejection_reason="Zu spät")
+        reject_shared_expense(stale_expense, rejected_by=ActorFactory(), rejection_reason="Zu spät")
 
     locked.assert_called_once_with()
     queue_notification.assert_not_called()
@@ -634,7 +634,7 @@ def test_approve_shared_expense_rechecks_stale_status_after_rejection():
         status=Expense.Status.PENDING,
     )
     rejection_expense = Expense.objects.get(pk=stale_expense.pk)
-    reject_shared_expense(rejection_expense, rejected_by=UserFactory(), rejection_reason="Nicht umlagefähig")
+    reject_shared_expense(rejection_expense, rejected_by=ActorFactory(), rejection_reason="Nicht umlagefähig")
 
     assert stale_expense.status == Expense.Status.PENDING
 
@@ -643,7 +643,7 @@ def test_approve_shared_expense_rechecks_stale_status_after_rejection():
         patch("billing.services.transaction.on_commit") as queue_notification,
         pytest.raises(ValidationError, match="Nur ausstehende Ausgaben können genehmigt werden"),
     ):
-        approve_shared_expense(stale_expense, approved_by=UserFactory())
+        approve_shared_expense(stale_expense, approved_by=ActorFactory())
 
     locked.assert_called_once_with()
     queue_notification.assert_not_called()

@@ -28,12 +28,13 @@ from billing.models import (
 )
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     GroupFactory,
     ParticipantFactory,
     PriceRuleFactory,
-    SuperUserFactory,
+    SuperUserActorFactory,
     UserFactory,
 )
 from tests.kiosk_helpers import authenticate_kiosk_session
@@ -41,26 +42,26 @@ from tests.kiosk_helpers import authenticate_kiosk_session
 
 @pytest.fixture
 def editor_user():
-    user = UserFactory(username="editor")
+    user = ActorFactory(username="editor")
     user.groups.add(GroupFactory(name=EDITOR_GROUP))
     return user
 
 
 @pytest.fixture
 def huebers_user():
-    user = UserFactory(username="huebers")
+    user = ActorFactory(username="huebers")
     user.groups.add(GroupFactory(name=HUEBERS_GROUP))
     return user
 
 
 @pytest.fixture
 def admin_user():
-    return SuperUserFactory(username="admin")
+    return SuperUserActorFactory(username="admin")
 
 
 @pytest.fixture
 def admin_group_user():
-    user = UserFactory(username="admin-group")
+    user = ActorFactory(username="admin-group")
     user.groups.add(GroupFactory(name=ADMIN_GROUP))
     return user
 
@@ -236,7 +237,7 @@ def test_unauthorized_receipt_requests_do_not_reveal_receipt_existence(client, c
         amount=Decimal("7.50"),
     )
     if caller == "non_editor":
-        client.force_login(UserFactory(username="non-editor"))
+        client.force_login(ActorFactory(username="non-editor"))
     elif caller == "unauthorized_kiosk":
         access = CampKioskAccess.objects.create(camp=camp)
         access.set_pin("246810")
@@ -383,7 +384,7 @@ def test_camp_expenses_lists_approved_expenses_with_receipt_and_safe_placeholder
     editor_user.first_name = "Grace"
     editor_user.last_name = "Hopper"
     editor_user.save(update_fields=["first_name", "last_name"])
-    username_approver = UserFactory(username="reviewer")
+    username_approver = ActorFactory(username="reviewer")
     approved_at = timezone.datetime(2025, 7, 3, 12, 0, tzinfo=timezone.get_current_timezone())
     newer_expense = Expense.objects.create(
         camp=camp,
@@ -507,7 +508,7 @@ def test_camp_expenses_approved_expenses_do_not_add_per_row_queries(client, edit
     single_expense_camp = permission_dataset["camp"]
     many_expenses_camp = CampFactory(name="Mehrere Auslagen")
     many_participants = [ParticipantFactory(camp=many_expenses_camp) for _ in range(4)]
-    single_approver = UserFactory(username="single-approver")
+    single_approver = ActorFactory(username="single-approver")
     Expense.objects.create(
         camp=single_expense_camp,
         participant=permission_dataset["participant"],
@@ -519,7 +520,7 @@ def test_camp_expenses_approved_expenses_do_not_add_per_row_queries(client, edit
         approved_by=single_approver,
     )
     for index, (participant, approver) in enumerate(
-        zip(many_participants, [UserFactory(username=f"approver-{index}") for index in range(4)], strict=True)
+        zip(many_participants, [ActorFactory(username=f"approver-{index}") for index in range(4)], strict=True)
     ):
         Expense.objects.create(
             camp=many_expenses_camp,
