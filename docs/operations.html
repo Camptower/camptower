@@ -74,6 +74,7 @@ docker compose up -d</code></pre>
 
       <section>
         <h2>Backup und Wiederherstellung</h2>
+        <p>Bei sehr alten PostgreSQL-Installationen vor dem Update den Migrationsstand und frühere Stornospalten prüfen. Wenn <code>0013_remove_legacy_charge_cancellation_columns</code> noch aussteht und solche Spalten vorhanden sind, den automatischen Start anhalten. Der <a href="architecture/repo-cleanup-report.md#sonderfall-alte-stornospalten-auf-postgresql">geprüfte Sonderfall</a> beschreibt die Prüfung der Fremdschlüssel und die Grenzen der Übernahme alter Notizen.</p>
         <p>Compose bindet <code>${PERSISTENCE_DIR:-./data}/backups</code> als <code>/backups</code> ein. Die Stack-Variable <code>BACKUP_DIR</code> verweist auf die bisherige Quelle der einmaligen Speichermigration. Die manuellen Skripte lesen dagegen <code>BACKUP_DIR</code> aus der aufrufenden Shell und verwenden sonst <code>./backups</code>. Vor der <a href="../deploy/README.md#manuelle-wartung">Sicherung</a> den tatsächlichen Pfad prüfen.</p>
         <p>Ein Restore überschreibt Daten. Zuerst Sicherungsdatei und Image-Digest verifizieren. Im Wartungsfenster die App, den Updater und alle schreibenden Worker stoppen. Die Datenbank muss weiterlaufen. Das <a href="release-security.md#32-minimaler-sicherer-rollback-pfad">Rollback-Verfahren</a> beschreibt die Wiederherstellung und wie die Container mit dem vorgesehenen Image neu erstellt werden.</p>
       </section>

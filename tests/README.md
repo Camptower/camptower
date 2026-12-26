@@ -1,19 +1,24 @@
 # `tests`
 
-Automatisierte Tests. Die [Test-Landkarte](TEST_MAP.md) ordnet alle Testdateien nach Fachbereich und Testebene und beschreibt die Ausführung in CI.
+Automatisierte Python-, Playwright- und Node-Tests. Die [Test-Landkarte](TEST_MAP.md) enthält den vollständigen Dateibestand, ordnet Testmodule nach Fachbereich und erklärt die PR-/Main-Auswahl.
 
-Standardbefehle:
+## Lokal ausführen
 
 ```bash
 .venv/bin/python src/manage.py check
+.venv/bin/python -m pytest tests/test_settlements.py
 .venv/bin/python -m pytest
-.venv/bin/python -m ruff check .
-.venv/bin/python -m ruff format --check .
-.venv/bin/python -m mypy src
 npm run test:e2e
+node --test tests/requestFailureFilter.test.js
 ```
 
-Die gemeinsame lokale Beispieldatenbank wird mit der festgelegten SQLite-URL und diesen Befehlen erzeugt:
+Qualitätschecks laufen mit `.venv/bin/python -m ruff check .`, `.venv/bin/python -m ruff format --check .` und `.venv/bin/python -m mypy src`. CI lässt die regulären Python-Tests parallel laufen und `tests/test_migrations.py` seriell. Der PostgreSQL-Job prüft das Verhalten bei konkurrierenden Zugriffen. Details zur Testauswahl stehen in der [Landkarte](TEST_MAP.md).
+
+Der Sammellauf `npm run test:local` speichert Logs unter `.test-local-logs/<timestamp>/`. Standardmäßig nutzt er vier Python-Prozesse und führt Migrationstests danach seriell aus. `PYTEST_WORKERS=2` reduziert die Workerzahl. `PYTEST_WORKERS=0 npm run test:local` erzwingt den seriellen Fallback. Der direkte pytest-Aufruf bleibt seriell.
+
+## Lokale Beispieldatenbank
+
+Nur für eine lokale Instanz kann eine gemeinsame SQLite-Datenbank erzeugt werden. Der Seed ist idempotent und nicht für Produktion bestimmt.
 
 ```bash
 export DATABASE_URL=sqlite:////path/to/camptower/src/db.sqlite3
@@ -21,31 +26,16 @@ export DATABASE_URL=sqlite:////path/to/camptower/src/db.sqlite3
 .venv/bin/python src/manage.py seed_local_test_db
 ```
 
-Der Seed ist idempotent, lokal-only und nicht für Produktion bestimmt. Die deterministischen lokalen Logins sind:
+Die [lokalen Testkonten](../docs/README.md#lokale-testkonten) gehören zur Demo. Der direkte Seed verwendet technische Namen aus [seed_local_test_db.py](../src/billing/management/commands/seed_local_test_db.py). pytest, CI und parallele Playwright-Worker behalten isolierte Datenbanken. Nur bei einer seriellen lokalen Prüfung darf bewusst dieselbe lokale Beispieldatenbank verwendet werden.
 
-- `local-admin` / `LocalAdmin-417-Only!` (aktiv, Admin)
-- `local-editor` / `LocalEditor-417-Only!` (aktiv, Editor)
-- `local-huebers` / `LocalHuebers-417-Only!` (aktiv, Huebers)
-- `local-inactive` / `LocalInactive-417-Only!` (deaktiviert; Anmeldung wird abgelehnt)
-- Lager-Kiosk-PIN: `864208`
-- `AdultComplete Synthetic` / persönliche PIN `2468`
-- `ChildPartial Synthetic` / persönliche PIN `8642` (gesperrt)
-- `FamilyCompanion Synthetic` / persönliche PIN `9753`
+## Lange Läufe im Hintergrund
 
-pytest, CI und parallele Playwright-Worker verwenden weiterhin isolierte Datenbanken; nur ein serieller lokaler E2E-/Review-Lauf darf bewusst gegen dieselbe lokale Seed-Datenbank zeigen.
-
-Der lokale Sammellauf ist `npm run test:local`; die Logs werden unter `.test-local-logs/<timestamp>/` abgelegt. Dabei verteilt pytest die normalen Tests standardmaessig auf vier Prozesse und fuehrt die schemaveraendernden Migrationstests danach seriell aus. Der direkte Befehl `.venv/bin/python -m pytest` bleibt unveraendert seriell. Fuer ressourcenarme Systeme kann die Worker-Zahl beispielsweise mit `PYTEST_WORKERS=2` reduziert werden; `PYTEST_WORKERS=0 npm run test:local` erzwingt den seriellen Fallback.
-
-### Lange lokale Läufe detached starten
-
-Für lange lokale Läufe kann der Test-Runner gestartet werden, ohne die bestehende synchrone `npm run test:local`-Nutzung zu ändern:
-
-```sh
+```bash
 python scripts/test-background.py start
-python scripts/test-background.py status <RUN-ID>
+python scripts/test-background.py status "$RUN_ID"
 python scripts/test-background.py start -- .venv/bin/python -m pytest tests/test_camp_feature_controls.py
 ```
 
-`start` kehrt nach dem Spawn zurück. Die Run-ID verweist auf `status.json` und `stdout.log` unter `.test-local-logs/background/<RUN-ID>/`; dort stehen Prozessstartidentität, Kommando, Arbeitsverzeichnis, Git-Revision/Dirty-Status und das finale Ergebnis. `status` ist ein einzelner Snapshot, kein Watcher: `RUNNING` bedeutet, später erneut gezielt abzufragen; `PASSED`, `FAILED`, `INTERRUPTED` und `UNKNOWN` sind getrennt. Rückgabecodes des Statusbefehls: 0 bestanden, beim Fehler der exakte positive Kommando-Exitcode, 3 läuft noch, 4 unterbrochen, 2 Status unbekannt/ungültig. Kommandos nach `--` werden als Argumentliste ohne Shell-Auswertung gestartet.
+Für die Statusabfrage `RUN_ID` auf die von `start` ausgegebene Kennung setzen. `start` kehrt sofort zurück. Die Dateien `status.json` und `stdout.log` unter `.test-local-logs/background/<RUN-ID>/` enthalten Startidentität, Kommando, Arbeitsverzeichnis, Git-Stand, lokale Änderungen und Ergebnis. Argumente nach `--` werden ohne Shell-Auswertung übergeben.
 
-Der Runner benötigt Linux `/proc`, damit ein gespeicherter PID gegen PID-Wiederverwendung geprüft werden kann. Der Prozess überlebt das Ende der startenden Shell, aber ein Container- oder Rechnerneustart ist nicht abgedeckt. Ein fehlender oder ungültiger Status gilt niemals als bestanden.
+`status` liefert eine Momentaufnahme. Die Rückgabecodes sind 0 für `PASSED`, der positive Test-Exitcode für `FAILED`, 3 für `RUNNING`, 4 für `INTERRUPTED` und 2 für `UNKNOWN`. Der Runner prüft Prozessidentitäten über Linux `/proc`. Die Shell darf beendet werden. Nach einem Rechner- oder Containerneustart den Status erneut prüfen. Ein fehlender oder ungültiger Status ist kein Erfolgsnachweis.

@@ -13,16 +13,16 @@ Der typische Ablauf:
 3. Preisregeln werden im Adminbereich gepflegt, inklusive Lagerpauschalen für 1/2 Wochen und Teilnehmer/Begleitpersonen.
 4. Admins erzeugen Dienste aus täglichen Vorlagen oder pflegen einzelne Dienste; Teilnehmer übernehmen oder tauschen Dienste im Kiosk.
 5. Teilnehmer entsperren den Kiosk mit dem gemeinsamen Lager-PIN und melden sich anschließend mit ihrer persönlichen PIN an.
-6. Die Abrechnung berechnet Brutto, Förderung, Soll, Zahlungen, vorgestreckte Beträge und offenen Saldo.
+6. Die Abrechnung berechnet Brutto, Förderung, Soll, Zahlungen, vorgestreckte Beträge, Guthabenauszahlungen und den offenen Saldo.
 7. Ergebnisse können als CSV, Excel-Arbeitsmappe oder PDF exportiert werden.
 
 ## Wichtige Funktionen
 
-- Rollen: `Admin` und `Bearbeiter` über Django-Gruppen.
-- Ersteinrichtung: Das erste Administratorkonto mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](../deploy/README.md#ersteinrichtung).
+- Die Gruppe `Admin` verwaltet unter anderem Nutzer, Lager und Preise. `Bearbeiter` pflegen Teilnehmer und Abrechnungen. Die separate Gruppe `Huebers` darf die Verpflegung verwalten, ohne dadurch Bearbeiterrechte zu erhalten. Superuser bestehen die Admin- und Bearbeiterprüfungen.
+- Ersteinrichtung bei Docker und Server: Das erste Administratorkonto im App-Container mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](../deploy/README.md#ersteinrichtung). Lokal wird das Konto mit dem Befehl aus „Lokaler Start“ erzeugt.
 - Anmeldung: Verwaltungsnutzer können neben Passwort und optionalem Authelia-SSO eigene Passkeys registrieren und benutzernamenlos verwenden.
 - Preisverwaltung: eigene Admin-Route für Lagerpauschalen, Getränke, Standard-Mahlzeitenpreise, abweichende Tagespreise und sonstige Preisregeln.
-- Förderlogik: Jugendgruppenmitglieder erhalten je Position Förderung über `Element-Fördersatz * Hilfssatz * Berufssatz`.
+- Im Modus „Persönliche Sätze“ ergibt sich die Förderung für Jugendgruppenmitglieder je Position aus `Element-Fördersatz * Hilfssatz * Berufssatz`. Im Lager kann alternativ „Gruppenfaktor“ gelten. Bei einer Gruppenzuordnung wird der Element-Fördersatz mit dem Lagergruppenfaktor multipliziert. Ohne Zuordnung bleiben persönliche Sätze maßgeblich. Familienmitglieder mit eigener Jugendgruppenkennzeichnung nutzen weiterhin den Positionsfördersatz.
 - Kiosk: gemeinsamer Lager-PIN mit persistentem, zentral widerrufbarem Geräte-Cookie vor dem persönlichen PIN-Login; privater Modus unter `/kiosk/` und zentraler Gemeinschaftsmodus mit automatischer Abmeldung unter `/central/kiosk/`.
 - PWA und Push: getrennte Installationen für Verwaltung, private Geräte und zentrale Kiosks; Push ist nur auf privaten Geräten verfügbar und wird über eine Datenbank-Outbox zugestellt.
 - E-Mail: Admins wählen SMTP oder die Cloudflare Email Sending API im Webinterface und bestätigen Informations- oder Rechnungsversand erst nach einer exakten Empfängervorschau.
@@ -34,6 +34,7 @@ Der typische Ablauf:
 
 ## Projektstruktur
 
+- [Bereinigungsbericht zu #669](architecture/repo-cleanup-report.md) mit Fundstellen, Laufzeitvergleich und verbleibenden Risiken.
 - [Bestandsaufnahme zum SaaS-Start](architecture/launch-gap-analysis.md) mit Qualitätsbaseline, Bereinigungsplan und vorläufiger Reihenfolge der Launch-Arbeitspakete (Stand 25.12.2026).
 - [`../README.md`](../README.md): Einstieg, Setup, Tests, Rollen und Roadmap.
 - [`../FILES.md`](../FILES.md): schnelle Dateiübersicht.
@@ -74,7 +75,7 @@ Boolesche Werte akzeptieren unter anderem `1`, `true`, `ja`, `yes` und `x`. Dezi
 
 ## Exporte
 
-- Lagerabrechnung als CSV: Nachname, Vorname, Brutto, Förderung, Soll, Gezahlt, Vorgestreckt und Offen.
+- Lagerabrechnung als CSV: Nachname, Vorname, Familienziele, Brutto, Förderung, Soll, Gezahlt, Vorgestreckt, Ausgezahlt und Offen.
 - Getränke als CSV: historische `DrinkEntry`-Daten und aktuelle Kiosk-Getränkebuchungen aus `Charge`.
 - Excel-Arbeitsmappe: Blatt `Abrechnung` plus Blatt `Teilnehmer`.
 - Einzelabrechnung als PDF: Positionen und Summen für einen Teilnehmer, als Browser-Vorschau mit Downloadmöglichkeit im PDF-Viewer.
@@ -88,12 +89,14 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
 pre-commit install
-npm install
+npm ci
 python src/manage.py migrate
+python src/manage.py bootstrap_roles
+python src/manage.py createsuperuser
 python src/manage.py runserver
 ```
 
-Danach läuft die Anwendung lokal unter `http://localhost:8000`.
+Das lokale Administratorkonto wird mit dem lokalen Python-Interpreter angelegt. Danach läuft die Anwendung unter `http://localhost:8000`. Für Docker und Server gelten die Schritte zur [Ersteinrichtung](../deploy/README.md#ersteinrichtung).
 
 Für die gemeinsame lokale Demo- und Testdatenbank (standardmäßig `src/db.sqlite3`) können anschließend die synthetischen Beispieldaten erzeugt werden:
 
