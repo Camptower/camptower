@@ -6,6 +6,8 @@ license: Complete terms in LICENSE.txt
 
 # Frontend Design
 
+Modified by CampTower (December 2026) to align with the project design contract.
+
 CampTower's [UI and Stitch contract](../../../context/agent-engineering.md#ui-and-stitch) comes first. Reuse its screen, brand, tokens and components; never bypass Stitch for a speculative redesign. This skill applies to open visual decisions, not routine fixes.
 
 Design for real content and audience. Choose a coherent typography hierarchy, spacing and visual structure that expresses the information, not decorative chrome. Avoid default card grids, unnecessary uppercase labels, arbitrary gradients, staged motion and invented copy. Use deliberate differentiation only when justified by the brief; keep the rest restrained.

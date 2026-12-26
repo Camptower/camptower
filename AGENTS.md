@@ -5,8 +5,8 @@ CampTower is a Django/Python application with server-rendered templates, vanilla
 ## Boundaries
 
 - Keep changes scoped; preserve unrelated work and existing public, financial, permission and migration contracts. Ask only when material ambiguity, scope expansion or a required approval prevents safe progress.
-- Use synthetic data and disposable local tests. No production access, real email, external test APIs, secrets or participant/payment/PIN data in logs, commits, screenshots or external tools.
-- No direct push to main, force-push, merge, live deployment, new dependency or external publication without applicable approval. On an authorized task branch, commit and push checked progress within the authorized scope; opening or marking a PR ready needs its own applicable authorization. Ready is not merge approval.
+- Use only synthetic data and disposable local tests. Tests must not use external networks, real APIs, production access or real email delivery. Keep secrets, PINs, payment information and all real personal data out of logs, commits, screenshots and external tools.
+- Never push directly to main. Merge, force-push, live deployment, new dependency or external publication require their own applicable approval. On an authorized task branch, commit and push checked progress within the authorized scope; opening or marking a PR ready needs its own applicable authorization. Ready is not merge approval.
 - Proceed independently with reversible local investigation, edits and verification within the approved task; do not interrupt for routine steps.
 
 ## Find the relevant context
