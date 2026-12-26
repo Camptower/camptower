@@ -15,11 +15,11 @@ Web-App zur Verwaltung, Organisation und Abrechnung von Vereinslagern, Jugendfre
 ## Funktionen
 
 - Lager/Jahre mit Preisen, Abrechnungsregeln und lagerbezogenen Funktionsschaltern je Lager verwalten
-- Vereinsnutzer mit E-Mail-/Passwort-Login, optionalen Passkeys, Authelia-SSO, Nutzerverwaltung, Passwort-Reset durch Admins und Rollen `Admin` und `Bearbeiter`
+- Vereinsnutzer mit E-Mail-/Passwort-Login, optionalen Passkeys, Authelia-SSO, Nutzerverwaltung, Passwort-Reset durch Admins und den Rollen `Admin`, `Bearbeiter` sowie der getrennten Verpflegungsrolle `Huebers`
 - Teilnehmer, Zahlungen, Kostenpositionen und vorgestreckte Beträge pflegen
 - Teilnehmer bearbeiten, ohne Datenverlust archivieren und wiederherstellen; im Kiosk ist ausschließlich das aktive Lager sichtbar
 - Menschenlesbare Buchungsnummern im Format `B#00001`
-- Server-seitige Abrechnung je Teilnehmer und Gesamtauswertung je Lager, inklusive individuellem Fördersatz je Preiselement sowie Hilfs- und Berufssatz
+- Server-seitige Abrechnung je Teilnehmer und Gesamtauswertung je Lager, mit persönlichen Fördersätzen oder lagerbezogenem Gruppenfaktor für zugeordnete Jugendgruppenmitglieder
 - Unveränderliche, versionierte Lager-Abrechnungsläufe mit Verlauf und historischen CSV-, Excel- und PDF-Exporten
 - Übersichtliche Preisverwaltung mit Lagerpauschalen für 1/2 Wochen und Teilnehmer/Begleitpersonen, Getränke, Standardpreise für Mahlzeiten und abweichende Tagespreise
 - Native Dialoge für Preisregelanlage und -bearbeitung, damit Admins im Kontext der Preisübersicht bleiben
@@ -55,30 +55,31 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
 pre-commit install
-npm install
+npm ci
 python src/manage.py migrate
+python src/manage.py bootstrap_roles
+python src/manage.py createsuperuser
 python src/manage.py runserver
 ```
 
-Das erste Administratorkonto mit `docker compose exec app python manage.py createsuperuser` anlegen. Für die optionale Ersteinrichtung im Browser siehe [Betriebsanleitung](deploy/README.md#ersteinrichtung).
+Das lokale Administratorkonto wird mit dem lokalen Python-Interpreter angelegt. Für Server und Docker gelten die Schritte zur [Ersteinrichtung](deploy/README.md#ersteinrichtung).
 
 ## Docker
 
 ```bash
 cp .env.example .env
-# Pflichtwerte, direkte Proxy-IP und ggf. GHCR-Katalogtoken setzen
+# Vor dem Start alle Pflichtwerte aus docs/runtime-settings.md setzen
 docker compose pull
 docker compose up -d
 ```
 
-Der interne Port bindet an `127.0.0.1:8000`. Für den Browser die konfigurierte HTTPS-Adresse verwenden.
-Die [Betriebsanleitung](docs/runtime-settings.md) beschreibt die neun Pflichtwerte, den Proxy und den lokalen HTTP-Sonderfall. Compose verwendet direkt das aktuelle Image
+Vor `pull` und `up` die erforderlichen Werte in `.env` ergänzen. Die [Laufzeitoptionen](docs/runtime-settings.md) nennen alle Pflichtwerte, Proxy-Grenzen und den lokalen HTTP-Sonderfall. Das [Self-host-Deployment-Runbook](deploy/README.md) beschreibt Compose und Upgrades. Der interne Port bindet an `127.0.0.1:8000`. Für den Browser die konfigurierte HTTPS-Adresse verwenden.
+Compose verwendet direkt das aktuelle Image
 `ghcr.io/camptower/camptower:prod`; ein Checkout und lokaler Image-Build sind auf dem
 Deployment-Host nicht erforderlich. Eine eigenständige Beispielkonfiguration liegt unter [`deploy/`](deploy/README.md).
 
 Superuser können unter **Einstellungen → Betreiberbereich → Updates und Sicherungen** das neueste Image samt letztem Change prüfen und nach Bestätigung installieren.
-Vor dem Containerwechsel speichert der isolierte Update-Agent den laufenden Image-Digest für Rollbacks, erstellt ein
-PostgreSQL-Backup und prüft anschließend den Healthcheck. Der Agent steuert den Stack über Portainer Business Edition,
+Vor dem Update sichert der isolierte Update-Agent den laufenden Image-Digest und erstellt ein PostgreSQL-Backup. Nach der erneuten Bereitstellung prüft er den Healthcheck und den laufenden Digest. Im Fehlerfall versucht er, das bisherige Image wiederherzustellen. Datenbankmigrationen bleiben bestehen. Der Agent steuert den Stack über Portainer Business Edition,
 erhält keinen Docker-Socket und bezieht alle Portainer-Zugangsdaten ausschließlich aus ENV/Stack-Variablen.
 
 ## Tests
@@ -182,6 +183,7 @@ Die Rollen werden über Django-Gruppen abgebildet:
 
 - `Admin`: Nutzer, Lager, Preise, Kategorien, Teilnehmer-PINs und den gemeinsamen Lager-PIN verwalten
 - `Bearbeiter`: Teilnehmer, Zahlungen, Kosten und Abrechnungen bearbeiten
+- Die Gruppe `Huebers` verwaltet die Verpflegung. Daraus ergeben sich keine Bearbeiterrechte.
 
 Superuser haben automatisch vollen Zugriff.
 
