@@ -4,7 +4,7 @@
 
 Ausgangspunkt ist [`6d94c2fb4e46c0a5063979be460a24f9a2efb5d9`](https://github.com/Camptower/camptower/commit/6d94c2fb4e46c0a5063979be460a24f9a2efb5d9) nach [#827](https://github.com/Camptower/camptower/pull/827). Die [Main-Prüfung](https://github.com/Camptower/camptower/actions/runs/51929233853) klassifizierte #827 als Dokumentation. Der Anwendungscode entspricht der [ausgeführten Baseline](launch-gap-analysis.md#qualitätsbaseline). Alle lokalen Prüfungen verwendeten isolierte synthetische Daten.
 
-Der am 26.12.2026 lokal geprüfte Anwendungs-, Konfigurations- und Teststand ist [`4815829e0890ecea8c7f5432c2585eabdf153400`](https://github.com/Camptower/camptower/commit/4815829e0890ecea8c7f5432c2585eabdf153400). Der anschließende Commit integriert die Dokumentation. [PR #828](https://github.com/Camptower/camptower/pull/828) verknüpft die CI-Nachweise mit dem jeweiligen PR-Stand.
+Der erste lokal geprüfte Stand in #828 vom 26.12.2026 ist [`4815829e0890ecea8c7f5432c2585eabdf153400`](https://github.com/Camptower/camptower/commit/4815829e0890ecea8c7f5432c2585eabdf153400). Der anschließende Commit [`e131f2b`](https://github.com/Camptower/camptower/commit/e131f2b7021daae1d48d65be03c059ac6bc1408f) ergänzt die Dokumentation und bildet den zweiten Vergleichsstand für die Testoptimierung. [PR #828](https://github.com/Camptower/camptower/pull/828) verknüpft die CI-Nachweise mit dem jeweiligen PR-Stand.
 
 ## Was sich für den Betrieb ändert
 
@@ -71,7 +71,7 @@ Die [Landkarte](../../tests/TEST_MAP.md#gemeinsame-vorbereitung-seit-669) ordnet
 
 Für beide Profiltypen sind die Erwartungen an Alter und Feldbereinigung gleich. Durch Parametrisierung meldet pytest das betroffene Modell einzeln. Diese Fälle brauchen weder Datenbankzugriff noch die vollständige Objektstruktur aus `factories.py`. Die angemeldete Gruppenrolle verwendet weiterhin `GroupFactory` und einen eigenen Client je Test. `UserFactory` setzt für andere Anmeldetests absichtlich ein Passwort. Der neue Aufbau nutzt hier gezielt Djangos `create_user(password=None)`. Eine geteilte Sitzung oder ein gemeinsamer Datenbestand würde Rechte, bestehende Buchungen und die Reihenfolge der Tests koppeln. Die Migrationstests ändern sogar das Schema und laufen deshalb weiterhin getrennt. Es entfällt kein fachlicher Test.
 
-**Bestand (Paket 1).** Der Vergleich von `pytest --collect-only -q` nach vollständiger Test-ID ergab 3.850 → 3.861 Fälle, davon unverändert 32 serielle Migrationsfälle. Alle alten IDs sind enthalten. Die elf neuen Fälle prüfen vier Modellvarianten, Einwilligung, drei Abrechnungsfälle, Konfiguration, Coverage und die Gruppenrolle. Die JSON-Listen von Playwright nach Datei, Testtitel, Engine und Tags sind identisch. Pro Engine sind es 210 Fälle, davon 89 mit `@cross-browser`. Dazu kommt der direkte Node-Test. Die Sammlung allein belegt keine Ausführung.
+**Bestand bis `e131f2b` (Paket 1).** Der Vergleich von `pytest --collect-only -q` nach vollständiger Test-ID ergab 3.850 → 3.861 Fälle, davon unverändert 32 serielle Migrationsfälle. Alle alten IDs sind enthalten. Die elf neuen Fälle prüfen vier Modellvarianten, Einwilligung, drei Abrechnungsfälle, Konfiguration, Coverage und die Gruppenrolle. Die JSON-Listen von Playwright nach Datei, Testtitel, Engine und Tags sind identisch. Pro Engine sind es 210 Fälle, davon 89 mit `@cross-browser`. Dazu kommt der direkte Node-Test. Die Sammlung allein belegt keine Ausführung.
 
 ### Messung für Pakete 6 und 8
 
@@ -118,15 +118,15 @@ Für `test_position_report_performance.py` gelten [Aufbau und Wiederholungsbefeh
 
 Beide 100.000er-Fälle halten die Budgets von 5 s Median und 128 MiB ein. Die lokalen JSON-Berichte nennen die Arbeitsstände auf `6d94c2f` und dem reinen Dokumentationscommit `6db07c4` jeweils mit `worktree_dirty=true`. Der SHA-256-Wert von `src/billing/services.py` ist in beiden Berichten `d8fbe9997e9902d2cf60c3738b0a3f9cdf715f9767cd33ecf596f3af2d1538a1`. Die frühere Messung auf GitHub verwendet einen anderen Rechner und dient nur zur Einordnung der Größenordnung.
 
-### Testumgebungen
+### Testumgebungen bis `e131f2b`
 
 **SQLite mit Coverage.** In beiden Läufen verteilten zwei xdist-Worker die Module per `--dist=loadfile`. Die Basis ergab 3.753 bestandene und 65 übersprungene Fälle in 963,94 s. Nach der Bereinigung bestanden 3.764, 65 wurden übersprungen (721,67 s). Beide Läufe meldeten 1.909 Warnungen. Je ein Gesamtlauf an unterschiedlichen Zeitpunkten, zusätzliche Tests und wechselnde Maschinenlast erlauben keine Zuordnung der gesamten Zeitdifferenz zum Cleanup. Für die Einsparungen gelten die gepaarten Messungen.
 
-**Erster Gesamtlauf.** Die 32 seriellen SQLite-Migrationsfälle bestanden in 326,58 s. `npm run test:e2e -- --workers=1` benötigte einschließlich Prozessstart 4.230 s ohne Wiederholungen. Chromium und WebKit bestanden je 210 Fälle, Firefox 209. [`fliegerlager.spec.js`](../../tests/e2e/fliegerlager.spec.js) nimmt die Emulation der Systemfarbpräferenz in Firefox ausdrücklich aus. Die lokale WebKit-Umgebung verwendete ergänzte Bibliotheken aus dem in der CI festgelegten Playwright-Image. Nach Prüfung des dynamischen Ladens entfiel nur die Host-Paketprüfung (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`). WebKit selbst lief vollständig. Die verifizierten Anwendungsdateien blieben während dieses Durchlaufs unverändert.
+**Erster Gesamtlauf.** Die 32 seriellen SQLite-Migrationsfälle bestanden in 326,58 s. `npm run test:e2e -- --workers=1` benötigte einschließlich Prozessstart 4.230 s ohne Wiederholungen. Chromium und WebKit bestanden je 210 Fälle, Firefox 209. [`fliegerlager.spec.js`](../../tests/e2e/fliegerlager.spec.js) nahm die Emulation der Systemfarbpräferenz in Firefox damals ausdrücklich aus. Die lokale WebKit-Umgebung verwendete ergänzte Bibliotheken aus dem in der CI festgelegten Playwright-Image. Nach Prüfung des dynamischen Ladens entfiel nur die Host-Paketprüfung (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`). WebKit selbst lief vollständig. Die verifizierten Anwendungsdateien blieben während dieses Durchlaufs unverändert.
 
 Danach wurden die zusätzliche Coverage-Korrektur für Typangaben, die getesteten Voraussetzungen der PostgreSQL-Migrationsproben und die Entfernung der ungenutzten lokalen Variablen in der Playwright-Konfiguration übernommen. Die Anwendungslogik blieb unverändert. Die erneute Sammlung bestätigt dieselben 3.861 Python-IDs und 630 Browservarianten. Die unten ausgewiesene Abdeckung verwendet die korrigierten Regeln auf den Rohdaten des instrumentierten Laufs.
 
-**Abschließender Sammellauf.** `PYTEST_WORKERS=2 npm run test:local` und anschließend `.venv/bin/python -m mypy src --warn-unreachable` bestanden. Für die Python-Zeiten ist die jeweilige pytest-Meldung maßgeblich. Die Browserzeit umfasst den Aufruf über npm. Der Sammellauf verwendet zwei Browser-Worker und keine Coverage-Instrumentierung. Die Zeiten der beiden Gesamtläufe sind deshalb nicht direkt vergleichbar.
+**Sammellauf vor der Erweiterung.** `PYTEST_WORKERS=2 npm run test:local` und anschließend `.venv/bin/python -m mypy src --warn-unreachable` bestanden. Für die Python-Zeiten ist die jeweilige pytest-Meldung maßgeblich. Die Browserzeit umfasst den Aufruf über npm. Der Sammellauf verwendet zwei Browser-Worker und keine Coverage-Instrumentierung. Die Zeiten der beiden Gesamtläufe sind deshalb nicht direkt vergleichbar.
 
 | Prüfung | Resultat | Laufzeit |
 | --- | --- | ---: |
@@ -134,18 +134,9 @@ Danach wurden die zusätzliche Coverage-Korrektur für Typangaben, die getestete
 | SQLite-Migrationen, seriell | 32 bestanden | 330,20 s |
 | Playwright, alle drei Engines | 210 Chromium, 209 Firefox und 210 WebKit bestanden. Derselbe Firefox-Fall wurde übersprungen. | 2.735 s |
 
-**PostgreSQL 16.16.** Die isolierte Instanz war vor dem Lauf leer. Die [CI-Auswahl](../../.github/workflows/ci.yml) umfasst 71 Fälle in drei Modulen und sechs Fälle aus fünf expliziten Einwilligungs-IDs. 76 bestanden, ein Negativfall erfordert ein anderes Backend. Einschließlich Auszahlungen, Uploads, Einzel- und Familienabrechnung, Mahlzeiten, Tarifen, Kostenstellen sowie zusätzlicher Sperrtests für Betreiberregeln, Laufzeitlimits und Belegquote bestanden **274**, elf wurden übersprungen (145,95 s). Die zehn weiteren Skips betreffen SQLite-spezifische Betragsgrenzen. Die vier geänderten Synchronisationsfälle liefen erfolgreich auf PostgreSQL.
+**PostgreSQL 16.16.** Die isolierte Instanz war vor dem Lauf leer. Die [damalige CI-Auswahl](https://github.com/Camptower/camptower/blob/e131f2b7021daae1d48d65be03c059ac6bc1408f/.github/workflows/ci.yml) umfasste 71 Fälle in drei Modulen und sechs Fälle aus fünf expliziten Einwilligungs-IDs. 76 bestanden, ein Negativfall erfordert ein anderes Backend. Einschließlich Auszahlungen, Uploads, Einzel- und Familienabrechnung, Mahlzeiten, Tarifen, Kostenstellen sowie zusätzlicher Sperrtests für Betreiberregeln, Laufzeitlimits und Belegquote bestanden **274**, elf wurden übersprungen (145,95 s). Die zehn weiteren Skips betreffen SQLite-spezifische Betragsgrenzen. Die vier geänderten Synchronisationsfälle liefen erfolgreich auf PostgreSQL.
 
-Zur Wiederholung nur eine leere, isolierte PostgreSQL-Testinstanz an `DATABASE_URL` binden. Dem pytest-Aufruf aus dem CI-Schritt `PostgreSQL concurrency regression tests` die folgenden Argumente hinzufügen. Die regulären 77 CI-Fälle sind in den 285 enthalten.
-
-```text
-tests/test_operator_policy.py::test_postgres_concurrent_policy_writes_only_one_winner
-tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once
-tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row
-tests/test_credit_payout.py tests/test_consent_uploads.py tests/test_settlements.py
-tests/test_family_billing.py tests/test_meal_booking_overrides.py
-tests/test_cost_center_management.py tests/test_tariff_management.py
-```
+Die [Anleitung zur Wiederholung](#wiederholung) hält die erweiterte Auswahl fest. Sie enthält die 77 bisherigen CI-Fälle sowie die vier ergänzten Sperrtests des neuen CI-Jobs. Der parallele Auszahlungsfall ist dort bereits im ganzen Modul enthalten.
 
 **Wiederholter Start.** In einer leeren PostgreSQL-Datenbank wurden die drei Django-Schritte aus [`app-entrypoint.sh`](../../docker/app-entrypoint.sh) zweimal ausgeführt. Nach `migrate --noinput`, `bootstrap_roles` und `collectstatic --noinput` blieben die 144 Migrationseinträge einschließlich der 126 Billing-Migrationen, alle drei Gruppen und ihre Berechtigungszuordnungen identisch. Beide Läufe sammelten 210 Dateien in einem isolierten Verzeichnis. Es entstanden keine Benutzer. `migrate --check` und der Systemcheck bestanden. Für [Compose](../../docker-compose.yml) und das [Deployment-Beispiel](../../deploy/docker-compose.example.yml) bestanden `docker compose config --quiet` und der Vergleich der neun Dienste mit der jeweiligen `.env.example` und allen Profilen. Dies prüft die Startbefehle und die Konfiguration separat vom Container-Build.
 
@@ -214,6 +205,116 @@ Für eine Wiederholung beide Revisionen in getrennten leeren Checkouts mit dense
   --cov=billing --cov-report= -q
 .venv/bin/python -m coverage json --rcfile="$COVERAGE_RULES" -o coverage-comparison.json
 ```
+
+## Vollständiger Laufzeitvergleich
+
+### Messvertrag
+
+Der Ausgangsstand A ist Main nach #827 (`6d94c2f`). B ist der bereits grün geprüfte [erste Stand von #828](https://github.com/Camptower/camptower/actions/runs/51951394083) auf `e131f2b`. Dieser zweite Vergleich trennt die Laufzeitänderung der Testarchitektur von der vorausgegangenen fachlichen Bereinigung. Die Anwendung, die historischen Migrationen und die Abhängigkeiten sind zwischen B und C identisch.
+
+Jeder Stand hat einen eigenen Git-Arbeitsbaum, eine lokale virtuelle Umgebung und die gesperrten npm-Abhängigkeiten. Alle Messungen liefen nacheinander auf demselben Linux-Rechner mit vier CPU-Kernen als Gruppenlimit und 16 GiB Speicherlimit. Python 3.13.5, Django 6.1.4, pytest 9.2.0, Playwright 1.66.0 und PostgreSQL 16.16 waren gleich. Zwei reguläre xdist-Worker, zwei lokale Browser-Worker, kein CI-Modus, keine Browserwiederholung und keine Auswahl nach geänderten Dateien. Frische Datenbanken und getrennte Ruff- und mypy-Caches je Lauf. Die Installation und die separate Coverage-Messung gehören bei keinem Stand zur gemessenen Zeit. Es gab keinen verworfenen Aufwärmlauf für die Gesamtmessung.
+
+Für die **Gesamtdauer** zählt die monotone Zeit unmittelbar vor dem Start des ersten bis unmittelbar nach dem Ende des letzten Befehls. In der Spalte **Lokal** steht die Zeit um `npm run test:local` einschließlich Ruff, Django-Check, Teststart, Serveraufbau, Browsern und Aufräumen. Python, Migrationen und Browser sind **Bestandteile** dieser Spalte. Ihre Einzeldauern kommen aus dem Skript mit einer Auflösung von einer Sekunde. Parallel laufende Zeiten überschneiden sich. Weitere Checks sind mypy, Migrationsabgleich, Node- und Deployment-Tests. Die beiden Berichte laufen einzeln, ohne konkurrierende Tests. Alle Tabellenwerte sind Sekunden, sofern keine andere Einheit dasteht.
+
+### Wiederholung
+
+1. Jeden Stand mit denselben installierten Abhängigkeiten und Engines bereitstellen. Leere synthetische PostgreSQL-16-Instanz mit der für die Staging-Tests erwarteten Datenbank `camptower_staging` nur auf Loopback. Die Verbindungs-URL privat als `TEST_PG_URL` für die beiden betroffenen Aufrufe bereitstellen. Vor und nach jedem Lauf auf leeres öffentliches Schema und fehlende Testdatenbanken prüfen.
+2. Ohne `.env`, voreingestellte `DATABASE_URL`, externe Server, Demo-Seed und CI-Variablen starten. Freie lokale Ports, schreibbares privates Verzeichnis pro Lauf und neue Testprozesse verwenden. Die installierten Browser und die lokale WebKit-Bibliotheksumgebung sind bei allen Ständen identisch. Die erste Runde läuft A1, B1, C1. Es folgen C2, B2, A2 und B3, A3, C3.
+3. Die folgenden Befehle in dieser Reihenfolge ausführen. `PG_TESTS` bleibt auf allen drei Ständen gleich, `OUT` ein neues privates Verzeichnis außerhalb des Arbeitsbaums. Die Zuordnung der Test-IDs und Statuswerte je Stufe getrennt auswerten. Ein Fehler schließt einen erfolgreichen Lauf aus.
+
+```bash
+set -eu
+: "${OUT:?Neues privates Ausgabeverzeichnis angeben}"
+: "${TEST_PG_URL:?Leere isolierte PostgreSQL-Testinstanz angeben}"
+PG_TESTS=(
+  tests/test_security_concurrency.py
+  tests/test_seed_staging_demo.py
+  tests/test_extend_staging_demo.py
+  tests/test_consent_guardian_access.py::test_issue_stores_only_scoped_digests_and_link_or_code_consumes_same_ticket
+  tests/test_consent_guardian_delivery.py::test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext
+  tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot
+  tests/test_consent_guardian_submissions.py::test_guardian_portal_submission_is_pending_and_records_verified_contact_not_child_self
+  tests/test_consent_guardians.py::test_admin_can_revoke_contact_and_foreign_camp_contacts_are_hidden
+  tests/test_operator_policy.py::test_postgres_concurrent_policy_writes_only_one_winner
+  tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once
+  tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row
+  tests/test_credit_payout.py
+  tests/test_consent_uploads.py
+  tests/test_settlements.py
+  tests/test_family_billing.py
+  tests/test_meal_booking_overrides.py
+  tests/test_cost_center_management.py
+  tests/test_tariff_management.py
+)
+export PYTEST_WORKERS=2 PLAYWRIGHT_PORT=15160
+export PYTEST_ADDOPTS='-v --durations=0 -rs'
+export MYPY_CACHE_DIR="$OUT/mypy-cache" RUFF_CACHE_DIR="$OUT/ruff-cache"
+npm run test:local
+.venv/bin/python -m mypy src --warn-unreachable
+.venv/bin/python src/manage.py makemigrations --dry-run --check
+node --test tests/requestFailureFilter.test.js
+.venv/bin/python scripts/ci/test_deploy_staging.py
+.venv/bin/python scripts/ci/test_image_revision.py
+DATABASE_URL="$TEST_PG_URL" .venv/bin/python -m pytest "${PG_TESTS[@]}" --junitxml="$OUT/pg.xml"
+for backend in sqlite postgresql; do
+    db=sqlite:///:memory:
+    if [[ $backend == postgresql ]]; then db=$TEST_PG_URL; fi
+    DATABASE_URL="$db" POSITION_REPORT_PERFORMANCE=1 POSITION_REPORT_BENCHMARK_JSON="$OUT/$backend.json" \
+      .venv/bin/python -m pytest tests/test_position_report_performance.py -m position_report_performance
+done
+```
+
+Die Sammlung `.venv/bin/python -m pytest --collect-only -q` ergibt die Sollmenge aus Datei, Testname und Parametervariante. Die regulären SQLite-IDs und die 32 Migrations-IDs müssen disjunkt sein und zusammen exakt dieser Menge entsprechen. Die Vereinigung der **bestandenen** IDs aus regulärem Lauf, Migrationen, PostgreSQL und explizitem Benchmark muss ebenfalls die gesamte Sollmenge ergeben. Der Browserabgleich verwendet Engine, relative Spezifikationsdatei, vollständigen Titel und Tags. Eine fehlende Variante oder ein Wechsel von bestanden auf übersprungen wäre ein Fehler. Die neun Untertests der Node-Datei und die beiden Deployment-Testprogramme werden zusätzlich über den jeweiligen Prozessstatus und ihre Zusammenfassungen geprüft.
+
+### Geänderte Testverträge
+
+- **Rollen und Audit.** Die Aufrufe in `test_admin_audit_db_integrity.py`, `test_admin_redesign.py`, `test_admin_shift_assignments.py`, `test_booking_audit.py`, `test_consent_review.py`, `test_credit_payout.py`, `test_custom_cost_centers.py`, `test_dashboard_ui.py`, `test_exporters.py`, `test_family_billing.py`, `test_finance_export.py`, `test_kjfp_export.py`, `test_meal_overview.py`, `test_payment_audit.py`, `test_settlement_runs.py`, `test_settlements.py` und `test_view_permissions.py` benötigen an 316 Stellen ausschließlich eine Rolle oder eine Identität für das Protokoll. Die Factory erzeugt je Konto einen eigenen unbenutzbaren Kennwortwert. Gruppen, Rechte, Sitzungsprüfung und alle Aufrufe von `force_login` bleiben erhalten. Nach Rückbenennung der beiden neuen Factories und Sortieren der Factory-Importe sind die Python-Syntaxbäume der 17 Module identisch mit B, einschließlich 430 Testfunktionen und 1.875 `assert`-Anweisungen. Konten für Kennwortänderungen, Anmeldung, Passkeys und Wiederherstellung behalten die echte Kennworteinrichtung.
+- **Vorab autorisierter Kiosk.** `kiosk_client` setzt bereits im Ausgangsstand vor jeder Anfrage absichtlich einen gültigen Lager-Cookie. Für den ersten neuen Zugang dieses Clients erzeugt die Fixture den Hash der festen synthetischen Test-PIN einmal je pytest-Prozess mit `CampKioskAccess.set_pin`. In jedem Test entstehen ein eigener Datenbankeintrag, eine eigene Generation und neue signierte Cookies. Das spart die vorherige zweite Schreiboperation. Bestehende Zugangsdaten bleiben erhalten. Bei einem zweiten Lager im selben Test oder einer Rotation wird erneut mit eigenem Salt gehasht. Tests der Zugangssperre verwenden weiter den nicht vorab autorisierten Client. Es gibt keinen Wechsel des produktiven Hashers und keine gespeicherten Prüfergebnisse.
+- **Historische Schemata.** Direkt nach der Preisförderung bzw. dem Kiosk-Audit sah ein nachgeschalteter Test 111 bzw. 74 ausstehende Migrationen. Eine Probe mit dem echten `MigrationExecutor` vor dem folgenden Fall `test_legacy_charge_cleanup_is_a_noop_for_current_schema` machte beide Reihenfolgefehler sichtbar. Nach dem Aufräumen waren es jeweils null. `restore_current_schema` stellt für diese Fälle sowie Jugendgruppe und Dienstzuordnung den aktuellen Stand auch nach einem Assertionsfehler vor der Datenbankbereinigung wieder her. Sämtliche Rückwege, Vorwärtsoperationen, historischen Daten, Constraints und Datenprüfungen laufen weiterhin gegen die jeweilige Datenbank.
+- **Zeitplanung.** Ab zwei regulären Workern führt `test-local.sh` den intern seriellen Migrationslauf neben den übrigen Python-Tests aus. Er verwendet eine eigene SQLite-Datenbank im Arbeitsspeicher und einen eigenen pytest-Cache. Bei mindestens zwei zusätzlichen CPUs gemäß `os.availableParallelism()` starten auch die beiden Playwright-Worker gleichzeitig. Eine konfigurierte Datenbank, eine `.env`, abweichende Django-Einstellungen oder weniger als zwei Worker aktivieren die bisherige Reihenfolge. `test_local_test_script.py` prüft beide Ablaufvarianten und die Auswertung von bis zu drei gleichzeitigen Fehlern. Im Abbruchversuch erhielten alle drei Prozessgruppen das Signal und der Runner endete mit Status 143.
+- **Leere Browserdatenbank.** Einmal je Aufruf entsteht die Vorlage durch vollständige Migration. Die geprüfte SQLite-Kopie jedes Workers und jedes isolierten Ersteinrichtungsfalls erhält erneut `migrate --noinput` und eine eigene minimale Einrichtung. Im Vergleich mit einer frisch migrierten Datenbank stimmten 298 Tabellen-, Index- und Triggerdefinitionen, 144 Migrationseinträge, alle 284 Berechtigungseinträge und die leere Gruppenliste überein. Kein Konto, Lager, Teilnehmer, Zugang oder Sitzungseintrag war vorhanden. Die Fremdschlüsselprüfung blieb leer. Ein Schemaeingriff in einer Kopie ließ die Vorlage unverändert. Einzelprobe in Sekunden mit 12,647 für das einmalige Erzeugen, 12,350 für eine unabhängige leere Migration und 1,465 bzw. 1,315 für Kopie samt erneutem Migrationsaufruf. Die Vorlage ist ausschließlich für Playwright bestimmt. `server_settings.py` trennt auch Medien und Backups je Server. Der Test mit drei echten Django-Dateiablagen speicherte denselben Dateinamen dreimal ohne fremden Lesezugriff. Nach dem Aufräumen waren alle drei Verzeichnisse entfernt. Der anschließende Lauf der vier Ersteinrichtungen und des KJFP-Exports bestand alle 15 Browserfälle ohne Wiederholung. Der gesamte Migrationstest bleibt davon unabhängig.
+- **Browserinteraktion.** Nach der Weiterleitung von `/setup/` verwendet `setupFirstAdmin` das bereits geladene Formular. Nur der erfolgreiche Erstzugriff auf das gemeinsame Testkonto wird je Worker vermerkt. Neue Browserkontexte, echte Anmelde-POSTs, Setup-Token und Rollenwechsel bleiben getrennt. Nach Abmeldung oder Fehlversuch öffnet `loginAsAdmin` weiter die Anmeldeseite. KJFP und Kiosk warten auf die konkrete Zielseite, Schriftarten und sichtbare Inhalte. Die frühere Ausnahme für die Firefox-Farbpräferenz entfällt nach einer echten Probe mit Hell–Dunkel–Hell. Eine zusätzliche Assertion überprüft die emulierte Systemeinstellung. Alle bisherigen `expect`-Zeilen, Browser, Tags, Zeitlimits und Fehlerprüfungen in den drei geänderten Spezifikationen bleiben erhalten.
+- **CI.** Die Abdeckung der PostgreSQL-Fälle wurde mit den unter SQLite ausgelassenen IDs abgeglichen. Der vorhandene Job prüft jetzt zusätzlich gleichzeitige Auszahlungen, konkurrierende Betreiberregeln, Belegquoten und Laufzeitlimits. Der neue Vertrag in `test_actions_workflows.py` scheiterte mit der früheren Auswahl. Mit allen bisherigen Staging-, Sperr- und Einwilligungsfällen und den vier neuen IDs besteht er.
+
+### Abdeckung und separate Datenbankproben
+
+Der instrumentierte reguläre SQLite-Lauf auf C mit zwei xdist-Workern meldete 3.789 bestandene Fälle, 65 backend- oder benchmarkabhängige Ausnahmen und 1.910 Warnungen in 555,45 s. Der im [ersten Vergleich](#vergleichbare-abdeckung) angegebene Messumfang bleibt gleich. Mit coverage.py 7.18.0 und identischen Regeln ergaben B und C jeweils **18.164 von 19.813 Anweisungen** sowie **5.131 von 6.252 Zweigen** bei 16 ausgeschlossenen Zeilen. In jeder der 107 Dateien stimmen die Listen der ausgeführten, fehlenden und ausgeschlossenen Zeilen sowie der ausgeführten und fehlenden Zweige exakt überein. Das ist eine Messung des Python-Pakets `billing`. Browser-, Migrations- und Datenbankverträge werden separat geprüft.
+
+In einem zusätzlichen, separat gemessenen Lauf auf PostgreSQL 16.16 bestanden 31 Migrationstests in 353,00 s. Der einzige dort übersprungene Fall prüft die Speicherung unterhalb der Cent-Grenze speziell in SQLite. Er ist im vollständigen SQLite-Migrationslauf enthalten. Die [Voraussetzungen alter Stornospalten](#sonderfall-alte-stornospalten-auf-postgresql) und der [Rückwege bei der Kontowiederherstellung](#rückwärtsmigrationen-der-kontowiederherstellung) bleiben unverändert.
+
+### Welche Alternativen wurden geprüft?
+
+**Gleichzeitige Python- und Browserläufe.** Zwei xdist-Worker führten die 297 Fälle in `test_account_recovery.py`, `test_account_recovery_workers.py`, `test_auth.py`, `test_login_email_change.py` und `test_notifications.py` aus. Die 32 SQLite-Migrationstests liefen in einem eigenen Prozess. Bei gleichzeitigem Start der 45 unten beschriebenen Browserfälle dauerte die Auswahl 537,188 s. Beim Browserstart nach den beiden Python-Prozessen dauerte sie 813,202 s. Alle 374 Fälle bestanden in beiden Varianten ohne Auslassungen oder Wiederholungen. Die Wandzeit sank in dieser Probe um 33,9 %. Die einzelnen Browserläufe dauerten unter dieser Last länger (483,947 statt 386,314 s). Die CPU-Zeit der gesamten Prozessgruppe stieg von rund 1.853 auf 1.925 s. Das begründet die Kapazitätsprüfung vor dem überlappenden Start.
+
+**Parallelität im Browser.** Dieselben 15 Szenarien je Engine liefen mit echten Django-Servern und allen drei Browsern. Enthalten sind vier isolierte Lagereinrichtungen, der KJFP-Export und zehn Abläufe in `fliegerlager.spec.js`, darunter Abrechnung, Berechtigungen, Frühstück, Kiosk, Layout und Farbpräferenz. Jede Variante lief einmal mit frischen Daten. Der lokale Standard bleibt bei zwei Workern.
+
+| Worker | Bestanden | Timeout | Wandzeit | Median je Fall | Längster erfolgreicher Fall mit 30-s-Limit |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 45 | 0 | 378,612 | 14,225 | 19,257 |
+| 3 | 45 | 0 | 354,602 | 18,599 | 28,788 |
+| 4 | 39 | 6 | 377,084 | – | – |
+
+Drei Worker verkürzten die Wandzeit in diesem Versuch um 6,3 %. Bei drei WebKit-Fällen waren bereits über 85 % des Zeitbudgets aufgebraucht. Bei vier Workern überschritten die manuelle Buchung und die Frühstücksvorbestellung in Firefox und WebKit sowie Archivierung mit Abrechnungslauf und Layoutprüfung in WebKit das Zeitlimit. Längere Timeouts, weitere Wiederholungen und eine kleinere Browserauswahl wurden ausgeschlossen. Die misslungene Variante bleibt als Belastungsversuch ausgewiesen.
+
+**Anmeldevorbereitung.** Sechs identische Chromium-Fälle mit einem Worker prüften Archivierung, manuelle Buchung, Editorrechte, Preisdialog, Profiländerung und Sammellöschung. Vorher und nachher gab es sechs Aufrufe von `/setup/`, einen Einrichtungs-POST und sechs Anmelde-POSTs. Die GETs auf `/login/` sanken von zwölf auf sieben und die zusätzlichen Django-Prozesse zur Kontosuche von fünf auf null. Die Summe der Fallzeiten sank von 37,773 auf 34,192 Sekunden. Einschließlich Server- und Vorlagenstart stieg die Dauer dieses kleinen Ein-Worker-Laufs von 53,748 auf 54,377 Sekunden. Das ist bei einem einzelnen Server eine Mehrzeit von 0,629 Sekunden.
+
+**Rollen und Kiosk.** Je Stand lief dieselbe Auswahl einmal seriell mit frischer Datenbank. Die Wandzeit reicht vom Eintritt in `pytest.main` bis zur Rückkehr. Dünne Zähler um `PBKDF2PasswordHasher.encode` und `CursorWrapper.execute` gaben alle Argumente unverändert an die echten Methoden weiter. Erfasst wurden nur Anzahlen. Die per JUnit-XML verglichenen Test-IDs und Ergebnisse waren je Auswahl identisch.
+
+| Auswahl | Wandzeit B → C | CPU-Zeit B → C | Passwort- und PIN-Ableitungen B → C | Schreibzugriffe B → C |
+| --- | ---: | ---: | ---: | --- |
+| 17 Rollenmodule | 220,901 → 71,972 | 220,268 → 71,672 | 627 → 124 | Je 618 Kontoanlagen, 602 → 104 Kennwort-Updates |
+| Vier Kioskmodule | 208,350 → 109,129 | 208,009 → 108,963 | 487 → 193 | Je 328 Zugangsanlagen, 688 → 393 Zugangs-Updates |
+
+Von den 649 Rollenfällen liefen je 648 auf SQLite. Der parallele Auszahlungsfall benötigt den PostgreSQL-Nachweis. Die Kioskauswahl umfasst alle 360 Fälle aus `test_kiosk.py`, `test_kiosk_partner_access.py`, `test_kiosk_camp_phases.py` und `test_kiosk_access.py`. Alle bestanden in beiden Läufen. Das sind Beobachtungen ganzer Module einschließlich anderer Fixtures und echter Prüfungen. Die Einsparungen dieser Stichproben dürfen weder untereinander noch zum Gesamtergebnis addiert werden.
+
+**Kosten der Browserisolation.** Als bewusst kleiner Kontrollversuch startete jeweils eine Gruppe mit zwei bzw. vier Prozessen derselben Engine. Jeder Prozess legte nacheinander eigene Browserkontexte mit jeweils einer leeren Seite an, prüfte `about:blank` und schloss den Kontext. Je Engine waren es 200 Kontexte. Die drei Engines liefen nacheinander, ohne Anwendung, Navigation, Tracing oder fachliche Assertions.
+
+| Prozesse | Chromium | Firefox | WebKit | 600 leere Kontexte gesamt |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 5,481 | 54,668 | 24,588 | 84,737 |
+| 4 | 4,427 | 47,302 | 20,545 | 72,274 |
+
+Der Versuch illustriert die Größenordnung auf diesem Rechner. Er misst keine Anwendungstests und begründet keine allgemeine theoretische Untergrenze.
 
 ## Übergabe für #713 und #154
 

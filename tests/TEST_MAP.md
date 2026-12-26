@@ -1,6 +1,6 @@
 # Test-Landkarte
 
-Nach #669 enthält `tests/` **174 pytest-Module, 38 Playwright-Spezifikationen und 1 direkter Node-Test**. Die Listen führen jede Datei genau einmal. Die Sammlung für #669 umfasst 3.861 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Ausführungsnachweise stehen im Bereinigungsbericht.
+Nach #669 enthält `tests/` **175 pytest-Module, 38 Playwright-Spezifikationen und 1 direkter Node-Test**. Die Listen führen jede Datei genau einmal. Die Sammlung für #669 umfasst 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Ausführungsnachweise stehen im Bereinigungsbericht.
 
 ## Testebenen und Auswahl
 
@@ -10,7 +10,7 @@ Nach #669 enthält `tests/` **174 pytest-Module, 38 Playwright-Spezifikationen u
 | Pull Request | Qualitätschecks, Python-Tests und Browserprüfung nach CI-Konfiguration. Voller Chromium-Lauf als Browserbasis; Firefox und WebKit führen die als `@cross-browser` markierten Regressionen aus. | Nicht durch leichtere Tests ersetzen: separate PostgreSQL-Parallelität, Berechtigungsgrenzen, Release-/Sicherheitschecks. |
 | Integration auf `main` | Vollständige Browsermatrix ohne Auswahlfilter und Python; separate PostgreSQL-, Migrations-, Performance- und Sicherheitsprüfungen gemäß CI. | Ein grüner Teillauf ist kein Nachweis für die volle Matrix. |
 
-[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) bestimmen die Auswahl. Die Tabelle gilt für Codeänderungen. Reine Dokumentationsänderungen durchlaufen die Pfadprüfung, die Testmatrix entfällt. Zwei xdist-Worker teilen reguläre Python-Tests dateiweise auf (`--dist=loadfile`). `test_migrations.py` läuft getrennt und seriell. Der PostgreSQL-16-Job prüft parallele Zugriffe, die Staging-Hilfen und ausgewählte Einwilligungsabläufe. Unter SQLite übersprungene Sperrtests benötigen diesen Nachweis oder einen gezielten Lauf mit PostgreSQL.
+[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) bestimmen die Auswahl. Die Tabelle gilt für Codeänderungen. Reine Dokumentationsänderungen durchlaufen die Pfadprüfung, die Testmatrix entfällt. Zwei xdist-Worker teilen reguläre Python-Tests dateiweise auf (`--dist=loadfile`). `test_migrations.py` läuft getrennt und seriell. Der PostgreSQL-16-Job prüft parallele Zugriffe, die Staging-Hilfen und ausgewählte Einwilligungsabläufe. Für Auszahlungen, Betreiberregeln, Belegquoten und Laufzeitlimits prüft `test_actions_workflows.py` die explizite Auswahl der vier zusätzlichen PostgreSQL-Fälle. Unter SQLite übersprungene Sperrtests benötigen diesen Nachweis oder einen gezielten Lauf mit PostgreSQL.
 
 ## Messbasis und bisherige Konsolidierung
 
@@ -50,6 +50,18 @@ Bei Buchungen wartet nur die erste Abfrage, bei Rücknahmen jede Abfrage. Die vi
 - `test_migrations.py::test_legacy_charge_cancellation_columns_are_migrated_and_removed` prüft den Zeitpunkt jetzt exakt sowie zusätzlich den Betrag. Benutzer, Audit-Aktion, entfernte Spalten und eine anschließende Neubuchung bleiben geprüft. Bei den [Altspalten aus #48](../docs/architecture/repo-cleanup-report.md#sonderfall-alte-stornospalten-auf-postgresql) gilt auf PostgreSQL die dokumentierte sofortige Fremdschlüsselprüfung. Aktuelles und unvollständiges Schema bleiben eigenständige Fälle.
 - Die beiden Fälle `test_account_recovery_migration_reverse_removes_*` aus demselben Modul prüfen beim [Rückweg von 0075 und 0074](../docs/architecture/repo-cleanup-report.md#rückwärtsmigrationen-der-kontowiederherstellung) die Entfernung nicht darstellbarer Begleitgeräte bzw. Wiederherstellungsmails und den Erhalt der übrigen Zuordnungen und Zustellungen. Nur diese beiden Rückwege und der Altstornofall teilen die PostgreSQL-Vorbereitung.
 - `test_coverage_configuration.py` stellt sicher, dass alleinstehende Platzhalter (`pass`, `...`) ausgeschlossen bleiben. `password`, mit `user_passes_test` dekorierte Funktionen und Funktionskörper mit `tuple[str, ...]` als Rückgabetyp bleiben messbar. `test_pqc_crypto_hygiene.py` prüft Reihenfolge und Wechsel der Ersatzschlüssel unabhängig von der Lesbarkeit historischer Daten.
+
+### Testvorbereitung und Ausführung
+
+| Bereich | Optimierung und weiterhin geprüfter Vertrag |
+| --- | --- |
+| Rollen und Audit | `ActorFactory` und `SuperUserActorFactory` erzeugen je ein eigenes aktives Konto mit unbenutzbarem Kennwort für Protokolle oder `force_login`. `test_factories.py` prüft einen INSERT, Staff- und Superuser-Flags, verschiedene Sitzungs-Hashes, die tatsächliche Identität und korrekte sowie falsche Anmeldedaten bei Konten mit Kennwort. Explizite Kennwörter durchlaufen Djangos konfigurierten Hasher. |
+| Einsatz der Rollen-Fixtures | Verwaltung, Dienste, Dashboard, Buchungs- und Zahlungsaudit, Einwilligungsprüfung, Auszahlungen, Kostenstellen, Verpflegung, Familien, Abrechnung und Exporte. Die Zuordnung im [Bereinigungsbericht](../docs/architecture/repo-cleanup-report.md) nennt die 17 Module. Alle Rollenwechsel und Aufrufe von `force_login` bleiben erhalten. |
+| Vorbereiteter Lagerzugang | `test_factories.py` prüft einen INSERT, korrekte und falsche PIN, Widerruf, Erhalt einer geänderten PIN sowie unterschiedliche Hashes und Generationen bei zwei Lagern. Nur der erste neue Zugang des vorab autorisierten Clients verwendet den je Prozess erzeugten Hash. `test_kiosk_access.py` prüft Anmeldung, Ablauf, Missbrauch und Sperrung weiterhin mit echten neuen Zugangsdaten. |
+| Migrationsgrenzen | Die Fälle für Preisförderung, Kiosk-Audit, Jugendgruppe und Dienstzuordnung in `test_migrations.py` stellen das aktuelle Schema vor dem Aufräumen wieder her. Der folgende Test für Storno-Altspalten im aktuellen Schema prüft seine Voraussetzung über den Migrationsplan. |
+| Browseranmeldung und Darstellung | `fliegerlager.spec.js` nutzt nach der Weiterleitung die geladene Anmeldeseite. Jeder Test durchläuft die echte Ersteinrichtung oder Anmeldung. Die Systemfarbvorgabe gilt jetzt auch für Firefox. Kiosk-Layout und `kjfp_export.spec.js` prüfen nach dem tatsächlichen Laden der Seiten und Schriftarten weiter die Geometrie, Interaktionen und Fehlerlisten. |
+| SQLite im Browser | `test_e2e_fixture_contract.py` prüft getrennte Kopien für Worker und Ersteinrichtung, getrennte Medien- und Backup-Verzeichnisse, unveränderte Vorlage, unbekannte bzw. bestehende Ziele, Symlinks, defekte und fehlende Quellen. Die E2E-Fälle verwenden weiter getrennte Browserkontexte und echte HTTP-Anfragen. |
+| Lokaler Ablauf | `test_local_test_script.py` prüft die getrennten Prozesse, die CPU-abhängige parallele Browserausführung, die serielle Reihenfolge bei eigener Konfiguration sowie Einzel-, Doppel- und Dreifachfehler. Jeder der sechs Schritte zählt im Ergebnis. |
 
 ## Schutzregeln
 
@@ -248,6 +260,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_deployment_updates.py`](test_deployment_updates.py)
 - [`test_dev_promotion_migration.py`](test_dev_promotion_migration.py)
 - [`test_e2e_fixture_contract.py`](test_e2e_fixture_contract.py)
+- [`test_factories.py`](test_factories.py) (Rollen, Kennwörter, getrennte Sitzungen und Anzahl der Datenbankabfragen)
 - [`test_extend_staging_demo.py`](test_extend_staging_demo.py) (PostgreSQL 16, Staging-Erweiterung mit Kiosk-Storno, Winterabrechnung und Vorabzugang)
 - [`test_gunicorn_logging.py`](test_gunicorn_logging.py)
 - [`test_gunicorn_parser_guard.py`](test_gunicorn_parser_guard.py)
@@ -331,4 +344,5 @@ node --test tests/requestFailureFilter.test.js
 ## Gemeinsame Testinfrastruktur
 
 - [`conftest.py`](conftest.py), [`factories.py`](factories.py), [`kiosk_helpers.py`](kiosk_helpers.py): isolierte Testdaten und autorisierte Kiosk-Sitzungen. [`gunicorn_probe_app.py`](gunicorn_probe_app.py) stellt die Prüf-App für Gunicorn bereit; `__init__.py` markiert das Testpaket.
+- [`e2e/globalSetup.js`](e2e/globalSetup.js) und [`e2e/sqlite_snapshot.py`](e2e/sqlite_snapshot.py) legen die [Vorlage und isolierte Datenbankkopien](e2e/README.md#server-und-daten) an. [`e2e/server_settings.py`](e2e/server_settings.py) trennt Uploads und Backups.
 - [`e2e/fixtures.js`](e2e/fixtures.js) und [`e2e/kioskAccess.js`](e2e/kioskAccess.js): Playwright-Worker, getrennte Datenbanken und Lagerzugang. [`e2e/syntheticPdf.js`](e2e/syntheticPdf.js) und [`e2e/requestFailureFilter.js`](e2e/requestFailureFilter.js): synthetische PDF-Dateien und Browser-Netzfehlerfilter.
