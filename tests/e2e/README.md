@@ -1,30 +1,21 @@
-# `tests/e2e`
+# Browserprüfungen
 
-Playwright-End-to-End-Tests.
+Die [Test-Landkarte](../TEST_MAP.md) ordnet die Spezifikationen nach Fachgebiet und beschreibt die Auswahl für Pull Requests und Main. Die [lokale Einrichtung](../../README.md#tests) enthält die Installationsbefehle.
 
-`fliegerlager.spec.js` folgt dem Stil von `windenbuch.spec.js`: kleine Hilfsfunktionen, role-/label-basierte Selektoren und echte Browserablaeufe.
+## Server und Daten
 
-Die Tests pruefen:
+[fixtures.js](fixtures.js) startet über [start-e2e.sh](../../scripts/start-e2e.sh) je Worker einen Django-Prozess auf einem eigenen Port. Die Basis ist `PLAYWRIGHT_PORT` oder 3101, dazu kommt der Worker-Index. Die SQLite-Datei `e2e_<Basisport>_<Worker-Index>.sqlite3` liegt im temporären Verzeichnis des Systems. Django-Shell und Browser verwenden dieselbe Worker-Datenbank. [camp_list_and_create.spec.js](camp_list_and_create.spec.js) verwendet für die Ersteinrichtung je Test einen freien Port und eine eigene Datenbank.
 
-- Ersteinrichtung mit erstem Admin.
-- Login und Logout.
-- Lageranlage.
-- Deutsche Aktionslabels und Exportlinks.
-- Admin-Bearbeitung einer Buchung inklusive sichtbarem Änderungsprotokoll.
-- Native Dialoge fuer das Anlegen und Bearbeiten von Preisregeln.
-- Dienstvorlagen, Dienstgenerierung sowie Uebernahme und Tausch im Teilnehmer-Kiosk.
-- Kiosk-Buchungen fuer Getraenke und Mahlzeiten mit vorab vergebener persoenlicher PIN.
-- Sichtbares Vereinslogo und geladenes CSS.
-- Desktop- und iPhone-Viewports ohne unerwarteten horizontalen Overflow.
+Nur unbenutzte Testports und entbehrliche Testdaten verwenden. Das Startskript räumt belegte Ports und die angegebene SQLite-Datei vor der Einrichtung auf. Die Fixtures geben die lokale Basis-URL vor. Ein externer Dienst ist für diese Tests nicht vorgesehen.
 
-Vor lokalen E2E-Laeufen muessen die Playwright-Systemabhaengigkeiten installiert sein:
+## Ausführung
 
 ```bash
-npx playwright install-deps
-npx playwright install
 npm run test:e2e
+npm run test:e2e -- --project=firefox --grep @cross-browser
+npm run test:e2e -- tests/e2e/admin_mobile.spec.js --project=chromium --workers=1
 ```
 
-Playwright startet standardmaessig einen isolierten Django-Testserver ueber `scripts/start-e2e.sh` und nutzt `tmp/e2e.sqlite3`. Die Suite laeuft lokal mit zwei Workern in Chromium, Firefox und WebKit. In CI wird sie wegen der begrenzten Browser-Ressourcen seriell mit einem Worker und einem Retry ausgefuehrt. Das Startskript entfernt veraltete Server-/Datenbankreste, damit keine Zombie-Prozesse Folgelaeufe blockieren. Mit `PLAYWRIGHT_USE_EXTERNAL_SERVER=1` kann stattdessen ein bereits laufender Server gegen `PLAYWRIGHT_BASE_URL` verwendet werden.
+[playwright.config.js](../../playwright.config.js) definiert Chromium, Firefox und WebKit, lokal zwei Worker ohne Retry, in CI einen Worker mit einem möglichen Retry je Browserjob. [GitHub Actions](../../.github/workflows/ci.yml) stellt die Browser im versionierten Playwright-Image bereit. `scripts/check_playwright_image.py` gleicht die Version mit `package-lock.json` ab.
 
-In GitHub Actions werden die Browser-Binaries in `~/.cache/ms-playwright` mit einem Cache-Key aus `package-lock.json` wiederverwendet. Bei Cache-Hit installiert CI nur die Systemabhaengigkeiten; bei Cache-Miss laedt Playwright die Browser neu.
+Bei neuen Fällen gemeinsame Einrichtung aus `fixtures.js` verwenden. App-Anmeldung, Django-Administration, Ersteinrichtung, Gastzugang und Kiosk benötigen unterschiedliche Berechtigungen. Vorhandene Prüfungen für Tastaturbedienung, mobile Ansichten, Layout, fehlgeschlagene Anfragen und Konsolenfehler beibehalten.

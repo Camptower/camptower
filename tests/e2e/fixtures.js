@@ -34,16 +34,20 @@ async function fillSetupToken(page) {
   await page.locator("#id_setup_token").fill(setupToken);
 }
 
+async function submitFirstAdminForm(page, username = "admin") {
+  await page.locator("#id_username").fill(username);
+  await page.locator("#id_email").fill("admin@example.test");
+  await page.locator("#id_password1").fill("strong-test-pass-123");
+  await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
+  await page.getByRole("button", { name: "Admin anlegen" }).click();
+}
+
 async function openAdmin(page) {
   await page.goto("/setup/");
   if (new URL(page.url()).pathname === "/setup/") {
     await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await fillSetupToken(page);
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
+    await submitFirstAdminForm(page);
   } else {
     await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
     await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
@@ -51,6 +55,23 @@ async function openAdmin(page) {
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   }
   await expect(page).toHaveURL(/\/camps\/$/);
+}
+
+async function openDjangoAdmin(page) {
+  await page.goto("/setup/");
+  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
+    await submitFirstAdminForm(page);
+    await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+    await page.waitForLoadState("load");
+  }
+
+  await page.goto("/admin/login/");
+  if (page.url().includes("/admin/login")) {
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: /Log in|Anmelden/ }).click();
+  }
+  await expect(page).toHaveURL(/\/admin\/?$/);
 }
 
 function waitForHttpServer(baseURL, serverProcess) {
@@ -153,4 +174,6 @@ exports.test = test;
 exports.expect = expect;
 exports.runDjangoShell = runDjangoShell;
 exports.openAdmin = openAdmin;
+exports.openDjangoAdmin = openDjangoAdmin;
 exports.fillSetupToken = fillSetupToken;
+exports.submitFirstAdminForm = submitFirstAdminForm;

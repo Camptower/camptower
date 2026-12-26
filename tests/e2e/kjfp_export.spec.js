@@ -1,5 +1,5 @@
 const fs = require("fs");
-const { fillSetupToken, expect, test, waitForPageFonts } = require("./fixtures");
+const { expect, submitFirstAdminForm, test, waitForPageFonts } = require("./fixtures");
 const { openAppearanceSwitch, openCampGroup } = require("./kioskAccess");
 const {
   isAllowedAdminMobileCancelledFailure,
@@ -47,12 +47,7 @@ async function setupFirstAdmin(page) {
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
-  await page.locator("#id_username").fill("admin");
-  await page.locator("#id_email").fill("admin@example.test");
-  await page.locator("#id_password1").fill("strong-test-pass-123");
-  await page.locator("#id_password2").fill("strong-test-pass-123");
-  await fillSetupToken(page);
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  await submitFirstAdminForm(page);
   await expect(page).toHaveURL(/\/camps\/?$/);
   await page.waitForLoadState("load");
 }
