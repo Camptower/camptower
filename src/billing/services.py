@@ -710,6 +710,32 @@ class SettlementResult:
         return tuple(dict.fromkeys(line.target_name for line in self.lines if line.target_name))
 
 
+def _build_settlement_result(
+    participant: Participant,
+    lines: list[SettlementLine],
+    *,
+    total_paid: Decimal,
+    total_advanced: Decimal,
+    total_payouts: Decimal,
+) -> SettlementResult:
+    """Build a settlement result from loaded inputs and rounded line totals."""
+    total_gross = money(sum((line.gross_total for line in lines), ZERO))
+    total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
+    total_due = money(sum((line.total for line in lines), ZERO))
+    balance = money(total_due - total_paid - total_advanced + total_payouts)
+    return SettlementResult(
+        participant=participant,
+        lines=lines,
+        total_gross=total_gross,
+        total_subsidy=total_subsidy,
+        total_due=total_due,
+        total_paid=total_paid,
+        total_advanced=total_advanced,
+        total_payouts=total_payouts,
+        balance=balance,
+    )
+
+
 def money(value):
     return (value or ZERO).quantize(Decimal("0.01"))
 
@@ -2501,9 +2527,6 @@ def calculate_participant_settlement(participant):
         + drink_charge_lines(participant)
         + shared_expense_charge_lines(participant)
     )
-    total_gross = money(sum((line.gross_total for line in lines), ZERO))
-    total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
-    total_due = money(sum((line.total for line in lines), ZERO))
     total_paid = money(participant.payments.filter(deleted_at__isnull=True).aggregate(total=Sum("amount"))["total"])
     total_advanced = money(
         Expense.objects.filter(
@@ -2513,17 +2536,12 @@ def calculate_participant_settlement(participant):
         ).aggregate(total=Sum("amount"))["total"]
     )
     total_payouts = money(sum((payout.amount for payout in participant.credit_payouts.all()), ZERO))
-    balance = money(total_due - total_paid - total_advanced + total_payouts)
-    return SettlementResult(
-        participant=participant,
-        lines=lines,
-        total_gross=total_gross,
-        total_subsidy=total_subsidy,
-        total_due=total_due,
+    return _build_settlement_result(
+        participant,
+        lines,
         total_paid=total_paid,
         total_advanced=total_advanced,
         total_payouts=total_payouts,
-        balance=balance,
     )
 
 
@@ -2616,24 +2634,17 @@ def calculate_participant_settlements(
             + drink_charge_lines(participant, prefetched_participant.settlement_drink_entries)
             + shared_expense_charge_lines(participant, prefetched_participant.settlement_expense_allocations)
         )
-        total_gross = money(sum((line.gross_total for line in lines), ZERO))
-        total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
-        total_due = money(sum((line.total for line in lines), ZERO))
         total_paid = money(sum((payment.amount for payment in prefetched_participant.settlement_payments), ZERO))
         total_advanced = money(
             sum((expense.amount for expense in prefetched_participant.settlement_advanced_expenses), ZERO)
         )
         total_payouts = money(sum((payout.amount for payout in prefetched_participant.settlement_payouts), ZERO))
-        results[participant_id] = SettlementResult(
-            participant=participant,
-            lines=lines,
-            total_gross=total_gross,
-            total_subsidy=total_subsidy,
-            total_due=total_due,
+        results[participant_id] = _build_settlement_result(
+            participant,
+            lines,
             total_paid=total_paid,
             total_advanced=total_advanced,
             total_payouts=total_payouts,
-            balance=money(total_due - total_paid - total_advanced + total_payouts),
         )
     return results
 

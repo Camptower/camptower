@@ -1,19 +1,26 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from billing.models import Charge, Expense, ExpenseAllocation, PriceRule
-from billing.services import calculate_participant_settlement, participant_kiosk_summaries
+from billing.models import Charge, CreditPayout, CustomTariffGroup, Expense, ExpenseAllocation, PriceRule
+from billing.services import (
+    calculate_participant_settlement,
+    calculate_participant_settlements,
+    participant_kiosk_summaries,
+    set_tariff_mode,
+)
 from tests.factories import (
     CampFactory,
     ChargeFactory,
     DrinkEntryFactory,
     ExpenseFactory,
     ParticipantFactory,
+    ParticipantFamilyMemberFactory,
     PaymentFactory,
     PriceRuleFactory,
     UserFactory,
@@ -241,6 +248,145 @@ def test_settlement_allows_overpayment():
 
     assert result.balance == Decimal("-5.00")
     assert result.is_overpaid is True
+
+
+@pytest.mark.django_db
+def test_single_and_batch_settlement_totals_match_across_finance_inputs():
+    camp = CampFactory(tariff_mode="group", starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 5))
+    admin = UserFactory()
+    tariff_group = CustomTariffGroup.objects.create(
+        camp=camp,
+        name="Ermäßigt",
+        subsidy_rate=Decimal("0.2500"),
+    )
+    participant = ParticipantFactory(
+        camp=camp,
+        is_youth_group=True,
+        tariff_group=tariff_group,
+        hilfssatz=Decimal("0.5000"),
+        booked_nights=2,
+        actual_nights=3,
+    )
+    PriceRuleFactory(
+        camp=camp,
+        kind=PriceRule.Kind.CAMP_FLAT,
+        name="Lagerpauschale",
+        unit_price=Decimal("20.00"),
+        is_default=True,
+    )
+    PriceRuleFactory(
+        camp=camp,
+        kind=PriceRule.Kind.NIGHT,
+        name="Übernachtung",
+        unit_price=Decimal("4.00"),
+        is_default=True,
+    )
+    companion = ParticipantFamilyMemberFactory(
+        guardian=participant,
+        first_name="Begleitung",
+        role="companion",
+        is_youth_group=True,
+    )
+    ChargeFactory(
+        participant=participant,
+        description="Erstattete Buchung",
+        unit_price=Decimal("6.00"),
+        foerdersatz=Decimal("0.2500"),
+        family_member=companion,
+    )
+    deleted_charge = ChargeFactory(
+        participant=participant,
+        description="Stornierte Buchung",
+        unit_price=Decimal("99.00"),
+    )
+    deleted_charge.deleted_at = timezone.now()
+    deleted_charge.save(update_fields=["deleted_at"])
+    DrinkEntryFactory(participant=participant, quantity=2, unit_price=Decimal("1.50"))
+    PaymentFactory(participant=participant, amount=Decimal("30.00"))
+    deleted_payment = PaymentFactory(participant=participant, amount=Decimal("99.00"))
+    deleted_payment.deleted_at = timezone.now()
+    deleted_payment.save(update_fields=["deleted_at"])
+    expense = ExpenseFactory(
+        participant=participant,
+        amount=Decimal("8.00"),
+        reimbursable=True,
+        status=Expense.Status.APPROVED,
+    )
+    ExpenseAllocation.objects.create(expense=expense, participant=participant, amount=Decimal("3.00"))
+    CreditPayout.objects.create(
+        participant=participant,
+        amount=Decimal("2.00"),
+        method=CreditPayout.Method.CASH,
+        created_by=admin,
+        idempotency_key=uuid4(),
+    )
+
+    single_before_restore = calculate_participant_settlement(participant)
+    batch_before_restore = calculate_participant_settlements([participant])[participant.pk]
+    assert single_before_restore == batch_before_restore
+    assert single_before_restore.total_gross == Decimal("64.00")
+    assert single_before_restore.total_subsidy == Decimal("1.50")
+    assert single_before_restore.total_due == Decimal("62.50")
+    assert single_before_restore.total_paid == Decimal("30.00")
+    assert single_before_restore.total_advanced == Decimal("8.00")
+    assert single_before_restore.total_payouts == Decimal("2.00")
+    assert single_before_restore.balance == Decimal("26.50")
+    assert all("Stornierte Buchung" not in line.label for line in single_before_restore.lines)
+    assert any(line.target_name == companion.full_name for line in single_before_restore.lines)
+
+    deleted_charge.deleted_at = None
+    deleted_charge.save(update_fields=["deleted_at"])
+    deleted_payment.deleted_at = None
+    deleted_payment.save(update_fields=["deleted_at"])
+    restored_single = calculate_participant_settlement(participant)
+    restored_batch = calculate_participant_settlements([participant])[participant.pk]
+
+    assert restored_single == restored_batch
+    assert restored_single.total_gross == Decimal("163.00")
+    assert restored_single.total_subsidy == Decimal("1.50")
+    assert restored_single.total_due == Decimal("161.50")
+    assert restored_single.total_paid == Decimal("129.00")
+    assert restored_single.total_advanced == Decimal("8.00")
+    assert restored_single.total_payouts == Decimal("2.00")
+    assert restored_single.balance == Decimal("26.50")
+    assert any("Stornierte Buchung" in line.label for line in restored_single.lines)
+    assert restored_single != single_before_restore
+
+
+def test_empty_batch_returns_without_database_access():
+    assert calculate_participant_settlements([]) == {}
+
+
+@pytest.mark.django_db
+def test_tariff_mode_change_keeps_single_batch_parity():
+    camp = CampFactory(tariff_mode="group")
+    tariff_group = CustomTariffGroup.objects.create(
+        camp=camp,
+        name="Ermäßigt",
+        subsidy_rate=Decimal("0.2500"),
+    )
+    participant = ParticipantFactory(
+        camp=camp,
+        is_youth_group=True,
+        tariff_group=tariff_group,
+        hilfssatz=Decimal("0.5000"),
+        berufssatz=Decimal("0.2000"),
+    )
+    ChargeFactory(participant=participant, unit_price=Decimal("10.00"), foerdersatz=Decimal("0.4000"))
+
+    grouped_single = calculate_participant_settlement(participant)
+    grouped_batch = calculate_participant_settlements([participant])[participant.pk]
+    assert grouped_single == grouped_batch
+    assert grouped_single.total_subsidy == Decimal("1.00")
+    assert grouped_single.total_due == Decimal("9.00")
+
+    admin = UserFactory(is_superuser=True)
+    set_tariff_mode(camp=camp, mode="personal", changed_by=admin)
+    personal_single = calculate_participant_settlement(participant)
+    personal_batch = calculate_participant_settlements([participant])[participant.pk]
+    assert personal_single == personal_batch
+    assert personal_single.total_subsidy == Decimal("0.40")
+    assert personal_single.total_due == Decimal("9.60")
 
 
 @pytest.mark.django_db
