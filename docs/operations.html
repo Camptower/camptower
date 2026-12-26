@@ -31,11 +31,12 @@
 . .venv/bin/activate
 pip install -r requirements-dev.txt
 pre-commit install
-npm install
+npm ci
 python src/manage.py migrate
 python src/manage.py bootstrap_roles
+python src/manage.py createsuperuser
 python src/manage.py runserver</code></pre>
-        <p>Das erste Administratorkonto lokal mit <code>docker compose exec app python manage.py createsuperuser</code> anlegen. Für die Einrichtung im Browser ist ein eigener Einrichtungscode erforderlich.</p>
+        <p>Das lokale Administratorkonto wird mit dem lokalen Python-Interpreter angelegt. Für Docker und Server gelten die Schritte zur <a href="../deploy/README.md#ersteinrichtung">Ersteinrichtung</a>.</p>
       </section>
 
       <section>
@@ -63,24 +64,19 @@ python src/manage.py runserver</code></pre>
       <section>
         <h2>Docker</h2>
         <pre><code>cp .env.example .env
+# Vor dem Start alle Pflichtwerte aus docs/runtime-settings.md setzen
 docker compose pull
 docker compose up -d</code></pre>
-        <p>Danach läuft die App standardmäßig unter <code>http://127.0.0.1:8000</code>. Compose zieht das veröffentlichte Image <code>ghcr.io/camptower/camptower:prod</code>; ein lokaler Build ist nicht erforderlich. Der Container-Start führt Migrationen, <code>bootstrap_roles</code>, <code>collectstatic</code> und anschließend Gunicorn aus.</p>
+        <p>Vor <code>pull</code> und <code>up</code> müssen die neun Pflichtwerte in <code>.env</code> gesetzt sein. Die <a href="runtime-settings.md">Laufzeitoptionen</a> beschreiben Werte und Proxybedingungen. Das <a href="../deploy/README.md">Self-host-Runbook</a> dokumentiert Stack, Persistenz und Upgrades. Der interne Port ist standardmäßig an <code>127.0.0.1:8000</code> gebunden. Im Browser die konfigurierte HTTPS-Adresse verwenden. Compose zieht das veröffentlichte Image <code>ghcr.io/camptower/camptower:prod</code>. Ein lokaler Build ist nicht erforderlich. Der Container-Start führt Migrationen, <code>bootstrap_roles</code>, <code>collectstatic</code> und anschließend Gunicorn aus.</p>
         <p>PostgreSQL und Django besitzen Compose-Healthchecks. <code>docker compose ps</code> zeigt den Zustand; <code>curl http://localhost:8000/healthz/</code> prüft die Bereitschaft ohne fachliche Daten offenzulegen.</p>
-        <p>Superuser können über den Menüpunkt <strong>Updates</strong> das neueste Image und dessen letzten Change prüfen. Der interne Update-Agent erstellt vor der Installation ein Datenbank-Backup, startet nur den App-Container neu und rollt bei fehlgeschlagenem Healthcheck auf das vorherige Image zurück. Der Agent-Port wird nicht veröffentlicht.</p>
+        <p>Superuser können im Betreiberbereich unter <strong>Updates und Sicherungen</strong> das Image und seine letzte Änderung prüfen. Der interne Update-Agent sichert die Datenbank, setzt das App-Image über Portainer und stellt den Stack neu bereit. Bei fehlgeschlagenem Healthcheck versucht er, das vorherige App-Image anhand seines Digests wiederherzustellen. Datenbankmigrationen werden nicht automatisch zurückgerollt. Der Agent-Port wird nicht veröffentlicht. Details stehen im <a href="../deploy/README.md#updates">Update-Runbook</a>.</p>
       </section>
 
       <section>
         <h2>Backup und Wiederherstellung</h2>
-        <p><code>BACKUP_DIR</code> bestimmt das lokale, persistente Backup-Verzeichnis und ist standardmäßig <code>./backups</code>. Dieses Verzeichnis wird nicht versioniert.</p>
-        <pre><code>./scripts/postgres-backup.sh
-ls -lh "${BACKUP_DIR:-./backups}"
-
-docker compose stop app
-RESTORE_CONFIRM=YES ./scripts/postgres-restore.sh fliegerlager-YYYYMMDDTHHMMSSZ.sql.gz
-docker compose start app
-curl http://localhost:8000/healthz/</code></pre>
-        <p>Ein Restore überschreibt den Datenbankstand. Vor jedem Restore muss ein aktuelles Backup erzeugt und die Anwendung gestoppt werden.</p>
+        <p>Bei sehr alten PostgreSQL-Installationen vor dem Update den Migrationsstand und frühere Stornospalten prüfen. Wenn <code>0013_remove_legacy_charge_cancellation_columns</code> noch aussteht und solche Spalten vorhanden sind, den automatischen Start anhalten. Der <a href="architecture/repo-cleanup-report.md#sonderfall-alte-stornospalten-auf-postgresql">geprüfte Sonderfall</a> beschreibt die Prüfung der Fremdschlüssel und die Grenzen der Übernahme alter Notizen.</p>
+        <p>Compose bindet <code>${PERSISTENCE_DIR:-./data}/backups</code> als <code>/backups</code> ein. Die Stack-Variable <code>BACKUP_DIR</code> verweist auf die bisherige Quelle der einmaligen Speichermigration. Die manuellen Skripte lesen dagegen <code>BACKUP_DIR</code> aus der aufrufenden Shell und verwenden sonst <code>./backups</code>. Vor der <a href="../deploy/README.md#manuelle-wartung">Sicherung</a> den tatsächlichen Pfad prüfen.</p>
+        <p>Ein Restore überschreibt Daten. Zuerst Sicherungsdatei und Image-Digest verifizieren. Im Wartungsfenster die App, den Updater und alle schreibenden Worker stoppen. Die Datenbank muss weiterlaufen. Das <a href="release-security.md#32-minimaler-sicherer-rollback-pfad">Rollback-Verfahren</a> beschreibt die Wiederherstellung und wie die Container mit dem vorgesehenen Image neu erstellt werden.</p>
       </section>
 
       <section>

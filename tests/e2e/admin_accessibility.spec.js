@@ -1,4 +1,4 @@
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { expect, openDjangoAdmin, test } = require("./fixtures");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
@@ -6,27 +6,6 @@ const {
 } = require("./requestFailureFilter");
 
 test.use({ serviceWorkers: "block" });
-
-async function signInAdmin(page) {
-  await page.goto("/setup/");
-  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await fillSetupToken(page);
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-    await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
-    await page.waitForLoadState("load");
-  }
-  await page.goto("/admin/login/");
-  if (page.url().includes("/admin/login")) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_password").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: /Log in|Anmelden/ }).click();
-  }
-  await expect(page).toHaveURL(/\/admin\/?$/);
-}
 
 async function openParticipantChangePage(page) {
   await page.goto("/admin/billing/participant/add/");
@@ -66,7 +45,7 @@ test("Participant-Admin-DOM has no dangling ARIA references", { tag: "@cross-bro
       failedRequests.push(`${details.method} ${details.url}`);
     }
   });
-  await signInAdmin(page);
+  await openDjangoAdmin(page);
   await openParticipantChangePage(page);
 
   for (const [colorScheme, viewport] of [["light", { width: 1280, height: 800 }], ["dark", { width: 390, height: 844 }]]) {
@@ -96,13 +75,13 @@ test("Participant-Admin-DOM has no dangling ARIA references", { tag: "@cross-bro
 });
 
 test("Participant-Admin axe aria-valid-attr-value regression stays clean", { tag: "@cross-browser" }, async ({ page }) => {
-  await signInAdmin(page);
+  await openDjangoAdmin(page);
   await openParticipantChangePage(page);
   expect(await collectAriaViolations(page)).toEqual([]);
 });
 
 test("Participant-Admin date form submits through keyboard focus", { tag: "@cross-browser" }, async ({ page }) => {
-  await signInAdmin(page);
+  await openDjangoAdmin(page);
   await openParticipantChangePage(page);
   await page.locator("#id_arrival_date").fill("2026-07-01");
   await page.locator("#id_departure_date").fill("2026-07-03");

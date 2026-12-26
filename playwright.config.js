@@ -1,10 +1,6 @@
 // @ts-check
 const { defineConfig, devices } = require("@playwright/test");
 
-const port = Number(process.env.PLAYWRIGHT_PORT || 3101);
-const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
-const useExternalServer = process.env.PLAYWRIGHT_USE_EXTERNAL_SERVER === "1";
-
 module.exports = defineConfig({
   testDir: "./tests/e2e",
   timeout: 30_000,

@@ -1,11 +1,15 @@
 from typing import Any
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import User
 from django.http import HttpResponse
 from django.test import Client
 
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME, set_kiosk_access_cookie
 from billing.models import Camp, CampKioskAccess
+from billing.permissions import ADMIN_GROUP
+from tests.factories import GroupFactory
 
 
 class AuthorizedKioskClient(Client):
@@ -32,6 +36,19 @@ class AuthorizedKioskClient(Client):
 def kiosk_client() -> AuthorizedKioskClient:
     """Return a client authorized for the active camp's first kiosk gate."""
     return AuthorizedKioskClient()
+
+
+@pytest.fixture
+def logged_in_admin(client: Client) -> User:
+    """Sign in a fresh group admin for authorization tests that never use a password."""
+    user = get_user_model().objects.create_user(
+        username="logged-in-admin",
+        email="logged-in-admin@example.test",
+        password=None,
+    )
+    user.groups.add(GroupFactory(name=ADMIN_GROUP))
+    client.force_login(user)
+    return user
 
 
 @pytest.fixture(autouse=True)

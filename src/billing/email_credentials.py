@@ -10,7 +10,8 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from django.conf import settings
+
+from .secret_settings import get_configured_secret_keys
 
 EMAIL_CREDENTIAL_V2_PREFIX = "v2:"
 EMAIL_CREDENTIAL_NONCE_SIZE = 12
@@ -25,20 +26,6 @@ _EMAIL_CREDENTIAL_V2_MIN_BYTES = EMAIL_CREDENTIAL_NONCE_SIZE + EMAIL_CREDENTIAL_
 
 class EmailCredentialError(ValueError):
     """Report that a stored SMTP credential cannot be decrypted."""
-
-
-def _configured_email_secrets() -> tuple[str, tuple[str, ...]]:
-    """Return the active primary secret and deduplicated fallback secrets."""
-    primary = str(settings.SECRET_KEY)
-    seen = {primary}
-    fallbacks: list[str] = []
-    for candidate in getattr(settings, "SECRET_KEY_FALLBACKS", ()):
-        normalized = str(candidate).strip()
-        if not normalized or normalized in seen:
-            continue
-        seen.add(normalized)
-        fallbacks.append(normalized)
-    return primary, tuple(fallbacks)
 
 
 def _derive_v2_key(secret: str) -> bytes:
@@ -81,7 +68,7 @@ def encrypt_email_password(password: str) -> str:
     """Encrypt an SMTP password using AES-256-GCM keyed via HKDF-SHA256."""
     if not password:
         return ""
-    primary, _fallbacks = _configured_email_secrets()
+    primary, _fallbacks = get_configured_secret_keys()
     nonce = secrets.token_bytes(EMAIL_CREDENTIAL_NONCE_SIZE)
     ciphertext = AESGCM(_derive_v2_key(primary)).encrypt(
         nonce,
@@ -105,7 +92,7 @@ def decrypt_email_password_with_status(token: str) -> tuple[str, bool]:
     if not token:
         return "", False
 
-    primary, fallbacks = _configured_email_secrets()
+    primary, fallbacks = get_configured_secret_keys()
 
     if is_v2_email_password_token(token):
         encoded = token[len(EMAIL_CREDENTIAL_V2_PREFIX) :]

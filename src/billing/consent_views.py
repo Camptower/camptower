@@ -4,7 +4,6 @@ import json
 from typing import Any
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
@@ -48,16 +47,6 @@ def _signature_strokes(raw: str) -> list:
             ):
                 raise ValueError
     return strokes
-
-
-def _age_on_camp_start(subject: Any, camp: Camp) -> int | None:
-    """Return a usable age for camp-targeted declarations, or unresolved."""
-    if camp.starts_on is None:
-        return None
-    try:
-        return subject.age_on(camp.starts_on)
-    except ValidationError:
-        return None
 
 
 @never_cache

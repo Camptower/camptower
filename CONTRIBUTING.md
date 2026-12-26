@@ -67,7 +67,7 @@ Report suspected vulnerabilities privately following [SECURITY.md](SECURITY.md) 
 
 ## Agent Configuration
 
-`AGENTS.md` is the repository source of truth. `CLAUDE.md` and `.agents/rules/repository-guidelines.md` import it for Claude Code and Google Antigravity; do not duplicate project rules in those adapters.
+[AGENTS.md](AGENTS.md) is the source of truth for agent instructions. [GEMINI.md](GEMINI.md) imports it using a repository-relative path. Keep adapters portable and link to the canonical rules.
 
 
 ## Lizenzierung von Beiträgen

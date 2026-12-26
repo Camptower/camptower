@@ -1,27 +1,13 @@
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { expect, openDjangoAdmin, test, waitForPageFonts } = require("./fixtures");
 const {
   isAllowedAdminMobileCancelledFailure,
   isBenignPageRequestFailure,
   requestFailureDetails,
 } = require("./requestFailureFilter");
 
-async function signInAdmin(page) {
-  await page.goto("/setup/");
-  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await fillSetupToken(page);
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
-  }
-  await page.goto("/admin/login/");
-  if (page.url().includes("/admin/login")) {
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_password").fill("strong-test-pass-123");
-    await page.getByRole("button", { name: /Log in|Anmelden/ }).click();
-  }
-  await expect(page).toHaveURL(/\/admin\/?$/);
+async function openParticipantList(page) {
+  await page.goto("/admin/billing/participant/");
+  await waitForPageFonts(page, /\/admin\/billing\/participant\/$/);
 }
 
 async function createParticipant(page, suffix) {
@@ -31,6 +17,7 @@ async function createParticipant(page, suffix) {
   await page.locator("#id_last_name").fill(`Langer Tabellenwert ${suffix}`);
   await page.locator('input[name="_save"]').click();
   await expect(page).toHaveURL(/\/admin\/billing\/participant\/$/);
+  await waitForPageFonts(page, /\/admin\/billing\/participant\/$/);
 }
 
 function attachPageDiagnostics(page) {
@@ -56,16 +43,15 @@ for (const viewport of [
   { name: "landscape", width: 844, height: 390 },
 ]) {
   test(`Django Admin mobile navigation and table remain usable in ${viewport.name}`, { tag: "@cross-browser" }, async ({ page }) => {
-    await signInAdmin(page);
+    await openDjangoAdmin(page);
     await createParticipant(page, viewport.name);
-    await page.waitForLoadState("networkidle");
     const { browserErrors, failedRequests, httpFailures } = attachPageDiagnostics(page);
     expect(browserErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
     expect(httpFailures).toEqual([]);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await waitForPageFonts(page, /\/admin\/billing\/participant\/$/);
 
     const menu = page.locator(".admin-mobile-menu-toggle");
     const participantLink = page.locator("#admin-nav-drawer #nav-sidebar").getByRole("link", { name: "Teilnehmer", exact: true });
@@ -109,14 +95,13 @@ for (const viewport of [
 
 test("Django Admin keeps the desktop navigation layout outside the mobile breakpoint", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAdmin(page);
-  await page.waitForLoadState("networkidle");
+  await openDjangoAdmin(page);
+  await waitForPageFonts(page, /\/admin\/?$/);
   const { browserErrors, failedRequests, httpFailures } = attachPageDiagnostics(page);
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
   expect(httpFailures).toEqual([]);
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
+  await openParticipantList(page);
 
   await expect(page.locator(".admin-mobile-menu-toggle")).toBeHidden();
   await expect(page.locator("#admin-nav-drawer")).toBeVisible();
@@ -139,9 +124,8 @@ for (const viewport of [
 ]) {
   test(`mobile menu toggle does not overlap page content in ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await signInAdmin(page);
-    await page.goto("/admin/billing/participant/");
-    await page.waitForLoadState("networkidle");
+    await openDjangoAdmin(page);
+    await openParticipantList(page);
 
     const toggle = page.locator(".admin-mobile-menu-toggle");
     const heading = page.locator("#content h1").first();
@@ -159,9 +143,8 @@ for (const viewport of [
 ]) {
   test(`mobile admin sidebar links have 44px touch targets in ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await signInAdmin(page);
-    await page.goto("/admin/billing/participant/");
-    await page.waitForLoadState("networkidle");
+    await openDjangoAdmin(page);
+    await openParticipantList(page);
 
     await page.locator(".admin-mobile-menu-toggle").click();
     const participantLink = page.locator("#admin-nav-drawer #nav-sidebar").getByRole("link", { name: "Teilnehmer", exact: true });
@@ -175,9 +158,8 @@ for (const viewport of [
 
 test("mobile admin navigation keeps modal focus inside the drawer", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAdmin(page);
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
+  await openDjangoAdmin(page);
+  await openParticipantList(page);
 
   const toggle = page.locator(".admin-mobile-menu-toggle");
   const drawer = page.locator("#admin-nav-drawer");
@@ -201,9 +183,8 @@ test("mobile admin navigation keeps modal focus inside the drawer", { tag: "@cro
 
 test("mobile navigation focus trap skips links hidden by the sidebar filter", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAdmin(page);
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
+  await openDjangoAdmin(page);
+  await openParticipantList(page);
 
   const toggle = page.locator(".admin-mobile-menu-toggle");
   const drawer = page.locator("#admin-nav-drawer");
@@ -225,9 +206,8 @@ test("mobile navigation focus trap skips links hidden by the sidebar filter", { 
 
 test("desktop changelists keep the filter sidebar visible without active filters", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAdmin(page);
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
+  await openDjangoAdmin(page);
+  await openParticipantList(page);
 
   await expect(page.locator("#admin-filter-drawer")).toHaveAttribute("open", "");
   await expect(page.locator("#changelist-filter")).toBeVisible();
@@ -235,10 +215,8 @@ test("desktop changelists keep the filter sidebar visible without active filters
 
 test("mobile changelist results expose a named focusable horizontal scroll region", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAdmin(page);
+  await openDjangoAdmin(page);
   await createParticipant(page, "scroll-region");
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
 
   const results = page.locator(".admin-results-scroll");
   await expect(results).toHaveAttribute("role", "region");
@@ -251,9 +229,8 @@ test("mobile changelist results expose a named focusable horizontal scroll regio
 
 test("mobile result and paginator links have 44px touch targets", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAdmin(page);
-  await page.goto("/admin/billing/participant/");
-  await page.waitForLoadState("networkidle");
+  await openDjangoAdmin(page);
+  await openParticipantList(page);
 
   await page.locator(".admin-results-scroll").evaluate((results) => {
     results.insertAdjacentHTML(
@@ -277,9 +254,9 @@ test("mobile result and paginator links have 44px touch targets", async ({ page 
 
 test("desktop shift forms preserve overflow for inline tables", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAdmin(page);
+  await openDjangoAdmin(page);
   await page.goto("/admin/billing/shift/add/");
-  await page.waitForLoadState("networkidle");
+  await waitForPageFonts(page, /\/admin\/billing\/shift\/add\/$/);
 
   await expect(page.locator("body")).toHaveClass(/change-form/);
   await expect(page.locator(".inline-group")).not.toHaveCount(0);
@@ -292,8 +269,10 @@ test.describe("mobile admin navigation without JavaScript", () => {
 
   test("keeps the persistent navigation reachable", { tag: "@cross-browser" }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signInAdmin(page);
+    await openDjangoAdmin(page);
+    // With scripts disabled, Firefox cannot settle the document.fonts promise.
     await page.goto("/admin/billing/participant/");
+    await expect(page).toHaveURL(/\/admin\/billing\/participant\/$/);
 
     const drawer = page.locator("#admin-nav-drawer");
     const participantLink = drawer.getByRole("link", { name: "Teilnehmer", exact: true });
