@@ -5,22 +5,14 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
-from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
+from billing.permissions import EDITOR_GROUP
 from billing.services import create_settlement_run
 from tests.factories import CampFactory, GroupFactory, ParticipantFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def admin(client):
-    user = UserFactory()
-    user.groups.add(GroupFactory(name=ADMIN_GROUP))
-    client.force_login(user)
-    return user
-
-
-def test_manage_assign_and_preserve_tariff_in_run(client, admin):
+def test_manage_assign_and_preserve_tariff_in_run(client, logged_in_admin):
     person = ParticipantFactory(is_youth_group=True)
     camp = person.camp
     manage = reverse("camp-tariff-groups", args=[camp.pk])
@@ -44,7 +36,7 @@ def test_manage_assign_and_preserve_tariff_in_run(client, admin):
     assert "Sommerkurs" not in client.get(detail).content.decode()
     assert client.post(manage, {"action": "mode", "mode": "group", "expected_mode": "personal"}).status_code == 302
     assert "Sommerkurs" in client.get(detail).content.decode()
-    run = create_settlement_run(camp, admin)
+    run = create_settlement_run(camp, logged_in_admin)
     assignment["expected_mode"] = "group"
     assert client.post(manage, {"action": "deactivate", "tariff_group_id": group.pk}).status_code == 302
     person.refresh_from_db()
@@ -68,7 +60,7 @@ def test_manage_assign_and_preserve_tariff_in_run(client, admin):
 
 
 @pytest.mark.parametrize("rate", ["", "-1", "100.01", "0.001", "NaN"])
-def test_invalid_group_factor(client, admin, rate):
+def test_invalid_group_factor(client, logged_in_admin, rate):
     camp = CampFactory()
     response = client.post(
         reverse("camp-tariff-groups", args=[camp.pk]), {"action": "create", "name": "Ferien", "subsidy_rate": rate}
@@ -78,7 +70,7 @@ def test_invalid_group_factor(client, admin, rate):
     assert not camp.custom_tariff_groups.exists()
 
 
-def test_editor_cannot_manage_or_apply_tariffs(client, admin):
+def test_editor_cannot_manage_or_apply_tariffs(client, logged_in_admin):
     person = ParticipantFactory(is_youth_group=True)
     url = reverse("camp-tariff-groups", args=[person.camp_id])
     client.post(url, {"action": "create", "name": "Kurs", "subsidy_rate": "0"})
@@ -107,7 +99,7 @@ def test_editor_cannot_manage_or_apply_tariffs(client, admin):
     assert person.camp.custom_tariff_groups.count() == 1
 
 
-def test_assignment_requires_explicit_choice_and_confirmation(client, admin):
+def test_assignment_requires_explicit_choice_and_confirmation(client, logged_in_admin):
     person = ParticipantFactory(is_youth_group=True)
     manage = reverse("camp-tariff-groups", args=[person.camp_id])
     client.post(manage, {"action": "create", "name": "Kurs", "subsidy_rate": "60"})
@@ -123,7 +115,7 @@ def test_assignment_requires_explicit_choice_and_confirmation(client, admin):
     )
 
 
-def test_stale_profile_save_preserves_concurrent_group_assignment(client, admin):
+def test_stale_profile_save_preserves_concurrent_group_assignment(client, logged_in_admin):
     from billing.forms import ParticipantProfileForm
 
     person = ParticipantFactory(is_youth_group=True)
@@ -140,13 +132,13 @@ def test_stale_profile_save_preserves_concurrent_group_assignment(client, admin)
     person.refresh_from_db()
     assert person.postal_code == "12345"
     assert person.tariff_group == group
-    assert person.tariff_group_changed_by == admin
+    assert person.tariff_group_changed_by == logged_in_admin
 
 
-def test_leadership_selects_mode_for_one_camp(client, admin):
+def test_leadership_selects_mode_for_one_camp(client, logged_in_admin):
     from tests.factories import ChargeFactory
 
-    assert not admin.is_superuser and not admin.is_staff
+    assert not logged_in_admin.is_superuser and not logged_in_admin.is_staff
     person = ParticipantFactory(is_youth_group=True, hilfssatz=Decimal(".5"), berufssatz=Decimal(".8"))
     ChargeFactory(participant=person, unit_price=Decimal("100"), foerdersatz=Decimal(".4"))
     camp = person.camp
@@ -163,7 +155,7 @@ def test_leadership_selects_mode_for_one_camp(client, admin):
     assert "Förderberechnung im Lager" in page.content.decode()
     assert "Zuordnung entfernen" in page.content.decode()
     assert page.context["totals"]["subsidy"] == Decimal("16")
-    run = create_settlement_run(camp, admin)
+    run = create_settlement_run(camp, logged_in_admin)
     post = {"action": "mode", "mode": "group", "expected_mode": "personal", "camp_id": other.pk}
     assert client.post(manage, {**post, "mode": "multiply"}).status_code == 400
     assert client.post(manage, post).url == finance + "#tariff-groups"
@@ -195,7 +187,7 @@ def test_mode_is_restricted_to_application_admins(client, role):
     assert camp.tariff_mode == "personal"
 
 
-def test_stale_assignment_cannot_change_current_billing(client, admin):
+def test_stale_assignment_cannot_change_current_billing(client, logged_in_admin):
     person = ParticipantFactory(is_youth_group=True)
     manage = reverse("camp-tariff-groups", args=[person.camp_id])
     client.post(manage, {"action": "create", "name": "Kurs", "subsidy_rate": "75"})

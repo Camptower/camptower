@@ -53,6 +53,20 @@ def _require_sqlite():
         pytest.skip("SQLite preserves values beyond DecimalField precision for constraint testing")
 
 
+def _hide_first_payout_lookup(monkeypatch):
+    real_filter = CreditPayout.objects.filter
+    calls = 0
+
+    def hide_first_lookup(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return CreditPayout.objects.none()
+        return real_filter(*args, **kwargs)
+
+    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
+
+
 @pytest.mark.django_db
 def test_available_credit_uses_current_settlement_and_active_payments_only():
     participant, _camp = _participant_with_credit()
@@ -259,17 +273,7 @@ def test_post_lock_replay_rejects_changed_payout_metadata(monkeypatch):
         **first,
     )
 
-    real_filter = CreditPayout.objects.filter
-    calls = 0
-
-    def hide_first_lookup(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return CreditPayout.objects.none()
-        return real_filter(*args, **kwargs)
-
-    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
+    _hide_first_payout_lookup(monkeypatch)
 
     with pytest.raises(ValidationError) as exc_info:
         create_credit_payout(
@@ -301,17 +305,7 @@ def test_post_lock_identical_payout_replay_returns_existing_row(monkeypatch):
         **values,
     )
 
-    real_filter = CreditPayout.objects.filter
-    calls = 0
-
-    def hide_first_lookup(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return CreditPayout.objects.none()
-        return real_filter(*args, **kwargs)
-
-    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
+    _hide_first_payout_lookup(monkeypatch)
 
     replay = create_credit_payout(
         participant,

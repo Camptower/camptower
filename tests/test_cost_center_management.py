@@ -17,15 +17,15 @@ from tests.factories import CampFactory, ExpenseFactory, GroupFactory, Participa
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def admin(client):
-    user = UserFactory()
-    user.groups.add(GroupFactory(name=ADMIN_GROUP))
-    client.force_login(user)
-    return user
+def test_logged_in_admin_fixture_has_admin_role_and_no_usable_password(logged_in_admin, client):
+    assert not logged_in_admin.is_staff
+    assert not logged_in_admin.is_superuser
+    assert logged_in_admin.groups.filter(name=ADMIN_GROUP).exists()
+    assert not logged_in_admin.has_usable_password()
+    assert client.session["_auth_user_id"] == str(logged_in_admin.pk)
 
 
-def test_admin_manages_center_and_editor_uses_it_for_expense(client, admin):
+def test_admin_manages_center_and_editor_uses_it_for_expense(client, logged_in_admin):
     camp = CampFactory()
     expense = ExpenseFactory(participant=ParticipantFactory(camp=camp))
     manage = reverse("camp-cost-centers", args=[camp.pk])
@@ -35,7 +35,7 @@ def test_admin_manages_center_and_editor_uses_it_for_expense(client, admin):
     assert response.url == f"{finance}#custom-cost-centers"
     center = camp.custom_cost_centers.get()
     assert center.name == "Werkstatt"
-    assert center.created_by == admin
+    assert center.created_by == logged_in_admin
     assert center.is_active
 
     editor = UserFactory()
@@ -51,7 +51,7 @@ def test_admin_manages_center_and_editor_uses_it_for_expense(client, admin):
     assert expense.status == Expense.Status.APPROVED
     assert expense.cost_center == center.code
 
-    client.force_login(admin)
+    client.force_login(logged_in_admin)
     later = ExpenseFactory(participant=expense.participant)
     later_url = reverse("shared-expense-approve", args=[later.pk])
     for action, active in (("deactivate", False), ("activate", True)):
@@ -66,7 +66,7 @@ def test_admin_manages_center_and_editor_uses_it_for_expense(client, admin):
             assert later.status == Expense.Status.PENDING
 
 
-def test_management_rejects_foreign_ids_invalid_input_and_unknown_actions(client, admin):
+def test_management_rejects_foreign_ids_invalid_input_and_unknown_actions(client, logged_in_admin):
     camp = CampFactory()
     other = CampFactory(name="Anderes Lager")
     url = reverse("camp-cost-centers", args=[camp.pk])
@@ -88,7 +88,7 @@ def test_management_rejects_foreign_ids_invalid_input_and_unknown_actions(client
 
 
 @pytest.mark.parametrize("role", [None, EDITOR_GROUP])
-def test_management_denies_non_admin_writes(client, admin, role):
+def test_management_denies_non_admin_writes(client, logged_in_admin, role):
     camp = CampFactory()
     url = reverse("camp-cost-centers", args=[camp.pk])
     client.post(url, {"action": "create", "name": "Werkstatt"})
@@ -105,7 +105,7 @@ def test_management_denies_non_admin_writes(client, admin, role):
     assert camp.custom_cost_centers.get().is_active
 
 
-def test_current_and_historical_workbooks_retain_the_correct_custom_center(client, admin):
+def test_current_and_historical_workbooks_retain_the_correct_custom_center(client, logged_in_admin):
     camp = CampFactory()
     url = reverse("camp-cost-centers", args=[camp.pk])
     client.post(url, {"action": "create", "name": "Werkstatt"})
@@ -116,7 +116,7 @@ def test_current_and_historical_workbooks_retain_the_correct_custom_center(clien
         status=Expense.Status.APPROVED,
         cost_center=center.code,
     )
-    run = create_settlement_run(camp, admin)
+    run = create_settlement_run(camp, logged_in_admin)
     client.post(url, {"action": "deactivate", "cost_center_id": center.pk})
     expense.amount *= 2
     expense.save(update_fields=["amount"])
@@ -129,7 +129,7 @@ def test_current_and_historical_workbooks_retain_the_correct_custom_center(clien
         assert detail[3:5] == (expense.description, total)
 
 
-def test_custom_expenses_keep_their_label_without_inventing_a_kjfp_category(client, admin):
+def test_custom_expenses_keep_their_label_without_inventing_a_kjfp_category(client, logged_in_admin):
     camp = CampFactory()
     url = reverse("camp-cost-centers", args=[camp.pk])
     client.post(url, {"action": "create", "name": "Reisekosten"})
@@ -155,7 +155,7 @@ def test_custom_expenses_keep_their_label_without_inventing_a_kjfp_category(clie
         cost_center=Expense.CostCenter.TRAVEL,
         amount=Decimal("30.00"),
     )
-    run = create_settlement_run(camp, admin)
+    run = create_settlement_run(camp, logged_in_admin)
     assert run.total_advanced == Decimal("50.00")
     assert {row["code"]: row["expense_total"] for row in run.cost_center_data} == {
         "camp_flat": "30.00",
@@ -170,7 +170,7 @@ def test_custom_expenses_keep_their_label_without_inventing_a_kjfp_category(clie
     assert combined.excluded_approved_expenses[0].amount == Decimal("20.00")
 
 
-def test_moving_expense_to_another_camp_does_not_transfer_an_inactive_center(client, admin):
+def test_moving_expense_to_another_camp_does_not_transfer_an_inactive_center(client, logged_in_admin):
     camp = CampFactory()
     other = CampFactory(name="Sommerlager")
     url = reverse("camp-cost-centers", args=[camp.pk])
@@ -190,7 +190,7 @@ def test_moving_expense_to_another_camp_does_not_transfer_an_inactive_center(cli
     assert center.code not in dict(approval.fields["cost_center"].choices)
 
 
-def test_admin_form_uses_posted_camp_even_with_stale_initial_context(client, admin):
+def test_admin_form_uses_posted_camp_even_with_stale_initial_context(client, logged_in_admin):
     camp = CampFactory()
     other = CampFactory(name="Sommerlager")
     client.post(reverse("camp-cost-centers", args=[camp.pk]), {"action": "create", "name": "Werkstatt"})
@@ -199,7 +199,7 @@ def test_admin_form_uses_posted_camp_even_with_stale_initial_context(client, adm
     assert form.has_error("cost_center")
 
 
-def test_cost_center_name_handles_unicode_casefold_expansion(client, admin):
+def test_cost_center_name_handles_unicode_casefold_expansion(client, logged_in_admin):
     camp = CampFactory()
     url = reverse("camp-cost-centers", args=[camp.pk])
     name = "ﬃ" * 80
