@@ -34,6 +34,7 @@ Der typische Ablauf:
 
 ## Projektstruktur
 
+- [Bestandsaufnahme zum SaaS-Start](architecture/launch-gap-analysis.md) mit Qualitätsbaseline, Bereinigungsplan und vorläufiger Reihenfolge der Launch-Arbeitspakete (Stand 25.12.2026).
 - [`../README.md`](../README.md): Einstieg, Setup, Tests, Rollen und Roadmap.
 - [`../FILES.md`](../FILES.md): schnelle Dateiübersicht.
 - [`../src/billing/README.md`](../src/billing/README.md): Domain-App mit Modellen, Services, Views, Import/Export und Rollen.
