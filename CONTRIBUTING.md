@@ -31,7 +31,9 @@ Do not commit `.env`, credentials, participant data, payment details, PINs, gene
 
 ## Verification
 
-Run focused tests during development. Before requesting review, run:
+Run focused tests during development. For documentation-only changes, check the affected links, examples and statements against the repository and report the results.
+
+Run the [full checks](AGENTS.md#deliver-the-change) below before committing changes under `src/` or `tests/` and before requesting review of runtime changes.
 
 ```bash
 npm run test:local
@@ -46,7 +48,7 @@ npm run test:local
 - Keep one logical change per commit and do not include unrelated working-tree changes.
 - Explain the problem, rationale, affected areas, tests, and remaining risks in the pull request.
 - Include sample output for modified exports.
-- For visible UI, layout, or design changes, embed screenshots in the pull request under a collapsed `<details>` block. Use inline Markdown images, not bare links. Show before and after when the comparison helps. Include representative desktop and mobile views for every design change as required by `AGENTS.md`.
+- For visible UI, layout, or design changes, embed screenshots as inline Markdown images in a collapsed `<details>` block in the pull request. Show before and after when the comparison helps. Include representative desktop and mobile views for every design change as required by the [UI and Stitch contract](context/agent-engineering.md#ui-and-stitch).
 - Use synthetic placeholder data for all design screenshots. Check the images for secrets and personal data before posting. If you cannot capture a required view, state which view is missing and why. Omit the screenshot section for backend-only or documentation-only changes.
 - CI must pass before review or merge.
 
