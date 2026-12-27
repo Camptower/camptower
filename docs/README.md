@@ -34,8 +34,10 @@ Der typische Ablauf:
 
 ## Projektstruktur
 
+- [Launch-Roadmap](architecture/launch-roadmap.md) mit Abhängigkeiten, kritischem Pfad und getrennten Freigaben für Pilot, Verkauf und Bestandsmigration.
+- [Architekturentscheidung zur Mandantentrennung](architecture/adr-tenant-isolation.md) und [Migrations- und Prüfplan](architecture/tenant-verification.md) für das geplante SaaS-Angebot. Die technische Umsetzung steht aus.
 - [Bereinigungsbericht zu #669](architecture/repo-cleanup-report.md) mit Fundstellen, Laufzeitvergleich und verbleibenden Risiken.
-- [Bestandsaufnahme zum SaaS-Start](architecture/launch-gap-analysis.md) mit Qualitätsbaseline, Bereinigungsplan und vorläufiger Reihenfolge der Launch-Arbeitspakete (Stand 25.12.2026).
+- [Bestandsaufnahme zum SaaS-Start](architecture/launch-gap-analysis.md) mit Qualitätsbaseline und historischen Einzelbewertungen der Launch-Arbeitspakete (Stand 25.12.2026).
 - [`../README.md`](../README.md): Einstieg, Setup, Tests, Rollen und Roadmap.
 - [`../FILES.md`](../FILES.md): schnelle Dateiübersicht.
 - [`../src/billing/README.md`](../src/billing/README.md): Domain-App mit Modellen, Services, Views, Import/Export und Rollen.
