@@ -2024,11 +2024,32 @@ for (const preCamp of [false, true]) {
     const partnerRow = management.locator(".meal-detail-row").filter({ hasText: "Grace Hopper" });
     await expect(partnerRow).toContainText("Gebucht");
     await expect(partnerRow).toContainText("5,00 €");
-    await partnerRow.getByRole("button", { name: "Zurücknehmen" }).click();
+    const dayGap = await partnerRow.locator("xpath=ancestor::section[1]").evaluate((section) => (
+      section.querySelector(".meal-detail-row").getBoundingClientRect().top
+      - section.querySelector("h3").getBoundingClientRect().bottom
+    ));
+    expect(dayGap).toBeGreaterThanOrEqual(8 - 0.001);
+    expect(dayGap).toBeLessThanOrEqual(16);
+    const retractButton = partnerRow.getByRole("button", { name: "Zurücknehmen" });
+    expect((await retractButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await retractButton.click();
     await expectOnlyModal(page, "meal-retract-dialog");
     await expect(confirmation).toContainText("Grace Hopper");
     await expect(confirmation).toContainText("Betrag: 5,00 €");
     await expect(confirmation.getByRole("heading", { name: "Partner-Essensanmeldung zurücknehmen?" })).toBeVisible();
+    const confirmGeometry = await confirmation.evaluate((dialog) => {
+      const note = dialog.querySelector(".kiosk-note").getBoundingClientRect();
+      const buttons = [...dialog.querySelectorAll("#meal-retract-form .dialog-actions > button")]
+        .map((button) => button.getBoundingClientRect());
+      return {
+        gap: buttons[0].top - note.bottom,
+        heights: buttons.map((button) => button.height),
+      };
+    });
+    expect(confirmGeometry.gap).toBeGreaterThanOrEqual(12);
+    expect(confirmGeometry.gap).toBeLessThanOrEqual(24);
+    expect(confirmGeometry.heights).toHaveLength(2);
+    for (const height of confirmGeometry.heights) expect(height).toBeGreaterThanOrEqual(44);
     await page.keyboard.press("Escape");
     await expectOnlyModal(page, "breakfast-bookings-dialog");
     await expect(partnerRow.getByRole("button", { name: "Zurücknehmen" })).toBeFocused();

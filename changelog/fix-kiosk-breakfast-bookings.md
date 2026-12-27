@@ -6,6 +6,7 @@
 - Rücknahmen bereits gebuchter Frühstücke sind bei aktivierter Vorlager-Frühstücksfreigabe möglich. Die Regeln für Abendessen, vergangene Tage und Lagerende bleiben bestehen.
 - Unerreichbare alte Frühstückskalender und Tagesdialoge samt Abhängigkeiten entfernt; Mehrfachauswahl, Personenauswahl und Abbruchwarnung bleiben erhalten. Cache-Version aktualisiert.
 - Gestaltung auf Basis der bestehenden Stitch-Referenz `node_4476347352726241374` (Essenskalender/Tagesdetail; Projekt `10047472687122415544`).
+- Visuelle Nachkorrektur: Abstand vor der ersten Buchungskarte auf 8 px reduziert, Rücknahme-Aktionen durchgängig mindestens 44 px hoch und Bestätigungsaktionen mit 16 px Abstand zum Buchungshinweis. Mobile Stapelung und getrennte Rückfrage bleiben unverändert.
 
 ## Betroffene Dateien
 
