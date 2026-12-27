@@ -6,6 +6,8 @@ Ausgangspunkt ist [`6d94c2fb4e46c0a5063979be460a24f9a2efb5d9`](https://github.co
 
 Der erste lokal geprüfte Stand in #828 vom 26.12.2026 ist [`4815829e0890ecea8c7f5432c2585eabdf153400`](https://github.com/Camptower/camptower/commit/4815829e0890ecea8c7f5432c2585eabdf153400). Der anschließende Commit [`e131f2b`](https://github.com/Camptower/camptower/commit/e131f2b7021daae1d48d65be03c059ac6bc1408f) ergänzt die Dokumentation und bildet den zweiten Vergleichsstand für die Testoptimierung. [PR #828](https://github.com/Camptower/camptower/pull/828) verknüpft die CI-Nachweise mit dem jeweiligen PR-Stand.
 
+**Ergebnis für #669.** Die [sechs vollständigen Vergleichsläufe](#ergebnis-der-sechs-vollständigen-läufe) ergaben im Median 4110,7855 s auf Main vor #828 und 3197,527 s auf dem optimierten Stand. Das entspricht 1,2856×. Das zusätzliche Ziel von 100× wurde verfehlt. Die dritte Runde wurde auf dem früheren PR-Stand abgebrochen. Alle ursprünglichen Test-IDs sind enthalten. Die [Testverträge](#geänderte-testverträge) und die [CI-Nachweise](#github-nachweise-zu-778cbf0) beschreiben den geprüften Umfang.
+
 ## Was sich für den Betrieb ändert
 
 Es gibt keine neue Datenbankmigration, keine geänderte Route und keine Umstellung von Datenformaten, Rollen, Worker-Rechten oder Deployment. Vorhandene Installationen können den bisherigen Upgradepfad verwenden. Für eine Rücknahme genügt aus Sicht dieser Änderungen die vorige App-Version mit den zugehörigen Workern und statischen Dateien. Bei weiteren Änderungen im Release gilt die [Prüfung der Migrationskompatibilität](../release-security.md#32-minimaler-sicherer-rollback-pfad).
@@ -216,10 +218,92 @@ Jeder Stand hat einen eigenen Git-Arbeitsbaum, eine lokale virtuelle Umgebung un
 
 Für die **Gesamtdauer** zählt die monotone Zeit unmittelbar vor dem Start des ersten bis unmittelbar nach dem Ende des letzten Befehls. In der Spalte **Lokal** steht die Zeit um `npm run test:local` einschließlich Ruff, Django-Check, Teststart, Serveraufbau, Browsern und Aufräumen. Python, Migrationen und Browser sind **Bestandteile** dieser Spalte. Ihre Einzeldauern kommen aus dem Skript mit einer Auflösung von einer Sekunde. Parallel laufende Zeiten überschneiden sich. Weitere Checks sind mypy, Migrationsabgleich, Node- und Deployment-Tests. Die beiden Berichte laufen einzeln, ohne konkurrierende Tests. Alle Tabellenwerte sind Sekunden, sofern keine andere Einheit dasteht.
 
+### Ergebnis der sechs vollständigen Läufe
+
+**Das Ziel von Faktor 100 ist verfehlt.** Zwei vollständige Läufe je Stand erlauben keine Aussage über seltene Ausreißer. Im Median verkürzte sich die Gesamtzeit gegenüber Main um 913,2585 s (22,22 %, **1,2856×**). Gegenüber B waren es 957,1565 s (23,04 %, **1,2993×**). Der gesamte lokale Befehl und die ergänzenden Prüfungen sind in beiden Rechnungen enthalten. Der Geschwindigkeitsfaktor ist der Median der Ausgangszeiten geteilt durch den Median der Zeiten auf C. Bei zwei Werten ist der Median das arithmetische Mittel. Die Tabellen nennen gemessene Zeiten in Sekunden. Zeitanteile paralleler Prozesse lassen sich nicht addieren.
+
+C entspricht dem geprüften Baum [`778cbf0`](https://github.com/Camptower/camptower/commit/778cbf08c95d2af10100a6e45d3a507866b47b81) mit der Git-Baum-ID `a3720226a813b1b02b04a8f3a8a0d740d8b99059`. Für die Messung lag genau dieser Baum in einem gesonderten Index auf `e131f2b`. Bei C nennt der Benchmark B als `base_commit` und alle 43 vorgemerkten Dateien in `working_tree_status`. Das Feld `worktree_dirty=false` erfasst mit `git diff --quiet` nur Abweichungen zwischen Verzeichnis und Index. Es belegt keine Identität mit B. Maßgeblich sind der separat geprüfte Indexbaum, dessen unveränderte Dateien vor und nach den Messungen und die Identität mit dem veröffentlichten Commit. Der [Merge von #828](https://github.com/Camptower/camptower/commit/67d08eb5d9eb7b90c640a05003ca3d144d5658e8) hat denselben Dateibaum. Der Nachtrag ergänzt nur die Messwerte und deren Einordnung.
+
+**Einzelwerte in Ausführungsreihenfolge**
+
+| Lauf | Lokal | Python | Migrationen | Browser | Weitere Checks | PG | Bericht SQLite | Bericht PG | Gesamt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 3790,859 | 714 | 325 | 2749 | 13,390 | 146,229 | 91,077 | 79,537 | 4121,110 |
+| B1 | 3873,218 | 688 | 331 | 2851 | 14,106 | 142,631 | 89,096 | 81,187 | 4200,257 |
+| C1 | 2960,995 | 853 | 708 | 2959 | 13,711 | 103,785 | 88,725 | 83,250 | 3250,494 |
+| C2 | 2875,364 | 790 | 659 | 2873 | 13,107 | 99,657 | 81,701 | 74,714 | 3144,560 |
+| B2 | 3762,347 | 667 | 333 | 2760 | 15,662 | 146,159 | 97,999 | 86,911 | 4109,110 |
+| A2 | 3777,288 | 700 | 317 | 2758 | 12,888 | 143,589 | 86,372 | 80,290 | 4100,461 |
+
+**Median und Spanne vom kleinsten bis zum größten Wert**
+
+| Stand | Gesamt | Lokal | Python | Migrationen | Browser | PG |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 4110,7855 (4100,461–4121,11) | 3784,0735 (3777,288–3790,859) | 707 (700–714) | 321 (317–325) | 2753,5 (2749–2758) | 144,909 (143,589–146,229) |
+| B | 4154,6835 (4109,11–4200,257) | 3817,7825 (3762,347–3873,218) | 677,5 (667–688) | 332 (331–333) | 2805,5 (2760–2851) | 144,395 (142,631–146,159) |
+| C | 3197,527 (3144,56–3250,494) | 2918,1795 (2875,364–2960,995) | 821,5 (790–853) | 683,5 (659–708) | 2916 (2873–2959) | 101,721 (99,657–103,785) |
+
+Die verkürzte Gesamtzeit auf C ist vor allem auf die Überlappung der drei lokalen Testphasen zurückzuführen. Sie teilen sich die Rechenleistung und dauern einzeln teilweise länger. Die Browserphase beanspruchte im Median 2916 s gegenüber 2805,5 s auf B. Die seriellen Migrationen dauerten unter dieser Last 683,5 s statt 332 s. Der ganze lokale Befehl beschleunigte sich gegenüber A um den Faktor 1,297 und gegenüber B um 1,308. Die summierte CPU-Zeit der gesamten Kontrollgruppe im Messfenster betrug im Median 10566,3 / 10697,0 / 10402,0 s für A / B / C. Darin kann weitere Rechnerlast enthalten sein. Eine kürzere Wandzeit bedeutet keine gleich hohe Einsparung an Rechenarbeit.
+
+**Abbruch der dritten Runde auf B.** Am 27.12.2026 endete der zusätzliche Versuch B3 nach 4177,014 s mit Status 1. Nach den beiden bestandenen Python-Stufen und 45 Browserfehlern wurde der lokale Playwright-Prozess geordnet abgebrochen, weil weitere Testserver zurückblieben. In 32 Fällen überschritt der Start von `djangoServer` das Limit von 30 s, in 13 Fällen die Testausführung. Betroffen waren ein Chromium- und 44 Firefox-Fälle. 327 Fälle bestanden, zwei wurden unterbrochen, eine bekannte Firefox-Ausnahme wurde protokolliert und 255 Fälle waren noch nicht gelaufen. Die acht ergänzenden Stufen starteten nicht. Der Abbruch erfolgte nach dem Merge von #828. Es gibt für B3 keine Gesamtdauer.
+
+Die 45 IDs bestanden in B1 und B2. Bereits die ersten 200 Chromium-Fälle vor dem ersten Fehler benötigten im Median des paarweisen Zeitverhältnisses 1,95× so lange wie in B2. Zum Vergleich betrug dasselbe Verhältnis B2 zu B1 0,93×. Über alle 327 bestandenen Fälle betrug das Verhältnis B3 zu B2 im Median 2,01. In einer anschließenden Gegenprobe auf B liefen die 144 Migrationen mit einer leeren Datenbank in 16,585 s und mit zwei gleichzeitig eingerichteten Datenbanken in 21,905 s. Linux meldete während dieser Proben 5,425 % bzw. 14,415 % `steal` über alle virtuellen CPUs. Das zeigt, dass der Host den virtuellen CPUs zeitweise Rechenzeit entzog. Im abgebrochenen Versuch selbst wurde dieser Wert nicht erhoben. Die genaue Ursache ist daher nicht belegt.
+
+In einer gezielten Diagnose der 45 Fälle mit den üblichen zwei Workern trat das Zeitlimit bei der Servereinrichtung erneut auf. Diese Gegenprobe stoppte beim ersten Fehler (68,445 s, 25,977 % `steal`). Auf demselben Stand bestanden seriell alle 45 Fälle ohne Wiederholung in 883,785 s. Der erste Abgleich der Laufzeitlimits mit der Playwright-Sammlung schlug nach dem erfolgreichen Browserlauf fehl. Zwei Tests setzen ihr Limit erst im Testkörper auf 90 s (`test.setTimeout(90_000)` im Layout- und Barrierefreiheitstest für Kiosk und Auslagen und `test.slow()` im KJFP-Export). Der Abgleich mit den ursprünglichen Quellen bestätigt diese beiden sowie 43 weitere Limits von 30 s. Alle 45 Fälle bestanden auch in sämtlichen vollständigen Vergleichsläufen.
+
+Weitere Gegenproben mit zwei parallelen Migrationen auf frischen Datenbanken ergaben 22,062 / 28,740 / 23,353 / 21,623 s allein für diesen Teil des Serverstarts. Das Limit von 30 s umfasst zusätzlich den fachlichen Datenaufbau und den Serverstart. Unter diesen Bedingungen liegt keine dritte vollständige Vergleichsrunde vor. Gemäß Messplan stoppte die Serie vor A3 und C3. Weder der Abbruch noch die seriellen Diagnosezeiten gehen in die Mediane ein. Limits, Workerzahlen und Assertions der Vergleichsläufe blieben unverändert.
+
+Bei einer weiteren Gegenprobe mit zwei parallelen Starts über das [Startskript auf B](https://github.com/Camptower/camptower/blob/e131f2b7021daae1d48d65be03c059ac6bc1408f/scripts/start-e2e.sh) antworteten die Server ohne gleichzeitigen Browserverkehr nach 26,382 und 26,153 s. Direkt danach trat beim erneuten Aufruf der 45 Fälle mit zwei Workern wieder dasselbe Zeitlimit beim Serveraufbau auf (67,141 s bis zum Abbruch, 23,410 % `steal`). Beide Diagnoseversuche mit zwei Workern endeten mit einem bestandenen, einem fehlgeschlagenen und einem unterbrochenen Fall. 42 weitere Fälle liefen nach dem ersten Fehler jeweils nicht mehr. Die Startprobe allein belegt keine ausreichende Kapazität unter Browserlast.
+
+**Offenes Risiko beim Serverstart.** In [`djangoServer`](../../tests/e2e/fixtures.js) stehen Prozessende und Dateibereinigung hinter dem Warten auf die Serverbereitschaft und der Testausführung. Nach dem Abbruch auf B liefen noch fünf eigene lokale Testserver. Sie wurden gezielt beendet. Auch C braucht für einen Fehler vor Erreichen der Bereinigung eine gesondert geprüfte Absicherung. Dafür Startfehler, frühzeitigen Abbruch und einen zweiten Start mit denselben Ports testen. Der Bericht ändert keine Testinfrastruktur.
+
+**Nachweis je Wiederholung**
+
+| Stand | Regulär SQLite bestanden / ausgenommen | SQLite-Migrationen | PG bestanden / ausgenommen | Python-IDs mit Erfolg | Chromium / Firefox / WebKit bestanden |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 3.753 / 65 | 32 | 270 / 11 | 3.850 | 210 / 209 / 210 |
+| B | 3.764 / 65 | 32 | 274 / 11 | 3.861 | 210 / 209 / 210 |
+| C | 3.789 / 65 | 32 | 274 / 11 | 3.886 | 210 / 210 / 210 |
+
+Die 65 Ausnahmen in den regulären SQLite-Protokollen bestehen aus 64 PostgreSQL-Fällen und dem separat auf beiden Datenbanken ausgeführten Positionsbericht. Die elf Ausnahmen im erweiterten PostgreSQL-Lauf betreffen zehn SQLite-Betragsgrenzen und die Ablehnung eines lokalen Backends durch den Staging-Seed. Jede dieser IDs bestand auf ihrem vorgesehenen Backend. Es gab keinen neu übersprungenen Fall, keine ungetestete Python-ID und auf C keinen Browser-Skip. Bei A und B war die Firefox-Farbprüfung je einmal ausgenommen. Die neun direkten Node-Untertests bestanden in jedem Lauf.
+
+Alle ursprünglichen Python-IDs aus A und alle IDs aus B sind Teil von C. Zusätzlich zu B enthält C 13 Fälle für den lokalen Ablauf, sechs für die Serverdaten und -pfade, fünf für die Factories und den Kiosk sowie einen für die PostgreSQL-Auswahl. Die 210 Fälle je Browser einschließlich jeweils 89 markierter Fälle behalten ihre Titel, Tags, Zeitlimits und Wiederholungsregeln. Die Auswahl je Stand blieb zwischen den Wiederholungen stabil. C enthält zusätzliche Prüfungen. Die Laufzeitberechnung kürzt dafür keine Zeit heraus. Verglichen wurden sowohl die Sammlung als auch die Ergebnisse je ID.
+
+<details>
+<summary>Prüfsummen der vollständigen Testlisten</summary>
+
+Für Python zählt jede gesammelte pytest-ID genau einmal mit relativem Pfad ab `tests/` einschließlich Parametern. Die PostgreSQL-Spalte umfasst die IDs des erweiterten Laufs einschließlich der dort ausgenommenen SQLite-Fälle. Für Playwright verwenden wir aus dem Listenreporter je Variante die Zeichenfolge `Engine|Datei|Titel`. Die Datei ist relativ zu `tests/e2e/`. Der Titel enthält die Gruppennamen mit ` › ` als Trenner und die Tags. Ort im Quelltext und Dauer entfallen. Je Liste gilt `sha256(("\n".join(sorted(ids)) + "\n").encode("utf-8")).hexdigest()`. Die Prüfsummen kontrollieren die Auswahl. Die Prüfung der Ergebnisse und Assertions erfolgt zusätzlich.
+
+| Stand | Python | PostgreSQL |
+| --- | --- | --- |
+| A | `51122a394a5cb24e439906fdca6a7e2577b86ae7840a9d6cbd1212130a3a834f` | `c6b040c7acc8ea056ead1f7761bc256e41fcffe8483d64bcd3bf2c9f8ea8b039` |
+| B | `0d5837ccaa0ecef22d2c008a23cb3e90268e85f545c1596fb057cf0a5ee621e5` | `454c2582d0155425cd76c7aff4ab44be521de0e0ebbc4f9845a791a9e7c07013` |
+| C | `1b32eab5d0bee37d7da48764e8ae4110929c5dfdb65bf20f1b09863ba5125c22` | `454c2582d0155425cd76c7aff4ab44be521de0e0ebbc4f9845a791a9e7c07013` |
+
+Die Liste aller 630 Browservarianten hat in allen sechs Läufen die Prüfsumme `8951c8d755c6723d421a3fa8bdfade1799f98564c13587bcf224635c6eede742`.
+
+</details>
+
+**Grenzen der Beschleunigung**
+
+| Stand | Nur Referenz | Zeitstichproben zusammen | SQLite 100.000 | PG 100.000 | Spitze bei 100.000 in MiB, SQLite / PG |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 42,932 (42,462–43,402) | 53,010 (52,135–53,885) | 0,634 (0,624–0,644) | 0,508 (0,500–0,516) | 1,12 / 1,71 |
+| B | 45,721 (42,767–48,675) | 56,478 (52,698–60,258) | 0,705 (0,644–0,766) | 0,523 (0,467–0,580) | 1,12 / 1,71 |
+| C | 41,445 (39,734–43,156) | 51,095 (48,872–53,317) | 0,642 (0,600–0,684) | 0,491 (0,446–0,536) | 1,12 / 1,71 |
+
+Die Zielzeit aus A beträgt 41,108 s. Schon die isolierten Zeitstichproben für den Positionsbericht auf C beanspruchten zwischen 48,872 und 53,317 s. Darin stecken 60 Messungen mit zwei Implementierungen, drei Größen, fünf Wiederholungen und zwei Datenbanken. Die Referenzspalte ist darin enthalten. Datenaufbau, Aufwärmen, Ergebnisgleichheit und Speichermessung kommen hinzu. Die Spalten für 100.000 Positionen zeigen die Mediane der optimierten Implementierung je Wiederholung als Median und Spanne über die zwei Läufe. Die Speicherwerte sind die höchsten beobachteten Spitzen der optimierten Berechnung. Die Grenzwerte von 5 s und 128 MiB blieben eingehalten.
+
+Auch ohne die zusätzlichen Prüfungen dürfte `npm run test:local` für 100× gegenüber A nur 37,841 s dauern.
+
+Auch eine Verteilung ganzer Tests auf getrennte Rechner hätte bei den beobachteten Einzeldauern die Zielzeit überschritten. Der unveränderte [Benchmark des Positionsberichts](../../tests/test_position_report_performance.py) benötigte auf C allein im Testkörper laut pytest (`--durations=0`, Phase `call`) **70,55 bis 76,89 s auf SQLite** und **62,70 bis 70,15 s auf PostgreSQL**. Diese Zeiten enthalten die Messstichproben und sind bereits in der Gesamtdauer enthalten. Selbst die parallele Ausführung beider Datenbanken auf je einem eigenen Rechner würde einen dieser Tests vollständig abwarten müssen.
+
+Die 630 gerundeten Einzeldauern der Browserfälle auf C ergeben je Durchlauf in Summe 5530,761 bis 5689,213 s. Bei 100 gleichzeitig arbeitenden Prozessen, konstanten Einzeldauern, perfekter Aufteilung und kostenlosem Start blieben rechnerisch 55,31 bis 56,89 s allein für diese Fälle. Die vier bewusst [seriellen Ersteinrichtungen](../../tests/e2e/camp_list_and_create.spec.js) benötigen bereits für die jeweils langsamste Engine zusammen 48,9 bis 49,7 s. Ein solcher Verbund wurde nicht betrieben. Die [Kontrollversuche](#welche-alternativen-wurden-geprüft) zeigen die Kosten leerer Kontexte und die Sättigung dieses Rechners. Keine dieser Modellrechnungen belegt eine allgemeine Geschwindigkeitsgrenze. Geteilte Sitzungen, unterdrückte Prüfungen, verkürzte Datenmengen oder gespeicherte Ergebnisse hätten den Testvertrag verändert.
+
 ### Wiederholung
 
 1. Jeden Stand mit denselben installierten Abhängigkeiten und Engines bereitstellen. Leere synthetische PostgreSQL-16-Instanz mit der für die Staging-Tests erwarteten Datenbank `camptower_staging` nur auf Loopback. Die Verbindungs-URL privat als `TEST_PG_URL` für die beiden betroffenen Aufrufe bereitstellen. Vor und nach jedem Lauf auf leeres öffentliches Schema und fehlende Testdatenbanken prüfen.
-2. Ohne `.env`, voreingestellte `DATABASE_URL`, externe Server, Demo-Seed und CI-Variablen starten. Freie lokale Ports, schreibbares privates Verzeichnis pro Lauf und neue Testprozesse verwenden. Die installierten Browser und die lokale WebKit-Bibliotheksumgebung sind bei allen Ständen identisch. Die erste Runde läuft A1, B1, C1. Es folgen C2, B2, A2 und B3, A3, C3.
+2. Ohne `.env`, voreingestellte `DATABASE_URL`, externe Server, Demo-Seed und CI-Variablen starten. Freie lokale Ports, schreibbares privates Verzeichnis pro Lauf und neue Testprozesse verwenden. Die installierten Browser und die [lokale WebKit-Bibliotheksumgebung](#testumgebungen-bis-e131f2b) sind bei allen Ständen identisch. Bei diesen sechs Läufen entfiel ebenfalls nur die Host-Paketprüfung nach Prüfung der Bibliotheken. Die Reihenfolge des Versuchsplans ist A1, B1, C1, dann C2, B2, A2 und anschließend B3, A3, C3. Nach einem Fehler die Reihe anhalten und den unvollständigen Versuch separat dokumentieren.
 3. Die folgenden Befehle in dieser Reihenfolge ausführen. `PG_TESTS` bleibt auf allen drei Ständen gleich, `OUT` ein neues privates Verzeichnis außerhalb des Arbeitsbaums. Die Zuordnung der Test-IDs und Statuswerte je Stufe getrennt auswerten. Ein Fehler schließt einen erfolgreichen Lauf aus.
 
 ```bash
@@ -316,8 +400,29 @@ Von den 649 Rollenfällen liefen je 648 auf SQLite. Der parallele Auszahlungsfal
 
 Der Versuch illustriert die Größenordnung auf diesem Rechner. Er misst keine Anwendungstests und begründet keine allgemeine theoretische Untergrenze.
 
+### GitHub-Nachweise zu `778cbf0`
+
+Der [Workflow Tests](https://github.com/Camptower/camptower/actions/runs/52000980009) bestand einschließlich [CI gate](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160787080628). Die Zeiten der GitHub-Runner gehören zu einer anderen Umgebung und gehen nicht in die lokalen Faktoren ein.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| [Qualität](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011514) und [Python](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011496) | Ruff und Format über 718 Dateien, mypy über 253 Quelldateien, Django ohne Befund. 3.789 reguläre Fälle bestanden, 65 backend- oder optionsabhängig übersprungen (249,45 s). 32 Migrationstests bestanden (195,94 s). |
+| [PostgreSQL](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011506) | 80 bestanden, ein Negativfall setzt einen anderen Datenbanktyp voraus (64,04 s). Die vier zusätzlichen Sperrtests liefen mit. |
+| [Chromium](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011604), [Firefox](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011524), [WebKit](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011498) | 210 / 89 / 89 bestanden, einschließlich der Firefox-Systemfarbe. Die PR-Auswahl ergänzt die ungekürzte lokale Matrix. |
+| Positionsbericht [SQLite](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011561) und [PostgreSQL](https://github.com/Camptower/camptower/actions/runs/52000980009/job/160781011517) | Je ein Benchmark bestand in 83,38 bzw. 75,69 s. |
+| [Trivy](https://github.com/Camptower/camptower/actions/runs/52000980026), [OWASP ZAP](https://github.com/Camptower/camptower/actions/runs/52000980023), [Docker](https://github.com/Camptower/camptower/actions/runs/52000980117) und [Folgelauf](https://github.com/Camptower/camptower/actions/runs/52002925528/job/160787161062) | Prüfschritte erfolgreich. Der Folgejob für Build und Containertests bezieht sich laut Checkout auf den geprüften PR-Commit. Ein Deployment wurde in diesem Lauf nicht ausgeführt. |
+
+Der [Codex-Review](https://github.com/Camptower/camptower/pull/828#issuecomment-8106954823) für diesen Commit endete am 27.12.2026 ohne Befund.
+
+**Main nach #828 und #830.** Der [Testlauf zu `67d08eb`](https://github.com/Camptower/camptower/actions/runs/52029519312) wurde durch den folgenden Push abgelöst und abgebrochen. [`47540f6`](https://github.com/Camptower/camptower/commit/47540f6cc1608a570fb79a81ab2bb94957ee1a15) ergänzt die Agentenanleitung aus [#830](https://github.com/Camptower/camptower/pull/830). Anwendung, Tests, Abhängigkeiten und Workflows sind gegenüber dem Merge von #828 unverändert. Das [CI-Gate](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160880211107) für den gemeinsamen Stand bestand.
+
+- [Python](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160874194543) mit 3.789 bestandenen, 65 datenbank- oder optionsabhängig übersprungenen Fällen und 32 bestandenen Migrationstests. [PostgreSQL](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160874194586) mit 80 bestandenen Fällen und einem SQLite-Fall außerhalb dieses Laufs.
+- [Chromium](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160874194698), [Firefox](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160874194635) und [WebKit](https://github.com/Camptower/camptower/actions/runs/52029991829/job/160874194765) mit jeweils 210 bestandenen Fällen. Auf Main laufen alle drei Engines ohne Tag-Einschränkung.
+- [Qualität und beide Benchmarks](https://github.com/Camptower/camptower/actions/runs/52029991829), [Trivy](https://github.com/Camptower/camptower/actions/runs/52029991898) und [OWASP ZAP](https://github.com/Camptower/camptower/actions/runs/52029991861) bestanden.
+- Der [anschließende Docker-Workflow](https://github.com/Camptower/camptower/actions/runs/52031946718) einschließlich [Build und Containertests](https://github.com/Camptower/camptower/actions/runs/52031946718/job/160880280747) bestand für denselben Main-Commit. Das ersetzt keine Betriebsfreigabe.
+
 ## Übergabe für #713 und #154
 
-- Keine der Änderungen definiert einen Mandanten. Aktives Lager, Gruppen, Betreiberregeln, Worker, Belegpfade, Sitzungen und die drei PWA-Oberflächen sind weiter installationsbezogen zu untersuchen. Für #713 bleiben #703, #714, #718 und die Lizenzanforderungen frühe Eingaben. Die Architekturentscheidung und ihre Umsetzung brauchen getrennte Freigaben.
+- Keine der Änderungen definiert einen Mandanten. Aktives Lager, Gruppen, Betreiberregeln, Worker, Belegpfade, Sitzungen und die drei PWA-Oberflächen sind weiter installationsbezogen zu untersuchen. Die [Architekturentscheidung](adr-tenant-isolation.md) legt die geplanten Grenzen fest. Der [Prüfplan](tenant-verification.md) beschreibt die noch offenen Sicherheits-, Betriebs- und Migrationsnachweise. Die Architekturentscheidung und ihre Umsetzung brauchen getrennte Freigaben.
 - Unbekannte externe Nutzer, Alt-Icons, optionale Integrationen, die historische Getränketabelle, Versionsleser und öffentliche Hilfen bleiben erhalten. Ein späterer Rückbau erfordert Belege zu Verbrauchern und einen getesteten Upgradepfad. Größere Modulaufteilungen und zusätzliche Leistungsoptimierung gehören nach Messung zu P1. Der Last- und Wiederanlaufnachweis nach #715 und der Finanzabgleich nach #718 bleiben offen.
-- **Vorschlag für Jan.** Nach Abnahme und grünem Main bei #669 den Bericht als Nachweis verlinken. In #154 den Bereinigungsschritt mit dem Merge markieren und #713 für die Entscheidung öffnen. Die getrennten Abnahmen für Schutzmaßnahmen, Release und Pilot bleiben erhalten. Die Issue-Texte wurden nicht geändert.
+- Für #154 die [aktuelle Reihenfolge](launch-roadmap.md#bearbeitungsreihenfolge) und den Bericht als Nachweise übernehmen. Die Bereinigung in #828 ist gemergt. Das verfehlte 100×-Ziel bleibt getrennt ausgewiesen. Die Issue-Texte wurden nicht geändert.
