@@ -6,6 +6,29 @@
 
 Die Entscheidung betrifft die Planung nach [Main `47540f6`](https://github.com/Camptower/camptower/commit/47540f6cc1608a570fb79a81ab2bb94957ee1a15) mit [#827](https://github.com/Camptower/camptower/pull/827), [#828](https://github.com/Camptower/camptower/pull/828) und [#830](https://github.com/Camptower/camptower/pull/830). Die folgenden Zielverträge brauchen einen eigenen Implementierungsauftrag. **Keine Freigabe für echte Vereinsdaten, Migration, externe Piloten oder Verkauf.** Die grünen Tests auf Main prüfen die bisherige Einzelinstallation.
 
+## Zugriffswege im Zielsystem
+
+```mermaid
+flowchart TB
+    Lead["Interessent"] --> Web["Website und Kontaktliste"]
+    Ops["Betreiber mit MFA"] --> Portal["Betreiberportal"]
+    Portal --> Control["Registerdienst"]
+    Control --> Registry[("Betreiberdatenbank")]
+    Client["Vereinsadmin, Teilnehmer oder Kiosk"] --> Edge["Verifizierter Eingang"]
+    Edge -->|Host A| A["Anwendung A"]
+    Edge -->|Host B| B["Anwendung B"]
+    A --> StoreA["Datenbank und Speicher A"]
+    WA["Worker A"] --> StoreA
+    B --> StoreB["Datenbank und Speicher B"]
+    WB["Worker B"] --> StoreB
+    A -->|Webdienst A| Control
+    WA -->|Hintergrunddienst A| Control
+    B -->|Webdienst B| Control
+    WB -->|Hintergrunddienst B| Control
+```
+
+Die Pfeile zeigen zulässige Zugriffsrichtungen im Regelbetrieb. Webprozess und Worker desselben Vereins erhalten getrennte, auf ihre Aufgaben beschränkte Dienstidentitäten. Der Registerdienst bestätigt jeweils nur die eigene Zuordnung und Freischaltung. Ein Betreiberauftrag zur Pilotanlage läuft über den gesonderten [Bereitstellungsprozess](#drei-getrennte-einstiege). Nur die Vereinsanwendung verarbeitet Teilnehmeranträge.
+
 ## Entscheidungsgrundlage
 
 Die [Bestandsaufnahme](launch-gap-analysis.md#wie-die-installation-heute-arbeitet) und der [Bereinigungsbericht](repo-cleanup-report.md) beschreiben den Ausgangspunkt. Vier Eigenschaften bestimmen die Wahl.
@@ -136,6 +159,15 @@ Verknüpfungen müssen für Formular, Import, Admin, Hintergrundjob und direkten
 Lizenzumsätze, Steuern, Erstattungen und Providerreferenzen gehören in die Betreiberabrechnung. Geld der Teilnehmer verbleibt beim Verein. Für Teilnehmertage erhält das Portal nur den erforderlichen, nachvollziehbaren Mengennachweis samt Regelversion und Zeitraum. Weder #649 noch eine Bankverknüpfung nach #711 verschieben Teilnehmergelder zum Betreiber.
 
 **Konfiguration.** Pro Einstellung sind Eigentümer, Typ, erlaubte Werte, Gültigkeit, Revision und sichere Voreinstellung verbindlich. Betreibergrenzen sind die Obergrenze für Vereins- und Campoptionen. Unbekannte oder nicht prüfbare sicherheitsrelevante Werte verhindern die Aktion. Änderungen brauchen Versionsvergleich, Audit und Invalidierung betroffener Sitzungen, Jobs und Caches. Keine veränderliche, organisationsübergreifende Variable im Django-Prozess.
+
+Die heutige [Modulsteuerung](../../src/billing/feature_controls.py) aktiviert bekannte Funktionen ohne Überschreibung mit Ausnahme von `consent`. Unbekannte Kennungen werden abgelehnt. Die [bestehenden Tests](../../tests/test_camp_feature_controls.py) schützen diese Voreinstellungen sowie den direkten Aufruf einer gesperrten Registrierung. Im SaaS-Betrieb bleibt der Modulschalter eine fachliche Wahl innerhalb der bereits erlaubten Zugriffe.
+
+| Beispiel | Typ und Geltung | Sichere Entscheidung |
+| --- | --- | --- |
+| Voranmeldung | Boolesche Campoption `self_registration` und gesondertes Datumsintervall | Kein öffentlicher Antrag ohne bestätigte Freigabe und gültiges Fenster. Die Zeichenfolge `"false"` ist kein boolescher Wert. |
+| Einwilligung | Versionierte Anforderung je Zweck und Camp | Ein deaktiviertes Formular hebt keine erforderliche Erklärung auf. Fehlt diese, bleibt die betroffene Verarbeitung gesperrt. |
+| Versand und Speicher | Nichtnegative ganzzahlige Kontingente mit Einheit und Zeitraum je Verein | Fehlende oder widersprüchliche Grenzwerte verhindern die betroffene neue Zuteilung. Bestehende Historie bleibt erhalten. |
+| Eigene Domain | Eindeutiger kanonischer Host und bestätigter Besitz im Betreiberregister | Kein Eintrag aus Kundeneingaben ohne Verifikation. Gestaltung nur über geprüfte Werte und private Uploads. Keine frei ausführbaren Skripte oder Stylesheets. |
 
 ## Datenwege außerhalb des Modells
 
