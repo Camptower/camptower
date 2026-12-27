@@ -200,6 +200,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_forms.py`](test_forms.py)
 - [`test_importers.py`](test_importers.py)
 - [`test_kjfp_export.py`](test_kjfp_export.py)
+- [`test_participant_entries.py`](test_participant_entries.py)
 - [`test_payment_audit.py`](test_payment_audit.py)
 - [`test_position_report.py`](test_position_report.py)
 - [`test_position_report_performance.py`](test_position_report_performance.py)
@@ -331,6 +332,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/kiosk_profile_subsidy.spec.js`](e2e/kiosk_profile_subsidy.spec.js)
 - [`e2e/kjfp_export.spec.js`](e2e/kjfp_export.spec.js)
 - [`e2e/limit_settings.spec.js`](e2e/limit_settings.spec.js)
+- [`e2e/participant_entries.spec.js`](e2e/participant_entries.spec.js)
 - [`e2e/tariff_groups.spec.js`](e2e/tariff_groups.spec.js)
 
 ### PWA

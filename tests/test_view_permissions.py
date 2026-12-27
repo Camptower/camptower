@@ -734,8 +734,10 @@ def test_editor_post_views_allow_editor_and_admin(
     resolved_payload = {key: value(permission_dataset) if callable(value) else value for key, value in payload.items()}
     before_count = count_model.objects.count()
     client.force_login(request.getfixturevalue(user_fixture_name))
-
-    response = client.post(reverse(route_name, args=arg_getter(permission_dataset)), resolved_payload)
+    url = reverse(route_name, args=arg_getter(permission_dataset))
+    if route_name in {"charge-create", "payment-create"}:
+        resolved_payload["entry_token"] = client.get(url).context["form"]["entry_token"].value()
+    response = client.post(url, resolved_payload)
 
     assert response.status_code == 302
     assert count_model.objects.count() == before_count + 1

@@ -701,6 +701,7 @@ def test_charge_create_accepts_the_guardians_family_member_and_rejects_foreign_t
     client.force_login(SuperUserActorFactory())
     url = reverse("charge-create", args=[guardian.pk])
     data = {
+        "entry_token": client.get(url).context["form"]["entry_token"].value(),
         "kind": Charge.Kind.OTHER,
         "description": "Familienkosten",
         "quantity": "1",
@@ -710,11 +711,13 @@ def test_charge_create_accepts_the_guardians_family_member_and_rejects_foreign_t
     }
 
     accepted = client.post(url, {**data, "family_member": member.pk})
+    data["entry_token"] = client.get(url).context["form"]["entry_token"].value()
     rejected = client.post(url, {**data, "family_member": foreign_member.pk})
 
     assert accepted.status_code == 302
     assert Charge.objects.get(description="Familienkosten").family_member == member
     assert rejected.status_code == 200
+    assert "family_member" in rejected.context["form"].errors
     assert Charge.objects.filter(family_member=foreign_member).count() == 0
 
 
