@@ -77,6 +77,37 @@ def _postgresql_credit_payout(amount: Decimal, *, camp=None):
     return participant, payout
 
 
+def _pause_after_first_state_read(state_reader, initial_read, continue_event):
+    """Pause only the first booking lookup so the locked recheck can run independently."""
+    state_lock = Lock()
+    state_calls = 0
+
+    def pause_after_initial_state_read(*args, **kwargs):
+        nonlocal state_calls
+        state = state_reader(*args, **kwargs)
+        with state_lock:
+            state_calls += 1
+            is_initial_read = state_calls == 1
+        if is_initial_read:
+            initial_read.set()
+            assert continue_event.wait(timeout=10)
+        return state
+
+    return pause_after_initial_state_read
+
+
+def _pause_state_read(state_reader, initial_read, continue_event):
+    """Coordinate the retraction read with the independently committed change."""
+
+    def pause_after_initial_state_read(*args, **kwargs):
+        state = state_reader(*args, **kwargs)
+        initial_read.set()
+        assert continue_event.wait(timeout=10)
+        return state
+
+    return pause_after_initial_state_read
+
+
 def test_expense_approval_waits_for_camp_settlement_lock(monkeypatch):
     _require_postgresql()
     camp = CampFactory()
@@ -533,24 +564,14 @@ def test_manual_close_committed_after_initial_read_blocks_concurrent_meal_bookin
     session.save()
     initial_state_read = Event()
     continue_booking = Event()
-    state_lock = Lock()
-    state_calls = 0
     from billing import views
 
     real_meal_booking_state = views.meal_booking_state
-
-    def pause_after_initial_state_read(*args, **kwargs):
-        nonlocal state_calls
-        state = real_meal_booking_state(*args, **kwargs)
-        with state_lock:
-            state_calls += 1
-            is_initial_read = state_calls == 1
-        if is_initial_read:
-            initial_state_read.set()
-            assert continue_booking.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(views, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        views,
+        "meal_booking_state",
+        _pause_after_first_state_read(real_meal_booking_state, initial_state_read, continue_booking),
+    )
 
     def submit_booking() -> int:
         close_old_connections()
@@ -630,13 +651,11 @@ def test_manual_close_committed_after_initial_read_blocks_concurrent_meal_retrac
 
     real_meal_booking_state = services.meal_booking_state
 
-    def pause_after_initial_state_read(*args, **kwargs):
-        state = real_meal_booking_state(*args, **kwargs)
-        initial_state_read.set()
-        assert continue_retraction.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(services, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        services,
+        "meal_booking_state",
+        _pause_state_read(real_meal_booking_state, initial_state_read, continue_retraction),
+    )
 
     def submit_retraction() -> int:
         close_old_connections()
@@ -695,24 +714,14 @@ def test_order_sent_after_initial_read_blocks_concurrent_meal_booking(kiosk_clie
     session.save()
     initial_state_read = Event()
     continue_booking = Event()
-    state_lock = Lock()
-    state_calls = 0
     from billing import views
 
     real_meal_booking_state = views.meal_booking_state
-
-    def pause_after_initial_state_read(*args, **kwargs):
-        nonlocal state_calls
-        state = real_meal_booking_state(*args, **kwargs)
-        with state_lock:
-            state_calls += 1
-            is_initial_read = state_calls == 1
-        if is_initial_read:
-            initial_state_read.set()
-            assert continue_booking.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(views, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        views,
+        "meal_booking_state",
+        _pause_after_first_state_read(real_meal_booking_state, initial_state_read, continue_booking),
+    )
 
     def submit_booking() -> int:
         close_old_connections()
@@ -780,13 +789,11 @@ def test_order_sent_after_initial_read_blocks_concurrent_meal_retraction(kiosk_c
 
     real_meal_booking_state = services.meal_booking_state
 
-    def pause_after_initial_state_read(*args, **kwargs):
-        state = real_meal_booking_state(*args, **kwargs)
-        initial_state_read.set()
-        assert continue_retraction.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(services, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        services,
+        "meal_booking_state",
+        _pause_state_read(real_meal_booking_state, initial_state_read, continue_retraction),
+    )
 
     def submit_retraction() -> int:
         close_old_connections()

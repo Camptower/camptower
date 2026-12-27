@@ -31,7 +31,10 @@
 .venv/bin/python -m ruff format --check .
 .venv/bin/python -m mypy src
 .venv/bin/python src/manage.py check
-.venv/bin/python -m pytest</code></pre>
+.venv/bin/python -m pytest
+npm run test:e2e
+node --test tests/requestFailureFilter.test.js</code></pre>
+        <p><code>npm run test:local</code> bündelt Ruff, Django, Python- und Browsertests. mypy und den direkten Node-Test separat ausführen. Die <a href="../tests/TEST_MAP.md">Test-Landkarte</a> beschreibt die Auswahl je Testebene und die zusätzlichen PostgreSQL-Prüfungen.</p>
         <p>pre-commit bündelt Basischecks, Ruff und gitleaks. Die Hooks werden mit <code>pre-commit install</code> aktiviert.</p>
       </section>
 
@@ -49,7 +52,7 @@
         <h2>Tests</h2>
         <ul>
           <li>Tests dürfen keine externen Netzwerke, echten APIs oder echten Mailversand nutzen.</li>
-          <li>Externe Abhängigkeiten werden mit <code>unittest.mock</code> oder <code>pytest-mock</code> gepatcht.</li>
+          <li>Für externe Ein- und Ausgabe sowie Zeit verwenden die Tests <code>unittest.mock</code> oder die pytest-Fixture <code>monkeypatch</code>. Fachlogik direkt prüfen.</li>
           <li>Wiederverwendbare Testdaten werden über <code>factory_boy</code> in <code>tests/factories.py</code> erzeugt.</li>
           <li>Import-, Export-, Permission-, Nutzerverwaltungs-, Kiosk-, Mahlzeiten-, Dienstplan-, Audit- und Abrechnungspfade brauchen Edge-Case-Tests.</li>
           <li>Playwright-Tests nutzen role-/label-basierte Selektoren, prüfen native Dialoge und laufen in Chromium, Firefox und WebKit.</li>
@@ -58,10 +61,10 @@
 
       <section>
         <h2>CI/CD Pipeline</h2>
-        <p>Alle Qualitätschecks, Tests und Security-Scans werden automatisch in der CI ausgeführt (GitHub Actions unter <code>.github/workflows/</code>):</p>
+        <p>Die Workflows unter <code>.github/workflows/</code> unterscheiden reine Dokumentationsänderungen, Codeänderungen und Releases.</p>
         <ul>
-          <li><strong>Automatisches Testen:</strong> Die <code>ci.yml</code> führt die Playwright- und Python-Tests in der Cloud aus.</li>
-          <li><strong>Image Build:</strong> Die <code>docker.yml</code> baut und testet den Container und übernimmt das Release zu ghcr.io.</li>
+          <li><strong>Automatisches Testen:</strong> Bei Codeänderungen verteilt <code>ci.yml</code> die Python-Tests dateiweise auf zwei Worker. Migrationstests laufen separat und seriell. Pull Requests durchlaufen die vollständige Chromium-Suite und die mit <code>@cross-browser</code> markierten Fälle in Firefox und WebKit. Auf <code>main</code> laufen alle drei Browser vollständig. Bei reinen Dokumentationsänderungen entfällt diese Testmatrix.</li>
+          <li><strong>Image Build:</strong> Die <code>docker.yml</code> baut und prüft App- und Updater-Images und veröffentlicht sie gemäß Branch- und Release-Regeln in GHCR.</li>
           <li><strong>Sicherheits-Scans:</strong> Die <code>security.yml</code> durchsucht das Repository bei Push nach <code>main</code>, jedem Pull Request (ohne <code>paths-ignore</code>) und wöchentlich mit Trivy.</li>
           <li><strong>Compliance:</strong> Pull Requests erfordern Semantic Titles (<code>feat:</code>, <code>fix:</code>) und Changelog-Einträge bei Code-Änderungen.</li>
           <li><strong>Dependabot:</strong> Aktualisiert pip-, npm- und GitHub-Actions-Abhängigkeiten.</li>

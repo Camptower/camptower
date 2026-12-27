@@ -59,6 +59,26 @@ def _rendered_quick_booking_token(kiosk_client):
     return re.search(rb'name="quick-booking-token" value="([^"]+)"', response.content).group(1).decode()
 
 
+def _archive_invitee_before_pair_lock(monkeypatch, invitee):
+    original_fetch_all = QuerySet._fetch_all
+    state = {"archived": False}
+
+    def archive_before_pair_lock(queryset):
+        was_unfetched = queryset._result_cache is None
+        if (
+            was_unfetched
+            and not state["archived"]
+            and queryset.query.select_for_update
+            and queryset.model is Participant
+        ):
+            state["archived"] = True
+            Participant.objects.filter(pk=invitee.pk).update(archived_at=timezone.now())
+        original_fetch_all(queryset)
+
+    monkeypatch.setattr(QuerySet, "_fetch_all", archive_before_pair_lock)
+    return state
+
+
 def test_kiosk_action_audit_log_model_is_registered():
     """Partner actions need a dedicated participant-aware audit trail."""
     assert "kioskactionauditlog" in apps.all_models["billing"]
@@ -1144,23 +1164,7 @@ def test_pending_partner_invitation_cannot_be_accepted_after_invitee_is_archived
     session = kiosk_client.session
     authenticate_kiosk_session(session, invitee)
     session.save()
-    original_fetch_all = QuerySet._fetch_all
-    invitee_archived = False
-
-    def archive_invitee_before_pair_lock(queryset):
-        nonlocal invitee_archived
-        was_unfetched = queryset._result_cache is None
-        if (
-            was_unfetched
-            and not invitee_archived
-            and queryset.query.select_for_update
-            and queryset.model is Participant
-        ):
-            invitee_archived = True
-            Participant.objects.filter(pk=invitee.pk).update(archived_at=timezone.now())
-        original_fetch_all(queryset)
-
-    monkeypatch.setattr(QuerySet, "_fetch_all", archive_invitee_before_pair_lock)
+    archive_state = _archive_invitee_before_pair_lock(monkeypatch, invitee)
 
     response = kiosk_client.post(
         reverse("kiosk-partner-activity"),
@@ -1171,7 +1175,7 @@ def test_pending_partner_invitation_cannot_be_accepted_after_invitee_is_archived
     )
 
     invitation.refresh_from_db()
-    assert invitee_archived is True
+    assert archive_state["archived"] is True
     assert response.status_code == 200
     assert invitation.status == ParticipantBookingLink.Status.PENDING
     assert not KioskActionAuditLog.objects.exists()
@@ -1188,23 +1192,7 @@ def test_partner_invitation_cannot_be_created_after_invitee_is_archived_before_p
     session = kiosk_client.session
     authenticate_kiosk_session(session, inviter)
     session.save()
-    original_fetch_all = QuerySet._fetch_all
-    invitee_archived = False
-
-    def archive_invitee_before_pair_lock(queryset):
-        nonlocal invitee_archived
-        was_unfetched = queryset._result_cache is None
-        if (
-            was_unfetched
-            and not invitee_archived
-            and queryset.query.select_for_update
-            and queryset.model is Participant
-        ):
-            invitee_archived = True
-            Participant.objects.filter(pk=invitee.pk).update(archived_at=timezone.now())
-        original_fetch_all(queryset)
-
-    monkeypatch.setattr(QuerySet, "_fetch_all", archive_invitee_before_pair_lock)
+    archive_state = _archive_invitee_before_pair_lock(monkeypatch, invitee)
 
     response = kiosk_client.post(
         reverse("kiosk-partner-activity"),
@@ -1214,7 +1202,7 @@ def test_partner_invitation_cannot_be_created_after_invitee_is_archived_before_p
         },
     )
 
-    assert invitee_archived is True
+    assert archive_state["archived"] is True
     assert response.status_code == 200
     assert not ParticipantBookingLink.objects.exists()
     assert not KioskActionAuditLog.objects.exists()

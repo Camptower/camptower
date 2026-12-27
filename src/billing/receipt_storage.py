@@ -21,6 +21,8 @@ from django.core.files.base import ContentFile, File
 from django.core.files.storage import FileSystemStorage, Storage
 from django.db.models import Q
 
+from .secret_settings import get_configured_secret_keys
+
 logger = logging.getLogger(__name__)
 
 RECEIPT_ENVELOPE_MAGIC = b"\x00CTENC\x01\x00"
@@ -45,20 +47,6 @@ def _derive_receipt_key(secret: str) -> bytes:
         salt=RECEIPT_HKDF_SALT,
         info=RECEIPT_HKDF_INFO,
     ).derive(secret.encode("utf-8"))
-
-
-def _configured_receipt_secrets() -> tuple[str, tuple[str, ...]]:
-    """Return the active primary secret and deduplicated fallback secrets."""
-    primary = str(settings.SECRET_KEY)
-    seen = {primary}
-    fallbacks: list[str] = []
-    for candidate in getattr(settings, "SECRET_KEY_FALLBACKS", ()):
-        normalized = str(candidate).strip()
-        if not normalized or normalized in seen:
-            continue
-        seen.add(normalized)
-        fallbacks.append(normalized)
-    return primary, tuple(fallbacks)
 
 
 def is_encrypted_receipt_payload(raw: bytes) -> bool:
@@ -97,7 +85,7 @@ def decrypt_receipt_bytes(raw: bytes) -> tuple[bytes, bool]:
     nonce_end = len(RECEIPT_ENVELOPE_MAGIC) + RECEIPT_NONCE_SIZE
     nonce = raw[len(RECEIPT_ENVELOPE_MAGIC) : nonce_end]
     ciphertext = raw[nonce_end:]
-    primary, fallbacks = _configured_receipt_secrets()
+    primary, fallbacks = get_configured_secret_keys()
 
     try:
         return AESGCM(_derive_receipt_key(primary)).decrypt(nonce, ciphertext, RECEIPT_AAD), False

@@ -69,7 +69,7 @@ const test = base.extend({
   isolatedApp: async ({}, use) => {
     const port = await getFreePort();
     const setupToken = crypto.randomBytes(32).toString("base64url");
-    const dbPath = path.join(os.tmpdir(), `e2e_camp_list_${port}.sqlite3`);
+    const dbPath = path.join(process.env.E2E_DB_SNAPSHOT_DIR || os.tmpdir(), `e2e_camp_list_${port}.sqlite3`);
     const baseURL = `http://localhost:${port}`;
     const env = {
       ...process.env,

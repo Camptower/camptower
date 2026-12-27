@@ -1,8 +1,8 @@
 # `src/templates`
 
-Servergerenderte Django-Templates.
+Servergerenderte Django-Templates für CampTower. Gemeinsame Teilansichten liegen unter `includes/` und `billing/includes/`.
 
-- `base.html`: Gemeinsames Layout mit Topbar, Vereinslogo, Nachrichten und Inhaltsbereich.
+- `base.html`: Gemeinsames Layout mit Topbar, CampTower-Logo, Nachrichten und Inhaltsbereich.
 - `registration/login.html`: Login-Seite mit Passwort- und optionalem Passkey-Einstieg.
 - `billing/passkey_management.html`: Selbstverwaltung benannter Passkeys für angemeldete Verwaltungsnutzer.
 - `billing/setup.html`: Ersteinrichtung fuer den ersten Admin-Benutzer.
@@ -21,4 +21,4 @@ Servergerenderte Django-Templates.
 
 ## Essenskalender
 
-`camp_meal_overview.html` rendert ausschließlich für Abendessen Tageskarten mit den Zuständen Vergangen, Gesperrt und Offen; POST-Steuerungen sind auf heute und zukünftige Lagertage begrenzt.
+`billing/camp_meal_overview.html` zeigt Frühstück und Abendessen getrennt an. Tageskarten mit den Zuständen Vergangen, Gesperrt und Offen steuern das Abendessen. Aktionen zum Sperren, Entsperren und Ändern des Bestellstatus stehen ab dem aktuellen Lagertag zur Verfügung. Die Fälle zu Bestellversand und manueller Sperre sind in der [Test-Landkarte](../../tests/TEST_MAP.md#gemeinsame-vorbereitung-seit-669) zugeordnet.

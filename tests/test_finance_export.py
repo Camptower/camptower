@@ -187,7 +187,7 @@ def test_drinks_use_actual_date_and_payouts_are_negative_and_repeatable():
     from uuid import uuid4
 
     from billing.models import CreditPayout
-    from tests.factories import DrinkEntryFactory, UserFactory
+    from tests.factories import ActorFactory, DrinkEntryFactory
 
     participant = ParticipantFactory()
     entry = DrinkEntryFactory(participant=participant)
@@ -196,7 +196,7 @@ def test_drinks_use_actual_date_and_payouts_are_negative_and_repeatable():
     assert data.totals["income"] == Decimal("1.50")
     CreditPayout.objects.create(
         participant=participant,
-        created_by=UserFactory(),
+        created_by=ActorFactory(),
         idempotency_key=uuid4(),
         method="cash",
         amount=Decimal("3.01"),
@@ -222,14 +222,14 @@ def test_deleted_payment_without_audit_is_never_exported_as_cash():
 @pytest.mark.django_db
 @pytest.mark.parametrize("reason", ["manual", "partner", "other", "admin"])
 def test_deleted_charge_without_supported_self_cancellation_is_rejected(reason):
-    from tests.factories import UserFactory
+    from tests.factories import ActorFactory
 
     target = ParticipantFactory()
     ChargeFactory(
         participant=target,
         kind=Charge.Kind.OTHER if reason == "other" else Charge.Kind.DRINK,
         kiosk_booked_by={"manual": None, "partner": ParticipantFactory(camp=target.camp)}.get(reason, target),
-        deleted_by=UserFactory() if reason == "admin" else None,
+        deleted_by=ActorFactory() if reason == "admin" else None,
         deleted_at=timezone.now(),
     )
     with pytest.raises(ValueError, match="Audit"):
@@ -241,7 +241,7 @@ def test_charge_audit_chain_ignores_mutable_family_display_label(client):
     from django.urls import reverse
 
     from billing.services import charge_audit_snapshot
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     today = timezone.localdate()
     participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
@@ -254,7 +254,7 @@ def test_charge_audit_chain_ignores_mutable_family_display_label(client):
     BookingAuditLog.objects.create(
         charge=charge, participant=participant, action=BookingAuditLog.Action.UPDATED, before=initial, after=changed
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     response = client.post(
         reverse("participant-family-member-edit", args=[participant.pk, family_member.pk]),
         {
@@ -347,11 +347,11 @@ def test_payment_corrections_keep_the_historic_audited_method_after_restore_and_
 
     from django.urls import reverse
 
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     payment = PaymentFactory(paid_on=date(2026, 1, 10), amount=Decimal("12.50"), method="Bar")
     camp = payment.participant.camp
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     created_at = PaymentAuditLog._meta.get_field("created_at")
     delete_url = reverse("payment-delete", args=[payment.pk])
     with patch.object(created_at, "pre_save", return_value=datetime(2026, 2, 2, 12, tzinfo=UTC)):
@@ -598,11 +598,11 @@ def test_payment_admin_edits_preserve_period_history_and_both_exports(client, se
 
     from django.urls import reverse
 
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     camp = CampFactory(year=2026)
     payment = PaymentFactory(participant__camp=camp, paid_on=date(2026, 1, 10), amount=Decimal("12.50"), method="Bar")
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     audit_time = PaymentAuditLog._meta.get_field("created_at")
     with patch.object(audit_time, "pre_save", return_value=datetime(2026, 2, 2, 12, tzinfo=UTC)):
         assert client.post(reverse("payment-delete", args=[payment.pk])).status_code == 302
@@ -696,7 +696,7 @@ def test_payment_admin_edits_preserve_period_history_and_both_exports(client, se
 def test_payment_reassignment_same_camp_remains_exportable_but_cross_camp_fails_closed(client):
     from django.urls import reverse
 
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     today = timezone.localdate()
     payment = PaymentFactory(paid_on=today, amount=Decimal("5.00"))
@@ -704,7 +704,7 @@ def test_payment_reassignment_same_camp_remains_exportable_but_cross_camp_fails_
     camp = old_participant.camp
     same_camp = ParticipantFactory(camp=camp)
     other_camp = ParticipantFactory(camp=CampFactory(year=2029))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("admin:billing_payment_change", args=[payment.pk])
     assert client.post(url, _admin_payment_payload(payment, participant=same_camp.pk)).status_code == 302
     payment.refresh_from_db()
@@ -726,12 +726,12 @@ def test_finance_document_query_count_is_constant_with_group_tariff_rows():
     from django.test.utils import CaptureQueriesContext
 
     from billing.services import create_custom_tariff_group
-    from tests.factories import DrinkEntryFactory, SuperUserFactory
+    from tests.factories import DrinkEntryFactory, SuperUserActorFactory
 
     today = timezone.localdate()
     camp = CampFactory(tariff_mode="group", starts_on=today, ends_on=today)
     group = create_custom_tariff_group(
-        camp=camp, name="Synthetic", subsidy_rate=Decimal("0.6250"), created_by=SuperUserFactory()
+        camp=camp, name="Synthetic", subsidy_rate=Decimal("0.6250"), created_by=SuperUserActorFactory()
     )
     participant = ParticipantFactory(camp=camp, tariff_group=group, is_youth_group=True)
 
@@ -781,10 +781,10 @@ def test_payment_admin_edit_rolls_back_if_audit_write_fails(client):
 
     from django.urls import reverse
 
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     payment = PaymentFactory(amount=Decimal("4.00"))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     with patch("billing.admin.create_payment_update_audit_log", side_effect=RuntimeError("Synthetic audit failure")):
         with pytest.raises(RuntimeError, match="Synthetic audit failure"):
             client.post(
@@ -826,11 +826,11 @@ def test_payment_admin_stale_form_does_not_restore_or_edit_concurrently_deleted_
     from billing.admin import PaymentAdmin
     from billing.models import Payment
     from billing.services import create_payment_delete_audit_log, payment_audit_snapshot
-    from tests.factories import SuperUserFactory
+    from tests.factories import SuperUserActorFactory
 
     payment = PaymentFactory(amount=Decimal("4.00"))
     stale = Payment.objects.get(pk=payment.pk)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     create_payment_delete_audit_log(payment, payment_audit_snapshot(payment), admin)
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
