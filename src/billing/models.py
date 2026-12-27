@@ -1696,6 +1696,7 @@ class Charge(TimeStampedModel):
         DONATION = "donation", "Spende"
 
     participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name="charges")
+    entry_nonce = models.UUIDField(null=True, unique=True, editable=False)
     family_member = models.ForeignKey(
         ParticipantFamilyMember,
         on_delete=models.PROTECT,
@@ -2000,6 +2001,7 @@ class KioskActionAuditLog(models.Model):
 
 class Payment(TimeStampedModel):
     participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name="payments")
+    entry_nonce = models.UUIDField(null=True, unique=True, editable=False)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     paid_on = models.DateField()
     method = models.CharField(max_length=80, blank=True)

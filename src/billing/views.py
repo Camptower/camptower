@@ -14,11 +14,12 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
+from django.contrib.messages.storage.base import Message
 from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, SuspiciousOperation, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, Q, Value, When
-from django.forms import BaseForm
+from django.forms import BaseForm, CharField, HiddenInput
 from django.forms import IntegerField as IntegerFormField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.http.response import HttpResponseBase
@@ -215,6 +216,7 @@ from .services import (
     create_custom_tariff_group,
     create_kiosk_action_audit_log,
     create_manual_charge,
+    create_participant_entry,
     create_payment_delete_audit_log,
     create_settlement_run,
     generate_shifts_from_templates,
@@ -2088,15 +2090,32 @@ def _billing_saved(request: HttpRequest, owner: Participant | Camp) -> HttpRespo
 
 
 def _billing_form(
-    request: HttpRequest, owner: Participant | Camp, form: BaseForm, title: str, *, show_participant: bool = True
+    request: HttpRequest,
+    owner: Participant | Camp,
+    form: BaseForm,
+    title: str,
+    *,
+    show_participant: bool = True,
+    entry_name: str = "",
+    entry_error: str = "",
 ) -> HttpResponse:
     if request.method == "POST" and request.get_preferred_type(["text/html", "application/json"]) == "application/json":
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
+        data = {"fields": str(form.as_p())}
+        if entry_error:
+            data["entry_error"] = entry_error
+        return JsonResponse(data, status=422)
 
     context: dict[str, Any] = {"contextual_form": True, "form": form, "title": title}
     return_url = _billing_return_url(request, owner)
     if isinstance(owner, Participant):
         context.update(camp=owner.camp, participant_return=return_url)
+        if entry_name:
+            section = "payments" if isinstance(form, PaymentForm) else "bookings"
+            context.update(
+                entry_name=entry_name,
+                entry_error=entry_error,
+                entry_check=reverse("participant-detail", args=[owner.pk], query={"section": section}),
+            )
         if show_participant:
             context["participant"] = owner
     else:
@@ -2104,18 +2123,63 @@ def _billing_form(
     return render(request, "billing/form.html", context)
 
 
-@editor_required
-def charge_create(request, participant_id):
-    participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    form = ChargeForm(request.POST or None, guardian=participant)
-    form.instance.participant = participant
+def _entry_nonce(request: HttpRequest, signer: signing.TimestampSigner) -> uuid.UUID:
+    """Accept exactly one signed intent for the current user, session, account and entry type."""
+    try:
+        (token,) = request.POST.getlist("entry_token")
+        return uuid.UUID(signer.unsign(token, max_age=timedelta(hours=1)))
+    except (signing.BadSignature, ValueError) as exc:
+        raise ValidationError(
+            "Dieses Formular ist ungültig oder abgelaufen. Bitte prüfe die bisherigen Einträge."
+        ) from exc
+
+
+def _participant_entry(request: HttpRequest, participant: Participant, form: PaymentForm | ChargeForm) -> HttpResponse:
+    """Issue a fresh, scoped intent on GET and keep it across validation and transport retries."""
+    model = form.Meta.model
+    name = "Zahlung" if model is Payment else "Kostenposition"
+    signer = signing.TimestampSigner(
+        salt=f"billing.entry:{model.__name__}:{participant.camp_id}:{participant.pk}:"
+        f"{request.user.pk}:{request.session.session_key}"
+    )
+    form.fields["entry_token"] = CharField(
+        widget=HiddenInput, required=False, initial=lambda: signer.sign(uuid.uuid4().hex)
+    )
+    entry_error = ""
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            charge = form.save(commit=False)
-            charge.save()
-        messages.success(request, "Kostenposition wurde gespeichert.")
-        return _billing_saved(request, participant)
-    return _billing_form(request, participant, form, "Kostenposition erfassen")
+        try:
+            entry, created = create_participant_entry(
+                participant=participant,
+                actor_id=request.user.pk,
+                model=model,
+                values={field: form.cleaned_data[field] for field in form.Meta.fields},
+                nonce=_entry_nonce(request, signer),
+            )
+        except ValidationError as error:
+            entry_error = error.messages[0]
+            form.add_error(None, entry_error)
+        else:
+            reference = entry.payment_reference if isinstance(entry, Payment) else entry.booking_reference
+            confirmation = f"{name} wurde gespeichert. {reference}"
+            replay = f"{name} {reference} ist bereits gespeichert. Kein weiterer Eintrag."
+            pending = messages.get_messages(request)
+            if created:
+                messages.success(request, confirmation)
+            elif (
+                Message(messages.SUCCESS, confirmation) not in pending and Message(messages.INFO, replay) not in pending
+            ):
+                messages.info(request, replay)
+            return _billing_saved(request, participant)
+    return _billing_form(request, participant, form, f"{name} erfassen", entry_name=name, entry_error=entry_error)
+
+
+@editor_required
+@never_cache
+def charge_create(request: HttpRequest, participant_id: int) -> HttpResponse:
+    participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
+    form = ChargeForm(request.POST if request.method == "POST" else None, guardian=participant)
+    form.instance.participant = participant
+    return _participant_entry(request, participant, form)
 
 
 @admin_required
@@ -2263,17 +2327,11 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
 
 
 @editor_required
-def payment_create(request, participant_id):
+@never_cache
+def payment_create(request: HttpRequest, participant_id: int) -> HttpResponse:
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    form = PaymentForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            payment = form.save(commit=False)
-            payment.participant = participant
-            payment.save()
-        messages.success(request, "Zahlung wurde gespeichert.")
-        return _billing_saved(request, participant)
-    return _billing_form(request, participant, form, "Zahlung erfassen")
+    form = PaymentForm(request.POST if request.method == "POST" else None)
+    return _participant_entry(request, participant, form)
 
 
 @admin_required

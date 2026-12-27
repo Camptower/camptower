@@ -163,10 +163,11 @@ def test_manual_family_charge_preserves_natural_description_matching_member_name
     )
     description = f"Spende für {family_member.full_name}"
     client.force_login(SuperUserFactory())
-
+    url = reverse("charge-create", args=[guardian.pk])
     response = client.post(
-        reverse("charge-create", args=[guardian.pk]),
+        url,
         {
+            "entry_token": client.get(url).context["form"]["entry_token"].value(),
             "kind": Charge.Kind.DONATION,
             "description": description,
             "family_member": family_member.pk,

@@ -468,6 +468,24 @@ body:has(.admin-shell) {
 .admin-shell .participant-entry .form-actions { flex-wrap: wrap; border-top: 1px solid var(--admin-line); padding-top: 1rem; }
 .admin-shell .participant-entry :is(input, select, button, .button) { min-height: 44px; }
 .admin-shell .participant-entry .form-grid label { display: flex; align-items: end; }
+.admin-shell [data-entry-status]:not(:empty),
+#contextual-dialog:has([data-entry-name]) [data-contextual-status]:not(:empty) {
+  padding: .5rem 1rem;
+  border-radius: var(--admin-radius-small);
+  color: var(--admin-text);
+  background: var(--admin-accent-soft);
+  font-weight: 700;
+}
+.admin-shell [data-entry-status]:not(:empty) { margin-top: 1rem; scroll-margin-bottom: 1rem; }
+#contextual-dialog:has([data-entry-name]) [data-contextual-status] { margin: 0; }
+#contextual-dialog:has([data-entry-name]) [data-contextual-status]:not(:empty) { margin-bottom: 1rem; }
+.entry-status-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.entry-status-actions .button { min-height: 44px; padding-inline: 1rem; border-radius: .5rem; }
+#contextual-dialog:has([data-entry-name]) button:disabled,
+.admin-shell [data-entry-name] .button[inert] { opacity: .6; cursor: not-allowed; }
+@media (max-height: 400px) {
+  #contextual-dialog:has([data-entry-name]) { padding-block: .75rem; gap: .5rem; }
+}
 @media (min-width: 720px) {
   .admin-shell .participant-entry .form-grid:has(input[name="paid_on"]) {
     display: grid;
@@ -479,6 +497,7 @@ body:has(.admin-shell) {
 }
 @media (max-width: 719px) {
   .admin-shell .participant-entry .form-actions > :is(a, button) { width: auto; flex: 1 1 7rem; }
+  .entry-status-actions .button { width: auto; flex: 1 1 10rem; }
 }
 .admin-shell .admin-form-panel input,
 .admin-shell .admin-form-panel select,
@@ -1344,6 +1363,9 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   }
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .site-footer {
     padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
+  }
+  html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .admin-shell.page:has([data-entry-name]) {
+    margin-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
 }
 

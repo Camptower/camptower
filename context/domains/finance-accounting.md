@@ -12,6 +12,12 @@ Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen histo
 
 Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. „Finanzen → Abrechnungsläufe & Kostenstellen“ führt zur [Detailseite](../../src/templates/billing/camp_finance_details.html) mit den Summen und gespeicherten Läufen. Die [Übersicht](../../src/billing/dashboard_finance.py) zeigt positive offene Beträge und Guthaben getrennt. Der Saldo auf der Detailseite verrechnet beide Größen wie bisher. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft die Einstiege, die [Kennzahlentests](../../tests/test_dashboard_ui.py) prüfen die Beträge.
 
+## Zahlung oder Kostenposition für eine Person erfassen
+
+Seite und Dialog erhalten je geöffnetem [Formular](../../src/billing/views.py) eine neue signierte Kennung. Sie gilt eine Stunde für genau diese Sitzung, das Benutzerkonto, das Lager, die Person und die Art des Eintrags. Nach einem Eingabefehler oder einer ausbleibenden Antwort bleibt das Formular dasselbe. Der [Speichervorgang](../../src/billing/services.py) prüft die Berechtigung erneut und speichert die Kennung mit dem Eintrag in einer Transaktion. Derselbe POST verweist auf die vorhandene Nummer. Geänderte Angaben und gelöschte Einträge lösen einen Hinweis aus. Für eine weitere gleichlautende Buchung ein neues Formular öffnen.
+
+[Berechtigung, Abrechnung und Audit](../../tests/test_participant_entries.py) · [Parallele Zugriffe](../../tests/test_security_concurrency.py) · [Seite, Dialog und Betrieb ohne JavaScript](../../tests/e2e/participant_entries.spec.js)
+
 ## Eigene Kostenstellen je Lager
 
 Unter „Finanzen → Abrechnungsläufe & Kostenstellen“ können Admins [Kostenstellen anlegen und ihren Status ändern](../../src/billing/views.py). Eine Deaktivierung lässt den Namen und bestehende Auslagen unverändert. Admins und Bearbeiter wählen beim Freigeben einer Gemeinschaftsausgabe eine Vorgabe oder eine aktive Kostenstelle desselben Lagers. [Freigabe und Auswertung](../../src/billing/services.py) verwenden die stabile Kennung in `Expense.cost_center`. Eigene Kostenstellen werden separat ausgewertet. Sie verändern weder die Lagerpauschale noch die KJFP-Kategorien. Auch bei deaktivierten Kostenstellen behalten die aktuellen und gespeicherten Excel-Auswertungen den Namen.

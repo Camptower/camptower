@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, TypedDict, cast
 from uuid import UUID
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Max, Prefetch, Q, Sum
@@ -45,7 +46,7 @@ from .models import (
     ShiftAuditLog,
     validate_credit_payout_metadata,
 )
-from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP, is_admin
+from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP, is_admin, is_editor
 from .runtime_limits import current_limits
 
 _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
@@ -845,6 +846,51 @@ def create_credit_payout(
 
 def rate(value):
     return (value or ZERO).quantize(Decimal("0.0001"))
+
+
+@transaction.atomic
+def create_participant_entry(
+    *,
+    participant: Participant,
+    actor_id: int | None,
+    nonce: UUID,
+    model: type[Charge] | type[Payment],
+    values: dict[str, Any],
+) -> tuple[Charge | Payment, bool]:
+    """Record one validated form intent, retaining the marker through edits and soft deletion."""
+    if actor_id is None:
+        raise PermissionDenied
+    account = Participant.objects.filter(pk=participant.pk, camp_id=participant.camp_id, archived_at__isnull=True)
+    # SQLite needs a write before any reads. PostgreSQL must still allow audit FK checks during deletion.
+    if connection.vendor == "sqlite":
+        available = bool(account.update(archived_at=F("archived_at")))
+    else:
+        available = account.select_for_update(no_key=True).exists()
+    if not available:
+        raise ValidationError("Das Zahlungskonto ist nicht mehr verfügbar.")
+    actor = get_user_model().objects.filter(pk=actor_id, is_active=True).first()
+    if actor is None or not is_editor(actor):
+        raise PermissionDenied
+    member = values.get("family_member")
+    if (
+        member is not None
+        and not ParticipantFamilyMember.objects.select_for_update(no_key=True)
+        .filter(pk=member.pk, guardian=participant)
+        .exists()
+    ):
+        raise ValidationError("Das Zielmitglied gehört nicht mehr zu diesem Zahlungskonto.")
+
+    # Look up the nonce alone, including deleted rows. Never use the amounts or dates as keys.
+    entry, created = model.objects.select_for_update(no_key=True).get_or_create(
+        entry_nonce=nonce, defaults={**values, "participant": participant}
+    )
+    if not created and (
+        entry.participant_id != participant.pk
+        or entry.deleted_at is not None
+        or any(getattr(entry, name) != value for name, value in values.items())
+    ):
+        raise ValidationError("Dieses Formular wurde bereits verwendet. Die neuen Angaben wurden nicht gespeichert.")
+    return entry, created
 
 
 def _lock_manual_charge_camp(camp_id: int) -> Camp:

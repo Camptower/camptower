@@ -958,3 +958,93 @@ def test_parallel_delete_creates_one_audit_entry_across_postgresql_connections(k
     assert statuses == [302, 404]
     assert record.deleted_at is not None
     assert audit_model.objects.filter(action=audit_model.Action.DELETED).count() == 1
+
+
+@pytest.mark.parametrize("kind", ["payment", "charge"])
+@pytest.mark.parametrize("new_form", [False, True], ids=["retry", "two-intents"])
+def test_concurrent_participant_entries_across_connections(client, logged_in_admin, kind, new_form, monkeypatch):
+    """Submit the actual page and dialog endpoints in parallel after both forms validated."""
+    if connection.vendor == "sqlite" and connection.is_in_memory_db():
+        pytest.skip("Concurrent requests need PostgreSQL or file-backed SQLite")
+    person = ParticipantFactory()
+    url = reverse(f"{kind}-create", args=[person.pk])
+    if kind == "payment":
+        form_class = billing_views.PaymentForm
+        values = {"amount": "5", "paid_on": "2026-07-02"}
+        entries = person.payments
+    else:
+        form_class = billing_views.ChargeForm
+        values = {"kind": "other", "description": "Material", "quantity": "1", "unit_price": "5", "foerdersatz": "0"}
+        entries = person.charges
+
+    def open_form():
+        form = client.get(url).context["form"]
+        return {**values, **{field.name: field.value() for field in form.hidden_fields()}}
+
+    first = open_form()
+    second = open_form() if new_form else first
+    session_key = client.session.session_key
+    ready = Barrier(2)
+    validate = form_class.is_valid
+
+    def validate_together(form):
+        valid = validate(form)
+        assert valid
+        ready.wait(timeout=10)
+        return valid
+
+    monkeypatch.setattr(form_class, "is_valid", validate_together)
+
+    def post(data, accept):
+        close_old_connections()
+        try:
+            browser = Client()
+            browser.cookies[settings.SESSION_COOKIE_NAME] = session_key
+            return browser.post(url, data, HTTP_ACCEPT=accept).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        page = pool.submit(post, first, "text/html")
+        dialog = pool.submit(post, second, "application/json")
+        assert (page.result(timeout=15), dialog.result(timeout=15)) == (302, 200)
+
+    assert entries.filter(deleted_at=None).count() == (2 if new_form else 1)
+    due = Decimal("10.00") if new_form else Decimal("5.00")
+    assert calculate_participant_settlement(person).balance == (-due if kind == "payment" else due)
+
+
+def test_entry_retry_waits_for_payment_deletion_without_blocking_its_audit(client, logged_in_admin, monkeypatch):
+    """The participant lock must allow the deleting transaction's deferred audit FK check."""
+    _require_postgresql()
+    person = ParticipantFactory()
+    url = reverse("payment-create", args=[person.pk])
+    token = client.get(url).context["form"]["entry_token"].value()
+    data = {"amount": "5", "paid_on": "2026-07-02", "entry_token": token}
+    assert client.post(url, data).status_code == 302
+    payment = person.payments.get()
+    retry_client = Client()
+    retry_client.cookies[settings.SESSION_COOKIE_NAME] = client.session.session_key
+    reaching_payment = Event()
+    select_for_update = QuerySet.select_for_update
+
+    def observe_lock(queryset, *args, **kwargs):
+        if queryset.model is type(payment):
+            reaching_payment.set()
+        return select_for_update(queryset, *args, **kwargs)
+
+    def retry():
+        try:
+            return retry_client.post(url, data, HTTP_ACCEPT="application/json").status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            assert client.post(reverse("payment-delete", args=[payment.pk])).status_code == 302
+            monkeypatch.setattr(QuerySet, "select_for_update", observe_lock)
+            replay = pool.submit(retry)
+            assert reaching_payment.wait(timeout=10)
+        assert replay.result(timeout=10) == 422
+    assert person.payments.get().deleted_at is not None
+    assert payment.audit_logs.get().action == PaymentAuditLog.Action.DELETED
