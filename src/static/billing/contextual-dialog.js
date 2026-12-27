@@ -208,7 +208,7 @@
 
   const announce = (message) => {
     status.textContent = message;
-    status.hidden = !message;
+    status.hidden = !message && !fields.querySelector("[data-entry-name]");
   };
   const guardUnsavedChanges = event => {
     if (submitting || (fieldState() !== initialFields
@@ -305,32 +305,86 @@
     loadContent();
   });
 
-  dialog.addEventListener("submit", async (event) => {
+  const entryPage = document.querySelector("form[data-entry-name]");
+  const submit = async (event) => {
     const form = event.target;
     if (!form.matches("[data-contextual-form]")) return;
     event.preventDefault();
-    if (submitting) return;
-    submitting = true;
-    save.disabled = true;
-    closeButtons.forEach(button => { button.disabled = true; });
-    announce("Wird gespeichert …");
+    const onPage = form === entryPage;
+    const actions = onPage && form.querySelector(".form-actions");
+    const cancel = onPage && actions.querySelector("a");
+    const submitButton = onPage ? actions.querySelector("button[type=submit]") : save;
+    if (submitting || submitButton.disabled) return;
+    const entry = form.dataset.entryName;
+    const feedback = onPage ? document.querySelector("[data-entry-status]") : status;
     let canRetry = false;
+    const report = (message, { check = false, restart = false } = {}) => {
+      feedback.textContent = message;
+      feedback.hidden = false;
+      if (check) {
+        const links = document.createElement("span");
+        links.className = "entry-status-actions";
+        const link = document.createElement("a");
+        link.className = canRetry ? "button button-secondary" : "button";
+        link.href = form.dataset.entryCheck;
+        link.textContent = "Einträge prüfen";
+        links.append(link);
+        if (restart) {
+          const fresh = document.createElement("a");
+          fresh.className = "button button-secondary";
+          fresh.href = onPage ? form.action : endpoint;
+          fresh.textContent = "Neues Formular öffnen";
+          links.append(" ", fresh);
+        }
+        feedback.append(" ", links);
+      }
+      if (entry) feedback.scrollIntoView({ block: "nearest" });
+    };
+
+    if (!onPage) submitting = true;
+    submitButton.disabled = true;
+    if (cancel) cancel.inert = true;
+    if (!onPage) closeButtons.forEach(button => { button.disabled = true; });
+    const body = new FormData(form);
+    const inputs = entry ? form.querySelectorAll("input:enabled:not([type=hidden]), select:enabled, textarea:enabled") : [];
+    inputs.forEach(input => { input.disabled = true; });
+    if (entry) form.setAttribute("aria-busy", "true");
+    report(entry ? `${entry} wird gespeichert …` : "Wird gespeichert …");
+    const controller = entry && new AbortController();
+    const timeout = entry && setTimeout(() => controller.abort(), 30000);
     try {
-      const response = await fetch(endpoint, {
-        method: "POST", body: new FormData(form),
+      const response = await fetch(onPage ? form.action : endpoint, {
+        method: "POST", body,
+        signal: controller?.signal,
         headers: { Accept: "application/json", "X-CampTower-Dialog": "1" },
       });
+      if (entry && (response.redirected || [403, 404].includes(response.status))) {
+        report(response.redirected
+          ? "Speichern nicht bestätigt. Bitte melde dich erneut an."
+          : "Speichern nicht bestätigt. Dieses Formular ist nicht mehr zugänglich.", { check: true });
+        feedback.querySelector("a").focus();
+        return;
+      }
       if (response.redirected || ![200, 422].includes(response.status)) throw new Error("Save unavailable");
       const data = await response.json();
       if (response.ok && data.saved === true) {
+        if (onPage) {
+          location.replace(form.dataset.entryReturn);
+          return;
+        }
         useStorage(storage => storage.setItem(pageKey, JSON.stringify({ ...beforeEdit, trigger: `${trigger.pathname}${trigger.search}` })));
         location.reload();
         return;
       }
       if (response.status !== 422 || typeof data.fields !== "string") throw new Error("Invalid result");
+      if (entry && data.entry_error) {
+        report(data.entry_error, { check: true, restart: true });
+        feedback.querySelector("a").focus();
+        return;
+      }
       const parsed = new DOMParser().parseFromString(data.fields, "text/html");
       const updated = document.importNode(parsed.body, true);
-      scopeFieldIds(updated);
+      if (!onPage) scopeFieldIds(updated);
       const file = form.querySelector("input[type=file]");
       const replacement = updated.querySelector("input[type=file]");
       if (file && replacement) {
@@ -346,16 +400,30 @@
       } else {
         const csrf = form.elements.namedItem("csrfmiddlewaretoken");
         form.replaceChildren(csrf, ...updated.childNodes);
+        if (actions) form.append(actions);
       }
       canRetry = true;
-      announce("Bitte prüfe die markierten Felder.");
+      report("Bitte prüfe die markierten Felder.");
       form.querySelector("[aria-invalid=true]")?.focus();
     } catch (_) {
-      announce("Das Speichern konnte nicht bestätigt werden. Prüfe die Ansicht, bevor du es erneut versuchst.");
+      if (entry) {
+        // An interrupted response may follow a committed POST. Keep the same signed form for a safe retry.
+        canRetry = true;
+        report("Speichern nicht bestätigt. Du kannst dieses Formular erneut senden.", { check: true });
+      } else {
+        announce("Das Speichern konnte nicht bestätigt werden. Prüfe die Ansicht, bevor du es erneut versuchst.");
+      }
     } finally {
-      submitting = false;
-      save.disabled = !canRetry;
-      closeButtons.forEach(button => { button.disabled = false; });
+      clearTimeout(timeout);
+      if (!onPage) submitting = false;
+      if (entry) form.removeAttribute("aria-busy");
+      inputs.forEach(input => { input.disabled = false; });
+      submitButton.disabled = !canRetry;
+      if (cancel) cancel.inert = false;
+      if (!onPage) closeButtons.forEach(button => { button.disabled = false; });
+      if (entry && canRetry && feedback.querySelector("a")) submitButton.focus({ preventScroll: true });
     }
-  });
+  };
+  dialog.addEventListener("submit", submit);
+  entryPage?.addEventListener("submit", submit);
 })();

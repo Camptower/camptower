@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from django.apps import apps
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models import DateTimeField
 from django.test.utils import CaptureQueriesContext
@@ -1480,3 +1480,39 @@ def test_tariff_settings_merge_preserves_existing_data(first):
             assert limits.get(actor_id=user.pk).camp_bytes == 123456789
     finally:
         _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_participant_entry_nonce_preserves_historical_entries_and_the_kiosk_key():
+    previous = [("billing", "0114_payment_audit_updated")]
+    target = [("billing", "0115_participant_entry_nonce")]
+    old = MigrationExecutor(connection).migrate(previous).apps
+    camp = old.get_model("billing", "Camp").objects.create(name="Sommerlager", year=2026)
+    person = old.get_model("billing", "Participant").objects.create(camp=camp, first_name="Alex", last_name="Beispiel")
+    kiosk_key = uuid4()
+    for key in (kiosk_key, None):
+        old.get_model("billing", "Charge").objects.create(
+            participant_id=person.pk,
+            kind="other",
+            description="Material",
+            unit_price=5,
+            kiosk_confirmation_nonce=key,
+        )
+        old.get_model("billing", "Payment").objects.create(
+            participant_id=person.pk, paid_on=timezone.localdate(), amount=5
+        )
+
+    current = MigrationExecutor(connection).migrate(target).apps
+    for model in ("Charge", "Payment"):
+        entries = current.get_model("billing", model).objects.filter(participant_id=person.pk)
+        first, second = entries.filter(entry_nonce__isnull=True)
+        nonce = uuid4()
+        entries.filter(pk=first.pk).update(entry_nonce=nonce, deleted_at=timezone.now())
+        with pytest.raises(IntegrityError), transaction.atomic():
+            entries.filter(pk=second.pk).update(entry_nonce=nonce)
+    assert current.get_model("billing", "Charge").objects.filter(kiosk_confirmation_nonce=kiosk_key).exists()
+
+    rolled_back = MigrationExecutor(connection).migrate(previous).apps
+    assert rolled_back.get_model("billing", "Charge").objects.get(kiosk_confirmation_nonce=kiosk_key).unit_price == 5
+    assert rolled_back.get_model("billing", "Payment").objects.filter(participant_id=person.pk, amount=5).count() == 2
