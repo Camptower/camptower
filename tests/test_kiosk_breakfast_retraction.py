@@ -1,9 +1,13 @@
 """Regression tests for the authorized breakfast booking and retraction paths."""
 
+import re
+import time
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
+from django.core import signing
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +21,7 @@ from billing.models import (
     ParticipantBookingLink,
     ParticipantFamilyMember,
 )
-from billing.views import _retract_meal_signup, _sign_kiosk_meal_retraction
+from billing.views import _matches_kiosk_meal_retraction, _retract_meal_signup, _sign_kiosk_meal_retraction
 from tests.factories import CampFactory, ParticipantFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
 from tests.test_kiosk import _freeze_meal_lock_time
@@ -178,7 +182,11 @@ def test_retraction_preserves_past_date_denial(kiosk_client, monkeypatch):
 @pytest.mark.parametrize("relationship", ["own", "family", "partner", "unlinked"])
 def test_breakfast_management_is_reachable_and_shows_only_authorized_rows(kiosk_client, monkeypatch, relationship):
     _camp, actor, signup, charge = _scenario(kiosk_client, monkeypatch, relationship=relationship)
+    # Exercise a signing-clock second boundary without changing the app clock.
+    signing_now = int(time.time())
+    monkeypatch.setattr(signing, "time", SimpleNamespace(time=lambda: signing_now))
     response = kiosk_client.get(reverse("kiosk-home"))
+    signing_now += 1
     assert response.status_code == 200
     html = response.content.decode()
     assert 'id="breakfast-meal-calendar"' not in html
@@ -195,11 +203,25 @@ def test_breakfast_management_is_reachable_and_shows_only_authorized_rows(kiosk_
     assert "3,00 €" in management
     assert "02.07." in management
     assert signup.get_variant_display() in management
+    buttons = [
+        button
+        for button in re.findall(r"<button\b[^>]*>", management)
+        if f'data-meal-signup-id="{signup.pk}"' in button
+    ]
+    assert len(buttons) == 1
+    button = buttons[0]
     if relationship == "partner":
-        assert 'data-meal-retract-partner="true"' in management
-        assert _sign_kiosk_meal_retraction(actor, signup) in management
+        assert 'data-meal-retract-partner="true"' in button
+        token = re.search(r'data-meal-retraction-token="([^"]+)"', button)
+        assert token is not None
+        assert _matches_kiosk_meal_retraction(token.group(1), actor, signup)
+        _post(kiosk_client, signup, token.group(1))
+        signup.refresh_from_db()
+        charge.refresh_from_db()
+        assert signup.status == MealSignup.Status.RETRACTED
+        assert charge.deleted_at is not None
     else:
-        assert 'data-meal-retract-partner="false"' in management
+        assert 'data-meal-retract-partner="false"' in button
 
 
 @pytest.mark.django_db
