@@ -82,10 +82,15 @@
       initial = [...modal.querySelectorAll("input:not([type=hidden]), select, textarea")]
         .map(field => [field, read(field)]);
     };
+    const preserveDraftOnReturn = modal.hasAttribute("data-preserve-draft-on-return");
     if (modal.open) remember();
-    modal.addEventListener("kiosk:dialog-opening", remember);
+    modal.addEventListener("kiosk:dialog-opening", event => {
+      if (!(preserveDraftOnReturn && event.detail?.returning && initial.length)) remember();
+    });
     modal.addEventListener("dialog:opening", remember);
-    modal.addEventListener("close", () => { initial = []; });
+    modal.addEventListener("close", () => {
+      if (!preserveDraftOnReturn) initial = [];
+    });
     modal.addEventListener("cancel", event => {
       const changed = initial.filter(([field, value]) => read(field) !== value);
       if (!changed.length) return;

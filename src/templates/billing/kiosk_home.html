@@ -223,6 +223,7 @@
       <div class="dialog-actions">
         {% if "breakfast" in preorder_meals %}
           <button type="button" class="button" data-preorder-meal="breakfast" data-open-breakfast-preorder>Frühstück vorbestellen</button>
+          {% if breakfast_has_bookings %}<button type="button" class="button button-secondary" data-dialog-target="breakfast-bookings-dialog" aria-haspopup="dialog" aria-controls="breakfast-bookings-dialog">Frühstücksbuchungen</button>{% endif %}
         {% endif %}
         {% if "dinner" in preorder_meals %}
           <button type="button" class="button" data-preorder-meal="dinner" data-dialog-target="meal-calendar-dialog">Abendessen vorbestellen</button>
@@ -305,6 +306,9 @@
                 {% endfor %}
               </div>
             </div>
+          {% endif %}
+          {% if breakfast_has_bookings %}
+            <button type="button" class="button button-secondary kiosk-calendar-action" data-dialog-target="breakfast-bookings-dialog" aria-haspopup="dialog" aria-controls="breakfast-bookings-dialog">Frühstücksbuchungen</button>
           {% endif %}
           {% if today_dinner and not kiosk_actor_is_family_member %}
             <div class="kiosk-meal-today">
@@ -392,50 +396,7 @@
       </dialog>
       {% endif %}
 
-      {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-      <dialog id="breakfast-meal-calendar" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="breakfast-meal-calendar-title">
-        <div class="kiosk-card__header kiosk-section-heading">
-          <div class="kiosk-card__header-main">
-            <span class="kiosk-card__eyebrow">Vorbestellung</span>
-            <h2 class="kiosk-title" id="breakfast-meal-calendar-title">Frühstückskalender</h2>
-            <p>Deine gespeicherten Frühstücke nach Lagertag.</p>
-          </div>
-          <div class="inline-actions"><button type="button" class="button button-secondary" data-close-dialog>Schließen</button></div>
-        </div>
-        <div class="kiosk-note" id="breakfast-booking-target-summary" aria-live="polite">
-          <strong>Für: <span id="breakfast-booking-target-names">Keine Person ausgewählt</span></strong>
-          <button type="button" class="button button-small button-secondary" id="change-breakfast-booking-targets">Ändern</button>
-        </div>
-        <div id="breakfast-meal-status-calendar" class="meal-status-calendar" aria-label="Frühstücksstatus nach Lagertag">
-          {% for day in breakfast_calendar_days %}
-            <button
-              type="button"
-              class="meal-status-day meal-status-day--{{ day.status }}"
-              data-open-meal-day-detail="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}"
-              aria-label="{{ day.date|date:'D d.m.Y' }}. Frühstück: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
-            >
-              <span class="meal-status-day__when">
-                <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
-                <span class="meal-status-day__date">{{ day.date|date:"d.m." }}</span>
-              </span>
-              <span class="meal-status-day__offer">
-                <span class="meal-status-day__meal">Frühstück · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
-                <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>
-              </span>
-              <span class="meal-status-day__state">{{ day.status_label }}</span>
-            </button>
-          {% empty %}
-            <p class="hint">Keine Lagertage für Frühstücksvorbestellungen vorhanden.</p>
-          {% endfor %}
-        </div>
-        <dl class="meal-status-legend" aria-label="Legende Frühstücksstatus">
-          <div><dt class="meal-status-dot meal-status-dot--booked"></dt><dd>Gebucht</dd></div>
-          <div><dt class="meal-status-dot meal-status-dot--retracted"></dt><dd>Zurückgenommen</dd></div>
-          <div><dt class="meal-status-dot meal-status-dot--empty"></dt><dd>Offen</dd></div>
-          <div><dt class="meal-status-dot meal-status-dot--closed"></dt><dd>Geschlossen</dd></div>
-        </dl>
-      </dialog>
-      {% endif %}
+
 
       {% if not is_pre_camp and not is_post_camp %}
         <div class="kiosk-overview-stack">
@@ -952,7 +913,7 @@
 
     <div class="stack">
       <p>Wer soll eingebucht werden?</p>
-      {% include "billing/includes/kiosk_quick_targets.html" with target_scope="food" %}
+      {% include "billing/includes/kiosk_quick_targets.html" with target_scope="food" restore_meal_targets=breakfast_meal_dialog_open %}
       <p class="helptext error" role="alert" data-food-target-error hidden>Bitte mindestens eine Person auswählen.</p>
       <div class="dialog-actions">
         {% if not is_pre_camp %}<button type="button" class="button" id="submit-food-booking">Jetzt buchen</button>{% endif %}
@@ -1059,51 +1020,6 @@
   {% endfor %}
   {% endif %}
 
-  {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-  {% for day in breakfast_calendar_days %}
-    <dialog id="breakfast-meal-day-detail-{{ day.date|date:'Y-m-d' }}" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">
-      <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
-        <div>
-          <h2 id="breakfast-meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Frühstück am {{ day.date|date:"D d.m." }}</h2>
-          <p class="dialog-heading__meta">{{ day.status_label }}</p>
-        </div>
-        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
-      </form>
-      {% for slot in day.meals %}
-        <div class="kiosk-note">
-          <strong>Frühstück</strong>
-          {% if slot.description %}<span>{{ slot.description }}</span>{% elif slot.price_rule %}<span>{{ slot.price_rule.name }}</span>{% else %}<span>Kein Gericht hinterlegt.</span>{% endif %}
-          {% if slot.price_rule %}<span>Preis: {{ slot.unit_price|money_eur }}</span>{% else %}<span>Kein Preis hinterlegt.</span>{% endif %}
-        </div>
-        {% if slot.signups %}
-          <div class="target-list" role="group" aria-label="Gebuchte Personen und Varianten">
-            {% for signup in slot.signups %}
-              <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
-                <div class="kiosk-list-row__content">
-                  <strong>{% if signup.family_member %}{{ signup.family_member.full_name }}{% else %}{{ signup.participant.full_name }}{% endif %}</strong>
-                  <span>Frühstück · {{ signup.get_variant_display }} · {{ signup.get_status_display }}</span>
-                </div>
-                {% if signup.status == "active" and not slot.locked %}
-                  <form method="post" class="kiosk-list-row__actions">
-                    {% csrf_token %}<input type="hidden" name="action" value="meal_retract"><input type="hidden" name="meal_signup_id" value="{{ signup.pk }}"><button type="submit" class="button-secondary">Zurücknehmen</button>
-                  </form>
-                {% endif %}
-              </article>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="kiosk-empty"><strong>Keine Frühstücksbuchung für diesen Tag.</strong></div>
-        {% endif %}
-        {% if not slot.locked and slot.price_rule %}
-          {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-            <div class="dialog-actions"><button type="button" class="button" data-open-breakfast-meal-dialog data-breakfast-meal-date="{{ day.date|date:'Y-m-d' }}">Frühstück für diesen Tag vorbestellen</button></div>
-          {% endif %}
-        {% endif %}
-      {% endfor %}
-    </dialog>
-  {% endfor %}
-  {% endif %}
-
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "dinner" in preorder_meals %}
   <dialog id="meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="meal-dialog-title">
     <div class="dialog-heading">
@@ -1189,8 +1105,56 @@
   </dialog>
   {% endif %}
 
+  {% if breakfast_has_bookings and kiosk_features.meals and not is_pre_camp and not is_post_camp or breakfast_has_bookings and kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
+  <dialog id="breakfast-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="breakfast-bookings-dialog-title">
+    <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
+      <div>
+        <h2 id="breakfast-bookings-dialog-title">Frühstücksbuchungen</h2>
+        <p class="dialog-heading__meta">Deine gespeicherten Frühstücke nach Lagertag.</p>
+      </div>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+    </form>
+    <div class="stack">
+      {% for day in breakfast_calendar_days %}
+        {% with slot=day.meals.0 %}
+        {% if slot.signups %}
+          <section class="stack" aria-labelledby="breakfast-bookings-title-{{ day.date|date:'Y-m-d' }}">
+            <h3 id="breakfast-bookings-title-{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"D d.m.Y" }}</h3>
+            {% if day.locked %}<p class="hint">{{ day.lock_message }}</p>{% endif %}
+            <div class="target-list" role="group" aria-labelledby="breakfast-bookings-title-{{ day.date|date:'Y-m-d' }}">
+              {% for signup in slot.signups %}
+                <article class="target-row target-row--single meal-detail-row meal-detail-row--{{ signup.status }}">
+                  <div class="kiosk-list-row__content">
+                    <strong>{% if signup.family_member %}{{ signup.family_member.full_name }}{% else %}{{ signup.participant.full_name }}{% endif %}</strong>
+                    <span>Frühstück · {{ signup.get_variant_display }} · {{ signup.get_status_display }}</span>
+                    <span>{% if signup.charge %}{{ signup.charge.total|money_eur }}{% else %}Ohne Abrechnungsposition{% endif %}</span>
+                  </div>
+                  {% if signup.status == "active" and not slot.locked %}
+                    <button
+                      type="button"
+                      class="button-secondary kiosk-list-row__actions"
+                      data-open-meal-retract-dialog
+                      data-meal-signup-id="{{ signup.pk }}"
+                      data-meal-retraction-token="{{ signup.retraction_confirmation_token }}"
+                      data-meal-retract-partner="{% if signup.requires_partner_retraction_confirmation %}true{% else %}false{% endif %}"
+                      data-meal-retract-target="{% if signup.family_member %}{{ signup.family_member.full_name }}{% else %}{{ signup.participant.full_name }}{% endif %}"
+                      data-meal-retract-details="Frühstück am {{ signup.meal_date|date:'d.m.Y' }} · {{ signup.get_variant_display }}"
+                      data-meal-retract-cost="{% if signup.charge %}{{ signup.charge.total|money_eur }}{% endif %}"
+                    >Zurücknehmen</button>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+        {% endwith %}
+      {% endfor %}
+    </div>
+  </dialog>
+  {% endif %}
+
   {% if kiosk_features.meals and not is_pre_camp and not is_post_camp or kiosk_features.meals and is_pre_camp and "breakfast" in preorder_meals %}
-  <dialog id="breakfast-meal-dialog" data-kiosk-edit-dialog class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
+  <dialog id="breakfast-meal-dialog" data-kiosk-edit-dialog data-preserve-draft-on-return class="kiosk-dialog kiosk-edit-dialog kiosk-dialog--wide meal-booking-dialog" aria-labelledby="breakfast-meal-dialog-title">
     <div class="dialog-heading">
       <div>
         <h2 id="breakfast-meal-dialog-title">Frühstück vorbestellen</h2>
@@ -1204,6 +1168,17 @@
         <strong>Für: <span id="breakfast-booking-target-names-dialog">Keine Person ausgewählt</span></strong>
         <button type="button" class="button button-small button-secondary" id="change-breakfast-booking-targets-dialog">Ändern</button>
       </div>
+      {% if breakfast_meal_dialog_open %}
+        <div class="kiosk-note" role="alert">
+          {{ meal_form.non_field_errors }}
+          {% for error in meal_form.meal_dates.errors %}<span class="helptext error">{{ error }}</span>{% endfor %}
+          {% for error in meal_form.meal.errors %}<span class="helptext error">{{ error }}</span>{% endfor %}
+          {% for error in meal_form.variant.errors %}<span class="helptext error">{{ error }}</span>{% endfor %}
+        </div>
+      {% endif %}
+      {% if breakfast_has_bookings %}
+        <div class="dialog-actions"><button type="button" class="button button-secondary" data-dialog-target="breakfast-bookings-dialog" aria-haspopup="dialog" aria-controls="breakfast-bookings-dialog">Frühstücksbuchungen</button></div>
+      {% endif %}
       <form method="post" class="form-grid" id="breakfast-meal-booking-form">
         {% csrf_token %}<input type="hidden" name="action" value="meal"><input type="hidden" name="meal-targets-submitted" value="1"><input type="hidden" name="{{ meal_form.variant.html_name }}" value="{{ meal_default_variant }}"><input type="hidden" name="{{ meal_form.meal.html_name }}" id="breakfast-meal-input" value="breakfast"><span id="breakfast-meal-targets"></span>
       <div class="meal-booking-calendar" role="group" aria-label="Frühstück nach Lagertag auswählen">
@@ -1536,9 +1511,7 @@
       const foodTargetError = document.querySelector("[data-food-target-error]");
       const breakfastCalendarDialog = document.getElementById("breakfast-meal-dialog");
       const breakfastDateCheckboxes = [...document.querySelectorAll("[data-breakfast-meal-date-checkbox]")];
-      const breakfastBookingForm = document.getElementById("breakfast-meal-booking-form");
       const breakfastContinueButton = document.getElementById("breakfast-meal-continue-to-persons");
-      const breakfastTargetNames = document.getElementById("breakfast-booking-target-names");
       const breakfastTargetNamesDialog = document.getElementById("breakfast-booking-target-names-dialog");
       const breakfastTargets = document.getElementById("breakfast-meal-targets");
       let breakfastFoodTrigger = null;
@@ -1570,12 +1543,12 @@
       const selectedFoodTargets = () => [...document.querySelectorAll('[data-quick-target-scope="food"]:checked')];
       const updateBreakfastDateSelection = () => {
         if (breakfastContinueButton) {
-          breakfastContinueButton.disabled = !breakfastDateCheckboxes.some((checkbox) => checkbox.checked);
+          breakfastContinueButton.disabled = !breakfastDateCheckboxes.some((checkbox) => checkbox.checked && !checkbox.disabled);
         }
       };
       breakfastDateCheckboxes.forEach((checkbox) => checkbox.addEventListener("change", updateBreakfastDateSelection));
       const syncBreakfastTargets = () => {
-        if (!breakfastTargets || !breakfastTargetNames || !breakfastTargetNamesDialog) {
+        if (!breakfastTargets || !breakfastTargetNamesDialog) {
           return [];
         }
         breakfastTargets.replaceChildren();
@@ -1594,7 +1567,6 @@
           breakfastTargets.append(variantInput);
         });
         const names = selected.map((checkbox) => checkbox.dataset.quickTargetName).join(", ");
-        breakfastTargetNames.textContent = names;
         breakfastTargetNamesDialog.textContent = names;
         return selected;
       };
@@ -1613,9 +1585,6 @@
         openDialog(breakfastCalendarDialog, foodPrebookButton);
       });
 
-      document.getElementById("change-breakfast-booking-targets")?.addEventListener("click", () => {
-        openDialog(foodDialog, breakfastFoodTrigger || document.querySelector('[data-food-button][data-meal-type="breakfast"]'));
-      });
       document.getElementById("change-breakfast-booking-targets-dialog")?.addEventListener("click", () => {
         openDialog(foodDialog, breakfastFoodTrigger || document.querySelector('[data-food-button][data-meal-type="breakfast"]'));
       });
@@ -1784,16 +1753,11 @@
           openDialog(mealDialog, button);
         });
       });
-      document.querySelectorAll("[data-open-breakfast-meal-dialog]").forEach((button) => {
-        button.addEventListener("click", () => {
-          syncBreakfastTargets();
-          breakfastDateCheckboxes.forEach((checkbox) => {
-            checkbox.checked = checkbox.value === (button.dataset.breakfastMealDate || "");
-          });
-          updateBreakfastDateSelection();
-          openDialog(breakfastCalendarDialog, button);
-        });
-      });
+      {% if breakfast_meal_dialog_open %}
+        syncBreakfastTargets();
+        updateBreakfastDateSelection();
+        openDialog(breakfastCalendarDialog);
+      {% endif %}
       if (mealContinueButton) updateMealDateSelection();
       {% if meal_dialog_open %}
         mealInput.value = mealInput.value || "dinner";
@@ -1858,6 +1822,10 @@
 
       document.querySelectorAll("[data-open-meal-retract-dialog]").forEach((button) => {
         button.addEventListener("click", () => {
+          document.getElementById("meal-retract-dialog-title").textContent =
+            button.dataset.mealRetractPartner === "false"
+              ? "Essensanmeldung zurücknehmen?"
+              : "Partner-Essensanmeldung zurücknehmen?";
           mealRetractSignupId.value = button.dataset.mealSignupId || "";
           mealRetractionToken.value = button.dataset.mealRetractionToken || "";
           mealRetractTarget.textContent = button.dataset.mealRetractTarget || "Partnerkonto";

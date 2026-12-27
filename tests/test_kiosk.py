@@ -4693,7 +4693,9 @@ def test_kiosk_meal_calendars_keep_slots_descriptions_prices_and_aria_separate(k
     assert breakfast_day["meals"][0]["price_rule"].name == "Standard Frühstück"
     assert breakfast_day["status"] == "booked"
     assert dinner_day["status"] == "empty"
-    assert f'name="meal_signup_id" value="{breakfast_signup.pk}"' in content
+    assert f'data-meal-signup-id="{breakfast_signup.pk}"' in content
+    assert 'id="breakfast-meal-calendar"' not in content
+    assert 'id="breakfast-meal-day-detail-' not in content
 
     dinner_calendar = content[
         content.index('id="meal-calendar-dialog"') : content.index(
@@ -4701,15 +4703,17 @@ def test_kiosk_meal_calendars_keep_slots_descriptions_prices_and_aria_separate(k
         )
     ]
     breakfast_calendar = content[
-        content.index('id="breakfast-meal-calendar"') : content.index(
-            "</dialog>", content.index('id="breakfast-meal-calendar"')
+        content.index('id="breakfast-meal-dialog"') : content.index(
+            "</dialog>", content.index('id="breakfast-meal-dialog"')
         )
     ]
     assert "Pasta mit Salat" in dinner_calendar
     assert "Pasta mit Salat" not in breakfast_calendar
     assert "Standard Frühstück" not in dinner_calendar
     assert "Standard Frühstück" in breakfast_calendar
-    assert "Frühstück:" in breakfast_calendar
+    assert "Frühstück nach Lagertag auswählen" in breakfast_calendar
+    assert "Gebucht" in breakfast_calendar
+    assert 'data-dialog-target="breakfast-bookings-dialog"' in breakfast_calendar
     assert "Abendessen:" in dinner_calendar
     assert 'aria-label="' in dinner_calendar
     assert 'aria-label="' in breakfast_calendar
@@ -4770,7 +4774,11 @@ def test_kiosk_breakfast_booking_without_price_is_rejected(kiosk_client, monkeyp
     )
 
     assert response.status_code == 200
-    assert b"kein Preis hinterlegt" in response.content
+    assert response.context["breakfast_meal_dialog_open"] is True
+    assert response.context["meal_dialog_open"] is False
+    breakfast_dialog = response.content.decode().split('id="breakfast-meal-dialog"', 1)[1].split("</dialog>", 1)[0]
+    assert 'role="alert"' in breakfast_dialog
+    assert "kein Preis hinterlegt" in breakfast_dialog
     assert not MealSignup.objects.filter(participant=participant).exists()
     assert not Charge.objects.filter(participant=participant, kind=Charge.Kind.FOOD).exists()
 

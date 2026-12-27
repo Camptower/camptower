@@ -1285,7 +1285,8 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
 });
 
 async function openSeededKioskScenario(
-  page, testInfo, name, accessPin, { firstName = "Marie", lastName = "Curie" } = {},
+  page, testInfo, name, accessPin,
+  { firstName = "Marie", lastName = "Curie", preCamp = false, partnerBreakfast = false } = {},
 ) {
   const campName = `${name} ${Date.now()}`;
   const participantPin = "123456";
@@ -1296,15 +1297,17 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from billing.forms import MealStandardPricesForm
-from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin, PriceRule
+from billing.models import Camp, CampKioskAccess, Charge, MealSignup, Participant, ParticipantBookingLink, ParticipantPin, PriceRule
 
 users = get_user_model().objects
 if not users.filter(username="admin").exists():
     users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
 
 today = timezone.localdate()
+pre_camp = os.environ["E2E_PRE_CAMP"] == "1"
 camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
-                           starts_on=today, ends_on=today + timedelta(days=4), is_active=True)
+                           starts_on=today + timedelta(days=int(pre_camp)), ends_on=today + timedelta(days=4),
+                           allow_breakfast_prebooking_before_camp=pre_camp, is_active=True)
 access = CampKioskAccess(camp=camp)
 access.set_pin(os.environ["E2E_CAMP_PIN"])
 access.save()
@@ -1319,12 +1322,24 @@ prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_
 if not prices.is_valid():
     raise ValueError(prices.errors.as_text())
 prices.save()
+if os.environ["E2E_PARTNER_BREAKFAST"] == "1":
+    partner = Participant.objects.create(camp=camp, first_name="Grace", last_name="Hopper")
+    ParticipantBookingLink.objects.create(inviter=participant, invitee=partner,
+                                          status=ParticipantBookingLink.Status.ACCEPTED)
+    meal_date = today + timedelta(days=2)
+    charge = Charge.objects.create(participant=partner, kind=Charge.Kind.FOOD,
+                                   description="Frühstück", quantity=1, unit_price="5.00",
+                                   occurred_on=meal_date, kiosk_booked_by=partner)
+    MealSignup.objects.create(participant=partner, meal_date=meal_date, meal=MealSignup.Meal.BREAKFAST,
+                              variant=MealSignup.Variant.NORMAL, charge=charge)
 `, {
     E2E_CAMP_NAME: campName,
     E2E_CAMP_PIN: accessPin,
     E2E_PARTICIPANT_PIN: participantPin,
     E2E_FIRST_NAME: firstName,
     E2E_LAST_NAME: lastName,
+    E2E_PRE_CAMP: preCamp ? "1" : "0",
+    E2E_PARTNER_BREAKFAST: partnerBreakfast ? "1" : "0",
   });
 
   await openKiosk(page, "/kiosk/login/", accessPin);
@@ -1977,6 +1992,121 @@ test("Breakfast prebooking saves a selected date", async ({ page }) => {
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeHidden();
   await expectModalDialogIds(page, []);
 });
+
+for (const preCamp of [false, true]) {
+  test(`Breakfast bookings can be managed ${preCamp ? "before camp" : "during camp"}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+    await page.setViewportSize(preCamp ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: preCamp ? "dark" : "light" });
+    await openSeededKioskScenario(page, testInfo, "Frühstück verwalten", "786412", {
+      preCamp,
+      partnerBreakfast: true,
+    });
+    const { browserErrors, failedRequests } = trackPageIssues(page);
+    const openBreakfast = preCamp
+      ? page.locator("[data-open-breakfast-preorder]")
+      : page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]');
+    await openBreakfast.click();
+    const foodDialog = page.locator("dialog#food-dialog");
+    const breakfastCalendar = page.locator("dialog#breakfast-meal-dialog");
+    const management = page.locator("dialog#breakfast-bookings-dialog");
+    const confirmation = page.locator("dialog#meal-retract-dialog");
+    await foodDialog.getByRole("button", { name: "Für später vorbestellen" }).click();
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    // All legacy DOM and JS target dependencies are gone.
+    await expect(page.locator("#breakfast-meal-calendar, [id^='breakfast-meal-day-detail-'], #breakfast-booking-target-names")).toHaveCount(0);
+    await expect(breakfastCalendar.locator("#breakfast-booking-target-names-dialog")).toContainText("Marie Curie");
+    const days = breakfastCalendar.locator("input[data-breakfast-meal-date-checkbox]:not([disabled])");
+    await days.nth(0).check();
+    await days.nth(1).check();
+    const openManagement = breakfastCalendar.getByRole("button", { name: "Frühstücksbuchungen" });
+    await openManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    const partnerRow = management.locator(".meal-detail-row").filter({ hasText: "Grace Hopper" });
+    await expect(partnerRow).toContainText("Gebucht");
+    await expect(partnerRow).toContainText("5,00 €");
+    const dayGap = await partnerRow.locator("xpath=ancestor::section[1]").evaluate((section) => (
+      section.querySelector(".meal-detail-row").getBoundingClientRect().top
+      - section.querySelector("h3").getBoundingClientRect().bottom
+    ));
+    expect(dayGap).toBeGreaterThanOrEqual(8 - 0.001);
+    expect(dayGap).toBeLessThanOrEqual(16);
+    const retractButton = partnerRow.getByRole("button", { name: "Zurücknehmen" });
+    expect((await retractButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await retractButton.click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await expect(confirmation).toContainText("Grace Hopper");
+    await expect(confirmation).toContainText("Betrag: 5,00 €");
+    await expect(confirmation.getByRole("heading", { name: "Partner-Essensanmeldung zurücknehmen?" })).toBeVisible();
+    const confirmGeometry = await confirmation.evaluate((dialog) => {
+      const note = dialog.querySelector(".kiosk-note").getBoundingClientRect();
+      const buttons = [...dialog.querySelectorAll("#meal-retract-form .dialog-actions > button")]
+        .map((button) => button.getBoundingClientRect());
+      return {
+        gap: buttons[0].top - note.bottom,
+        heights: buttons.map((button) => button.height),
+      };
+    });
+    expect(confirmGeometry.gap).toBeGreaterThanOrEqual(12);
+    expect(confirmGeometry.gap).toBeLessThanOrEqual(24);
+    expect(confirmGeometry.heights).toHaveLength(2);
+    for (const height of confirmGeometry.heights) expect(height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    await expect(partnerRow.getByRole("button", { name: "Zurücknehmen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    await expect(openManagement).toBeFocused();
+    await expect(days.nth(0)).toBeChecked();
+    await expect(days.nth(1)).toBeChecked();
+    let discardPromptSeen = false;
+    page.once("dialog", async (dialog) => {
+      expect(dialog.message()).toBe("Ungespeicherte Änderungen verwerfen?");
+      discardPromptSeen = true;
+      await dialog.dismiss();
+    });
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    expect(discardPromptSeen).toBe(true);
+    await expect(days.nth(0)).toBeChecked();
+    await expect(days.nth(1)).toBeChecked();
+    await breakfastCalendar.getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
+    await expect(page.getByText("Essensanmeldung wurde für 2 Tage und 1 Person gespeichert.")).toBeVisible();
+    if (await page.locator("dialog#meal-calendar-dialog").isVisible()) await page.keyboard.press("Escape");
+    await expectModalDialogIds(page, []);
+    const directManagement = page.locator(preCamp ? '[data-kiosk-card="preorders"]' : '[data-kiosk-card="food"]').getByRole("button", { name: "Frühstücksbuchungen", exact: true });
+    await directManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    await expect(management.locator(".meal-detail-row").filter({ hasText: "Marie Curie" })).toHaveCount(2);
+    const ownRow = management.locator(".meal-detail-row").filter({ hasText: "Marie Curie" }).first();
+    await expect(ownRow).toContainText("Gebucht");
+    await ownRow.getByRole("button", { name: "Zurücknehmen" }).click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await expect(confirmation.getByRole("heading", { name: "Essensanmeldung zurücknehmen?", exact: true })).toBeVisible();
+    await expect(confirmation).toContainText("Betrag: 5,00 €");
+    if (process.env.CAMPTOWER_UI_EVIDENCE) {
+      await testInfo.attach("breakfast-retraction-confirmation", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
+    await expect(page.getByText("Essensanmeldung wurde zurückgenommen.")).toBeVisible();
+    await directManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    const retracted = management.locator(".meal-detail-row--retracted").filter({ hasText: "Marie Curie" });
+    await expect(retracted).toHaveCount(1);
+    await expect(retracted.getByRole("button", { name: "Zurücknehmen" })).toHaveCount(0);
+    await assertNoUnexpectedOverflow(page);
+    if (process.env.CAMPTOWER_UI_EVIDENCE) {
+      await testInfo.attach("breakfast-bookings", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    await partnerRow.getByRole("button", { name: "Zurücknehmen" }).click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
+    await expect(page.getByText("Essensanmeldung wurde zurückgenommen.")).toBeVisible();
+    await directManagement.click();
+    await expect(management.locator(".meal-detail-row--retracted").filter({ hasText: "Grace Hopper" })).toHaveCount(1);
+    expect(browserErrors).toHaveLength(0);
+    expect(failedRequests).toHaveLength(0);
+  });
+}
 
 test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   test.setTimeout(90_000);
