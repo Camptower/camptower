@@ -307,6 +307,15 @@ def _pre_camp_meal_booking_allowed(camp: Camp, meal: str) -> bool:
     return False
 
 
+def _kiosk_meal_retraction_allowed(camp: Camp, meal: str) -> bool:
+    """Preserve phase restrictions; permit pre-camp breakfast only if released."""
+    if camp.is_post_camp():
+        return False
+    if camp.is_pre_camp():
+        return meal == MealSignup.Meal.BREAKFAST and _pre_camp_meal_booking_allowed(camp, meal)
+    return True
+
+
 @admin_required
 @require_GET
 def preorder_settings(request: HttpRequest) -> HttpResponse:
@@ -4730,6 +4739,8 @@ def _retract_meal_signup(
         or locked_signup.family_member_id != (affected_family_member.pk if affected_family_member is not None else None)
     ):
         return False
+    if not _kiosk_meal_retraction_allowed(locked_camp, locked_signup.meal):
+        return False
     if meal_booking_state(
         locked_camp,
         locked_signup.meal_date,
@@ -5275,6 +5286,8 @@ def kiosk_home(request, kiosk_mode="private"):
         if (
             is_pre_camp
             and action not in PRE_CAMP_KIOSK_ACTIONS
+            # Retraction must resolve the actual signup and its authorization first.
+            and action != "meal_retract"
             and not pre_camp_meal_action
             and not (action == "checkin" and checkin_available)
         ):
@@ -5924,6 +5937,9 @@ def kiosk_home(request, kiosk_mode="private"):
                 )
             if signup is None or _target_token_for_signup(signup) not in targets_by_token:
                 messages.error(request, "Essensanmeldung wurde nicht gefunden.")
+            elif not _kiosk_meal_retraction_allowed(participant.camp, signup.meal):
+                messages.error(request, "Diese Funktion ist erst ab Lagerbeginn verfügbar.")
+                return redirect(_kiosk_route(kiosk_mode, "home"))
             elif is_meal_change_locked(participant.camp, signup.meal_date, meal=signup.meal):
                 messages.error(request, meal_change_lock_message(participant.camp, signup.meal_date, meal=signup.meal))
             elif signup.participant_id != participant.pk and not _matches_kiosk_meal_retraction(
@@ -6165,13 +6181,21 @@ def kiosk_home(request, kiosk_mode="private"):
     dinner_calendar_days = _kiosk_meal_calendar(
         participant.camp, participant, meal_signups, meal_targets, meal=MealSignup.Meal.DINNER
     )
+    authorized_breakfast_targets = _target_lookup(meal_targets)
+    breakfast_signups = [
+        signup
+        for signup in meal_signups
+        if signup.meal == MealSignup.Meal.BREAKFAST and _target_token_for_signup(signup) in authorized_breakfast_targets
+    ]
     breakfast_calendar_days = _kiosk_meal_calendar(
-        participant.camp, participant, meal_signups, meal_targets, meal=MealSignup.Meal.BREAKFAST
+        participant.camp, participant, breakfast_signups, meal_targets, meal=MealSignup.Meal.BREAKFAST
     )
     meal_calendar_days = dinner_calendar_days
     is_meal_post = request.method == "POST" and request.POST.get("action") == "meal"
     selected_meal_date_values = set(request.POST.getlist(meal_form.add_prefix("meal_dates"))) if is_meal_post else set()
-    for meal_calendar_day in meal_calendar_days:
+    breakfast_meal_post = is_meal_post and request.POST.get("meal-meal") == MealSignup.Meal.BREAKFAST
+    selected_calendar_days = breakfast_calendar_days if breakfast_meal_post else meal_calendar_days
+    for meal_calendar_day in selected_calendar_days:
         meal_calendar_day["selected"] = meal_calendar_day["date"].isoformat() in selected_meal_date_values
     selected_meal_target_tokens = set(request.POST.getlist("meal-target")) if is_meal_post else set()
     if not selected_meal_target_tokens and (not is_meal_post or request.POST.get("meal-targets-submitted") != "1"):
@@ -6248,8 +6272,10 @@ def kiosk_home(request, kiosk_mode="private"):
         "today_dinner": today_dinner,
         "next_open_shift": next_open_shift,
         "breakfast_calendar_days": breakfast_calendar_days,
+        "breakfast_has_bookings": bool(breakfast_signups),
+        "breakfast_meal_dialog_open": breakfast_meal_post and bool(meal_form.errors),
         "meal_calendar_groups": _group_kiosk_meal_calendar(dinner_calendar_days),
-        "meal_dialog_open": is_meal_post and bool(meal_form.errors),
+        "meal_dialog_open": is_meal_post and not breakfast_meal_post and bool(meal_form.errors),
         "meal_dialog_step": "persons" if selected_meal_date_values else "dates",
         "drink_rules": quick_form.fields["price_rule"].queryset.filter(kind=PriceRule.Kind.DRINK),
         "snack_rules": quick_form.fields["price_rule"].queryset.filter(kind=PriceRule.Kind.MEAL),
