@@ -256,7 +256,7 @@
         {% for log in payment_audit_logs %}
           <tr>
             <td data-label="Zeitpunkt" data-sort-value="{{ log.created_at|date:'YmdHis' }}">{{ log.created_at }}</td>
-            <td data-label="Bearbeiter">{{ log.changed_by.email|default:log.changed_by.username|default:"System" }}</td>
+            <td data-label="Bearbeiter">{% if log.changed_by %}{{ log.changed_by.email|default:log.changed_by.username|default:"System" }}{% else %}System{% endif %}</td>
             <td data-label="Zahlung">{{ log.before.payment_reference|default:"-" }}</td>
             <td data-label="Vorher">
               {% if log.action == "restored" %}
@@ -481,7 +481,7 @@
                 </td>
               {% endif %}
               <td data-label="Zeitpunkt" data-sort-value="{{ log.created_at|date:'YmdHis' }}">{{ log.created_at }}</td>
-              <td data-label="Bearbeiter">{{ log.changed_by.email|default:log.changed_by.username|default:"System" }}</td>
+              <td data-label="Bearbeiter">{% if log.changed_by %}{{ log.changed_by.email|default:log.changed_by.username|default:"System" }}{% else %}System{% endif %}</td>
               <td data-label="Buchung">
                 {% if log.charge %}
                   {{ log.charge.description }}
