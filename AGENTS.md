@@ -25,4 +25,4 @@ CampTower is a Django/Python application with server-rendered templates, vanilla
 - Finish the agreed acceptance criteria before requesting review. When a method fails, use evidence to change the hypothesis rather than repeating an equivalent failure. Stop at a genuine blocker or approval boundary. No new unrelated work.
 - Use the available model appropriate to task complexity; prefer native, model-capability-based delegation only when justified, respecting actual usage limits and user-selected effort. CI status reads and waits need no extra agent by default.
 
-Begin user-facing replies with the current user's name when explicitly available. Report meaningful milestones and blockers rather than routine command narration.
+Report meaningful milestones and blockers rather than routine command narration.
