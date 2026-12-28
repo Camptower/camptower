@@ -1615,6 +1615,7 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
     "/kiosk/",
   );
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
+  await expect(page.locator(".message.donation-confirmed")).toHaveCount(0);
 }
 
 test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
@@ -3929,12 +3930,26 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: /Dienste|Essen/ })).toHaveCount(0);
 });
 
-test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {
+test("Kiosk: Participant can donate with one celebration only when motion is allowed", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
   await logout(page);
 
+  await page.addInitScript(() => {
+    window.celebrations = 0;
+    window.addEventListener("pagehide", () => { window.celebrations = 0; });
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) {
+          if (node.matches?.(".donation-confetti") && node.getAnimations({ subtree: true }).length) {
+            window.celebrations++;
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const celebrations = () => page.evaluate(() => window.celebrations);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Donate Tester" });
   await page.getByLabel("PIN:", { exact: true }).fill("123456");
@@ -3956,11 +3971,31 @@ test("Kiosk: Participant can donate and receives the confirmed amount without de
     }))).toEqual({ isModal: true, containsFocus: true });
 
     const donationAmount = dialog.getByLabel("Betrag in €");
+    if (reducedMotion === "no-preference") {
+      await donationAmount.fill("0");
+      await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
+      await expect(dialog).toBeVisible();
+      expect(await celebrations()).toBe(0);
+      await donationAmount.evaluate((input) => input.form.submit());
+      await expect(page.locator(".message.error")).toContainText("größer als 0");
+      expect(await celebrations()).toBe(0);
+      await page.getByRole("button", { name: "Spenden" }).click();
+    }
     await donationAmount.fill(amount);
     await expect(donationAmount).toHaveValue(amount);
     await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
 
     await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
+    expect(await celebrations()).toBe(reducedMotion === "reduce" ? 0 : 1);
+    await expect(page.locator(".donation-confetti")).toHaveCount(0);
+    await expect(page.locator(".message.success[role=status]")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
+    if (reducedMotion === "no-preference") {
+      await page.goto("/kiosk/");
+      await page.goBack();
+      expect(await celebrations()).toBe(0);
+    }
+    await page.reload();
+    expect(await celebrations()).toBe(0);
   }
 });

@@ -1878,6 +1878,40 @@
         });
       }
 
+      const confirmation = document.querySelector(".message.success.donation-confirmed");
+      if (!confirmation || !Element.prototype.animate ||
+          !matchMedia("(prefers-reduced-motion: no-preference)").matches ||
+          performance.getEntriesByType("navigation")[0]?.type !== "navigate") return;
+
+      const burst = document.createElement("span");
+      burst.className = "donation-confetti";
+      burst.setAttribute("aria-hidden", "true");
+      burst.style.position = "fixed";
+      burst.style.inset = "0";
+      burst.style.overflow = "hidden";
+      burst.style.pointerEvents = "none";
+      const { right, top } = confirmation.getBoundingClientRect();
+      const colors = ["var(--accent)", "var(--ok)", "#eaa52b"];
+      for (let i = 0; i < 18; i++) {
+        const piece = document.createElement("span");
+        piece.style.position = "absolute";
+        piece.style.left = `${right - 42}px`;
+        piece.style.top = `${top + 12}px`;
+        piece.style.width = "5px";
+        piece.style.height = "9px";
+        piece.style.background = colors[i % colors.length];
+        burst.append(piece);
+        const x = (i - 10) * 7;
+        const height = 28 + (i * 17) % 46;
+        piece.animate([
+          { transform: "translate(0, 0) rotate(0deg)", opacity: 0 },
+          { transform: `translate(${x}px, -${height}px) rotate(${i * 23}deg)`, opacity: 1, offset: .35 },
+          { transform: `translate(${x * 1.4}px, 42px) rotate(${i * 23 + 180}deg)`, opacity: 0 },
+        ], { duration: 950, easing: "ease-out", fill: "forwards" });
+      }
+      document.body.append(burst);
+      window.addEventListener("pagehide", () => burst.remove(), { once: true });
+      setTimeout(() => burst.remove(), 1000);
     })();
   </script>
 
