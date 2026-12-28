@@ -1852,7 +1852,7 @@ Dateinamen sind relativ zu `src/billing/` für Python, `src/templates/billing/` 
 
 ### Paket 1 Versand
 
-**N9 ist in Arbeit.** Die [Gegenprobe auf Main `3e763b9` und die Abnahme des Entwurfs](stitch-review/n9/README.md) ergänzen den Stand vom 27. Dezember. Die ursprünglichen Messungen und die Zählung oben bleiben dem damaligen Build zugeordnet. Eine Einstufung als behoben setzt die geprüfte Übernahme auf Main voraus.
+**N9 ist in Arbeit.** [PR #841](https://github.com/Camptower/camptower/pull/841) ergänzt den Stand vom 27. Dezember um die [Gegenprobe auf Main `3e763b9` und die Abnahme des Entwurfs](stitch-review/n9/README.md). Die ursprünglichen Messungen und die Zählung oben bleiben dem damaligen Build zugeordnet. Eine Einstufung als behoben setzt die geprüfte Übernahme auf Main voraus.
 
 **Ziel und Reihenfolge.** N9 zuerst in beiden Versandformularen beheben. Der Einstieg als Leitung ist `/camps/{id}/emails/information/` bzw. `/settlements/runs/{id}/email/`. Bei Informationen zusätzlich Bearbeitung und Essensverwaltung mit eingeschränkter Adresssicht prüfen. Die Vorschau selbst bleibt unverbindlich. Die Bestätigung ist an den geprüften Stand gebunden. Die Versandwarteschlange bleibt erhalten.
 

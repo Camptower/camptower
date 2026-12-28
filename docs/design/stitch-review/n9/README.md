@@ -4,7 +4,7 @@
 
 Der [ursprüngliche Befund](../../ui-audit.md#auswahl-und-bestätigung-beim-versand) und seine [vier Messungen](../../ui-audit/nachaudit/versand.csv) bleiben unverändert. Alle neuen Beispiele stammen aus lokalen Testlagern mit synthetischen Personen, Adressen und Registrierungen. Es lief kein Zustelldienst. Die tatsächliche Zustellung an ein Gerät oder ein Postfach ist nicht geprüft.
 
-Der [Prüfbericht](pruefung.md) ergänzt die Bilder um die fehlgeschlagenen Gegenproben, Testbestand und Abdeckung, Parallelzugriffe, Migration und die Grenzen der lokalen Prüfung.
+Die Nachher-Bilder, Messungen und lokalen Prüfungen gehören zum [Code- und Teststand `c1ecc0b`](https://github.com/Camptower/camptower/commit/c1ecc0b167f33492cae2439f968a3862bd6668d1) in [PR #841](https://github.com/Camptower/camptower/pull/841). Der [Prüfbericht](pruefung.md) ergänzt die Bilder um die fehlgeschlagenen Gegenproben, Testbestand und Abdeckung, Parallelzugriffe, Migration und die Grenzen der lokalen Prüfung.
 
 ## Vom Einstieg bis zur Bestätigung
 
