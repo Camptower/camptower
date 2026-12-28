@@ -36,7 +36,9 @@ ordnet Meldungen zu. Sie berechtigt weder zur Ausgabe noch zur Nachbuchung.
 **Vor jeder Schicht.** Die Leitung benennt Vertretung und Treffpunkte, übt den Meldeweg zu Fuß
 auch ohne Strom und Mobilfunk und prüft im Pilot zusätzlich die eingetragene Telefonnummer.
 Fehlt die Rückmeldung, bleibt der Start gesperrt. Ein leerer Vordruck belegt keine Erreichbarkeit.
-Blatt 1 pro Station und Reserve für einzelne Vorfälle drucken. Blatt 2 vor Weitergabe trennen.
+Blatt 1 pro Station und Reserve für einzelne Vorfälle drucken. Blatt 2 einseitig so oft
+**leer** drucken, wie Abschnitte benötigt werden. Vor dem Ausfüllen trennen. Eine Seite
+des Rollensatzes ist ein abgetrennter Abschnitt. Die PDF-Blattnummer zählt dafür nicht.
 Berechtigte übertragen im Vieraugenprinzip nur die folgenden Felder aus dem richtigen Lager.
 Keine Arbeitsmappen, Fotos, Personenlisten oder Downloads auf dem Kiosk ablegen.
 
@@ -51,11 +53,34 @@ Keine Arbeitsmappen, Fotos, Personenlisten oder Downloads auf dem Kiosk ablegen.
 
 Kürzel müssen vor Ort eindeutig und der jeweiligen Leitung bekannt sein. Keine Zuordnungsliste
 auf gemeinsam genutzten Geräten. Bei Verwechslung, Planänderung oder fehlendem Stand sofort
-an die Leitung geben. Pro Rolle nur eine nummerierte, verschlossene Ausgabe. Gültigkeit vor
-Ausgabe eintragen, höchstens bis Schichtende, bei früherer lokaler Frist entsprechend kürzer.
-Alte Blätter sofort einziehen. Rückgabe und Vernichtung im Aktenvernichter nach Abgleich,
-spätestens bei Ablauf protokollieren. Offene Fälle vorher gesichert an die zuständige Leitung
-übergeben. Originale und aufbewahrungspflichtige Nachweise getrennt nach Vereinsvorgabe führen.
+an die Leitung geben.
+
+**Je Rolle ein Originalsatz.** Für Küche und Dienste passen je vier Einträge auf einen
+Abschnitt, für Anwesenheit sechs. Auf allen Seiten eines Satzes dieselbe Rolle, Lager und Tag,
+Stand, Satznummer und Ablauf verwenden. Fortlaufend von 1 bis zur Gesamtzahl nummerieren.
+Höchstens bis Schichtende gültig, bei früherer lokaler Frist entsprechend kürzer.
+Jedes Kürzel genau einmal eintragen, Begleitpersonen separat. Leere Zeilen streichen.
+Keine ausgefüllten Seiten kopieren. Die Leitung behält pro Satz einen Kontrollabschnitt,
+vermerkt Gesamtzahl, Empfängerkürzel und Uhrzeit und übergibt den Satz einmal verschlossen.
+
+**Rücknahme und Abschluss.** Die Leitung prüft zu zweit alle Seitenkennungen gegen den
+Kontrollabschnitt. Jede erwartete Seite muss genau einmal vorliegen. Rückgabe, fehlende
+Nummern und nach dem Abgleich die tatsächlich vernichteten Seiten mit Uhrzeit und Kürzel
+eintragen. Bereiche wie „1–3“ erst nach Einzelprüfung verwenden. Bei Lücken, Doppelnummern,
+abweichenden Angaben oder fehlender Vernichtung bleibt der Satz offen und die Freigabe
+gesperrt. Bei Verlust sofort melden. Ersatz aus neu geprüftem Stand mit neuer Nummer
+schließt den alten Satz nicht. Alte Seiten sofort einziehen. Alle verfügbaren Seiten
+spätestens bei Ablauf schreddern, auch bei offenem Fall. Vorher offene Fälle und den
+Verlustnachweis geschützt an die Leitung übergeben. Kontrollabschnitt nach Dokumentation
+ebenfalls fristgerecht vernichten. Originalbelege und erforderliche Nachweise getrennt nach
+Vereinsvorgabe führen.
+
+**Papierprobe mit synthetischen Kürzeln (Version 2).** Die Anwesenheitsleitung erhält
+Satz A17 einmal mit zwei Seiten und gemeinsamer Frist bis 18 Uhr. J01 bis J06 stehen
+auf Seite 1 von 2. Auf Seite 2 von 2 stehen J07 und die erwachsene Begleitperson B01
+in getrennten Zeilen. Fehlt Seite 2, kommt Seite 1 doppelt zurück oder wurde nur Seite 1
+vernichtet, bleibt A17 offen. Erst nach Rückgabe, Abgleich und dokumentierter Vernichtung beider
+Seiten ist A17 vollständig. Die übrigen Freigabebedingungen gelten weiterhin.
 
 **Gerät oder Blatt fehlt.** Verlust persönlich melden, Station schließen, Uhrzeit und betroffene
 Ausgaben festhalten. Gerät sperren lassen. Über ein sicheres Gerät Lagerzugänge widerrufen,

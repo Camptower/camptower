@@ -1,4 +1,4 @@
-CAMPTOWER  |  NOTFALLKARTE  |  Version 1                         Blatt 1/2
+CAMPTOWER  |  NOTFALLKARTE  |  Version 2                         Blatt 1/2
 Vor Schichtbeginn ausfüllen, unabhängig vom Gerät bereithalten.
 
 Verein / Lagercode ______________  Datum ________  Station _____________
@@ -35,30 +35,34 @@ WIEDERANLAUF  Nur berechtigte Verwaltung mit zweiter prüfender Person
     vergleichen. Keine automatische Übernahme oder erneute Eingabe.
 [ ] Genau einmal bestätigt    [ ] Ohne Wirkung belegt    [ ] Ungeklärt
 Referenz ______________  Differenz in Cent _______  geprüft um __________
+[ ] Alle Rollensätze zurück, abgeglichen und vernichtet. Fehlt eine Seite,
+    bleibt die Freigabe gesperrt. Verlust und fehlende Nummer melden.
 [ ] Null Differenz und alle Fälle geklärt. Leitung gibt Betrieb frei.
 Prüfkürzel __________ / __________  Freigabezeit _______________________
 [ ] Hilfsblatt zurückgenommen und vernichtet um ________ durch _________
 Offene Fälle vor Fristablauf geschützt an die Leitung übergeben.
 Originalbelege und erforderliche Nachweise nach Vereinsregel verwahren.
 
-CAMPTOWER  |  TAGESAUSZÜGE  |  Version 1                         Blatt 2/2
-Vorab aus freigegebenen Ansichten übertragen und gegenlesen. Trennen.
-Je Abschnitt nur an die genannte Rolle. Unter Verschluss halten.
-Nach Abgleich, spätestens zum eingetragenen Ablauf, einziehen und
-vernichten. Ersatzblatt nur aus neu geprüftem Stand. Keine Kopien.
+CAMPTOWER  |  TAGESAUSZÜGE  |  Version 2                         Blatt 2/2
+KONTROLLABSCHNITT  Bei der Leitung behalten. Einmal je Rollensatz.
+Lager / Tag __________  Rolle ______________  Satz-Nr. ____  Stand ______
+Seiten gesamt ____  gültig bis ______  Ausgabe an ________  um ________
+Rückgabe Seiten __________  um _____  fehlend __________  geprüft ______
+Vernichtung Seiten ____________________  um ______  durch ______________
+Seiten 1 bis Gesamtzahl einzeln prüfen. Getrennt ausgeben. Keine Kopien.
 
 ---- KÜCHE --------------------------------------------------------------
-Lagercode ______  Tag ______  Stand ______  gültig bis ______  Nr. ______
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
 Essensübersicht. Nur bestätigte Mengen, keine Personen oder Diagnosen.
 Mahlzeit       Variante / Code       Anzahl       Bestellung bestätigt
 ____________   ___________________   __________   ______________________
 ____________   ___________________   __________   ______________________
 ____________   ___________________   __________   ______________________
 ____________   ___________________   __________   ______________________
-Geprüft ____ / ____  Ausgabe an ____  Rückgabe ____  Vernichtung ________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.
 
 ---- ANWESENHEITSLEITUNG ------------------------------------------------
-Lagercode ______  Tag ______  Stand ______  gültig bis ______  Nr. ______
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
 Anwesenheitsübersicht. Kürzel vorab eindeutig zuordnen. Vor Ort prüfen.
 Kürzel         Soll laut Plan        Ist / Zeit     Klärung Nr.
 ____________   ___________________   ____________   ____________________
@@ -67,14 +71,14 @@ ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
-Geprüft ____ / ____  Ausgabe an ____  Rückgabe ____  Vernichtung ________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.
 
 ---- DIENSTLEITUNG ------------------------------------------------------
-Lagercode ______  Tag ______  Stand ______  gültig bis ______  Nr. ______
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
 Dienstplan. Nur aktuelle Schicht. Änderungen vor Ort der Leitung melden.
 Zeit           Aufgabe               Kürzel         Klärung Nr.
 ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
 ____________   ___________________   ____________   ____________________
-Geprüft ____ / ____  Ausgabe an ____  Rückgabe ____  Vernichtung ________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.
