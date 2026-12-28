@@ -16,12 +16,17 @@ from django.utils import timezone
 
 from billing import services as billing_services
 from billing import views as billing_views
+from billing.email_forms import InformationEmailForm
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME
 from billing.models import (
     BookingAuditLog,
     Camp,
+    CampAnnouncement,
     Charge,
     CreditPayout,
+    EmailBatch,
+    EmailConfiguration,
+    EmailDelivery,
     Expense,
     ExpenseAllocation,
     FirstAdminBootstrapLock,
@@ -958,6 +963,52 @@ def test_parallel_delete_creates_one_audit_entry_across_postgresql_connections(k
     assert statuses == [302, 404]
     assert record.deleted_at is not None
     assert audit_model.objects.filter(action=audit_model.Action.DELETED).count() == 1
+
+
+def test_simultaneous_confirmation_consumes_one_information_preview(client, logged_in_admin, monkeypatch):
+    """Both requests read the same authorized session before racing to enqueue this preview."""
+    _require_postgresql()
+    person = ParticipantFactory(email="participant@example.test")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.save()
+    url = reverse("information-email-compose", args=[person.camp_id])
+    data = {
+        "participants": [person.pk],
+        "channels": "email",
+        "show_in_kiosk": "on",
+        "subject": "Briefing",
+        "body": "Morgen um 9 Uhr.",
+    }
+    preview = client.post(url, {**data, "action": "preview"})
+    token = preview.context["preview_token"]
+    assert token
+    session_key = client.session.session_key
+    ready = Barrier(2)
+    validate = InformationEmailForm.is_valid
+
+    def validate_together(form):
+        valid = validate(form)
+        assert valid
+        ready.wait(timeout=10)
+        return valid
+
+    monkeypatch.setattr(InformationEmailForm, "is_valid", validate_together)
+
+    def confirm():
+        close_old_connections()
+        try:
+            browser = Client()
+            browser.cookies[settings.SESSION_COOKIE_NAME] = session_key
+            return browser.post(url, {**data, "action": "confirm", "preview_token": token}).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [pool.submit(confirm) for _ in range(2)]
+        assert sorted(result.result(timeout=15) for result in results) == [200, 302]
+
+    assert EmailBatch.objects.count() == EmailDelivery.objects.count() == CampAnnouncement.objects.count() == 1
 
 
 @pytest.mark.parametrize("kind", ["payment", "charge"])

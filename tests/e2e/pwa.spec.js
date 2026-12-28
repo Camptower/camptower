@@ -1,7 +1,14 @@
 const { readFileSync } = require("node:fs");
-const { openAdmin, runDjangoShell, expect, test } = require("./fixtures");
+const { openAdmin, runDjangoShell, expect, test: base } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
+
+// Other suites can switch the active camp. The offline check needs its own kiosk and PIN.
+const test = base.extend({
+  djangoServer: [async ({ djangoServer }, use) => {
+    await use(djangoServer);
+  }, { scope: "worker" }],
+});
 
 const INSTALL_GUIDE_ACCESS_PIN = "593172";
 

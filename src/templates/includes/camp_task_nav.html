@@ -89,6 +89,8 @@
       {% include "includes/camp_nav_link.html" with icon="key" target="camp-kiosk-access-settings" label="Lager-PIN verwalten" %}
       {% include "includes/global_settings_links.html" with omit_user_directory=True %}
     </details>
+    {% endif %}
+    {% if user|can_manage_meals %}
     <section><h2 data-nav-icon="mail">Kommunikation</h2>
       {% include "includes/camp_nav_link.html" with icon="mail" target="information-email-compose" label="Information versenden" %}
     </section>

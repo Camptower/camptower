@@ -1367,6 +1367,10 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .admin-shell.page:has([data-entry-name]) {
     margin-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
+  /* Editors and meal managers have no site footer to clear the bottom navigation. */
+  html[data-admin-mobile-menu="combined"] .admin-shell.page:has(.email-recipient-form):not(:has(+ .site-footer)) {
+    margin-bottom: calc(5rem + var(--mobile-safe-area-bottom));
+  }
 }
 
 .smtp-settings,
@@ -1428,6 +1432,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 
 @media (max-width: 560px) {
   .admin-shell.page:has(.camp-overview, .camp-participants-list, .legal-layout, .smtp-settings, .consent-review),
+  .admin-shell.page:has(.email-recipient-form),
   .admin-shell.page:has([data-admin-directory-heading]) {
     width: calc(100% - 32px);
   }
