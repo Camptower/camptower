@@ -6185,7 +6185,11 @@ def kiosk_home(request, kiosk_mode="private"):
                             target_participant=participant,
                             description=f"Spende erfasst (Betrag: {amount:.2f} €)",
                         )
-                    messages.success(request, f"Vielen Dank für deine Spende von {money_eur(amount)}!")
+                    messages.success(
+                        request,
+                        f"Vielen Dank für deine Spende von {money_eur(amount)}!",
+                        extra_tags="donation-confirmed",
+                    )
                 else:
                     messages.error(request, "Bitte einen Betrag größer als 0 eingeben.")
             except (ValueError, InvalidOperation):
