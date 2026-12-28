@@ -244,6 +244,17 @@ class EmailTestLog(TimeStampedModel):
         return f"{self.get_status_display()}: {self.created_at}"
 
 
+class ManualDispatchPreview(models.Model):
+    """Single-use authorization per session and compose page, without draft contents or addresses."""
+
+    scope_digest = models.CharField(primary_key=True, max_length=64)
+    nonce = models.UUIDField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f"Versandvorschau bis {self.expires_at}"
+
+
 class EmailBatch(TimeStampedModel):
     """Record one manual message batch or system-generated recovery delivery."""
 

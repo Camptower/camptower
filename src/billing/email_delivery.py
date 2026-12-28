@@ -24,6 +24,7 @@ from .exporters import settlement_snapshot_pdf_bytes
 from .models import (
     AccountRecoveryToken,
     Camp,
+    CampAnnouncement,
     EmailBatch,
     EmailConfiguration,
     EmailDelivery,
@@ -32,6 +33,7 @@ from .models import (
     Settlement,
     SettlementRun,
 )
+from .notifications import InformationPushTarget, queue_information_push_batch
 from .recovery_tokens import (
     RECOVERY_TOKEN_PLACEHOLDER,
     activate_account_recovery_token,
@@ -133,6 +135,8 @@ def settlement_recipient_mapping(recipients: Iterable[SettlementRecipient]) -> l
             "email": recipient.email,
             "name": recipient.name,
             "filename": recipient.filename,
+            "previously_sent": recipient.previously_sent,
+            "already_queued": recipient.already_queued,
         }
         for recipient in recipients
     ]
@@ -273,6 +277,47 @@ def queue_information_email_batch(
         ]
     )
     return batch
+
+
+@transaction.atomic
+def queue_information_notifications(
+    *,
+    dispatch_id: str,
+    camp: Camp,
+    participant_ids: list[int],
+    subject: str,
+    body: str,
+    created_by: Any,
+    expected_recipient_mapping: list[dict[str, object]] | None,
+    expected_push_targets: list[InformationPushTarget] | None,
+    show_in_kiosk: bool,
+) -> tuple[EmailBatch | None, int]:
+    """Commit the reviewed channels together, including an optional camp-wide announcement."""
+    batch = None
+    if expected_recipient_mapping is not None:
+        batch = queue_information_email_batch(
+            camp=camp,
+            participant_ids=participant_ids,
+            subject=subject,
+            body=body,
+            created_by=created_by,
+            expected_recipient_mapping=expected_recipient_mapping,
+        )
+    push_count = 0
+    if expected_push_targets is not None:
+        push_count = queue_information_push_batch(
+            camp=camp,
+            participant_ids=participant_ids,
+            dispatch_id=dispatch_id,
+            title=subject,
+            body=body,
+            expected_targets=expected_push_targets,
+        )
+        if push_count != len(expected_push_targets):
+            raise ValueError("Push konnte nicht vollständig vorgemerkt werden. Bitte die Auswahl erneut prüfen.")
+    if show_in_kiosk:
+        CampAnnouncement.objects.create(camp=camp, title=subject, body=body, created_by=created_by)
+    return batch, push_count
 
 
 @transaction.atomic

@@ -2854,6 +2854,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await page.getByRole("link", { name: campName, exact: true }).click();
   await page.getByRole("link", { name: "Information versenden" }).click();
   await expect(page.getByRole("heading", { name: "Information versenden" })).toBeVisible();
+  await page.getByRole("radio", { name: "Nur E-Mail", exact: true }).check();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByLabel("Nachricht").fill("Treffpunkt ist morgen um 8 Uhr.");
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
@@ -2878,6 +2880,7 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await expect(page.getByRole("heading", { name: /Abrechnung .* · V1/ })).toBeVisible();
   await page.getByRole("link", { name: "Rechnungen versenden" }).click();
   await expect(page.getByRole("heading", { name: "Rechnungen versenden" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
   await expect(page.getByText("family@example.test", { exact: true })).toBeVisible();
