@@ -227,6 +227,36 @@ def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
     assert "Du wurdest vom Kiosk abgemeldet." in csrf_client.session["_messages"]
 
 
+@pytest.mark.django_db
+def test_stale_central_denial_cannot_log_out_a_new_kiosk_identity(kiosk_client):
+    browser = type(kiosk_client)(enforce_csrf_checks=True)
+    first = ParticipantFactory()
+    second = ParticipantFactory(camp=first.camp)
+    second.pin.set_pin("9753")
+    second.pin.save()
+    CampFeatureOverride.objects.create(camp=first.camp, feature_id="shifts", enabled=False)
+    session = browser.session
+    authenticate_kiosk_session(session, first)
+    session[KIOSK_MODE_SESSION_KEY] = "central"
+    session.save()
+
+    denial = browser.get(reverse("central-kiosk-shifts"))
+    assert denial.status_code == 403
+    token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', denial.content)
+    assert token is not None
+    login = browser.get(reverse("kiosk-login"))
+    result = browser.post(
+        reverse("kiosk-login"),
+        {"csrfmiddlewaretoken": login.context["csrf_token"], "participant": f"participant-{second.pk}", "pin": "9753"},
+    )
+    assert result.status_code == 302 and result.url == reverse("kiosk-home")
+    expired = browser.post(reverse("central-kiosk-logout"), {"csrfmiddlewaretoken": token.group(1).decode()})
+    assert expired.status_code == 403
+    assert browser.session[KIOSK_MODE_SESSION_KEY] == "private"
+    assert browser.session[KIOSK_PARTICIPANT_SESSION_KEY] == second.pk
+    assert browser.get(reverse("kiosk-home")).status_code == 200
+
+
 def _csp_nonce_scripts(response) -> list[str]:
     """Return inline script bodies whose nonce matches the response CSP header."""
     csp_match = re.search(r"script-src\s+'self'\s+'nonce-([^']+)'", response["Content-Security-Policy"])
@@ -5152,6 +5182,12 @@ def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
     assert response.status_code == 400
     assert b"Die PINs stimmen nicht \xc3\xbcberein." in response.content
     assert b'id="self-registration-dialog" open' in response.content
+    dialog = response.content.split(b'id="self-registration-dialog"', 1)[1].split(b"</dialog>", 1)[0]
+    assert response.content.count(b"Fehler bei der Registrierung.") == 1
+    assert b"Fehler bei der Registrierung." in dialog
+    assert dialog.count(b'role="alert"') == 1
+    assert b'aria-describedby="id_enrollment_pin_repeat_error"' in dialog
+    assert b'id="id_enrollment_pin_repeat_error"' in dialog
     assert response.content.count(b'id="id_pin"') == 1
     assert b'for="id_enrollment_pin"' in response.content
     assert b'id="id_enrollment_pin"' in response.content
@@ -5357,7 +5393,21 @@ def test_admin_approval_requires_pin_and_explicit_price_attribute_confirmation(k
         },
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 422
+    form = response.context["pending_registration_rows"][0]["approval_form"]
+    assert set(form.errors) == {"price_attributes_confirmed", "hilfssatz", "berufssatz"}
+    assert "autofocus" in str(form["hilfssatz"])
+    assert "autofocus" not in str(form["berufssatz"])
+    assert all(str(errors[0]) in response.content.decode() for errors in form.errors.values())
+    p.refresh_from_db()
+    assert p.status == Participant.Status.PENDING_APPROVAL
+
+    response = kiosk_client.post(reverse("participant-approve-registration", args=[camp.pk, p.pk]), {"is_child": "on"})
+    assert response.status_code == 422
+    html = response.content.decode()
+    confirmation = html.split(f'id="approval-{p.pk}-confirmed"', 1)[1].split(">", 1)[0]
+    assert "autofocus" in confirmation and "checked" not in confirmation
+    assert f'aria-describedby="approval-{p.pk}-price_attributes_confirmed_error"' in confirmation
     p.refresh_from_db()
     assert p.status == Participant.Status.PENDING_APPROVAL
 

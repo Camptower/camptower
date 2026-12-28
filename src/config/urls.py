@@ -6,6 +6,7 @@ from billing.forms import EmailOrUsernameAuthenticationForm
 from billing.views import FirstLaunchLoginView
 from config.views import healthcheck, page_not_found, platform_icon
 
+handler403 = "config.views.access_denied"
 handler404 = "config.views.page_not_found"
 
 urlpatterns = [

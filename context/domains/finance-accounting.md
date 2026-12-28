@@ -16,6 +16,8 @@ Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen u
 
 Seite und Dialog erhalten je geöffnetem [Formular](../../src/billing/views.py) eine neue signierte Kennung. Sie gilt eine Stunde für genau diese Sitzung, das Benutzerkonto, das Lager, die Person und die Art des Eintrags. Nach einem Eingabefehler oder einer ausbleibenden Antwort bleibt das Formular dasselbe. Der [Speichervorgang](../../src/billing/services.py) prüft die Berechtigung erneut und speichert die Kennung mit dem Eintrag in einer Transaktion. Derselbe POST verweist auf die vorhandene Nummer. Geänderte Angaben und gelöschte Einträge lösen einen Hinweis aus. Für eine weitere gleichlautende Buchung ein neues Formular öffnen.
 
+Die [Menge einer Kostenposition](../../tests/test_contextual_forms.py#L12) muss größer als null sein. Vollseite und Dialog zeigen den Fehler am Feld und behalten die Kennung für den korrigierten Versuch. Die Datenbank prüft die Menge weiterhin.
+
 [Berechtigung, Abrechnung und Audit](../../tests/test_participant_entries.py) · [Parallele Zugriffe](../../tests/test_security_concurrency.py) · [Seite, Dialog und Betrieb ohne JavaScript](../../tests/e2e/participant_entries.spec.js)
 
 ## Eigene Kostenstellen je Lager

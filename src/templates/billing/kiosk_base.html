@@ -49,16 +49,7 @@
       </div>
     </header>{% endblock %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
-      {% for message in messages %}
-        {% if message.extra_tags == "kiosk-checkin-error" %}
-          <section class="message {{ message.tags }}" role="alert">
-            <strong>Check-in konnte nicht gespeichert werden</strong>
-            <p>{{ message }}</p>
-          </section>
-        {% else %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endif %}
-      {% endfor %}
+      {% include "includes/messages.html" %}
       {% block content %}{% endblock %}
     </main>
     <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
@@ -177,7 +168,7 @@
         })();
       </script>
     {% endif %}
-    {% if participant %}
+    {% if participant or kiosk_signed_in %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
           const hideSignedInContent = () => {
@@ -193,7 +184,11 @@
           window.addEventListener("pageshow", (event) => {
             if (event.persisted) {
               hideSignedInContent();
-              window.location.reload();
+              {% if kiosk_signed_in %}
+                window.location.replace("{{ kiosk_urls.home }}");
+              {% else %}
+                window.location.reload();
+              {% endif %}
             }
           });
         })();

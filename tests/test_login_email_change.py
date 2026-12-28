@@ -199,6 +199,28 @@ def test_settings_exposes_authelia_sso_account_url_default(settings):
 
 
 @SSO_SETTINGS
+def test_managed_login_email_denial_has_safe_return_and_keeps_json_and_token_headers(client):
+    from billing.models import LoginEmailChangeRequest
+
+    user = UserFactory()
+    client.force_login(user)
+    for url in (reverse("account-email-change"), reverse("account-email-change-confirm", args=["nicht-weitergeben"])):
+        response = client.get(url)
+        assert response.status_code == 403
+        html = response.content.decode()
+        assert "für dieses Konto nicht verfügbar" in html
+        assert f'href="{reverse("own-profile")}"' in html
+        assert "nicht-weitergeben" not in html
+        assert "no-store" in response["Cache-Control"]
+    assert response["Referrer-Policy"] == "strict-origin"
+    api = client.post(reverse("account-email-change-passkey-options"))
+    assert api.status_code == 403
+    assert api["Content-Type"] == "application/json"
+    assert b"<html" not in api.content
+    assert not LoginEmailChangeRequest.objects.exists()
+
+
+@SSO_SETTINGS
 def test_authelia_sso_enabled_blocks_eligibility_and_all_endpoints_with_idp_link(client):
     from billing.login_email_change import login_email_change_eligibility
 
@@ -982,6 +1004,30 @@ def test_logged_in_different_user_cannot_confirm_or_consume_token(client):
     assert ok.status_code == 302
     mara.refresh_from_db()
     assert mara.email == "mara.neu@example.test"
+
+
+def test_guest_cannot_confirm_after_account_becomes_externally_managed(client):
+    from billing.models import LoginEmailChangeRequest
+
+    user = UserFactory(email="bisher@example.test", password="mara-pass-123")
+    client.force_login(user)
+    path, token = _request_change_and_activate(client, user, "neu@example.test")
+    client.logout()
+    UserProfile.objects.update_or_create(user=user, defaults={"external_identity_managed": True})
+    before = LoginEmailChangeRequest.objects.values().get(user=user)
+    deliveries = EmailDelivery.objects.count()
+
+    response = client.post(path)
+    assert response.status_code == 403
+    assert response["Referrer-Policy"] == "strict-origin"
+    assert "no-store" in response["Cache-Control"]
+    html = response.content.decode()
+    assert f'href="{reverse("login")}"' in html
+    assert token not in html and user.email not in html and "neu@example.test" not in html
+    assert LoginEmailChangeRequest.objects.values().get(user=user) == before
+    assert EmailDelivery.objects.count() == deliveries
+    user.refresh_from_db()
+    assert user.email == "bisher@example.test"
 
 
 def test_unauthenticated_confirm_redirects_to_login_and_switches_email(client):

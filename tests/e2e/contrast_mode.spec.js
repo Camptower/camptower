@@ -53,3 +53,42 @@ test("high contrast is independent from the persisted light and dark theme", asy
   await expect(createCamp).toHaveCSS("outline-style", "solid");
   await expect(createCamp).toHaveCSS("outline-width", "3px");
 });
+
+test("Vier Meldungstypen behalten Symbol und Kontrast in beiden Themes", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/account/recovery/confirm/synthetic-invalid/");
+  const notice = page.locator(".message.error");
+  await expect(notice).toHaveAttribute("role", "alert");
+  for (const theme of ["light", "dark"]) {
+    for (const high of [false, true]) {
+      // Probe all four CSS variants on the same real alert. Actual roles are tested in both base templates.
+      const styles = await notice.evaluate((alert, { theme, high }) => {
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.contrast = high ? "high" : "normal";
+        const contrast = (text, background) => {
+          const luminance = color => color.match(/\d+/g).slice(0, 3).map(n => Number(n) / 255)
+            .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+            .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+          const values = [luminance(text), luminance(background)];
+          return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+        };
+        return ["success", "info", "warning", "error"].map(level => {
+          alert.className = "message " + level;
+          const style = getComputedStyle(alert);
+          const icon = getComputedStyle(alert, "::before");
+          return {
+            text: style.color, fill: style.backgroundColor, border: style.borderTopColor, icon: icon.content,
+            textRatio: contrast(style.color, style.backgroundColor),
+            borderRatio: contrast(style.borderTopColor, style.backgroundColor),
+          };
+        });
+      }, { theme, high });
+      for (const field of ["text", "fill", "border", "icon"]) expect(new Set(styles.map(row => row[field])).size).toBe(4);
+      for (const row of styles) {
+        expect(row.icon).not.toBe("none");
+        expect(row.textRatio).toBeGreaterThanOrEqual(4.5);
+        expect(row.borderRatio).toBeGreaterThanOrEqual(3);
+      }
+    }
+  }
+});

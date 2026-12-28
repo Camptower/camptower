@@ -109,6 +109,27 @@
     }
   }
 
+  // A rejected POST renders the bound form open even without JavaScript.
+  const invalidDialog = document.querySelector("dialog[open][data-invalid-trigger]");
+  if (invalidDialog?.showModal) {
+    const trigger = document.getElementById(invalidDialog.dataset.invalidTrigger);
+    invalidDialog.removeAttribute("open");
+    invalidDialog.showModal();
+    // The modal has its own scroll area and fixed actions after showModal().
+    invalidDialog.querySelector("[autofocus]")?.scrollIntoView({ block: "center", behavior: "instant" });
+    invalidDialog.addEventListener("close", () => {
+      trigger?.focus();
+      // The next row shares the dialog, but must never inherit this row's errors.
+      if (!invalidDialog.hasAttribute("data-shared-form")) return;
+      invalidDialog.querySelectorAll(".errorlist").forEach(list => list.remove());
+      invalidDialog.querySelectorAll("[aria-invalid]").forEach(input => {
+        input.removeAttribute("autofocus");
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      });
+    }, { once: true });
+  }
+
   const controls = () => [...document.querySelectorAll(".table-tools input[type=search], .table-tools__sort select, main input[type=search]")];
   const scrollRegions = () => [...document.querySelectorAll(".admin-table-scroll, .table-responsive")];
   const capture = () => ({
@@ -207,6 +228,8 @@
   };
 
   const announce = (message) => {
+    status.classList.remove("message", "error");
+    status.setAttribute("role", "status");
     status.textContent = message;
     status.hidden = !message && !fields.querySelector("[data-entry-name]");
   };
@@ -322,7 +345,10 @@
     const entry = form.dataset.entryName;
     const feedback = onPage ? document.querySelector("[data-entry-status]") : status;
     let canRetry = false;
-    const report = (message, { check = false, restart = false } = {}) => {
+    const report = (message, { check = false, restart = false, invalid = false } = {}) => {
+      feedback.classList.toggle("message", invalid);
+      feedback.classList.toggle("error", invalid);
+      feedback.setAttribute("role", invalid ? "alert" : "status");
       feedback.textContent = message;
       feedback.hidden = false;
       if (check) {
@@ -407,7 +433,7 @@
         if (actions) form.append(actions);
       }
       canRetry = true;
-      report("Bitte prüfe die markierten Felder.");
+      report("Bitte prüfe die markierten Felder.", { invalid: true });
       form.querySelector("[aria-invalid=true]")?.focus();
     } catch (_) {
       if (entry) {

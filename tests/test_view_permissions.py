@@ -19,6 +19,7 @@ from billing.models import (
     Camp,
     CampKioskAccess,
     Charge,
+    DailyShiftTemplate,
     EmailBatch,
     EmailConfiguration,
     Expense,
@@ -31,6 +32,7 @@ from tests.factories import (
     ActorFactory,
     CampFactory,
     ChargeFactory,
+    ExpenseFactory,
     GroupFactory,
     ParticipantFactory,
     PriceRuleFactory,
@@ -333,6 +335,90 @@ def test_expense_receipt_download_returns_not_found_when_file_is_missing(client,
     response = client.get(reverse("expense-receipt", args=[expense.pk]))
 
     assert response.status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("full_page", [True, False])
+def test_registration_error_keeps_only_the_requested_form_bound_without_contact_details(
+    client, editor_user, full_page, django_capture_on_commit_callbacks
+):
+    client.force_login(editor_user)
+    first = ParticipantFactory(status=Participant.Status.PENDING_APPROVAL)
+    pending = ParticipantFactory(
+        camp=first.camp,
+        status=Participant.Status.PENDING_APPROVAL,
+        email="privat@example.test",
+        phone="+49 555 0100",
+    )
+    pending.pin.set_pin("2468")
+    pending.pin.save()
+    before = list(Participant.objects.order_by("pk").values())
+    url = reverse(
+        "participant-approve-registration",
+        args=[pending.camp_id, pending.pk],
+        query={"review": pending.pk} if full_page else None,
+    )
+    payload = {
+        "is_child": "on",
+        "is_youth_group": "on",
+        "hilfssatz": "1.2000",
+        "berufssatz": "0.3750",
+        "price_attributes_confirmed": "on",
+    }
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = client.post(url, payload)
+
+    assert list(Participant.objects.order_by("pk").values()) == before
+    assert not callbacks
+    assert response.status_code == 422
+    other, selected = response.context["pending_registration_rows"]
+    assert not other["approval_form"].is_bound
+    form = selected["approval_form"]
+    assert form.is_bound and form.instance.pk == pending.pk
+    assert set(form.errors) == {"hilfssatz"}
+    assert form["berufssatz"].value() == "0.3750"
+    assert form["price_attributes_confirmed"].value()
+    html = response.content.decode()
+    assert pending.email not in html and pending.phone not in html
+    assert str(form.errors["hilfssatz"][0]) in html
+    assert f'aria-describedby="approval-{pending.pk}-hilfssatz_error"' in html
+    assert "autofocus" in str(form["hilfssatz"])
+    assert "autofocus" not in str(form["berufssatz"])
+    assert f'action="{url}"' in html
+    assert (f'<section id="review-{pending.pk}"' in html) == full_page
+
+    response = client.post(url, {**payload, "hilfssatz": "0.50"})
+    assert response.status_code == 302
+    assert response.url == reverse("camp-registrations", args=[pending.camp_id])
+    assert Participant.objects.values().get(pk=first.pk) == before[0]
+    pending.refresh_from_db()
+    assert pending.status == Participant.Status.REGISTERED
+    assert pending.is_child and pending.is_youth_group and not pending.is_companion
+    assert (pending.hilfssatz, pending.berufssatz) == (Decimal("0.5"), Decimal("0.375"))
+
+
+@pytest.mark.django_db
+def test_validation_paths_still_deny_unprivileged_direct_posts(client, huebers_user):
+    client.force_login(huebers_user)
+    pending = ParticipantFactory(status=Participant.Status.PENDING_APPROVAL)
+    camp = pending.camp
+    expense = ExpenseFactory(participant=pending, status=Expense.Status.PENDING)
+    template = DailyShiftTemplate.objects.create(camp=camp, name="Unverändert")
+    models = (Camp, Participant, Expense, DailyShiftTemplate, Charge)
+    before = [list(model.objects.values()) for model in models]
+    for route, args in (
+        ("camp-create", []),
+        ("camp-edit", [camp.pk]),
+        ("shift-template-create", [camp.pk]),
+        ("shift-template-edit", [template.pk]),
+        ("shared-expense-reject", [expense.pk]),
+        ("participant-approve-registration", [camp.pk, pending.pk]),
+        ("charge-create", [pending.pk]),
+    ):
+        response = client.post(reverse(route, args=args), {"name": "   ", "rejection_reason": "Grund", "quantity": "0"})
+        assert response.status_code == 302
+        assert "next=" in response.url
+    assert [list(model.objects.values()) for model in models] == before
 
 
 @pytest.mark.django_db

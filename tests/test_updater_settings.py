@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 
@@ -43,6 +44,30 @@ def test_updater_rejects_unauthorized_get_post_before_contacting_agent(client, r
         client.force_login(user)
     for method in (client.get, client.post):
         assert method(URL).url == f"{reverse('login')}?next={URL}"
+
+
+def test_updater_insecure_entry_displays_safe_return_without_agent_call(client, operator, api):
+    exchange, _ = api
+    response = client.get(URL + "?next=https://untrusted.invalid")
+    assert response.status_code == 403
+    html = response.content.decode()
+    assert "sichere Verbindung" in html
+    assert f'href="{reverse("camp-list")}"' in html
+    assert "untrusted.invalid" not in html
+    assert operator[1] not in html
+    exchange.assert_not_called()
+
+
+def test_updater_rejects_files_even_over_https_without_disclosing_the_submission(client, operator, api):
+    exchange, _ = api
+    upload = SimpleUploadedFile("testdatei.txt", b"internal-test-content")
+    response = client.post(URL, {"upload": upload, "current_password": operator[1]}, secure=True)
+    assert response.status_code == 403
+    html = response.content.decode()
+    assert "Zugriff gesperrt" in html
+    assert "testdatei.txt" not in html and "internal-test-content" not in html
+    assert operator[1] not in html
+    exchange.assert_not_called()
 
 
 def test_updater_requires_confirmed_secure_reauth_csrf_and_rejects_tampering(client, operator, api):

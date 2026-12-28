@@ -6,29 +6,20 @@
 
 .kiosk-page:has(> .kiosk-live-home) > .message {
   margin: 0;
-  padding: 8px 16px;
+  padding: 8px 16px 8px 44px;
   font-size: .875rem;
   border-radius: 12px;
 }
 
 .kiosk-page:has(> .kiosk-live-home) > .message.success {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-weight: 700;
 }
 
-.kiosk-page:has(> .kiosk-live-home) > .message.success::before {
-  content: "✓" / "";
-  flex: none;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  font-size: .7rem;
-  line-height: 1;
-  padding: 1px;
+.kiosk-page:has(> .kiosk-live-home) > .message::before {
+  top: 8px;
 }
 
-.kiosk-page > .message ~ .kiosk-live-home {
+.kiosk-page > .message:not([hidden]) ~ .kiosk-live-home {
   margin-block-start: 8px;
 }
 
@@ -864,12 +855,6 @@
   border-radius: 1rem;
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.kiosk-page > .message.kiosk-checkin-error {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 
 .kiosk-checkin-error > p {

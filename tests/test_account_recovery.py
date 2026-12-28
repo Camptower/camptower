@@ -49,6 +49,25 @@ from config.settings import _validate_account_recovery_public_origin
 from tests.factories import ParticipantFactory, ParticipantFamilyMemberFactory, SuperUserFactory, UserFactory
 
 
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_invalid_recovery_offers_new_request_without_sending_or_identifying_an_account(client, method):
+    url = reverse("account-recovery-confirm", args=["unbrauchbarer-link"])
+    response = getattr(client, method)(url)
+    assert response.status_code == 400
+    html = response.content.decode()
+    request_url = reverse("account-recovery-request")
+    assert f'href="{request_url}"' in html
+    assert html.index("Neuen Link anfordern") < html.index("Zum Admin-Login")
+    assert f'href="{reverse("login")}"' in html
+    assert "unbrauchbarer-link" not in html and "@example.test" not in html
+    assert client.get(request_url).status_code == 200
+    assert not AccountRecoveryDeliveryRequest.objects.exists()
+    assert not AccountRecoveryToken.objects.exists()
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not mail.outbox
+
+
 def _send_recovery_emails(*, expected_failed: int = 0):
     send_due_account_recovery_requests()
     configuration = EmailConfiguration.load()

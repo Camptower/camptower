@@ -419,6 +419,7 @@ urlpatterns = [
     path(
         "kiosk/pin/recovery/",
         account_recovery.kiosk_pin_recovery_request,
+        {"kiosk_mode": "private"},
         name="kiosk-pin-recovery-request",
     ),
     path(

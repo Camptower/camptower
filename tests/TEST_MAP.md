@@ -1,6 +1,6 @@
 # Test-Landkarte
 
-Im Stand von [Paket 1 des UI-Audits](../docs/design/ui-audit.md#paket-1-versand) enthält `tests/` **177 pytest-Module, 40 Playwright-Spezifikationen und 1 direkten Node-Test**. Gesammelt wurden 4.010 Python-Fälle und 233 Fälle je Browser, davon jeweils 109 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
+Im Stand von [Paket 2 des UI-Audits](../docs/design/ui-audit.md#paket-2-validierung-und-fehlerwege) enthält `tests/` **177 pytest-Module, 41 Playwright-Spezifikationen und 1 direkten Node-Test**. Gesammelt wurden 4.085 Python-Fälle und 253 Fälle je Browser, davon jeweils 125 mit `@cross-browser`. Auf Main nach #843 waren es 4.010 und 240, davon 112 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
 
 ## Testebenen und Auswahl
 
@@ -299,6 +299,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/contrast_mode.spec.js`](e2e/contrast_mode.spec.js)
 - [`e2e/mobile_overlay_scroll.spec.js`](e2e/mobile_overlay_scroll.spec.js)
 - [`e2e/mobile_touch_form_metadata.spec.js`](e2e/mobile_touch_form_metadata.spec.js)
+- [`e2e/validation_paths.spec.js`](e2e/validation_paths.spec.js) prüft ungültige Dienstvorlagen, Ablehnung, Freigabe und Buchung, die gültige Teilmenge eines Imports, veraltete Formulare sowie Rückwege im privaten und zentralen Kiosk. Die Tests vergleichen Feldfokus, gesendete Anfragen und Datenbankzustand.
 
 ### Einwilligungen, Rechtsseiten, Konto und Wartung
 
