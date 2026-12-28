@@ -1994,6 +1994,28 @@ test("Breakfast prebooking saves a selected date", async ({ page }) => {
   await expectModalDialogIds(page, []);
 });
 
+async function attachBreakfastDialog(page, testInfo, name) {
+  if (!process.env.CAMPTOWER_UI_EVIDENCE) return;
+  if (testInfo.project.name !== "webkit") {
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+    return;
+  }
+
+  // WebKit's page.screenshot() injects an inline style to sync animations, violating style-src.
+  await waitForPageFonts(page, page.url());
+  const frame = Promise.withResolvers();
+  await page.screencast.start({
+    size: page.viewportSize(),
+    quality: 100,
+    onFrame: ({ data }) => frame.resolve(data),
+  });
+  try {
+    await testInfo.attach(name, { body: await frame.promise, contentType: "image/jpeg" });
+  } finally {
+    await page.screencast.stop();
+  }
+}
+
 for (const preCamp of [false, true]) {
   test(`Breakfast bookings can be managed ${preCamp ? "before camp" : "during camp"}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
     await page.setViewportSize(preCamp ? { width: 390, height: 844 } : { width: 1280, height: 800 });
@@ -2084,9 +2106,7 @@ for (const preCamp of [false, true]) {
     await expectOnlyModal(page, "meal-retract-dialog");
     await expect(confirmation.getByRole("heading", { name: "Essensanmeldung zurücknehmen?", exact: true })).toBeVisible();
     await expect(confirmation).toContainText("Betrag: 5,00 €");
-    if (process.env.CAMPTOWER_UI_EVIDENCE) {
-      await testInfo.attach("breakfast-retraction-confirmation", { body: await page.screenshot(), contentType: "image/png" });
-    }
+    await attachBreakfastDialog(page, testInfo, "breakfast-retraction-confirmation");
     await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
     await expect(page.getByText("Essensanmeldung wurde zurückgenommen.")).toBeVisible();
     await directManagement.click();
@@ -2095,9 +2115,7 @@ for (const preCamp of [false, true]) {
     await expect(retracted).toHaveCount(1);
     await expect(retracted.getByRole("button", { name: "Zurücknehmen" })).toHaveCount(0);
     await assertNoUnexpectedOverflow(page);
-    if (process.env.CAMPTOWER_UI_EVIDENCE) {
-      await testInfo.attach("breakfast-bookings", { body: await page.screenshot(), contentType: "image/png" });
-    }
+    await attachBreakfastDialog(page, testInfo, "breakfast-bookings");
     await partnerRow.getByRole("button", { name: "Zurücknehmen" }).click();
     await expectOnlyModal(page, "meal-retract-dialog");
     await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
