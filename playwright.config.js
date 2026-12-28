@@ -28,7 +28,13 @@ module.exports = defineConfig({
     },
     {
       name: "webkit",
-      use: { ...devices["Desktop Safari"] },
+      use: {
+        ...devices["Desktop Safari"],
+        // Trace thumbnails otherwise reserve WebKit's screencast at reduced resolution.
+        ...(process.env.CAMPTOWER_UI_EVIDENCE && {
+          trace: { mode: "retain-on-failure", screenshots: false },
+        }),
+      },
     },
   ],
 });
