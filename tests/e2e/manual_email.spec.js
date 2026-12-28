@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { expect, test, runDjangoShell } = require("./fixtures");
+const { expect, test, runDjangoShell, waitForPageFonts } = require("./fixtures");
 const { openCampGroup, openCampNavigation } = require("./kioskAccess");
 
 // The synthetic mail configuration and device registrations belong to this worker only.
@@ -67,7 +67,11 @@ print(json.dumps({"camp": camp.pk, "run": run.pk if run else None}))
   await page.locator("#id_username").fill(name);
   await page.locator("#id_password").fill("synthetic-test-42");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  // WebKit cancels late font requests when leaving either camp page, even with page scripts disabled.
+  const isWebKit = page.context().browser().browserType().name() === "webkit";
+  if (isWebKit) await waitForPageFonts(page, "/camps/");
   await page.getByRole("link", { name, exact: true }).click();
+  if (isWebKit) await waitForPageFonts(page, page.url());
   if (invoice) {
     if (js) await openCampGroup(page, "finance");
     else await page.locator('[data-camp-nav-group="finance"] > summary').click();
