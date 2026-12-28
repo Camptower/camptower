@@ -1042,6 +1042,86 @@ input[type="radio"] {
   min-height: 0;
 }
 
+/* Manual dispatch keeps the native control small and the whole row tappable. */
+.email-selection,
+.email-preview {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+
+.admin-content :is(.email-selection, .email-preview) > .panel.stack {
+  margin: 0;
+  padding: 24px;
+  border-radius: 12px;
+  gap: 16px;
+}
+
+:is(.email-selection, .email-preview) :is(h2, p, ul) {
+  margin-block: 0;
+}
+
+.email-recipient-form button[hidden] { display: none; }
+.admin-content .email-recipient-form button:disabled {
+  border-color: var(--line-strong);
+  background: var(--panel-soft);
+  color: var(--muted);
+  opacity: 1;
+}
+.admin-content .email-recipient-form .errorlist { margin: 0; }
+.admin-content .message.warning:has(+ .email-selection),
+.admin-content .email-preview .message.warning {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.admin-content .email-recipient-form .actions { gap: 8px; }
+.email-recipient-form .email-actions { justify-content: flex-end; }
+.email-recipient-form :is(button, input[type="text"], textarea) { border-radius: 8px; }
+.email-recipient-form :is(button, input[type="text"]) { min-height: 44px; }
+.email-recipient-form :is(input[type="text"], textarea) { border-color: var(--line-strong); }
+.email-preview .table-tools :is(input, select) {
+  min-height: 44px;
+  border-color: var(--line-strong);
+  border-radius: 8px;
+}
+.email-preview .table-tools input::placeholder { color: var(--muted); opacity: 1; }
+:is(.email-selection, .email-preview) :is(input, button, textarea, h2) { scroll-margin-block: 80px; }
+.email-selection + .panel { margin-top: 24px; }
+.email-field { display: grid; gap: 4px; }
+.email-field label { font-weight: 700; }
+.email-body { white-space: pre-wrap; }
+.email-kiosk { border-top: 1px solid var(--line); }
+.email-choices > div > div + div { border-top: 1px solid var(--line); }
+
+.email-recipient-form label:has(> input:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding-block: 4px;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.email-recipient-form input[type="checkbox"],
+.email-recipient-form input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .admin-content :is(.email-selection, .email-preview) > .panel.stack { padding: 16px; }
+  .email-recipient-form button { width: 100%; }
+  .admin-content .email-preview .admin-table-scroll { border: 0; border-radius: 0; }
+}
+
 .settings-table input[type="number"] {
   max-width: 180px;
 }
@@ -4652,24 +4732,6 @@ code {
 
   #template-dialog .form-grid > div > label > input {
     display: block;
-  }
-
-  .email-recipient-form label:has(> input:is([type="checkbox"], [type="radio"])) {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    min-width: 44px;
-    cursor: pointer;
-  }
-
-  .email-recipient-form input[type="checkbox"],
-  .email-recipient-form input[type="radio"] {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    flex: 0 0 44px;
-    margin-right: 8px;
   }
 
   .form-grid p:has(> input:is([type="checkbox"], [type="radio"])):has(> .helptext) {

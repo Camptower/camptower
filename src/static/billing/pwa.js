@@ -56,6 +56,35 @@
     window.dispatchEvent(new CustomEvent("pwa:statechange", { detail: { installed } }));
   };
 
+  // Discard stale forms, including open dialogs. An online event alone proves
+  // neither permission nor the outcome of an in-flight request.
+  const stopOffline = () => {
+    const card = document.getElementById("offline-card");
+    if (!card) return;
+    const main = document.createElement("main");
+    main.tabIndex = -1;
+    main.id = "main-content";
+    const copy = card.content.querySelector("[data-offline-title]");
+    const heading = document.createElement("h1");
+    heading.id = "offline-title";
+    heading.textContent = copy.dataset.offlineTitle;
+    copy.prepend(heading);
+    main.className = "offline-page";
+    main.replaceChildren(card.content);
+    document.body.replaceChildren(main);
+    document.body.removeAttribute("class");
+    document.title = "Offline | CampTower";
+    main.focus();
+  };
+  window.addEventListener("offline", stopOffline);
+  window.addEventListener("submit", (event) => {
+    if (navigator.onLine || event.target.method !== "post") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    stopOffline();
+  }, true);
+  if (!navigator.onLine) stopOffline();
+
   if ("serviceWorker" in navigator && workerUrl && workerScope) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register(workerUrl, { scope: workerScope }).catch(() => {

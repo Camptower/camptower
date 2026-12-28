@@ -117,7 +117,8 @@ function waitForHttpServer(baseURL, serverProcess) {
 }
 
 const test = base.extend({
-  djangoServer: [async ({}, use, workerInfo) => {
+  pushOrigins: [process.env.WEB_PUSH_ALLOWED_ORIGINS || "", { scope: "worker", option: true }],
+  djangoServer: [async ({ pushOrigins }, use, workerInfo) => {
     const basePort = Number(process.env.PLAYWRIGHT_PORT || 3101);
     const port = basePort + workerInfo.workerIndex;
     const workerEnv = djangoEnv(workerInfo.workerIndex);
@@ -133,6 +134,7 @@ const test = base.extend({
       FIRST_ADMIN_SETUP_TOKEN: setupToken,
       PLAYWRIGHT_PORT: String(port),
       DJANGO_ALLOWED_HOSTS: 'localhost',
+      WEB_PUSH_ALLOWED_ORIGINS: pushOrigins,
       PASSKEY_ENABLED: '1',
       PASSKEY_RP_ID: 'localhost',
       PASSKEY_RP_NAME: 'Fliegerlager E2E',

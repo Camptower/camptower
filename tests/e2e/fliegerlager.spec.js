@@ -2873,6 +2873,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await page.getByRole("link", { name: campName, exact: true }).click();
   await page.getByRole("link", { name: "Information versenden" }).click();
   await expect(page.getByRole("heading", { name: "Information versenden" })).toBeVisible();
+  await page.getByRole("radio", { name: "Nur E-Mail", exact: true }).check();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByLabel("Nachricht").fill("Treffpunkt ist morgen um 8 Uhr.");
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
@@ -2897,6 +2899,7 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await expect(page.getByRole("heading", { name: /Abrechnung .* · V1/ })).toBeVisible();
   await page.getByRole("link", { name: "Rechnungen versenden" }).click();
   await expect(page.getByRole("heading", { name: "Rechnungen versenden" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
   await expect(page.getByText("family@example.test", { exact: true })).toBeVisible();
@@ -4016,4 +4019,43 @@ test("Kiosk: Participant can donate with one celebration only when motion is all
     await page.reload();
     expect(await celebrations()).toBe(0);
   }
+});
+
+test.describe("Kiosk emergency procedure", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("Kiosk lost response after commit requires checking history without replay", async ({ browserName, page, context }, testInfo) => {
+    test.skip(browserName !== "chromium", "Worker request interception");
+    test.setTimeout(60_000);
+    const campName = await setupKioskScenario(page, "Kiosk Netzausfall");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    let commits = 0;
+    await context.route("**/kiosk/", async route => {
+      const request = route.request();
+      if (!request.serviceWorker() || request.method() !== "POST") return route.continue();
+      const response = await route.fetch({ maxRedirects: 0 });
+      expect(response.status()).toBe(302);
+      commits++;
+      await route.abort();
+    });
+    await page.getByRole("button", { name: "Apfelsaft" }).click();
+    await page.locator("#quick-dialog").getByRole("button", { name: "1x" }).click();
+    await expect(page.getByText(/nicht erneut senden/i)).toBeVisible();
+    await expect(page.getByText("Apfelsaft gebucht.")).toHaveCount(0);
+    await page.getByRole("link", { name: "Kiosk öffnen" }).click();
+    await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
+    await page.getByRole("button", { name: "Letzte Schnellbuchungen" }).click();
+    await expect(page.locator("dialog[open]")).toContainText("Apfelsaft");
+    expect(commits).toBe(1);
+    runDjangoShell(testInfo.workerIndex, `
+from billing.finance_export import build_finance_export_data
+from billing.models import Charge
+charge = Charge.objects.get(participant__camp__name=${JSON.stringify(campName)}, kind=Charge.Kind.DRINK)
+assert charge.quantity == 1 and charge.unit_price * 100 == 150
+camp = charge.participant.camp
+report = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+row, = [r for r in report.rows if r.reference == charge.booking_reference]
+assert row.id == f"charge:{charge.pk}" and row.currency == "EUR" and row.amount * 100 == 150
+`);
+  });
 });

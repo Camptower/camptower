@@ -1,6 +1,6 @@
 # Test-Landkarte
 
-Nach #669 enthält `tests/` **175 pytest-Module, 38 Playwright-Spezifikationen und 1 direkter Node-Test**. Die Listen führen jede Datei genau einmal. Die Sammlung für #669 umfasst 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Ausführungsnachweise stehen im Bereinigungsbericht.
+Im Stand von [Paket 1 des UI-Audits](../docs/design/ui-audit.md#paket-1-versand) enthält `tests/` **177 pytest-Module, 40 Playwright-Spezifikationen und 1 direkten Node-Test**. Gesammelt wurden 4.010 Python-Fälle und 233 Fälle je Browser, davon jeweils 109 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
 
 ## Testebenen und Auswahl
 
@@ -149,6 +149,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_error_pages.py`](test_error_pages.py)
 - [`test_kiosk.py`](test_kiosk.py)
 - [`test_kiosk_access.py`](test_kiosk_access.py)
+- [`test_kiosk_breakfast_retraction.py`](test_kiosk_breakfast_retraction.py)
 - [`test_kiosk_camp_phases.py`](test_kiosk_camp_phases.py)
 - [`test_kiosk_companion_session_hardening.py`](test_kiosk_companion_session_hardening.py)
 - [`test_kiosk_partner_access.py`](test_kiosk_partner_access.py)
@@ -332,6 +333,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/kiosk_profile_subsidy.spec.js`](e2e/kiosk_profile_subsidy.spec.js)
 - [`e2e/kjfp_export.spec.js`](e2e/kjfp_export.spec.js)
 - [`e2e/limit_settings.spec.js`](e2e/limit_settings.spec.js)
+- [`e2e/manual_email.spec.js`](e2e/manual_email.spec.js) prüft Auswahl, Vorschau und Bestätigung mit und ohne Skript, Rollen, E-Mail, Push, Aushang und Rechnungen. Der Worker hat eine eigene Datenbank und einen synthetischen Push-Ursprung. Die Tests vergleichen die abgeschickte Aktion, HTTP-Antworten und gespeicherten Aufträge.
 - [`e2e/participant_entries.spec.js`](e2e/participant_entries.spec.js)
 - [`e2e/tariff_groups.spec.js`](e2e/tariff_groups.spec.js)
 

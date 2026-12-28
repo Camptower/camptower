@@ -47,27 +47,35 @@ Speicher-Backend von Django.
 
 ## Informationsmails
 
-Auf der Lagerübersicht öffnet **Information versenden** die manuelle Auswahl:
+Leitung und Bearbeitung öffnen im Lager **Kommunikation → Information versenden**.
+Die Essensverwaltung erreicht dasselbe Formular über **Benachrichtigung senden** in der Essensübersicht.
 
-1. Betreff und Plaintext-Nachricht erfassen.
-2. Teilnehmer mit E-Mail-Adresse auswählen.
-3. Die normalisierten Adressen und zugeordneten Namen prüfen.
-4. Den Versand verbindlich bestätigen.
-
-Mehrere ausgewählte Teilnehmer mit derselben normalisierten Adresse werden in genau einer E-Mail zusammengefasst.
-Teilnehmer ohne Adresse bleiben sichtbar, können aber nicht ausgewählt werden. Jede Nachricht besitzt genau einen
-Empfänger; CC und BCC werden nicht verwendet.
+1. **Nur E-Mail**, **Nur Push** oder **E-Mail & Push** wählen. Der zusätzliche Kiosk-Aushang gilt für das gesamte Lager, unabhängig von der Personenauswahl.
+2. Betreff und Nachricht erfassen. Personen einzeln oder über **Alle Personen** auswählen. **Auswahl aufheben** lässt den Entwurf stehen.
+3. **Versandvorschau anzeigen** und die Reichweite prüfen. Mehrere Personen mit derselben normalisierten Adresse erhalten zusammen eine E-Mail. Nur die Leitung sieht die Adressen. Jede E-Mail hat genau einen Empfänger, ohne CC oder BCC.
+4. Push kann auch Personen ohne E-Mail-Adresse erreichen. Die Vorschau zählt geeignete Geräte der ausgewählten Personen und ihrer Begleitpersonen. Sie zeigt fehlende Geräte und gegebenenfalls den gekürzten Push-Text.
+5. **Versand verbindlich bestätigen** merkt die geprüften Ziele in den Warteschlangen vor. Ein gewählter Aushang wird dabei veröffentlicht. Eine Vormerkung belegt noch keine Zustellung.
 
 ## Rechnungen
 
-**Rechnungen versenden** steht in einem gespeicherten Abrechnungslauf zur Verfügung. Die Vorschau zeigt je Auswahl
-Empfängeradresse, Teilnehmer und den versionsgebundenen PDF-Dateinamen. Der Worker erzeugt den Anhang ausschließlich
-aus dem unveränderlichen `Settlement`-Snapshot. Bereits versendete Rechnungen erfordern eine zusätzliche
-Wiederholungsbestätigung.
+Die Leitung öffnet **Finanzen → Abrechnungsläufe & Kostenstellen**, wählt die Laufversion und dann
+**Rechnungen versenden**. Rechnungen ohne gültige Adresse sind von der Auswahl ausgeschlossen.
+Die Vorschau zeigt für jede Rechnung Adresse, Name, PDF-Dateiname und bisherigen Versandstatus.
+Auch bei gemeinsamer Adresse wird pro Rechnung eine eigene E-Mail vorgemerkt. Die Bestätigung
+friert den Anhang aus dem gespeicherten Abrechnungsstand ein. Eine vorgemerkte Rechnung sperrt
+die gesamte Auswahl. Bereits versendete Rechnungen benötigen eine zusätzliche Bestätigung.
+
+## Vorschau ändern oder verwerfen
+
+Beide Formulare starten ohne ausgewählte Empfänger. Enter im Betreff öffnet höchstens die
+Vorschau. **Zurück zur Auswahl** übernimmt den Entwurf und verwirft die Freigabe. Eine neue
+Vorschau ersetzt die bisherige für dasselbe Formular in dieser Sitzung. Eine Bestätigung
+gilt einmalig und höchstens eine Stunde. Nach Änderungen an Inhalt, Kanal, Aushang oder
+Zuordnung die Auswahl erneut prüfen. Das gilt auch bei ausgeschaltetem JavaScript.
 
 ## Zustellung und Fehler
 
-Die Bestätigung erzeugt einen `EmailBatch` mit empfängerbezogenen `EmailDelivery`-Einträgen. Diese Aufträge sowie
+Bei E-Mail-Versand erzeugt die Bestätigung einen `EmailBatch` mit empfängerbezogenen `EmailDelivery`-Einträgen. Diese Aufträge sowie
 Kontowiederherstellung und Änderungen der Anmelde-E-Mail erfordern einen laufenden
 `email-worker`. Ein erfolgreicher Verbindungstest gibt keine Auskunft über den Worker.
 Bei einem reinen Webdienst ohne Worker bleiben Aufträge in der Outbox.
