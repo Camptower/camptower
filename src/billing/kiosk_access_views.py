@@ -145,6 +145,7 @@ def kiosk_access_prompt(request: HttpRequest, kiosk_mode: str) -> HttpResponse:
             },
             status=503,
         )
+        response["X-CampTower-Notice"] = "access"
         if KIOSK_ACCESS_COOKIE_NAME in request.COOKIES:
             clear_kiosk_access_cookie(response)
         return response

@@ -26,6 +26,83 @@ gecached oder offline eingereiht. Eine Navigation ohne Netzwerk zeigt deshalb nu
 Manifest, Service Worker und statische Assets bleiben als technische PWA-Ressourcen erreichbar. Ohne gültigen
 Lagerzugang liefern Geschäftsrouten keine Daten und nehmen keine schreibenden Requests an.
 
+### Manuelles Ersatzverfahren für das Campteam (#693, Übergabe an #706)
+
+[Notfallkarte und getrennte Tagesblätter zum Druck](notbetrieb.pdf) · [Textfassung](notbetrieb.txt).
+Bei Ausfall fehlen verlässliche Freigaben, aktuelle Einwilligungen und der letzte Buchungsstand.
+Deshalb gibt es keine Ersatzkasse und keinen automatischen Import. Die Nummer auf der Karte
+ordnet Meldungen zu. Sie berechtigt weder zur Ausgabe noch zur Nachbuchung.
+
+**Vor jeder Schicht.** Die Leitung benennt Vertretung und Treffpunkte, übt den Meldeweg zu Fuß
+auch ohne Strom und Mobilfunk und prüft im Pilot zusätzlich die eingetragene Telefonnummer.
+Fehlt die Rückmeldung, bleibt der Start gesperrt. Ein leerer Vordruck belegt keine Erreichbarkeit.
+Blatt 1 pro Station und Reserve für einzelne Vorfälle drucken. Blatt 2 vor Weitergabe trennen.
+Berechtigte übertragen im Vieraugenprinzip nur die folgenden Felder aus dem richtigen Lager.
+Keine Arbeitsmappen, Fotos, Personenlisten oder Downloads auf dem Kiosk ablegen.
+
+| Bereich | Vorbereiten und bei Ausfall fortführen | Bis zum Abgleich sperren |
+| --- | --- | --- |
+| Kiosk | Uhrzeit, Station und ggf. vorhandene Belegnummer melden | Verkauf, Ausgabe auf Konto, Storno und erneutes Absenden |
+| Essen | Essensübersicht je Tag, getrennte aktive Mengen je Mahlzeit und Variante, extern bestätigte Bestellung gegenprüfen. Nur bestätigte Versorgung fortführen | Änderungen, neue Bestellung, Markierung als versandt, kostenpflichtige Zusatzportionen |
+| Anwesenheit | Admin überträgt aus der Anwesenheitsübersicht Tageskürzel und Soll. Leitung prüft vor Ort. Übernachtungsplan ersetzt keine Personenkontrolle | Check-in und Übernahme ungeprüfter Nächte |
+| Dienste | Dienstverwaltung für die aktuelle Schicht nach Zeit, Aufgabe und Kürzel. Vertretung vor Ort durch Leitung regeln | Tausch, digitale Zuordnung oder Gutschrift |
+| Verwaltung | Notfallhilfe, Geräte sichern, Meldungen zentral nummerieren | Stammdaten, Rollen, Freischaltungen und Einwilligungen ändern oder aus alten Ansichten ableiten |
+| Abrechnung | Originalbelege unter Verschluss halten | Geld annehmen oder auszahlen, Nachtrag, Korrektur, Abschluss und Versand |
+
+Kürzel müssen vor Ort eindeutig und der jeweiligen Leitung bekannt sein. Keine Zuordnungsliste
+auf gemeinsam genutzten Geräten. Bei Verwechslung, Planänderung oder fehlendem Stand sofort
+an die Leitung geben. Pro Rolle nur eine nummerierte, verschlossene Ausgabe. Gültigkeit vor
+Ausgabe eintragen, höchstens bis Schichtende, bei früherer lokaler Frist entsprechend kürzer.
+Alte Blätter sofort einziehen. Rückgabe und Vernichtung im Aktenvernichter nach Abgleich,
+spätestens bei Ablauf protokollieren. Offene Fälle vorher gesichert an die zuständige Leitung
+übergeben. Originale und aufbewahrungspflichtige Nachweise getrennt nach Vereinsvorgabe führen.
+
+**Gerät oder Blatt fehlt.** Verlust persönlich melden, Station schließen, Uhrzeit und betroffene
+Ausgaben festhalten. Gerät sperren lassen. Über ein sicheres Gerät Lagerzugänge widerrufen,
+bei möglicher Kenntnis der Lager-PIN diese wechseln und betroffene Konten und Sitzungen durch
+die zuständige Administration sperren lassen. Datenschutzvorfall prüfen. Kein Fernlöschnachweis.
+Widerruf wirkt bei der nächsten Serverprüfung. Eine offline angezeigte Karte meldet niemanden ab.
+
+**Wiederanlauf.** Auch beim Teilnetz und bei ausbleibender Antwort stoppen. Ein Netzsymbol
+genügt nicht. Über den Kartenlink frisch öffnen, eigene Identität prüfen und neu anmelden.
+Auf gemeinsamem Gerät erst nach kontrollierter Abmeldung wieder übergeben. Pro Verein und
+Lager führt eine berechtigte Person mit Gegenprüfung den Abgleich durch.
+
+1. Fortlaufende Nummern, Rückläufer und doppelte Meldungen abgleichen. Station, Zeit, Kürzel,
+   Beleg und tatsächliche Ausgabe vergleichen. Bei zwei ähnlichen Buchungen nie allein nach
+   Betrag oder Zeit zusammenfassen. Konflikt oder fehlender Beleg bleibt offen.
+2. Im Kiosk unter „Weitere Bereiche“ die letzten Schnellbuchungen prüfen. Verwaltung kontrolliert
+   das richtige Zahlungskonto, Ziel, ursprüngliche Buchung und Verlauf einschließlich Stornos.
+   Essen mit Bestellstatus und Küche, Dienste mit aktueller Zuordnung und Kapazität, Anwesenheit
+   mit dem tatsächlichen Aufenthalt vergleichen. Alte Formulare verwerfen.
+3. Je Referenz Original und Gegenbuchungen im Finanzexport für den betroffenen Zeitraum
+   gegen die Teilnehmerabrechnung prüfen. Forderungen, Zahlungen, Auslagen und Auszahlungen
+   getrennt summieren. Historische Läufe unverändert lassen. Bei fehlender Wirkung ohne Ausgabe
+   Fall ohne Eintrag abschließen. Bereits bestätigte Wirkung einmal abhaken. Bei unklarer Wirkung,
+   erfolgter Ausgabe ohne Nachweis oder jeder Centdifferenz sperren und an die Finanzleitung geben.
+4. Freigabe, Lagerzeit, Rolle, Modul und Einwilligung aktuell prüfen. Bei Ablauf oder fehlender
+   Prüfung keine Buchung. Nur zulässige Korrekturen über den regulären autorisierten Ablauf
+   mit Grund und Audit. Erst nach erneuter Prüfung und Gegenzeichnung bei null Differenz freigeben.
+
+**Synthetische Probe.** Im Chromium-Test „Kiosk lost response“ geht die Antwort nach dem
+erfolgreichen POST verloren. Beispiel für den Papierabgleich im Testlager, Meldung 01 und
+Rückfrage zur 01, ein Getränk, eine Buchungsreferenz, eine Exportzeile über 150 Cent,
+Differenz 0 Cent. Keine Zahlung daraus ableiten. Bei abweichender Menge bleibt 01 offen.
+Mit „Open kiosk stops“, „Gateway outage“, „Administration offline“ und „Private kiosk installs“
+auch Widerruf, HTTP 502, Tastatur und Offline-Navigation prüfen. Für Ablauf und Doppelversuch
+zusätzlich die Tests in `test_kiosk_access.py`, `test_kiosk.py` und `test_participant_entries.py` ausführen.
+
+**Grenzen.** Die Karte greift in geladenen Basisseiten bei erkanntem Netzausfall sowie mit
+installiertem Service Worker bei fehlgeschlagener GET-/POST-Navigation und Serverfehlern.
+Geplante Kiosksperren bleiben sichtbar. Die Karte ist keine Erreichbarkeitsprüfung. Ohne
+Worker, bei hängender Verbindung, leerem Cache oder in separaten Dialogen kann die Meldung
+fehlen. Browser-Zurück und manuelles Wiederholen vermeiden. Es gilt das Papierverfahren.
+Die Sperre ungeklärter Fälle und die Fristen sind organisatorisch. Vor Pilot fehlen der
+unabhängige Kontakt- und Schichttest mit Team, Verlust- und Vernichtungsprotokoll,
+beschlossene Ausfallziele (#698), isolierter Restore unter Last (#715), echte Freischaltungsprüfung
+einschließlich Ablauf während der Störung (#704) und der vollständige I11-Abgleich je Verein
+(#718). Die [Abnahmeprobe](architecture/tenant-verification.md#last-und-notbetrieb) separat dokumentieren.
+
 ## Push-Betrieb
 
 Push verwendet `pywebpush`, VAPID und eine Datenbank-Outbox. Der Browser fragt die Berechtigung erst nach Betätigung

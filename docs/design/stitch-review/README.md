@@ -970,3 +970,10 @@ Vorlage im Stitch-Projekt `10047472687122415544` war `node_1770521657517191061` 
 `badge_counts` implementierte die Zählung und die Django-Tests, `badge_browser` den Browserfall. `badge_review` prüfte unabhängig die Zählregeln, Rollen und Darstellung. Die Integration umfasst das gemeinsame Menü, die schmalere Gruppenbeschriftung und die Wiederherstellung der Scrollposition, falls WebKit sie vor dem Laden der Schriften begrenzt.
 
 47 gezielte Django-Tests und 12 Browserfälle in Chromium, Firefox und WebKit prüften unter anderem Lager- und Rollengrenzen, Tastaturbedienung, Menüwechsel und Neuladen. Die abgebildeten Zeilen sind mindestens 44 CSS-Pixel hoch. Auch bei 320 Pixeln Breite musste das Menü nicht horizontal scrollen. Die Prüfung der zugänglichen Beschriftungen erfolgte im Browser ohne praktischen Test mit einem Screenreader.
+
+### Notbetrieb (#693)
+
+Die bestehende Offline-Karte aus `node_15405931217189857364` und `node_875968379310870993`
+führt nach dem Verbindungsverlust per GET zurück zum jeweiligen Einstieg.
+Verwaltung auf `/camps/` nach dem Offline-Ereignis in Chromium mit synthetischem Lager
+[1280 × 800 hell](notbetrieb-1280.png) und [390 × 844 dunkel](notbetrieb-390.png).

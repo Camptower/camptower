@@ -32,6 +32,7 @@ def maintenance_response(request: HttpRequest, camp: Camp, kiosk_mode: str) -> H
         },
         status=503,
     )
+    response["X-CampTower-Notice"] = "maintenance"
     patch_cache_control(response, no_store=True, private=True)
     patch_vary_headers(response, ("Cookie",))
     return response

@@ -9,3 +9,7 @@
 - **Dienste und Tausch:** [Verwaltungs- und Vorlagenrouten](../../src/billing/urls.py#L314-L335) und [Kiosk-Ablauf](../../src/billing/views.py#L5716-L5760). Lager, konkrete Person und Kapazität prüfen; [Tauschangebot und Widerruf](../../src/billing/views.py#L5824-L5892) bleiben getrennte Aktionen. [Atomare Mehrfachbelegung](../../tests/test_kiosk_shifts.py#L646), [Tauschübernahme](../../tests/test_kiosk_shifts.py#L839).
 
 Sperren, die vor diesen Abläufen gelten: [Einwilligungen und Kiosk](consent-kiosk.md).
+
+**Netzausfall.** [Notfallkarte, Tagesauszüge und Abgleich](../../docs/pwa-push.md#manuelles-ersatzverfahren-für-das-campteam-693-übergabe-an-706).
+Keine offline erfassten Buchungen. Unklare Ergebnisse vor jeder weiteren Aktion am aktuellen Serverstand prüfen.
+Die [PWA](../../src/templates/billing/service_worker.js) sendet nichts nach. Eine unterbrochene Sitzung kann gültig bleiben.
