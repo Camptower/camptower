@@ -1615,6 +1615,7 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
     "/kiosk/",
   );
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
+  await expect(page.locator(".message.donation-confirmed")).toHaveCount(0);
 }
 
 test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
@@ -3932,12 +3933,26 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: /Dienste|Essen/ })).toHaveCount(0);
 });
 
-test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {
+test("Kiosk: Participant can donate with one celebration only when motion is allowed", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
   await logout(page);
 
+  await page.addInitScript(() => {
+    window.celebrations = 0;
+    window.addEventListener("pagehide", () => { window.celebrations = 0; });
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) {
+          if (node.matches?.(".donation-confetti") && node.getAnimations({ subtree: true }).length) {
+            window.celebrations++;
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const celebrations = () => page.evaluate(() => window.celebrations);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Donate Tester" });
   await page.getByLabel("PIN:", { exact: true }).fill("123456");
@@ -3959,11 +3974,70 @@ test("Kiosk: Participant can donate and receives the confirmed amount without de
     }))).toEqual({ isModal: true, containsFocus: true });
 
     const donationAmount = dialog.getByLabel("Betrag in €");
+    if (reducedMotion === "no-preference") {
+      await donationAmount.fill("0");
+      await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
+      await expect(dialog).toBeVisible();
+      expect(await celebrations()).toBe(0);
+      await donationAmount.evaluate((input) => input.form.submit());
+      await expect(page.locator(".message.error")).toContainText("größer als 0");
+      expect(await celebrations()).toBe(0);
+      await page.getByRole("button", { name: "Spenden" }).click();
+    }
     await donationAmount.fill(amount);
     await expect(donationAmount).toHaveValue(amount);
     await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
 
     await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
+    expect(await celebrations()).toBe(reducedMotion === "reduce" ? 0 : 1);
+    await expect(page.locator(".donation-confetti")).toHaveCount(0);
+    await expect(page.locator(".message.success[role=status]")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
+    if (reducedMotion === "no-preference") {
+      await page.goto("/kiosk/");
+      await page.goBack();
+      expect(await celebrations()).toBe(0);
+    }
+    await page.reload();
+    expect(await celebrations()).toBe(0);
   }
+});
+
+test.describe("Kiosk emergency procedure", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("Kiosk lost response after commit requires checking history without replay", async ({ browserName, page, context }, testInfo) => {
+    test.skip(browserName !== "chromium", "Worker request interception");
+    test.setTimeout(60_000);
+    const campName = await setupKioskScenario(page, "Kiosk Netzausfall");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    let commits = 0;
+    await context.route("**/kiosk/", async route => {
+      const request = route.request();
+      if (!request.serviceWorker() || request.method() !== "POST") return route.continue();
+      const response = await route.fetch({ maxRedirects: 0 });
+      expect(response.status()).toBe(302);
+      commits++;
+      await route.abort();
+    });
+    await page.getByRole("button", { name: "Apfelsaft" }).click();
+    await page.locator("#quick-dialog").getByRole("button", { name: "1x" }).click();
+    await expect(page.getByText(/nicht erneut senden/i)).toBeVisible();
+    await expect(page.getByText("Apfelsaft gebucht.")).toHaveCount(0);
+    await page.getByRole("link", { name: "Kiosk öffnen" }).click();
+    await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
+    await page.getByRole("button", { name: "Letzte Schnellbuchungen" }).click();
+    await expect(page.locator("dialog[open]")).toContainText("Apfelsaft");
+    expect(commits).toBe(1);
+    runDjangoShell(testInfo.workerIndex, `
+from billing.finance_export import build_finance_export_data
+from billing.models import Charge
+charge = Charge.objects.get(participant__camp__name=${JSON.stringify(campName)}, kind=Charge.Kind.DRINK)
+assert charge.quantity == 1 and charge.unit_price * 100 == 150
+camp = charge.participant.camp
+report = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+row, = [r for r in report.rows if r.reference == charge.booking_reference]
+assert row.id == f"charge:{charge.pk}" and row.currency == "EUR" and row.amount * 100 == 150
+`);
+  });
 });

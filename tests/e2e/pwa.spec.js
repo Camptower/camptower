@@ -1,5 +1,5 @@
 const { readFileSync } = require("node:fs");
-const { runDjangoShell, expect, test: base } = require("./fixtures");
+const { openAdmin, runDjangoShell, expect, test: base } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
 
@@ -425,4 +425,60 @@ test("Notification setup guidance distinguishes desktop and iOS installation sta
     }
     await context.close();
   }
+});
+
+test("Open kiosk stops on disconnect and requires fresh navigation", async ({ browserName, context, page }, testInfo) => {
+  test.skip(browserName !== "chromium", "Chromium offline emulation");
+  seedInstallGuideParticipant(testInfo);
+  await openKiosk(page, "/kiosk/login/", INSTALL_GUIDE_ACCESS_PIN);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await expect(page.getByRole("heading", { name: "Keine Internetverbindung" })).toBeVisible();
+  await expect(page.locator("form")).toHaveCount(0);
+  runDjangoShell(testInfo.workerIndex, `
+from billing.models import CampKioskAccess
+access = CampKioskAccess.objects.get(camp__is_active=True)
+access.revoke_all()
+access.save()
+`);
+  await context.setOffline(false);
+  await page.getByRole("link", { name: "Kiosk öffnen" }).click();
+  await expect(page).toHaveURL(/\/kiosk\/access\//);
+  await expect(page.getByRole("heading", { name: "Lager-PIN eingeben" })).toBeVisible();
+});
+
+test("Gateway outage while online shows emergency instructions", async ({ browserName, context, page }, testInfo) => {
+  test.skip(browserName !== "chromium", "Worker request interception");
+  seedInstallGuideParticipant(testInfo);
+  await openKiosk(page, "/central/kiosk/login/", INSTALL_GUIDE_ACCESS_PIN);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.route("**/central/kiosk/login/?gateway", route =>
+    route.request().serviceWorker() ? route.fulfill({ status: 502 }) : route.continue());
+  const response = await page.goto("/central/kiosk/login/?gateway");
+  expect(response.status()).toBe(502);
+  await expect(page.getByText(/nicht erneut senden/i)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kiosk öffnen" })).toHaveAttribute("href", "/central/kiosk/");
+});
+
+test("Administration offline card keeps only a safe GET and no camp data", async ({ browserName, page, context }, testInfo) => {
+  test.skip(browserName !== "chromium", "Chromium offline emulation");
+  await openAdmin(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await expect(page.locator("main.offline-page")).toBeFocused();
+  await expect(page.locator("body")).not.toContainText("E2E-Lagerzugang");
+  const link = page.getByRole("link", { name: "Verwaltung öffnen" });
+  await expect(link).toHaveAttribute("href", "/camps/");
+  for (const [width, height, colorScheme] of [[1280, 800, "light"], [390, 844, "dark"]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+    await expect(link).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: testInfo.outputPath(`offline-${width}.png`) });
+  }
+  await context.setOffline(false);
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Alle Lager", exact: true })).toBeVisible();
 });

@@ -217,6 +217,8 @@
   dialog.addEventListener("cancel", guardUnsavedChanges);
   closeButtons.forEach(button => button.addEventListener("click", () => requestClose(dialog)));
   dialog.addEventListener("close", () => {
+    // A queued close event from the previous form must not abort a fresh GET.
+    if (dialog.open) return;
     request?.abort();
     fields.replaceChildren();
     save.disabled = true;
@@ -300,6 +302,8 @@
     dialog.toggleAttribute("data-passkey-mode", link.hasAttribute("data-passkey-dialog"));
     beforeEdit = capture();
     initialFields = null;
+    fields.replaceChildren();
+    save.disabled = true;
     dialog.showModal();
     if (link.closest(".admin-profile-menu")) link.closest(".admin-profile-menu").open = false;
     loadContent();

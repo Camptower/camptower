@@ -6,6 +6,10 @@ const { openCampGroup, openCampNavigation } = require("./kioskAccess");
 const pushOrigin = "https://push.example.test";
 test.use({ pushOrigins: pushOrigin });
 
+// The worker handles navigation POSTs. Only tests that inspect the original
+// redirect or hold a POST with page.route need a direct network connection.
+const directPostTest = test.extend({ serviceWorkers: "block" });
+
 async function openComposer(page, worker, { invoice = false, role = "Admin", size = 1, js = true, shared = false } = {}) {
   const name = "Versand " + randomUUID().slice(0, 8);
   const fixture = JSON.parse(runDjangoShell(worker, `
@@ -124,7 +128,7 @@ for (const js of [true, false]) {
           colorScheme: scheme,
           hasTouch: mobile,
         });
-        test("Enter in the subject only previews a deliberate selection", { tag: "@cross-browser" }, async ({ page }, info) => {
+        directPostTest("Enter in the subject only previews a deliberate selection", { tag: "@cross-browser" }, async ({ page }, info) => {
           const size = invoice ? 1 : 36;
           const { posts, submitters, errors, stored } = await openComposer(page, info.workerIndex, { invoice, js, size });
           const choices = page.locator(`input[name="${invoice ? "settlements" : "participants"}"]`);
@@ -250,6 +254,30 @@ for (const js of [true, false]) {
 }
 
 for (const invoice of [false, true]) {
+  test(`The service worker preserves ${invoice ? "invoice" : "information"} preview and a single confirmation`, { tag: "@cross-browser" }, async ({ page }, info) => {
+    const { stored, submitters, errors } = await openComposer(page, info.workerIndex, { invoice });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
+    if (!invoice) {
+      await page.getByRole("radio", { name: "Nur E-Mail" }).check();
+      await page.getByLabel("Nachricht").fill("Treffpunkt an der Halle.");
+    }
+    await page.getByRole("checkbox", { name: /Person 00/ }).check();
+    const subject = page.getByLabel("Betreff");
+    await subject.fill("Neuer Treffpunkt");
+    await subject.press("Enter");
+    await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
+    expect(submitters).toEqual(["preview"]);
+    expect(stored()).toEqual([0, [], [], 0]);
+
+    await page.getByRole("button", { name: "Versand verbindlich bestätigen" }).click();
+    await expect(page).toHaveURL(/\/emails\/batches\/\d+\/$/);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /· Versandauftrag/ })).toBeVisible();
+    expect(submitters).toEqual(["preview", "confirm"]);
+    expect(stored()).toEqual([1, [["kontakt0@example.test", "pending", "Neuer Treffpunkt"]], [], 0]);
+    expect(errors).toEqual([]);
+  });
+
   test(`Empty ${invoice ? "invoice" : "information"} selection cannot be confirmed`, { tag: "@cross-browser" }, async ({ page }, info) => {
     const { stored, errors, posts } = await openComposer(page, info.workerIndex, { size: 0, invoice });
     await expect(page.getByText(invoice ? /Keine Rechnungen mit gültiger/ : /Keine Personen/)).toBeVisible();
@@ -262,7 +290,7 @@ for (const invoice of [false, true]) {
   });
 }
 
-test("Shared email, push and a camp-wide announcement stay separate through confirmation", { tag: "@cross-browser" }, async ({ page }, info) => {
+directPostTest("Shared email, push and a camp-wide announcement stay separate through confirmation", { tag: "@cross-browser" }, async ({ page }, info) => {
   const { stored, errors, posts } = await openComposer(page, info.workerIndex, { size: 3, shared: true });
   const body = page.getByLabel("Nachricht");
   await body.fill("Briefing");
@@ -315,7 +343,7 @@ test("Shared email, push and a camp-wide announcement stay separate through conf
   expect(errors).toEqual([]);
 });
 
-test("A queued invoice blocks the batch and a resend needs its own decision", { tag: "@cross-browser" }, async ({ page }, info) => {
+directPostTest("A queued invoice blocks the batch and a resend needs its own decision", { tag: "@cross-browser" }, async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const { stored, errors, posts, run } = await openComposer(page, info.workerIndex, { size: 3, shared: true, invoice: true });
   runDjangoShell(info.workerIndex, `

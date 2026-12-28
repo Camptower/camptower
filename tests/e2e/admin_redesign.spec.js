@@ -967,6 +967,13 @@ test("participant navigation is contextual and booking and lock actions stay on 
   await page.keyboard.press("Escape");
   await expect(payment).toBeFocused();
   await payment.press("Enter");
+  await edit.getByLabel("Betrag").fill("1.00");
+  // Reopen before the queued close event. Never reuse the previous payment form.
+  await payment.evaluate(link => {
+    document.querySelector("dialog[open]").close();
+    link.click();
+  });
+  await expect(edit.getByLabel("Betrag")).toHaveValue("");
   await edit.getByLabel("Betrag").fill("3.50");
   await edit.locator('[name="paid_on"]').fill("2026-07-01");
   await edit.getByRole("button", { name: "Speichern" }).click();
