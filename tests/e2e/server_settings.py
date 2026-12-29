@@ -3,10 +3,21 @@
 import os
 from pathlib import Path
 
+from django.conf import global_settings
+from django.contrib.auth.hashers import PBKDF2PasswordHasher
 from tests.e2e.sqlite_snapshot import worker_database
 
 from config.settings import *  # noqa: F403
 from config.settings import DATABASES
+
+
+class PlaywrightPasswordHasher(PBKDF2PasswordHasher):
+    """Keep salted PIN and password checks cheap in disposable browser databases."""
+
+    iterations = 1_000
+
+
+PASSWORD_HASHERS = ["tests.e2e.server_settings.PlaywrightPasswordHasher", *global_settings.PASSWORD_HASHERS[1:]]
 
 _database = worker_database(Path(os.environ["E2E_DB_SNAPSHOT_DIR"]), Path(DATABASES["default"]["NAME"]))
 MEDIA_ROOT = _database.with_suffix(".media")
