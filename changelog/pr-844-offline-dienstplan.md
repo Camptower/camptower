@@ -10,6 +10,7 @@ Im isolierten Test können Erwachsene im privaten Kiosk heutige Dienstzeiten spe
 
 - `src/billing/offline_shifts.py`, `models.py`, Migration 0117, Routen und Template-Helfer für aktuelle Rechte, Journal, Status und Abbruch.
 - `pwa_views.py`, Service Worker, Kiosk-Templates, Offline-Karte, `app-v8.css` und `offline-shifts.js` mit eigenem Stylesheet für den privaten Start und den Abgleich.
+- `config/settings.py` legt den Dateityp der lokalen WOFF2-Schriften auch auf Systemen ohne MIME-Tabelle fest. Die Prüfung vor dem Speichern im Offline-Cache bleibt aktiv.
 - Tests und CI für SQLite, PostgreSQL, Chromium, Firefox und WebKit. [Ablauf und Grenzen](../docs/architecture/offline-betrieb.md) mit [Bildbelegen](../docs/design/stitch-review/offline-844/README.md).
 
 ## Prüfung und offene Punkte
