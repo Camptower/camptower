@@ -1,19 +1,21 @@
   <section class="offline-page__card" aria-labelledby="offline-title">
-    <span class="offline-page__icon" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+    <div class="offline-page__status">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M3 9a15 15 0 0 1 4-2.5m4-1a15 15 0 0 1 10 3.5M6 13a10 10 0 0 1 5-2.5m5 1a10 10 0 0 1 2 1.5M9 17a5 5 0 0 1 5 0m-2 3h.01M3 3l18 18"/>
       </svg>
-    </span>
+      Offline · Eingaben gesperrt
+    </div>
     {% with title="Keine Internetverbindung zu CampTower" %}
     <div{% if not standalone %} data-offline-title="{{ title }}"{% endif %}>
       {% if standalone %}<h1 id="offline-title">{{ title }}</h1>{% endif %}
       <p>Vorgang unklar? Nicht erneut senden oder die Seite neu laden. Ausgabe und Zahlungen stoppen. Uhrzeit und Station der Lagerleitung melden.</p>
-      <p>Gerät sperren. Die Sitzung kann aktiv bleiben. Notfallkarte verwenden und nach Wiederverbindung zuerst die Einträge prüfen. Kein automatischer Versand.</p>
+      <p>Gerät sperren. Die Sitzung kann aktiv bleiben. Notfallkarte verwenden und nach Wiederverbindung zuerst die Einträge prüfen. {% if offline_shifts %}Nur bestätigte Dienstanfragen werden automatisch abgeglichen.{% else %}Kein automatischer Versand.{% endif %}</p>
     </div>
     {% endwith %}
     {% if pwa_surface == "central" %}
       <a class="button" href="{% url 'central-kiosk-home' %}">Kiosk öffnen</a>
     {% elif pwa_surface == "kiosk" %}
+      {% if offline_shifts %}<a class="button button-secondary" id="offline-shift-link" href="{% url 'pwa-offline-shifts' %}">Offline-Dienstplan</a>{% endif %}
       <a class="button" href="{% url 'kiosk-home' %}">Kiosk öffnen</a>
     {% else %}
       <a class="button" href="{% url 'camp-list' %}">Verwaltung öffnen</a>

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static offline %}
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
@@ -13,6 +13,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
+    {% if offline_shifts and participant %}
+      <script src="{% static 'billing/offline-shifts.js' %}" defer></script>
+    {% endif %}
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/kiosk-shell-layout.css' %}">
@@ -49,6 +52,11 @@
       </div>
     </header>{% endblock %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
+      {% if offline_shifts and participant %}
+        <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
+          <a href="{% url 'pwa-offline-shifts' %}" class="offline-page__status" id="shift-sync-link" data-logout-tag="{% logout_tag request %}"></a>
+        </div>
+      {% endif %}
       {% for message in messages %}
         {% if message.extra_tags == "kiosk-checkin-error" %}
           <section class="message {{ message.tags }}" role="alert">

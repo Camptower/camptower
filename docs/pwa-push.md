@@ -2,8 +2,9 @@
 
 ## Gerätemodi
 
-- `/kiosk/` ist für private Geräte. Die persönliche PIN-Anmeldung endet beim Schließen von Browser oder PWA; Push kann
-  nach einer ausdrücklichen Browserfreigabe aktiviert werden.
+- `/kiosk/` ist für private Geräte. Die persönliche PIN-Anmeldung kann nach dem Schließen von Browser oder PWA
+  fortbestehen. Vor der Weitergabe ausdrücklich abmelden und den Erfolg prüfen. Push lässt sich nach einer
+  ausdrücklichen Browserfreigabe aktivieren.
 - `/central/kiosk/` ist für gemeinsam verwendete Tablets. Dieser Modus meldet nach 120 Sekunden Inaktivität ab und
   stellt keine Push-Endpunkte bereit.
 - Verwaltungsseiten, privater Kiosk und zentraler Kiosk besitzen getrennte Manifeste, Service-Worker-Scopes und Caches.
@@ -19,9 +20,20 @@ Lager-PIN, persönlicher PIN und die kurze zentrale Teilnehmer-Session bilden ge
 
 ## Offline-Grenzen
 
-Der Service Worker speichert ausschließlich statische CSS-/JavaScript-Dateien, Icons, Logo und die generische
-Offline-Seite. Serverseitig gerenderte Geschäftsdaten, Formulare, Uploads, Exporte und Nicht-GET-Anfragen werden nicht
-gecached oder offline eingereiht. Eine Navigation ohne Netzwerk zeigt deshalb nur den Offline-Hinweis.
+Der Service Worker speichert statische Dateien und ausdrücklich gekennzeichnete anonyme Seiten.
+Beim Installieren prüft er Antworten und Dateitypen. Er speichert keine persönlichen Seiten, API-Antworten,
+Formulare, Uploads oder Exporte und wiederholt keine POST-Anfragen. Auf der Notfallkarte in
+Verwaltung, privatem und zentralem Kiosk bleibt **Offline · Eingaben gesperrt** auch beim
+Scrollen sichtbar. Eine Netzmeldung des Browsers hebt den Stopp nicht auf. Nach Prüfung des
+letzten Vorgangs die jeweilige Oberfläche über den angebotenen Link frisch öffnen.
+
+Nur im isolierten [Test des privaten Offline-Dienstplans](architecture/offline-betrieb.md) lässt sich
+der heutige Plan vorab speichern. Eine volljährige Person kann dort einen eigenen Dienstwunsch für
+den automatischen Abgleich freigeben. Die Auswahl liegt verschlüsselt in IndexedDB. Erst die geprüfte
+Serverantwort bestätigt die Vergabe. Der Hinweis unterscheidet die gespeicherte Ansicht,
+das lokale Vormerken und den Abgleich. Bei **1 Anfrage offen** keine zweite Anfrage stellen.
+Bei **Zugang prüfen** an der festen Kioskadresse erneut anmelden oder die Leitung kontaktieren.
+Eine produktive Freischaltung steht aus. Das folgende Papierverfahren gilt unabhängig davon weiter.
 
 Manifest, Service Worker und statische Assets bleiben als technische PWA-Ressourcen erreichbar. Ohne gültigen
 Lagerzugang liefern Geschäftsrouten keine Daten und nehmen keine schreibenden Requests an.

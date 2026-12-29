@@ -1,222 +1,169 @@
-# Offline-Betrieb auf installierten Geräten
+# Offline-Betrieb auf privaten Geräten
 
-**Entscheidungsvorlage für 1.0** · geprüft gegen [Main 24ebcba](https://github.com/Camptower/camptower/tree/24ebcba74fb72ae09b79511344e86f2c8b2b9b45) nach [#840](https://github.com/Camptower/camptower/pull/840). Alle neuen Oberflächen, Fristen, Tabellen und Endpunkte unten sind Vorschläge. Der [Papier-Notbetrieb](../pwa-push.md) gilt weiter. Die Planung enthält keine Terminzusage für V0.2, erteilt keine Pilotfreigabe und schließt [#693](https://github.com/Camptower/camptower/issues/693) nicht ab.
+**Stand für 1.0 · nur im isolierten Test verfügbar.** Der [private Kiosk](../../src/templates/billing/kiosk_shifts.html) kann eine kurze Netzpause beim Dienstplan überbrücken. Die App merkt sich die heutigen Zeiten und auf ausdrücklichen Wunsch eine einzelne Anfrage für die angemeldete Person. Der Platz bleibt offen, bis CampTower die Vergabe bestätigt. Ohne Zulassungsdienst bleiben der Einstieg verborgen und die neuen Endpunkte gesperrt. Es gibt keinen Schalter für eine produktive Freischaltung.
 
-## Entscheidung in Kürze
+[Beispielansichten](../design/stitch-review/offline-844/README.md) · [Papierverfahren](../pwa-push.md) · [Notfallkarte](../notbetrieb.pdf) · [Abnahme von #693](https://github.com/Camptower/camptower/issues/693)
 
-**Empfehlung für den ersten Ausbau** – Die private Kiosk-PWA zeigt einen vorab gespeicherten, stark verkürzten Dienstplan. Ein angemeldeter Erwachsener kann bei einem kurzen Netzausfall einen eigenen Dienstwunsch zur automatischen Übermittlung freigeben. Die App speichert den Auftrag lokal. Erst der Server vergibt den Platz. Bleibt die Verbindung länger weg, kann die Person ihren Wunsch nach erneuter Anmeldung prüfen und erneut bestätigen. Das Camp kann unabhängig davon auf Papier weiterarbeiten.
+## Was die Person sieht
 
-**Beispiel.** Um 11:00 Uhr aktualisiert die Teilnehmerin den Plan. Um 11:04 Uhr fällt das Netz aus. Sie wählt „Küche, 18–19 Uhr“ und tippt „Bei Verbindung verbindlich anfragen“. Die Anzeige lautet „Auf diesem Gerät gespeichert · Platz offen“. Um 11:08 Uhr kommt das Netz zurück. Bei gültiger Sitzung und unverändertem Angebot sieht sie nach Serverbestätigung „Dienst übernommen“. Hat jemand den letzten Platz belegt, erscheint „Kein Platz mehr · Plan ansehen“. Ging die Antwort verloren, steht dort „Ergebnis offen · Status prüfen“. Ein zweiter Tipp erzeugt keinen zweiten Auftrag.
+1. Im privaten Kiosk über **Dienste → Offline vorbereiten → Tagesplan speichern** den heutigen Stand online laden. Das Gerät muss einen aktiven privaten Service Worker und funktionsfähigen lokalen Speicher haben. Die Vorbereitung läuft höchstens zehn Minuten ab Serverzeit. Ein früheres Ende der Sitzung, der Zulassung oder des lokalen Tages verkürzt diese Zeit.
+2. In der geöffneten Ansicht genau einen Dienst auswählen. Allein die Auswahl löst nichts aus. **Bei Verbindung verbindlich anfragen** gibt den automatischen Versand frei. Ist das Netz bereits verfügbar, beginnt die Prüfung sofort. Die App zeigt erst nach dem lokalen Speichern einen offenen Vorgang an.
+3. Bei fehlender Verbindung kann man die App schließen. Beim erneuten Start über `/kiosk/` zeigt sie höchstens die gespeicherten Kategorien und Uhrzeiten mit Datum und Hinweis zur Aktualität. Eine neue Auswahl erfordert nach diesem Start wieder eine Online-Vorbereitung. Eine bereits bestätigte Anfrage kann innerhalb ihrer ursprünglichen Frist weiterlaufen.
+4. Bei Rückkehr ins Netz prüft die geöffnete App den Serverstand. **Jetzt abgleichen** löst dieselbe Prüfung aus. **Dienst übernommen** nennt den Zeitpunkt der Vergabe. Den aktuellen Stand nach späteren Änderungen zeigt der reguläre Dienstplan. Bei Konflikt muss die Person neu auswählen.
+5. Bei **Ergebnis offen** keine zweite Anfrage stellen. **Anfrage abbrechen** entfernt den verschlüsselten Wunsch lokal vor dem nächsten Netzversuch. Bis zur Serverantwort bleibt der Abbruch offen. Eine bereits erfolgte Vergabe bleibt bestehen. Wer die Frist verpasst oder sich bei CampTower neu anmeldet, klärt den alten Vorgang zuerst und kann anschließend neu auswählen.
 
-### Was vor dem ersten Umsetzungs-PR zu entscheiden ist
+Beispiel mit Testdaten. Um 08:00 Uhr lädt Mira die heutigen Zeiten. Um 08:04 Uhr bestätigt sie ohne Netz die Anfrage für den Küchendienst um 18:45 Uhr. Um 08:08 Uhr kommt das Netz zurück. Wenn die Sitzung, die Rechte und das Angebot noch gelten, kann CampTower den Platz einmal vergeben. Erreicht der Auftrag den Server erstmals um 08:10 Uhr, ist die Zehn-Minuten-Frist abgelaufen. Ging zuvor nur die Antwort verloren, kann der Server die frühere Vergabe weiterhin belegen.
 
-| Entscheidung | Vorschlag und Konsequenz |
+### Dauerhafter Status
+
+Die Statuszeile bleibt beim Scrollen sichtbar. Eine Netzmeldung des Browsers veranlasst eine Prüfung. Erst eine gültige Antwort von CampTower belegt die Erreichbarkeit. Die Vergabe verlangt zusätzlich den passenden Beleg.
+
+| Anzeige | Was jetzt möglich ist |
 | --- | --- |
-| Welche Ausfälle sollen überbrückt werden? | Zuerst kurze Unterbrechungen auf privaten, gesperrt aufbewahrten Geräten. Für verbindliche, gemeinsame Platzvergabe bei stundenlangem WAN-Ausfall wäre ein eigener lokaler Betrieb zu bewerten. |
-| Welche Daten dürfen nach Neustart sichtbar bleiben? | Nur ausdrücklich als unkritisch freigegebene Dienstkategorien und Zeitfenster für heute, ohne Namen, Freitext, Belegung oder Ort. Ohne Freigabe bleibt nach Kaltstart nur die Notfallkarte. |
-| Darf eine Anfrage später eine Bindung auslösen? | Nur nach sichtbarer Einzelbestätigung für die eigene Person, maximal zehn Minuten ab Online-Vorbereitung. Ohne Zustimmung zur Automatik bleibt der Entwurf bis zur Online-Bestätigung lokal. |
-| Wer entscheidet bei Papierbetrieb und Verlust? | Campleitung übernimmt die Koordination, eine zweite berechtigte Person prüft Abweichungen. Vor Pilot Zuständigkeit, Vertretung, Löschfristen und Ausfallziele festlegen. |
-| Wie weit geht die Freigabe? | Zunächst synthetischer Versuch mit standardmäßig deaktivierter Funktion. Finanzvorgänge und weitere Rollen benötigen eine eigene Entscheidung und Nachweise. |
+| **Offline · Eingaben gesperrt** | Verwaltung, Zentralkiosk und regulärer privater Kiosk zeigen die Notfallkarte. Nach Klärung über den angebotenen Link neu öffnen. |
+| **Offline · nur gespeicherte Zeiten** oder **nur Notfallhilfe** | Nach dem Neustart ohne geprüfte Identität bleiben Auswahl, Zähler und persönliche Angaben verborgen. |
+| **Offline · Wunsch lokal speicherbar** | Nur in der noch gültigen vorbereiteten Seite einen Dienst auswählen und den späteren Versand ausdrücklich erlauben. |
+| **Offline · 1 Anfrage offen** oder **1 Abbruch offen** | Der Wunsch oder sein Abbruch ist lokal gespeichert. Das Ergebnis ist ungeklärt. |
+| **Zugang prüfen · 1 Anfrage offen** | Die Anmeldung oder Freigabe prüfen. Die bisherige Anfrage bleibt erhalten. |
+| **Abgleich läuft · 1 Anfrage offen** | CampTower prüft den Vorgang. Auch ein wieder erreichbarer Server hat damit noch keinen Platz bestätigt. |
 
-## Wahl der Architektur
+Ein persönlicher Zähler gehört nur zur zuvor verifizierten Ansicht. Er umfasst höchstens einen Vorgang. Der private Kiosk zeigt beim Wiederöffnen den Abgleich auch über den Link zum Dienstplan. Eine erneut ergebnislose Verbindungsprüfung mit unverändertem Status löst keine weitere Statusansage aus.
 
-| Ansatz | Was ohne Internet gelingt | Kosten und Grenze | Wann wählen? |
-| --- | --- | --- | --- |
-| Installierte PWA, IndexedDB, lokaler Ausgangskorb und Serverjournal | Plan nach Vorbereitung öffnen, Wunsch vormerken, im Vordergrund automatisch abgleichen | Bestehende Installation und Web-UI bleiben nutzbar. Speicher kann verschwinden. Geräte sehen Änderungen anderer erst nach Serverkontakt. | Kleinste Lösung für Lesen und verzögert bestätigte Einzelaktionen. |
-| Lokaler Server im Camp mit eigenem WLAN | Bei Strom und LAN eine gemeinsame lokale Sicht für mehrere Geräte | Betrieb, TLS, Backups, Updates, Schlüssel, Ausfall des Geräts und Rückübertragung. Ein zwischenspeicherndes Gateway löst die Rechtefrage nicht. | Bei belegtem Bedarf an gemeinsamer Offline-Koordination. Vor verbindlichen Änderungen alleinige Schreibzuständigkeit, Sperren gegen parallele Cloud-Schreiber und Änderung der [ADR](adr-tenant-isolation.md) entscheiden. |
-| Native App | Geschützte lokale Datenbank, bessere Einbindung von Gerätesperre und Schlüsselverwaltung | Zusätzliche Releases und Plattformtests. Auch native Hintergrundarbeit, Fernlöschung und Netz sind nicht jederzeit verfügbar. | Wenn verwaltete Geräte, nachgewiesene Hardwarebindung oder persönliche Offline-Daten nach Neustart zwingend sind. Serverjournal weiter nötig. |
+## Entscheidung und Grenzen
 
-### Umfang pro Ablauf
-
-| Ablauf | Lokal erlaubt | Was online bleibt |
+| Ansatz | Geeignet für | Grenze |
 | --- | --- | --- |
-| Privater Kiosk | Neutrale Karte, freigegebener Tagesplan. Optional später ein preisloser Artikelkatalog ohne Kundendaten. | PIN, Kontostand, Familienauswahl, Getränkekauf, Spende, Preis und Zahlungsbestätigung. Kein Warenkorb mit späterer automatischer Belastung. |
-| Dienste | Eigener Wunsch für einen offenen, eindeutig bezeichneten Dienst mit Start und Ende. Maximal ein ungeklärter Wunsch pro Person und Gerät im ersten Ausbau. | Vergabe, Vertretung, Tausch, Rückgabe, Sammelbuchung, Soll-Berechnung, Zuteilung durch Leitung. |
-| Essen | Später allenfalls freigegebene Ausgabezeiten. Bei Ausfall gilt die Küchenkarte. | An-/Abmeldung, Storno, Bestellung und Änderungen an Frist, Preis oder Menge. Eine spätere Vormerkung muss Änderungen und abgelaufene Bestellfristen anzeigen und neu bestätigen lassen. |
-| Anwesenheit | Zählen und getrennte Jugend-/Begleitcodes auf kontrolliertem Papier. | Personenliste, Check-in, Nächte und Abrechnung. Für einen späteren Ausbau Beobachtung und Änderung der gebuchten Tage trennen. Vor Übernahme Differenz zur aktuellen Version zeigen. |
-| Zentralkiosk und Verwaltung | Nur neutrale Hilfe und unabhängiger Kontakt. | Personendaten, Rechte, Einwilligungen, Stammdaten, Einstellungen, Mailversand, Exporte und Freigaben. Gemeinsame Geräte behalten die automatische Abmeldung. |
-| Finanzen | Hinweise zum Stopp und zur Klärung offener Vorgänge. | Buchung, Zahlung, Auszahlung, Storno, Auslagen, Korrektur und Abschluss. Keine lokale Kasse. |
+| Bestehende PWA mit IndexedDB und Serverjournal | Kurze Unterbrechungen bei einer einzelnen, später bestätigten Anfrage. Das bestehende Symbol, die Anmeldung und der Dienstplan bleiben nutzbar. | Lokaler Speicher kann verloren gehen. Gleichzeitige Geräte sehen einander erst nach Serverkontakt. |
+| Lokaler Server im Camp | Gemeinsame Koordination bei langem Ausfall des Internetzugangs, solange LAN und Strom verfügbar sind. | Eigener Betrieb mit TLS, Sicherung und Wiederanlauf. Für verbindliche Vergaben müssten alleinige Schreibzuständigkeit und Sperren gegenüber der Cloud in der [ADR](adr-tenant-isolation.md) geregelt werden. |
+| Native App | Verwaltete Geräte, besondere Anforderungen an Hardwarebindung oder persönliche Offline-Daten nach Neustart. | Zweite Auslieferung und eigene Gerätetests. Auch hier bleiben Serverjournal, Bestätigung und Verlustweg nötig. |
 
-## Anschluss an den heutigen Stand
+Für diese begrenzte Aufgabe reicht die PWA. Die Frist umfasst kurze Funklöcher und begrenzt das Zeitfenster zwischen Vorschau und Wirkung. Weder ein Gateway noch eine native App ersetzt die aktuelle Prüfung der Rechte.
 
-| Bestand am geprüften Commit | Änderung im vorgeschlagenen Ausbau |
+| Bereich | Während einer Netzpause | Ausschließlich online |
+| --- | --- | --- |
+| Privater Kiosk | Notfallkarte und im Test die anonyme Tagesansicht | PIN, Kontostand, Ziele und Familienauswahl, Kauf, Spende und Kosten |
+| Dienste | Im Test ein eigener Wunsch in der vorbereiteten Seite. Bei Papierbetrieb koordiniert die Leitung die Vertretung. | Verbindliche Vergabe, Tausch, Rückgabe, Sammelbuchung, Zuteilung und Fortschritt |
+| Essen | Bestätigte Mengen nach Küchenkarte | Anmeldung, Storno, Bestellung, Preise, Fristen und Zusatzkosten |
+| Anwesenheit | Zählen und getrennte Kürzel auf kontrolliertem Papier | Personenliste, Check-in, gebuchte Tage und Nächte |
+| Verwaltung und Zentralkiosk | Notfallhilfe und unabhängiger Kontakt | Stammdaten, Rechte, Freigaben, Einwilligungen, Mail, Export und gemeinsame Geräteanmeldung |
+| Abrechnung | Originale sichern, ungeklärte Vorgänge melden | Buchungen, Zahlungen, Auszahlungen, Korrekturen und Abschluss |
+
+Die drei Teile des Versuchs gehören zusammen. Die PWA zeigt die minimale Tagesansicht. Django verwaltet den Vorgang und entscheidet über einen offenen Platz. Die App gleicht die verschlüsselte Anfrage nach Netzrückkehr ab. Weitere Bereiche brauchen nach dieser Abnahme eine eigene Entscheidung.
+
+## Was wo liegt
+
+| Ort | Inhalt und Lebensdauer |
 | --- | --- |
-| [PWA-Konfiguration](../../src/billing/pwa_views.py) und [Routen](../../src/billing/urls.py) trennen Verwaltung (Start `/camps/`, Scope `/`, v99), privat (`/kiosk/`, v97) und zentral (`/central/kiosk/`, v96). | Manifest-ID, Start-URL, Push und Scopes beibehalten. Nur privater Modus bekommt den Einstieg „Offline vorbereiten“ unter [Dienste](../../src/templates/billing/kiosk_shifts.html). Installation erkennt die UI, Vertrauen schafft erst die Registrierung. |
-| [Worker](../../src/templates/billing/service_worker.js) lädt statische Dateien und neutrale Karte vor. Er versucht Navigationen einmal und liefert bei Netzfehler oder 5xx die Karte, behält `X-CampTower-Notice` bei. Statische Treffer über `caches.match(url.pathname)` können aus anderen Caches kommen. Lokaler Live-UI-Modus umgeht diesen Cache. | Versionierte, anonyme Hülle ohne Cookies vorladen. Nur für exakte private GET-Navigationen auf `/kiosk/` und neu `/kiosk/offline/` bei fehlender Verbindung anbieten. Asset und Hülle nur im benannten, passenden Versionscache suchen. Login, 403, Wartung, 5xx und unklare POSTs behalten ihren bisherigen Schutz. Keine Wiederholung eines Formulars. |
-| [pwa.js](../../src/static/billing/pwa.js) ersetzt bei Netzverlust den gesamten Inhalt und stoppt Offline-POSTs. Die [Notfallkarte](../../src/templates/includes/offline_card.html) ist der sichere Rückweg. | Den privaten Einstieg als expliziten GET-Link ergänzen. Nur die neue Hülle hat eine eigene Zustandssteuerung. Alte Formulare und Dialoge weiter verwerfen. Keine generische Warteschlange im Worker. |
-| [Kiosk-Zugang](../../src/billing/kiosk_access.py) und [Views](../../src/billing/views.py) prüfen Geräte-Cookie, Generation, Camp, persönliche Sitzung, PIN-Stand und Zugehörigkeit. Die [Konfiguration](../../src/config/settings.py) hat heute eine Standarddatenbank, die [Modelle](../../src/billing/models.py) höchstens ein aktives Camp. | Neue Routennamen `kiosk-offline-*` unter denselben Prüfungen inklusive Wartung und Einwilligung. API-Fehler strukturiert zurückgeben. Das langlebige Geräte-Cookie genügt weder zur Identifikation der Person noch zur Offline-Freigabe. |
-| `_book_open_kiosk_shifts` sperrt Identität und Dienste und prüft Kapazität und Tausch. `kiosk_shifts` kennt auch einen Tauschpfad. `Shift.assignment_revision` erfasst allein nicht alle angezeigten Eigenschaften. | Den engen Pfad für offene Plätze mit der Online-Ansicht teilen. Nie einen Wunsch automatisch in einen Tausch umdeuten. Alle Schreiber einschließlich Verwaltung und Bulk-Änderungen auf dieselben Sperren und Versionsregeln prüfen. |
-| `_update_kiosk_checkin_dates` ändert Tage und Nächte. `_book_meal_for_target`, `MealSignup` und [Fachdienste](../../src/billing/services.py) verknüpfen Fristen, Preise und Kosten. `kiosk_home` und Schnellbuchung haben eigene Bestätigungen. | Bestehende signierte Kurzzeitformulare, Fingerprints, `retraction_version` und Nonces bleiben zweckgebunden. Keine gespeicherten POST-Körper oder Verlängerung abgelaufener Bestätigungen. |
+| [Service Worker](../../src/templates/billing/service_worker.js) | Statische Dateien und gekennzeichnete anonyme Seiten im [Versionscache der jeweiligen Oberfläche](../../src/billing/pwa_views.py). Keine persönlichen Seiten, API-Antworten, Sitzungstoken, PINs, CSRF-Werte oder POST-Daten. Der Worker prüft beim Installieren Status, Weiterleitungen, Dateityp und bei HTML die Kennzeichnung der Seite. |
+| [Tagesansicht](../../src/templates/billing/offline_shifts.html) | Nur der private Worker darf bei einem Netzfehler für exakt `GET /kiosk/` oder `GET /kiosk/offline/` ohne Suchparameter die Hülle aus seinem eigenen Cache verwenden. Wartung, Login, Fehlerantworten und unklare POSTs behalten den bisherigen Schutz. [pwa.js](../../src/static/billing/pwa.js) verwirft bei Netzausfall weiterhin offene Formulare. |
+| [IndexedDB](../../src/static/billing/offline-shifts.js) | Datenbank `camptower-private-shifts-v1`, Store `day`, ein Datensatz je undurchsichtiger Eigentümerkennung. Er enthält Stand, Zeiten und eine Löschmarke für die Sitzung. Bei verfügbaren Angeboten kommen Vorgangs-ID und ein nicht exportierbarer HMAC-Schlüssel hinzu. Erst nach Freigabe speichert die App IV, chiffrierte Auswahl und deren Prüfsumme. Keine Namen, Belegungen, Freitexte, Orte, rohen Kontonummern oder Sitzungsgeheimnisse. |
+| Arbeitsspeicher der Seite | Die aktiven Angebote, der AES-Schlüssel, der aktuelle CSRF-Wert und die laufende Zeitmessung. Bei Fristende, Seitenwechsel, Abmeldung oder gesperrtem Zugriff verwirft die App die aktive Auswahl. |
+| [Serverjournal](../../src/billing/models.py) | `OfflineShiftOperation` mit serverseitig erzeugter UUID, Eigentümer- und Berechtigungsdigest, Angebotsreferenzen samt Versionsstand, einmaliger Challenge, Fristen, Zustand, Auswahl, historischer Zuordnungs-ID und Abschlusszeit. Die [additive Migration](../../src/billing/migrations/0117_offline_shift_operation.py) erzwingt konsistente Endzustände und vergibt keine Verwaltungsrechte. |
 
-## Vertrauen und lokale Aufbewahrung
+**Datenminimierung.** Der Server berücksichtigt nur kommende, eindeutig unterscheidbare Zeitfenster des aktuellen Tages mit minutengenauem Beginn und Ende, leerer Beschreibung und einer fest zugelassenen Bezeichnung wie „Küche“ oder „Abwasch“. Die gespeicherten Zeiten sind für alle Personen gleich. Auch eigene, volle oder zum Tausch angebotene Dienste erscheinen darin ohne Angaben zur Belegung. So kann selbst eine fehlende Zeile keinen eigenen Dienst verraten. Nur die aktive Auswahl im Arbeitsspeicher lässt solche Plätze aus. Die anonyme Tagesansicht bleibt nach Kaltstart schreibgeschützt. Bei mehreren gespeicherten Konten wählt die App ohne Serverkontext keinen Plan aus.
 
-**Online vorbereiten.** Die Person aktiviert die Funktion bewusst im privaten Kiosk. Server prüft aktive persönliche Anmeldung, aktuelle Einwilligung, PIN- und Gerätegeneration, Camp, Modul und Rolle. Volljährigkeit serverseitig aus verlässlichem Alter prüfen, bei fehlender Angabe sperren. `is_youth_group` ist dafür ungeeignet. Kein Geburtsdatum aufs Gerät übertragen. Ein Schlüssel pro Registrierung und Konto belegt den Besitz dieser Installation. Registrierungswechsel erfordert erneute Anmeldung.
+**Bindung.** Der Server berechnet die Eigentümerkennung aus Verein, Wiederherstellungsgeneration, Camp, Lagerzugangsgeneration, Hauptperson, signierter Gerätefreigabe und privater Oberfläche. Die Berechtigungskennung bindet zusätzlich die Sitzung, den PIN-Stand, Schalter, aktuelle Einwilligungen und die Revision der Zulassung. Das Gerät bestimmt weder Datenbank noch Zielperson. Ein getrennter HMAC-Wert erlaubt der Abmeldung, die lokalen Daten dieser Sitzung auch bei gestörter API zu finden. Der Server akzeptiert ihn niemals als Nachweis.
 
-**Bindung.** Jeder private Datensatz gehört zum Tupel `(tenant, generation, camp, subject, device, surface, schema)`. `subject` ist eine pseudonyme Referenz auf genau die angemeldete Person. Der Server leitet Verein und Generation aus vertrauenswürdigem Host, Register und lokaler Identität **vor** Sitzungszugriff ab. Er vergleicht alle Fremdbeziehungen innerhalb des Camps. Keine Datenbankwahl per Clientfeld. Nach Restore die Generation außerhalb des Backups erhöhen und alte Aufträge isolieren. Die Umsetzung von [#713](https://github.com/Camptower/camptower/issues/713) und [#714](https://github.com/Camptower/camptower/issues/714) ist dafür Voraussetzung. Im Labor isolierte Testinstanzen mit festen, getrennten Identitäten verwenden.
+**Schlüssel.** Der Server leitet für jeden Vorgang getrennte Schlüssel mit zweckgebundenem HMAC ab. Der Browser importiert den Nachweisschlüssel als nicht exportierbaren Web-Crypto-Schlüssel. Er verschlüsselt die zufällige 128-Bit-Auswahlreferenz mit AES-GCM, frischem 96-Bit-IV und authentisierten Zusatzdaten aus Schema, Eigentümerkennung und Vorgangs-ID. Nur der Server kennt die Zuordnung zum Dienst. Er gibt den Datenschlüssel erneut nur für den passenden, noch gültigen Vorgang nach Sitzungs- und Geräteprüfung heraus. Der Digest der Auswahl dient auch bei verlorenem Ergebnis oder abgebrochenem Versand zum Vergleich mit dem Beleg.
 
-**Zeit.** Ein signierter Vorbereitungsnachweis bindet Tupel, Schlüssel, Planrevision, erlaubte Aktion, Rechte- und Einwilligungsrevision, Ausgabe und Ende. Er ist kein Anmeldemittel. Vorschlag für den Pilot sind zehn Minuten ab Serverzeit, höchstens bis zum frühesten Ende von Sitzung, Freigabe, Camp, lokalem Tag oder Angebotsfrist. Das begrenzt die Wirkung eines unbemerkten Widerrufs bei kurzen Funklöchern und orientiert sich an den bestehenden Kurzzeitbestätigungen. Keine lokale Verlängerung. Für [#704](https://github.com/Camptower/camptower/issues/704) gilt Beginn inklusive, Ende exklusiv, letzter Camptag bis zum folgenden lokalen Tagesanfang in `Europe/Berlin`. Keine pauschalen 24 Stunden über die Zeitumstellung. Bestehende Regeln der Einzelinstallation für Vorbestellungen bleiben unberührt.
+**Zeit.** Der Server misst die zehn Minuten in UTC. Das Ende ist exklusiv. Der lokale Tag in `Europe/Berlin` endet am nächsten Tagesanfang. Bei abweichendem Kalendertag auf dem Gerät sperrt die App die Vorbereitung. Zeiten, die beim Wechsel der Uhrzeit ausfallen oder doppelt vorkommen, scheiden für die kurze Tagesansicht aus. Im Browser zählt die Zeit bereits ab Beginn der Vorbereitung. Die Seite vergleicht [monotone Laufzeit](https://developer.mozilla.org/en-US/docs/Web/API/Performance/now) und Wanduhr. Ab zwei Sekunden Abweichung oder bei Neustart sperrt sie die Eingabe. Die Geräteuhr belegt niemals den Zeitpunkt einer Anfrage. Am Server werden auch Dienstbeginn und Frist direkt vor und nach der Änderung geprüft.
 
-- Ablauf in der laufenden Seite konservativ aus bestätigter Serverzeit, Laufzeit der Anfrage und monoton verstrichener Zeit berechnen. Wanduhr und letzten Höchststand auf Rücksprünge prüfen. Bei Abweichung, unklarer Schlafdauer oder Neustart lokale Eingabe sperren. [Monotone Browserzeit](https://developer.mozilla.org/en-US/docs/Web/API/Performance/now) läuft im Schlaf je nach Plattform unterschiedlich. Kein Browserwert beweist den Erfassungszeitpunkt.
-- Nach Kaltstart offline höchstens die freigegebene, unpersönliche Projektion mit absolutem Datum und „Stand … · Aktualität unbekannt“ zeigen. Erkennbar veraltete Tagesstände löschen. Bei Netz zuerst Sitzung und Serverzeit prüfen. Ein vor dem Schließen ausdrücklich freigegebener Auftrag darf nur innerhalb seiner ursprünglichen Frist und mit derselben noch gültigen Sitzung automatisch weiterlaufen. Nach neuer persönlicher CampTower-Anmeldung nur den Status automatisch abrufen und bisher nicht übernommene Wünsche nochmals vorlegen.
-- Nach Fristende bleibt die Statusklärung möglich, soweit aktuell erlaubt. Vor neuer Bestätigung alten Vorgang endgültig klären oder serverseitig abbrechen. Bei fehlender Freigabe oder nicht erreichbarer Autorität bleibt die Änderung gesperrt.
+## Abgleich und API
 
-### Speicher und Verlust
+Die [Routen](../../src/billing/urls.py) liegen unter `/kiosk/offline/v1/` und verwenden denselben Origin, die bestehende [Kiosk-Zugangsprüfung](../../src/billing/kiosk_access.py), die persönliche Django-Sitzung, CSRF für POST und `private, no-store`. Der [Dienstbefehl](../../src/billing/offline_shifts.py) akzeptiert nur kleine JSON-Objekte bis 1.024 Byte mit den exakt erwarteten Feldern. Die Antwort muss Schema 1 tragen. Der Client übernimmt keine Anmeldeinformationen in URLs oder in den Ausgangskorb.
 
-| Speicher | Vertrag und Löschung |
-| --- | --- |
-| Cache Storage | Nur öffentliche statische Dateien, neutrale Offline-Hülle und Karte. Keine Sitzungsdaten, PINs, CSRF-Werte, personenbezogenen Antworten, Buchungsformulare oder API-Antworten. Auch keine Ausweichkopien in Local Storage, URLs, Push-Nachrichten oder Logs. |
-| IndexedDB `plan` | Eine freigegebene Tagesprojektion mit Stand, lokaler Tagesgrenze und Kategorien aus fester Liste. Kein Durchreichen von `Shift.name` oder `description`. Nur eindeutig abbildbare Dienste anbieten. Bei Wechsel, Logout und erkanntem Ablauf entfernen. |
-| IndexedDB `keys` und `outbox` | Nicht exportierbarer Signaturschlüssel per Web Crypto. Außen zufällige Fach- und Auftragskennung, Format, Sperrmarke für konkurrierende Tabs und verschlüsselter Inhalt. Inhalt umfasst Bindung, Ziel, Version, Freigabe zur Übermittlung und Zustand. Keine personenbezogenen Klartextindizes. |
-| Arbeitsspeicher | Persönliche Zuordnung, lesbarer Inhalt und Datenschlüssel nur für die aktive Berechtigung. Pro Fach zufälliger AES-GCM-Schlüssel, je Schreibvorgang frischer, eindeutiger Initialisierungsvektor, Bindung und Auftrags-ID als authentisierte Zusatzdaten. Server verwahrt den Schlüssel geschützt je Fach und gibt ihn nur nach erneuter passender Prüfung aus. Bei Sperre Referenzen verwerfen, Anzeige und Zurück-Navigation absichern. |
+| Pfad | Eingabe | Ergebnis |
+| --- | --- | --- |
+| `GET context/` | Aktuelle Cookies | `owner`, `csrf` und `server_time` nach erneuter Prüfung |
+| `POST prepare/` | `{}` | `owner`, `logout_tag`, `server_time` und `schedule` mit neutralen Kategorien und Zeiten. Bei `state=empty` bleibt die Ansicht schreibgeschützt. Sonst zusätzlich `operation`, `offers`, `expires_at`, `device_key` und `data_key`. Maximal zehn Vorbereitungen mit Vorgangs-ID pro Eigentümerkennung in zehn Minuten. |
+| `POST challenge/` | `operation` | Dieselbe ID und eine frische, höchstens 60 Sekunden gültige `challenge` |
+| `POST status/` | `operation`, `challenge`, `proof`, leeres `choice` | Stand des Journals. Nur `prepared` enthält einen Datenschlüssel. `review` erfordert Klärung. |
+| `POST claim/` | Dieselben Felder mit genau einer angebotenen Referenz als `choice` | Vergabe, fachlicher Konflikt oder vorhandener Beleg. Kein Tauschpfad. |
+| `POST abort/` | Wie `status/` mit eigenem Nachweis | Endgültiger Abbruch oder bereits festgeschriebenes Ergebnis |
 
-Mit „Fach“ ist der isolierte lokale Speicher einer Registrierung gemeint. Nach Anmeldung liefert der Server die zum Konto gehörende Fachkennung. Damit findet die App die lokalen verschlüsselten Datensätze. Der Schlüsselzugriff erfordert zusätzlich den Gerätebeweis. Nach Verlust dieses Schlüssels kann die Leitung nur bereits übermittelte Aufträge am Server nachvollziehen. Bei Schlüsselverlust keine Rekonstruktion aus PINs. Nach bestätigtem Abgleich lokale Nutzdaten löschen. Als Löschvorschlag ungeklärte lokale Inhalte spätestens nach 24 Stunden beim nächsten Lauf entfernen, serverseitige Schlüsselfreigabe spätestens dann sperren. Zuvor Status und Verlustweg anbieten. Für nie übertragene Wünsche kann dann jeder Nachweis fehlen. Serverjournal, Audit und Abbruchvermerke unterliegen einer eigenen Aufbewahrungsregel.
+`operation`, `challenge` und die nichtleere `choice` bestehen jeweils aus 32 kleinen Hexzeichen. `proof` enthält den HMAC-SHA-256 über die UTF-8-Kodierung von `1:<operation>:<challenge>:<action>:<choice>` als 64 kleine Hexzeichen. Jede Anfrage für Status, Vergabe oder Abbruch holt einen frischen Nachweis. Die API erzeugt für eine unbekannte ID keinen Vorgang.
 
-**Logout und Verlust.** Vor Logout offene Vorgänge anzeigen, ohne Abmeldung zu verhindern. Sofort lokal sperren, alle Tabs informieren, lesbare Daten und private Geräteschlüssel entfernen, ausstehende Sendungen stoppen. Bereits gestartete Requests können angekommen sein. Ungeklärte IDs geschützt zur autorisierten Online-Klärung behalten, nie im nächsten Konto anzeigen. Offline bleibt die Serversitzung möglicherweise aktiv. Lokale Abmeldemarke vor jeder Wiederaufnahme prüfen, beim ersten Kontakt Sitzung und Registrierung widerrufen, vor nächstem persönlichen Zugriff eine Anmeldung verlangen. Bei Verlust über unabhängigen Kontakt melden, Gerät, Sitzungen und Freigabe serverseitig sperren, offene Vorgänge anhand der Registrierung abgleichen. Ein entsperrtes Gerät kann bis zur Sperre missbraucht werden.
-
-**Grenzen.** Worker-Scopes isolieren Daten desselben Origins nicht. [Web Crypto](https://www.w3.org/TR/WebCryptoAPI/) garantiert hier keine Hardwarebindung. Schadcode im Origin kann zugängliche Daten lesen oder Schlüssel verwenden. [IndexedDB als unvertrauenswürdige Eingabe behandeln](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html), strikte CSP und sichere Ausgabe erzwingen. Lokale Manipulation kann Daten löschen. Weder zuverlässige Fernlöschung noch eine Löschung zum Stichtag auf einem ausgeschalteten Gerät zusagen. [WebKit kann Speicher verwerfen](https://webkit.org/blog/14403/updates-to-storage-policy/). `persist()` anfragen, Kapazität und Schreib-/Lesetest prüfen, Fehler sichtbar machen. Bei fehlender Unterstützung, Löschung oder beschädigter Datenbank auf Papier verweisen. Eine leere lokale Liste beweist keinen vollständigen Abgleich.
-
-## Datenfluss und Verträge für den Dienstwunsch
-
-### Private API v1
-
-Vorgeschlagene Basis `/kiosk/offline/v1/`, gleicher Origin, TLS, Django-Sitzung, CSRF bei POST, `Cache-Control: private, no-store`. Login-Weiterleitungen, HTML, abweichende Schemas und fremde Origins nie als Bestätigung auswerten. Kleine, strikt validierte JSON-Objekte, ein Auftrag je Aufruf. Keine allgemeine Schreib-API.
-
-| Aufruf | Eingabe und Ergebnis |
-| --- | --- |
-| `POST devices` | Nach frischer persönlicher Authentisierung öffentlichen Schlüssel registrieren und Server-Challenge signieren. Ergebnis sind zufällige Geräte- und Fachkennung. `POST devices/revoke` entzieht die eigene Registrierung. Ein gesondert berechtigter Verlustweg funktioniert ohne verlorenes Gerät. |
-| `GET context` | Liefert nach Sitzungsprüfung Serverzeit, aktuelle Bindung, Berechtigungsstand, kurzlebige Challenge, aktuellen CSRF-Wert und erlaubte Aktionen. CSRF-Wert nur im Arbeitsspeicher verwenden. Sonst gesperrt. Keine Erneuerung eines bestehenden Auftrags. |
-| `POST prepare` | Gerätebeweis und gewünschter Tag. Liefert signierte Vorbereitung, aktuelle Zeitgrenzen, minimierte Dienstliste mit opaken Referenzen und Versionen sowie geschützten Schlüsselzugang. `POST unlock` erlaubt nur Zugriff auf das eigene noch gültige Fach nach aktueller Authentisierung. |
-| `POST operations/status` | Auftrags-ID und Gerätebeweis. Nur mit Leserecht für genau diese Bindung. Ergebnis `not_seen`, `pending` oder ein Endzustand. Keine fremden Existenzhinweise. |
-| `POST operations` | Unveränderlicher Auftrag wie unten, dazu frischer Gerätebeweis über Challenge, Pfad und Inhalt. Signatur und kurzlebige Transportwerte bei Wiederholung erneuern. Den fachlichen Inhalt unverändert lassen. |
-| `POST operations/abort` | ID und Inhaltsbindung unter denselben Sperren klären. Bereits festgeschriebenes Ergebnis liefern oder endgültigen Abbruch auch für eine bisher unbekannte ID sichern. Kein Rückgängigmachen bestätigter Dienste. |
-
-Beispiel für einen Eintrag in der Antwort von `prepare`. Die Oberfläche übersetzt `kitchen` über eine feste Liste. Nur Kategorie und Zeitfenster gelangen in die unpersönliche Projektion. Signatur, Referenzen und Angebotsdetails bleiben beim Vorbereiten im Arbeitsspeicher und werden bei Auswahl im verschlüsselten Auftrag gesichert.
+Beispiel für ein gekürztes Angebot und den passenden Beleg. Die synthetische Referenz entspricht genau der ursprünglich bestätigten Auswahl.
 
 ```json
 {
-  "preparation_id": "prep_41",
-  "issued_at": "2027-07-12T09:00:00Z",
-  "expires_at": "2027-07-12T09:10:00Z",
-  "offer": {
-    "shift_ref": "shift_18",
-    "version": "v27",
-    "category": "kitchen",
-    "starts_at": "2027-07-12T16:00:00Z",
-    "ends_at": "2027-07-12T17:00:00Z"
-  }
+  "choice": "dc35caa00bd846a4a8f3781ce51e46c9",
+  "category": "Küche",
+  "start": "18:45",
+  "end": "19:00"
 }
 ```
-
-Synthetisches Beispiel für den fachlichen Teil des Auftrags. `preparation_id` referenziert den serverseitig gebundenen Stand. Die signierte Vorbereitung und der Gerätebeweis reisen getrennt mit.
 
 ```json
 {
   "schema": 1,
-  "operation_id": "f815e004-262f-4f4d-b132-aa92632dec2b",
-  "preparation_id": "prep_41",
-  "kind": "claim_own_open_shift",
-  "shift_ref": "shift_18",
-  "expected_version": "v27",
-  "submit_on_reconnect": true
-}
-```
-
-Beispiel nach Commit oder bei identischer Wiederholung mit aktueller Leseberechtigung.
-
-```json
-{
-  "schema": 1,
-  "operation_id": "f815e004-262f-4f4d-b132-aa92632dec2b",
+  "operation": "f815e004262f4f4db132aa92632dec2b",
   "state": "committed",
-  "receipt": "assignment_92",
-  "result_version": "v28",
-  "committed_at": "2027-07-12T09:08:00Z"
+  "choice": "dc35caa00bd846a4a8f3781ce51e46c9",
+  "resolved_at": "2027-07-12T06:08:00Z"
 }
 ```
 
-`200` mit passender ID und gültigem Endzustand auswerten. `202 pending` führt zur Statusprüfung. `401/403` sperren, `409` unterscheidet `version_changed`, `full`, `already_assigned` und `key_reused`. `410` meldet abgelaufene Vorbereitung, `422` einen ungültigen Auftrag. Fehler enthalten einen stabilen Code und nur bei geprüfter Zuordnung den Journalzustand. Fehler bei Wiederholung sagen allein nichts über den ersten Versuch aus. `429` mit `Retry-After`, Timeout, 5xx und ungültige Antwort lassen das Ergebnis offen.
+### Wann gesendet wird
 
-### Wenn Cloudflare Access abläuft
+- Erst die ausdrückliche Bestätigung speichert die verschlüsselte Auswahl in einer abgeschlossenen IndexedDB-Transaktion. Bei fehlendem Speicher oder fehlenden Browserfunktionen bleibt die Vergabe aus. Web Locks koordinieren Tabs desselben Origins. Das Serverjournal entscheidet auch bei doppelt zugestellten HTTP-Anfragen.
+- Beim Öffnen, bei `pageshow`, Rückkehr in den Vordergrund, Netzwechsel und manuellem Wiederholen gilt dieselbe Reihenfolge. Die App prüft die Identität, fragt den Stand der ursprünglichen ID ab und entschlüsselt eine Anfrage nur bei `prepared`. Die persönliche Kioskseite stößt den Abgleich ebenfalls an. Bei Netzfehlern wartet die geöffnete App mit steigenden Abständen von etwa vier Sekunden bis etwa einer Minute. Das Netzsymbol ist kein Beleg. [Background Sync](https://developer.mozilla.org/en-US/docs/Web/API/Background_Synchronization_API) wird nicht vorausgesetzt.
+- Login-Redirect einschließlich 307, undurchsichtige Weiterleitung, HTML mit 200, 401 und 403 lösen keinen Erfolg aus. Die App folgt keinem API-Redirect und übergibt keinen Auftrag an ein Login-Ziel. Sie zeigt **Zugang prüfen** an und lässt die Anfrage offen. Bei einer erneuten Anmeldung über die feste Kioskroute wird zuerst die persönliche CampTower-Identität geprüft. Ein anderes Konto kann den Wunsch weder sehen noch senden.
+- Hat nur Cloudflare Access die Anmeldung erneuert, kann dieselbe noch berechtigte CampTower-Sitzung innerhalb der Frist fortfahren. Eine abgelaufene oder widerrufene CampTower-Freigabe blockiert auch bei gültigem Access. Eine neue CampTower-Sitzung kann mit passender Zuordnung den Status klären und abbrechen. Sie kann eine frühere Sendefreigabe nicht wiederverwenden.
+- Fehlerhafte Belege, Zeitüberschreitung, 429 oder 5xx beweisen weder Vergabe noch Abbruch. Der nächste Versuch verwendet dieselbe ID. Bei geändertem Inhalt einer abgeschlossenen ID liefert `claim` einen Fehler 409, bei ungültiger Auswahl im offenen Vorgang 422. Die App akzeptiert eine Übernahme ausschließlich mit passender ID, Auswahl, gültigem Abschlusszeitpunkt und `state=committed`. Auch bei Antwortverlust genügt der Abruf des Belegs.
 
-Bei vorgeschaltetem Access gibt es zwei getrennte Prüfungen. Access lässt die Anfrage zur Anwendung durch. Nur CampTower darf die konkrete Aktion für das aktuelle Konto erlauben.
+### Was der Server entscheidet
 
-1. Beim Abgleich Weiterleitungen der API abfangen und keinen POST an eine Login-Seite weiterreichen. Redirect, undurchsichtige Weiterleitung, HTML mit Status 200, 401 oder 403 lassen den Auftrag verschlüsselt offen. Automatische Sendeversuche pausieren. „Zugang prüfen · Auftrag noch offen“ und „Erneut anmelden“ anzeigen. Bei eindeutig verweigertem Zugriff den Sperrgrund statt einer Anmeldeschleife zeigen.
-2. Anmeldung als eigene Navigation zu einem festen Einstieg starten. Keine Auftragsdaten in Rücksprung-URLs übernehmen. Bei Rückkehr CampTower-Kontext, Gerätebindung, Sitzung, Rolle und Freigabe erneut prüfen. Ein anderes Konto darf den Auftrag weder sehen noch senden. Bei gültigem Access und gesperrter CampTower-Rolle bleibt die Übermittlung blockiert.
-3. Für dieselbe berechtigte CampTower-Identität zuerst den Status der ursprünglichen ID abrufen. Nach bloßer Access-Erneuerung bei fortbestehender CampTower-Sitzung und gültiger Frist automatisch fortsetzen. Nach Wechsel der CampTower-Sitzung oder Fristablauf gelten die Regeln für erneute Bestätigung und Abbruch. Eine bereits bestätigte Übernahme nur anzeigen. Genau eine fachliche Wirkung ist das Ziel, auch wenn mehrere Netzwerkversuche nötig sind.
+1. **Vorbereiten.** Die serverseitige Zeile startet als `prepared`. Sie bindet jede zufällige Auswahl an genau einen Dienst und dessen Stand einschließlich Zeitfenster, Bezeichnung, Beschreibung, Kapazität, Änderungszeit und `assignment_revision`. Der Client kann keine freie Dienst-ID oder fremde Person angeben.
+2. **Zulassen.** `Authority.current(camp_id, participant_id)` muss einen aktuellen `Grant` mit Verein, Generation, Revision, passendem Camp und Person sowie Zeitzone und Ende liefern. Vor einer neuen Vergabe prüft der Server Identität und Nachweis. Außerhalb der lokalen Schreibtransaktion muss `Authority.admit(claim)` genau die eingegrenzte Zulassung für ID, Inhaltsdigest und diese Bindung erteilen. Sie gilt höchstens 30 Sekunden und nie über die Vorbereitung hinaus. Fehlende, abweichende oder abgelaufene Zulassung sperrt den Schreibzugriff.
+3. **Erneut prüfen.** Innerhalb von `transaction.atomic` sperrt Django Camp, Lagerzugang, Hauptperson, PIN, Sitzung und relevante Schalter, danach Journal und Dienst. Es prüft Wartung, aktuelle Rolle, Alter, Archivierung, Einwilligungen, Gerätegeneration, Fristen, Nachweis und Version. Ein zweiter Dienst mit inzwischen identischer Bezeichnung und Uhrzeit ergibt einen Konflikt. Auch nach Wartezeiten gelten die aktuellen Werte. Eine neue Sitzung oder geänderte Berechtigung gibt für einen noch offenen Vorgang höchstens `review` zurück.
+4. **Festschreiben.** Der [vorhandene Befehl für offene Dienste](../../src/billing/views.py) prüft unter Sperre nochmals Kapazität, Identität, Doppelbelegung und Tausch. Ein abweichendes Angebot ergibt `conflict`. Bei Erfolg schreibt dieselbe Transaktion Zuordnung, Revisionsänderung und Beleg. Bei abgelaufener Zulassung rollt sie beides zurück. `committed`, `conflict` und `aborted` sind fachliche Endzustände. Eine Wiederholung kann keine weitere Zuordnung anlegen. Ein bestätigter Beleg dokumentiert die damalige Wirkung, auch wenn die Leitung den Plan später geändert hat.
 
-### Zustände auf dem Gerät
+**Betriebsgrenze.** Die normale Anwendung hat keinen Adapter. Ausschließlich [isolierte Testeinstellungen](../../tests/e2e/server_settings.py) und pytest stellen eine [synthetische Autorität](../../tests/offline_authority.py) bereit. Damit lassen sich die Prüfung des Vertrags und das Verhalten bei Ausfall testen. Die [ADR](adr-tenant-isolation.md) verlangt zusätzlich die tatsächliche Auflösung des Vereins vor Sitzungszugriff, getrennte Datenbanken, persistente Serialisierung von Freigabe und Sperre im Portal und den Abgleich fehlender Abschlussmeldungen. Diese Dienste fehlen weiterhin. Die Testautorität darf dafür nie verwendet werden.
 
-1. **Vorbereitet → lokal gespeichert.** Vor dem ersten Sendeversuch zufällige UUID erzeugen. Vollständigen Auftrag und Beleg der ausdrücklichen Auswahl in einer IndexedDB-Transaktion speichern. Erst nach Abschluss „Auf diesem Gerät gespeichert“ anzeigen. Ein reiner Entwurf ohne Sendefreigabe wird nie gesendet. Seine spätere Bestätigung erzeugt erst nach Online-Prüfung den endgültigen Auftrag. Doppeltipp führt zum offenen Wunsch. Bei Schreibfehler keine Übermittlung aus diesem Ablauf.
-2. **Lokal gespeichert → wird geprüft.** Beim Öffnen, `pageshow`, Rückkehr in den Vordergrund, `online` und „Jetzt abgleichen“ denselben Ablauf auslösen. Bei offener App und unsicherem Netz mit zunehmenden Pausen und Zufallsanteil bis höchstens einer Minute erneut prüfen. [Netzstatus](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/onLine) ist ein Hinweis. Entscheidend ist die Antwort des eigenen Servers. [Background Sync](https://developer.mozilla.org/en-US/docs/Web/API/Background_Synchronization_API) wird nicht vorausgesetzt. Bei geschlossener iPhone-App kann der Abgleich bis zur Wiederaufnahme warten.
-3. **Wird geprüft → Ergebnis offen.** Pro Fach in IndexedDB atomar einen kurz befristeten Sender wählen. Auch bei abgelaufener Tabsperre bleibt die Server-ID maßgeblich. Zuerst Kontext, dann Status prüfen. Vor dem Sendestart den möglichen Versand dauerhaft vermerken. Nach Absturz oder verlorener Antwort denselben Statuspfad verwenden. `not_seen` schließt einen verspäteten Request nicht aus. Nur denselben gültigen Auftrag erneut senden. Kein Wechsel zu einer neuen UUID aufgrund eines Timeouts.
-4. **Bestätigt, Konflikt, gesperrt oder abgebrochen.** Nur `committed` mit passendem Beleg bestätigt den Dienst. Danach Plan erneut abrufen und spätere Änderungen getrennt anzeigen. `conflict` zeigt aktuellen Stand und erfordert eine neue Auswahl. `aborted` beendet die Übermittlung. Bei Widerruf, Ablauf, unklarer Uhr oder Identitätswechsel pausiert die Automatik. Keine persönlichen Details bis zur zulässigen Klärung. Bei Abbruchwunsch sofort lokal pausieren, bis zur Serverantwort „Abbruch offen“ zeigen.
+## Abmeldung, Verlust und Rücknahme
 
-### Serverjournal und Konkurrenz
+Die Abmeldung im privaten Kiosk sperrt die geöffneten Ansichten über BroadcastChannel und bricht laufende Browseranfragen ab. Bei verfügbarem Speicher entfernt die App Zeiten, IV und verschlüsselten Wunsch der betreffenden Sitzung. Ein ungeklärter Vorgang behält ID, Nachweisschlüssel und Vergleichsdigest für Status und Abbruch. Eine laufende Anfrage kann bereits angekommen sein. Die Abmeldung am Server muss gelingen, bevor das Gerät weitergegeben wird. Eine Offline-Seite beendet keine Serversitzung.
 
-Vorgeschlagenes additives Schema in der Vereinsdatenbank. Besitzketten, Eindeutigkeit und Löschregeln auch außerhalb von Django-Formularen erzwingen.
+Nach bestätigtem Endzustand löscht die App die lokale Zeile. Beim nächsten erfolgreichen Kontextabruf entfernt sie Einträge, deren Stand mehr als 24 Stunden zurückliegt. Bei einem eigenen ungeklärten Eintrag verweist sie auf die Leitung. Beim erneuten Vorbereiten mit Angeboten räumt der Server ungenutzte, seit mehr als einem Tag abgelaufene Vorbereitungen derselben Eigentümerkennung auf. Für verwaiste Kennungen, historische Belege und gesperrte Geräte fehlen noch verbindliche Löschfristen und ein unabhängiger Löschlauf.
 
-| Tabelle | Wesentliche Felder und Bedingungen |
-| --- | --- |
-| `OfflineDevice` | Zufällige ID, Verein, Generation, Camp, persönliche Referenz, öffentlicher Schlüssel, Fachkennung, geschützte Schlüsselreferenz, Status, Widerruf und Ablauf. Index auf Camp, Person und Status. |
-| `OfflinePreparation` | ID, gebundene Registrierung, Sitzungsrevision, Rechte-/Freigaberevision, Angebotsversionen, Ausgabe, Ende, erlaubter Zweck. Unveränderlich. Kein Sitzungstoken. |
-| `OperationJournal` | Eindeutig `(tenant, generation, operation_id)`, Camp, Person, Gerät, Vorbereitung, Aktion, kanonischer Inhaltsdigest, Zustand, Grund, Belegreferenz, Zeitpunkte. Index für offene Fälle nach Camp, Zustand und Alter. Endzustände bleiben unveränderlich. |
-| Dienst und Zuordnung | Bestehende Eindeutigkeit je Dienst und Person erhalten. Angebotsversion aus verbindlicher Dienstrevision und `assignment_revision` bilden. Änderungen an Datum, Zeiten, Aufgabe, Kapazität, Tausch oder Besetzung müssen sie auch über Sammelpfade erhöhen. |
+Der Browser kann Daten auch vorzeitig verlieren. [WebKit](https://webkit.org/blog/14403/updates-to-storage-policy/) entscheidet über die Speicherzuteilung. `persist()` ist eine Anfrage. Die verschlüsselte Auswahl schützt vor dem bloßen Lesen der Datenbank. Die übrigen Kennungen sind pseudonym und bleiben schutzbedürftig. Ein kompromittierter Origin kann [Web Crypto](https://www.w3.org/TR/WebCryptoAPI/) verwenden. Gerätesperre, Hardwarebindung, zuverlässige Fernlöschung, vollständige Wiederherstellung und Löschung zum Stichtag auf ausgeschalteten Geräten sind nicht garantiert.
 
-**Ablauf je Übernahme**
+Bei Verlust die Leitung über den unabhängigen Kontakt informieren, Zugänge widerrufen und betroffene Sitzungen sperren lassen. Ein Widerruf greift bei der nächsten Serverprüfung. Offline kann ein entsperrtes Gerät die neutralen Zeiten noch zeigen. Den aktuellen Dienstplan und bereits bestätigte Vorgänge prüfen. Eine leere lokale Liste beweist keinen vollständigen Abgleich.
 
-1. Server authentisiert die Sitzung erneut, prüft Gerätebeweis und Besitzkette und berechnet den Digest aus exakt definierten, typisierten Feldern einschließlich Bindung und Version. Nur serverseitig hinterlegte Angebote dieser Vorbereitung zulassen. Unbekannte Felder ablehnen. Die Challenge je Übertragung nur einmal verbrauchen. Der lokale Zustimmungswert dokumentiert die Bedienung, beweist aber keine Benutzerpräsenz auf einem kompromittierten Gerät. Bei identischer ID und gleichem Inhalt nach aktueller Leseberechtigung vorhandenes Resultat zurückgeben. Anderer Inhalt ergibt Konflikt. Andere Identität erhält keine Auskunft. Ein zweites Gerät mit neuer ID trifft zusätzlich auf die fachliche Eindeutigkeit.
-2. Für neue produktive Änderungen die einmalige aktuelle Portalzulassung nach [ADR, gleichzeitige Buchung und Sperre](adr-tenant-isolation.md) für ID, Inhalt, Revision und Generation anfordern. Sperre und Vergabe dort serialisieren. Lokale Vorbereitung ersetzt diese Prüfung nie. Bei Teilnetz zum Portal bleibt die Vergabe aus.
-3. In `transaction.atomic` Freigabe-, Camp-, Berechtigungs- und Gerätezeilen in vereinbarter Reihenfolge sperren, dann eindeutigen Journaleintrag anlegen oder sperren, anschließend den Dienst. Dieselbe Reihenfolge für Online-Schreiber, Widerruf und Abbruch festlegen. Nach Wartezeiten unmittelbar vor Änderung mit verlässlicher aktueller Serverzeit erneut alle Fristen, Sitzung, Rolle, Archivierung, Einwilligung, Revisionen, Angebot, Start, Kapazität und bestehende Zuordnung prüfen. Keine Übernahme auf Basis einer alten Sicht.
-4. Zuordnung, Versionsfortschreibung, Audit und Ergebnis gemeinsam festschreiben. Externe Wirkungen nur über deduplizierte Aufträge nach Commit. Bei fachlicher Kollision endgültigen Konflikt ohne Zuordnung sichern. Bei technischem Rollback bleibt die ID bis zur Klärung offen. Fehlende Abschlussmeldung mit dem Portal abgleichen. Bei Abbruch auch ohne frühere Journalzeile einen endgültigen Sperreintrag erzeugen, den ein später Schreiber nicht überschreiben kann.
-5. Nur für berechtigte Rollen offene Vorgänge mit Alter, Grund und nächstem Schritt anzeigen. Keine Nutzdaten im Betriebsprotokoll. Sperreinträge und Zuordnung von IDs mindestens über alle gültigen Übermittlungs-, Wiederanlauf- und Restorefenster erhalten. Vor Löschung muss ein erneutes Annehmen derselben Vorbereitung unmöglich sein. Fristen mit Betrieb und Datenschutz festlegen.
-
-**Finanzgrenze.** Der Pilot erzeugt keine Kostenposition. Für spätere kostenwirksame Abläufe Preis- und Angebotsstand, zahlendes Konto, empfangende Person und genauen Gesamtbetrag online neu bestätigen. `Charge.kiosk_confirmation_nonce`, `entry_nonce` in `create_participant_entry` einschließlich gelöschter Einträge und das [Auszahlungsjournal](../adr-443-credit-payout.md) erhalten. Beträge in EUR dezimal, bestehende Rundung und Historie beibehalten. Saldo = Soll − Zahlungen − anerkannte Auslagen + Auszahlungen. Für [#718](https://github.com/Camptower/camptower/issues/718) müssen Buchung, Audit, Journal, [Export](../../src/billing/finance_export.py) und Abschluss übereinstimmen. Finanzbestätigung auch über Status oder Outbox erst nach nachgewiesener dauerhaft wiederherstellbarer unabhängiger Kopie gemäß ADR. Bei Unsicherheit bleibt der Vorgang offen.
+Bei späterer Rücknahme zuerst neue Vorbereitungen und Vergaben sperren. Status und Abbruch für bestehende IDs bis zur Klärung erhalten. Danach lokale Bestände entfernen und den Worker auf die neutrale Karte umstellen. Keine belegte Journaltabelle zurückmigrieren. Die aktuelle Standardkonfiguration sperrt alle neuen Endpunkte gemeinsam. Ein getrennter produktiver Rücknahmepfad muss vor Freigabe nachgewiesen sein.
 
 ## Papierbetrieb und Wiederanlauf
 
-- Vor Schichtbeginn [Notfallkarte und Originale](../notbetrieb.pdf) nach [Textfassung](../notbetrieb.txt) vorbereiten. Persönlichen Treffpunkt, externe Rufnummer, Zuständigkeit und Vertretung ohne App erreichbar halten. Bei Stromausfall, leerem Speicher oder ungeklärter Identität sofort auf diesen Weg wechseln.
-- Bei Ausruf des Papierbetriebs digitale Vergabe soweit erreichbar sperren, vor Ort das Vormerken stoppen und Zeitpunkt dokumentieren. Eine Offline-Anweisung erreicht getrennte Geräte nicht sicher. Dienstvertretung vor Ort bleibt vorläufig. Bei Netzrückkehr Sperre zuerst setzen und bis zum Abgleich halten. Bereits durchgelaufene Anfragen einzeln prüfen.
-- Leitung gleicht Serverbelege, offene IDs je Gerät und nummerierte Papiermeldungen zu zweit ab. Gleiche ID nur einmal zählen. Bei unterschiedlichen IDs dieselbe Person, Zeit und Aufgabe fachlich prüfen. Fehlt eine ID, anhand der autorisierten Historie klären. Weder Papier noch ein leerer Browser lösen automatisch eine Nachbuchung aus. Abweichungen mit verantwortlicher Person und Entscheidung festhalten.
-- Probe A17 aus #840 unverändert durchführen. J01–J06 auf Seite 1, J07 und B01 getrennt auf Seite 2. Gleiche Frist und Rolle, eine Ausgabe. Fehlende oder doppelte Seite oder unvollständige Vernichtung hält den Fall offen. Auch dann vorhandene Blätter fristgerecht vernichten und offene Fälle vorher geschützt übergeben. Freigabe erst nach vollständigem Abgleich.
+- Vor Schichtbeginn [Notfallkarte und Originale](../notbetrieb.pdf) nach [Textfassung](../notbetrieb.txt) vorbereiten. Treffpunkt, externe Rufnummer, Zuständigkeit und Vertretung müssen ohne App erreichbar sein. Bei Stromausfall, fehlendem Speicher oder ungeklärter Identität auf dieses Verfahren wechseln.
+- Bei Ausruf des Papierbetriebs das Vormerken vor Ort stoppen. Die Leitung muss neue Vergaben sperren können und die Sperre bei Netzrückkehr bis zum Abgleich halten. Getrennte Geräte empfangen eine Sperranweisung nicht zuverlässig. Vorläufige Vertretungen und Zeitpunkt auf Papier festhalten. Schon vergebene Dienste einzeln prüfen.
+- Zwei Berechtigte vergleichen Belege, offene IDs und nummerierte Papiermeldungen. Eine ID zählt einmal. Bei unterschiedlichen IDs Person, Zeit und Aufgabe fachlich prüfen. Fehlt ein Nachweis, bleibt der Vorgang offen. Kein automatischer Papierimport. Beim Satz A17 stehen J01 bis J06 auf Seite 1, J07 und die erwachsene Begleitperson B01 getrennt auf Seite 2. Fehlt Seite 2, bleibt A17 offen. Rücknahme und Vernichtung folgen [#840](https://github.com/Camptower/camptower/pull/840).
 
-## Umsetzung in drei aufeinanderfolgenden PRs
+## Reproduzierbare Abnahme
 
-| PR und Verantwortung | Lieferumfang | Abnahme und Rückweg |
-| --- | --- | --- |
-| 1 · PWA, UX und Datenschutz | Private Hülle, Vorbereitung, minimierter Tagesplan, Speicherprüfung, Status und Papierlink. Cacheversionen und Tests der betroffenen Oberflächen gemeinsam anheben. Noch keine Sendefunktion. | Offline-Start über installiertes Symbol, kalter Neustart, Zugriffstrennung und leere Datenbank zeigen. Schalter aus und Hülle auf Karte zurückführen. |
-| 2 · Django, IAM und Datenbank | Enger Dienstbefehl, additive Revisionen, Registrierung, Journal, Status und Abbruch. Neue Logik in eigenen Modulen unter `src/billing/`. Bestehenden Webablauf gezielt gemeinsam testen. Nur synthetische Zulassungen im Test, kein produktiver Ersatz bei fehlender Autorität. | Konflikte, parallele Schreiber und verlorene Antwort reproduzieren. Vor Migration vorhandene Zuordnungen prüfen, Revisionen befüllen, Constraints validieren. Schreibzugang separat deaktivierbar halten. |
-| 3 · PWA, Betrieb und Qualitätssicherung | Bestätigungsdialog, verschlüsselter Ausgangskorb, automatischer und manueller Abgleich, Verlustweg, Fehleransichten, Geräteprobe und Anleitung für [#706](https://github.com/Camptower/camptower/issues/706). | Gesamte Matrix unten mit Belegen. Bei Rücknahme zuerst neue Aufträge stoppen, Status und Abbruch bis zur Klärung erhalten, dann lokale Bestände entfernen. Kein Rückbau belegter Journaltabellen. |
+Nur mit synthetischen Daten und den isolierten Testdatenbanken aus [CONTRIBUTING](../../CONTRIBUTING.md) und dem [Testleitfaden](../../tests/README.md) ausführen. Die neue Browserdatei aktiviert die Testautorität nur im eigenen Playwright-Worker. Ein lokaler Proxy unterbricht auch Verbindungen des Service Workers. Für reproduzierbare Zeitfenster starten die laufenden Testuhren in Django und im Browser am 12. Juli 2027 um 08:00 Uhr Berliner Zeit. Die Tests verwenden die echte Kiosk-Anmeldung, den Worker und die Django-Datenbank. Sie benötigen weder einen echten Verein noch Zugriff auf Cloudflare.
 
-**Versionswechsel.** Erst rückwärtskompatible Leser ausrollen, dann neue Schreiber aktivieren. Alte Worker und neue Tabs parallel prüfen. IndexedDB-Upgrades transaktional durchführen, bei blockierter Migration andere Tabs schließen lassen. Unbekannte Versionen sperren und vor Löschung klären. Ein alter Client darf nach Abschaltung keinen neuen Auftrag annehmen lassen. Bei Rollback auf eine Version ohne Statusweg vorher alle offenen IDs abgleichen oder einen kompatiblen Klärungsweg weiterbetreiben.
+```bash
+.venv/bin/python -m pytest -q tests/test_offline_shifts.py tests/test_pwa.py tests/test_kiosk_access.py tests/test_kiosk_shifts.py
+npx playwright test tests/e2e/offline_shifts.spec.js
+CAMPTOWER_UI_EVIDENCE=1 npx playwright test tests/e2e/offline_shifts.spec.js --project=chromium
+npm run test:local
+.venv/bin/python -m mypy src
+```
 
-**UI-Abstimmung.** Im [UI-Audit](../design/ui-audit.md) sind die Karten `node_15405931217189857364` und `node_875968379310870993` im Stitch-Projekt `10047472687122415544` belegt. Für Vorbereitung, offene Anfrage, Verlust und Konflikt vor Umsetzung eigene Ansichten nach [UI-Vertrag](../../context/agent-engineering.md#ui-and-stitch) abstimmen. Neue Elemente auf die private Dienstansicht begrenzen. Mit den Audit-Paketen für Validierung, Sitzungen, Dialoge und Navigation koordinieren.
-
-- N2 und N9 schützen. Bestehende Buchungsdialoge, unklare Schalterzustände, Mailvorschau und Erfolgsanzeige für Spenden bleiben getrennt. Kein Erfolgseffekt für Wartende.
-- K4/K7/K13 trennen handelnde und betroffene Person sowie Konto. K5/K6 erhalten Timeout und Zugriffsfehler. K8 betrifft Essensänderungen. Für K3/A5/C10, K10/K12 und A9/C1/C5 lange Inhalte, Fokus, sichtbare Fehlermeldungen, Tastatur und schmale Ansichten prüfen.
-- Stand, „Offen auf diesem Gerät“, letzte Serverprüfung und „Jetzt abgleichen“ in Textform anzeigen. Statuswechsel zugänglich ansagen. Helle und dunkle Ansichten auf Mobilgerät und Desktop mit synthetischen Daten dokumentieren. Vorhandene WebKit-Prüfungen für CSP und geladene Schriften aus #842 und #843 erhalten.
-
-## Abnahmeplan für die spätere Umsetzung
-
-**Aufbau.** Nur synthetische Daten. Zwei getrennte Vereine mit absichtlich gleichen lokalen IDs, zwei Camps, zwei Erwachsene, eine gesperrte Person, ein Familienmitglied, zwei private Geräte, ein gemeinsamer Kiosk und ein Dienst mit einem freien Platz. Zeit, Portal und Netzausfälle kontrolliert simulieren. SQLite und PostgreSQL als parallele Testjobs mit getrennten Datenbanken. Für Rennen auf PostgreSQL echte parallele Verbindungen mit definierten Haltepunkten verwenden. SQLite belegt funktionale Ergebnisse, seine Schreibsperren belegen keine PostgreSQL-Zeilensperren.
-
-| Probe über den realen Einstieg | Erwarteter Nachweis |
+| Nachweis | Prüfort |
 | --- | --- |
-| Installieren, `/kiosk/` → `/kiosk/shifts/` → vorbereiten, offline gehen, App schließen und über Symbol wieder öffnen | Tagesstand mit Datum oder Karte. Keine fremde Sitzung, keine persönlichen Inhalte nach Kaltstart. Beim Wiederöffnen online automatischer Statusabruf. Unvorbereitetes Gerät bleibt sicher. |
-| Verbindung vor Versand, nach Versand und direkt nach Commit trennen. App beenden, neu starten, Netz wechseln, automatisch und manuell erneut prüfen | Dieselbe Auftrags-ID, genau eine serverseitige Dienstzuordnung, ein fachlicher Auditvorgang und derselbe Beleg. Kein Erfolg vor Bestätigung. Bei nie angekommenem Auftrag höchstens eine Wirkung nach gültigem Retry. |
-| Zwei Tabs, zwei Geräte, letzte Kapazität, Online-Buchung gegen Sync, gleiche ID mit anderem Inhalt, Tausch oder geänderte Uhrzeit | Höchstens eine Vergabe, eindeutiger Konflikt für den Verlierer. Keine automatische Umbuchung, kein Tausch, keine zusätzliche Kostenposition. |
-| Access-Ablauf vor Versand und nach Commit lokal simulieren. 302/307, 401, 403 und HTML-Login mit 200 einzeln prüfen. Als andere Person, dann als dieselbe berechtigte Person zurückkehren | Anmeldung sichtbar, Auftrag bleibt offen, keine Nutzdaten am Login-Ziel. Konto B sieht nichts. Konto A klärt zuerst den Status. Bei gültiger Frist und fortbestehender Sitzung genau eine Zuordnung, auch bei mehrfacher Rückkehr. Nach Fristablauf keine automatische Neuvergabe. |
-| Access gültig, CampTower-Rolle im Offline-Zeitraum entzogen oder abgelaufen | Auch nach Access-Neuanmeldung und manuellem Retry keine neue Zuordnung, keine fremden Belege, keine Schleife. Eventuell schon verbuchte ID durch eine berechtigte Stelle klären. |
-| DNS-Ausfall, Captive Portal mit HTML 200, 403, 429, 5xx, Wartung, Portal getrennt, instabiles Netz, Hintergrund ohne Sync | Kein Erfolg aus HTML oder Netzsignal. Bestehende Hinweise sichtbar, begrenzte Wiederholungen, Fortsetzung im Vordergrund. |
-| Uhr vor und zurück, Schlafmodus, Frist exakt erreicht, Sommerzeit, abgelaufene Sitzung, Widerruf während Sperrwartezeit, fehlender Journalstand bei Abbruch | Keine neue Wirkung nach Ablauf oder endgültigem Abbruch. Frühere Wirkung bleibt unter aktuellem Leserecht klärbar. |
-| Falscher Verein, Camp, Rolle, Generation, PIN-Wechsel, Einwilligungsentzug, Geräteverlust, Offline-Logout, Kontowechsel, manipulierte Datensätze | Keine fremden Antworten, kein Replay nach Restore. Inhalt von Cache, IndexedDB, Verlauf, Logs und Vorschauen prüfen. Verlustweg ohne betreffendes Gerät durchspielen. |
-| Speicher voll, Browserdaten gelöscht, Worker-Wechsel, Stromausfall und Rückkehr zum Papier | Keine falsche Speicherbestätigung. A17 mit fehlender Seite bleibt offen. Papier-Doppelmeldung und verspäteter digitaler Auftrag führen zu einem dokumentierten Ergebnis. |
-| Online-Regressionsprobe für Kiosk, Essen, Nächte, Dienst, Verwaltung, Zahlung und Export | Bestehende Freigaben gelten weiter. Beim simulierten Antwortverlust plus Retry einer bestehenden idempotenten Buchung genau eine Buchung. Journal, Salden, Audit und Export vor und nach Restore vergleichen. |
+| Standardmäßig gesperrt, CSRF, private Hauptperson, Mindestalter, PIN, Sitzung, Lagerzugang, Einwilligung, Frist, Wiederherstellungsgeneration, Freigabe und unveränderte Finanzdaten | [Serverfälle](../../tests/test_offline_shifts.py) mit SQLite und PostgreSQL |
+| Parallele Übertragung desselben Befehls, zwei Geräte, reguläre Online-Buchung und Abbruch gegen Vergabe. Zuordnung und Journal müssen übereinstimmen. | Vier Rennen mit getrennten PostgreSQL-Verbindungen im [CI-Job für Konkurrenz](../../.github/workflows/ci.yml). SQLite überspringt nur diese Rennen in der neuen Datei. |
+| Offline öffnen, Seite und ganzen Browser mit demselben Testprofil neu starten, Netz und Vordergrund wechseln, manuell wiederholen, Antwort nach Commit verlieren, falschen Beleg abweisen, belegten Platz schützen | [Playwright](../../tests/e2e/offline_shifts.spec.js) in Chromium, Firefox und WebKit, einschließlich Vergleich der Datenbankzeilen |
+| Access vor und nach Vergabe, 302/307, 401/403, HTML mit 200, Teilnetz mit 503, wirksamer CampTower-Widerruf, Kontowechsel, Abmeldung mit zweitem Tab, Verlust des Lagerzugangs, manipulierte Uhr und verschlüsselter Inhalt, fehlender Speicher, ungeeignete Cache-Antwort | Dieselbe Browserdatei mit `@cross-browser`. Nur lokal simulierte Zugangsfehler. |
+| Gemeinsame Notfallkarte, normale Kiosk- und Verwaltungswege, finanzielle Idempotenz, Export und Abrechnung | [PWA-Bestand](../../tests/e2e/pwa.spec.js), [Einzelbuchungen](../../tests/test_participant_entries.py), [Export](../../tests/test_finance_export.py) und unveränderte Gesamtsuite |
 
-### Prüforte und Belege
+### Was vor einem echten Einsatz offen bleibt
 
-- [Tests der PWA](../../tests/test_pwa.py), [Zugang](../../tests/test_kiosk_access.py), [Dienste](../../tests/test_kiosk_shifts.py) und [Konkurrenz](../../tests/test_security_concurrency.py) erweitern. Zusätzlich [Anwesenheit](../../tests/test_kiosk_profile_attendance.py), [Essen](../../tests/test_meal_booking_overrides.py), [Einzelbuchungen](../../tests/test_participant_entries.py) und [Export](../../tests/test_finance_export.py) absichern.
-- [pwa.spec.js](../../tests/e2e/pwa.spec.js) überspringt mehrere Ausfallfälle außerhalb von Chromium. [fliegerlager.spec.js](../../tests/e2e/fliegerlager.spec.js) verwendet auch Kontexte mit gesperrten Workern. Neue Fälle mit aktivem Worker und steuerbarer lokaler Netzunterbrechung in Chromium, Firefox und WebKit ausführen. Für die [CI](../../.github/workflows/ci.yml) mit `@cross-browser` markieren und PostgreSQL-Fälle explizit in den Testlauf aufnehmen. Bestehende Tests, Schwellwerte und Browser beibehalten. Lokal `npm run test:local` und `.venv/bin/python -m mypy src` ergänzend ausführen.
-- **Echtes iPhone** mit iOS-Version, Home-Screen-Installation, Flugmodus, Prozessende, Kaltstart, Entsperren, Wiederverbindung bei geschlossener und offener App und Speicherverlust separat protokollieren. WebKit-Emulation reicht für diesen Nachweis nicht.
-- Pro Lauf Commit, Versionen, Störzeitpunkt, Auftrags-ID aus Testdaten, Zustände, Anzahl der Serverzeilen und Belege, Screenshots, Abweichungen und verantwortliche Abnahme dokumentieren. Keine echten Zugänge, Belege oder externen Sendungen.
+1. **Isolation und Rechte.** [#713](https://github.com/Camptower/camptower/issues/713), [#714](https://github.com/Camptower/camptower/issues/714) und [#704](https://github.com/Camptower/camptower/issues/704) müssen zwei getrennte Vereine mit gleichen lokalen IDs, Geräteentzug, aktuelle Berechtigungen und eine einmalige Portalzulassung auch bei Teilnetz und paralleler Sperre belegen. Die simulierte Generation ersetzt keinen Restore.
+2. **Echtes iPhone.** In einer freigegebenen isolierten Umgebung über Safari zum Home-Bildschirm hinzufügen, mit synthetischem Konto vorbereiten, im Flugmodus bestätigen, die App vollständig beenden und über das Symbol neu öffnen. Vor Netzrückkehr dürfen nur neutrale Zeiten erscheinen. Im Vordergrund wieder verbinden und genau eine Zuordnung prüfen. Wiederholen mit Netzrückkehr bei geschlossener App, neuer Anmeldung, Fristende, Geräteentzug und gelöschtem Speicher. Gerät, iOS-Version, Commit, Zeitpunkte und Ergebnisse dokumentieren. Desktop-WebKit deckt diese Probe nicht ab.
+3. **Betrieb und Datenschutz.** Freigegebene Zeitfenster und Kategorien, Sperr- und Verlustweg, Aufbewahrung, Schlüsselwechsel, Rücknahme, Vertretung und Ausfallziele aus [#698](https://github.com/Camptower/camptower/issues/698) festlegen. Wiederanlauf je Verein nach [#715](https://github.com/Camptower/camptower/issues/715) und unabhängigen Meldeweg mit der [Betriebsprobe](tenant-verification.md#last-und-notbetrieb) prüfen. Die Anleitung geht an [#706](https://github.com/Camptower/camptower/issues/706).
+4. **Finanzen.** [#718](https://github.com/Camptower/camptower/issues/718) verlangt nach Wiederherstellung den Abgleich von Buchungen, Verlauf, Export und Abschluss. `Charge.kiosk_confirmation_nonce`, `entry_nonce` und [Auszahlungsjournal](../adr-443-credit-payout.md) bleiben eigenständig. Der Dienstwunsch ist kein Verfahren für Zahlungen. Für eine spätere Finanzbestätigung gilt die unabhängige dauerhafte Sicherung der ADR.
 
-**Vor einem Pilot fehlen** die beschlossenen Ausfall- und Datenverlustziele samt Vertretung aus [#698](https://github.com/Camptower/camptower/issues/698), der getestete Wiederanlauf je Verein aus [#715](https://github.com/Camptower/camptower/issues/715), Isolation, Rechte, Freigaben, Finanzabgleich und die unabhängige Kontakt- und Papierprobe nach dem [Prüfplan](tenant-verification.md#last-und-notbetrieb). Keine dieser Betriebsproben wird durch die Prüfung dieses Dokuments erbracht.
+[#693](https://github.com/Camptower/camptower/issues/693) bleibt bis zu diesen Nachweisen offen. Es gibt keine Terminzusage für V0.2 und keine produktive Freigabe.

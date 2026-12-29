@@ -11,3 +11,19 @@ from config.settings import DATABASES
 _database = worker_database(Path(os.environ["E2E_DB_SNAPSHOT_DIR"]), Path(DATABASES["default"]["NAME"]))
 MEDIA_ROOT = _database.with_suffix(".media")
 BACKUP_DIR = _database.with_suffix(".backups")
+
+# Only this isolated Playwright worker can opt in. Normal settings have no switch.
+if os.environ.get("E2E_OFFLINE_SHIFT_MORNING"):
+    from tests.offline_authority import TestAuthority
+
+    OFFLINE_SHIFT_AUTHORITY = TestAuthority()
+
+    # Share a running test clock with the browser, even across a real local midnight.
+    from datetime import datetime, timedelta
+    from time import monotonic
+
+    from django.utils import timezone
+
+    _started = monotonic()
+    _morning = datetime.fromisoformat(os.environ["E2E_OFFLINE_SHIFT_MORNING"])
+    timezone.now = lambda: _morning + timedelta(seconds=monotonic() - _started)

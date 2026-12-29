@@ -3748,3 +3748,49 @@ class OperatorPolicy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_section_display()} · #{self.pk}"
+
+
+class OfflineShiftOperation(models.Model):
+    """Single-use preparation and durable receipt for one private shift claim."""
+
+    class State(models.TextChoices):
+        PREPARED = "prepared", "Vorbereitet"
+        COMMITTED = "committed", "Übernommen"
+        CONFLICT = "conflict", "Konflikt"
+        ABORTED = "aborted", "Abgebrochen"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.CharField(max_length=64, db_index=True)
+    authorization = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    offers = models.JSONField(default=dict)
+    challenge = models.CharField(max_length=32, blank=True)
+    challenge_until = models.DateTimeField(null=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PREPARED)
+    choice = models.CharField(max_length=32, blank=True)
+    assignment_id = models.PositiveBigIntegerField(null=True)
+    resolved_at = models.DateTimeField(null=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(state="prepared", resolved_at__isnull=True, assignment_id__isnull=True, choice="")
+                    | models.Q(state="aborted", resolved_at__isnull=False, assignment_id__isnull=True, choice="")
+                    | (
+                        models.Q(state="committed", resolved_at__isnull=False, assignment_id__isnull=False)
+                        & ~models.Q(choice="")
+                    )
+                    | (
+                        models.Q(state="conflict", resolved_at__isnull=False, assignment_id__isnull=True)
+                        & ~models.Q(choice="")
+                    )
+                ),
+                name="offline_shift_valid_outcome",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.pk} · {self.get_state_display()}"

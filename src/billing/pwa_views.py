@@ -1,11 +1,14 @@
 from typing import Any
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
+from django.views.decorators.http import require_GET
 
-PWA_CACHE_VERSION = 95
+from .offline_shifts import authority
+
+PWA_CACHE_VERSION = 96
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 4,
     "kiosk": PWA_CACHE_VERSION + 2,
@@ -76,21 +79,39 @@ def manifest(_request: HttpRequest, surface: str) -> JsonResponse:
     )
 
 
+def _cache_name(surface: str, shifts: bool) -> str:
+    suffix = "-shifts" if shifts else ""
+    return f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}{suffix}"
+
+
+@require_GET
+def offline_shifts(request: HttpRequest) -> HttpResponse:
+    """Precacheable, anonymous document. Never render session data or a CSRF token here."""
+    if authority() is None:
+        raise Http404
+    response = render(request, "billing/offline_shifts.html", {"cache_name": _cache_name("kiosk", True)})
+    response["X-CampTower-Shell"] = "shifts-v1"
+    return response
+
+
 def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
     """Serve the service worker at a URL matching its allowed scope."""
     config = PWA_SURFACES[surface]
     offline_url = f"/offline/?surface={surface}"
+    shifts = surface == "kiosk" and authority() is not None
     response = render(
         request,
         "billing/service_worker.js",
         {
-            "cache_name": f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}",
+            "cache_name": _cache_name(surface, shifts),
             "cache_prefix": f"fliegerlager-{surface}-",
             "local_live_ui": settings.LOCAL_TEST_LIVE_UI,
             "offline_url": offline_url,
+            "offline_shifts": shifts,
             "notification_icon_url": static(f"billing/icons/{config['icon']}-192.png"),
             "static_assets": [
                 offline_url,
+                *([static("billing/offline-shifts.js"), static("billing/offline-shifts.css")] if shifts else []),
                 static("billing/app-v8.css"),
                 static("billing/kiosk-recovery.css"),
                 static("billing/kiosk-shell-layout.css"),
@@ -128,7 +149,14 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
 
 def offline(request: HttpRequest) -> HttpResponse:
     """Render a generic offline fallback without application data."""
-    return render(request, "billing/offline.html", {"pwa_surface": request.GET.get("surface")})
+    surface = request.GET.get("surface")
+    response = render(
+        request,
+        "billing/offline.html",
+        {"pwa_surface": surface, "offline_shifts": surface == "kiosk" and authority() is not None},
+    )
+    response["X-CampTower-Shell"] = "card-v1"
+    return response
 
 
 def pwa_template_context(surface: str) -> dict[str, Any]:
@@ -138,6 +166,7 @@ def pwa_template_context(surface: str) -> dict[str, Any]:
     suffix = "kiosk" if surface == "kiosk" else surface
     return {
         "pwa_surface": surface,
+        "offline_shifts": surface == "kiosk" and authority() is not None,
         "pwa_manifest_url": reverse(f"pwa-manifest-{suffix}"),
         "pwa_worker_url": reverse(f"pwa-worker-{suffix}"),
         "pwa_worker_scope": PWA_SURFACES[surface]["scope"],

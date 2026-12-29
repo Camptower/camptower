@@ -1,0 +1,65 @@
+#shift-plan {
+  width: min(100%, 496px);
+  text-align: left;
+  gap: 20px;
+}
+
+#shift-plan [hidden] { display: none; }
+
+#shift-plan header,
+#shift-plan .shift-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#shift-plan header { flex-wrap: wrap; }
+#shift-plan header img { display: block; }
+#shift-plan h1 { flex: 1; margin: 0; }
+#shift-plan h2 { font-size: 1rem; margin: 0 0 4px; }
+
+.shift-result {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.shift-result[data-kind="warning"] { background: var(--warning-soft); }
+.shift-result[data-kind="success"] { background: var(--ok-soft); }
+#shift-plan .shift-result p { margin-top: 4px; }
+
+#shift-plan .shift-option {
+  padding: 12px;
+  margin: 8px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+
+#shift-plan label.shift-option { cursor: pointer; }
+#shift-plan .shift-option:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+#shift-plan input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+#shift-plan .shift-option span {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+#shift-plan #actions { display: grid; text-align: center; gap: 12px; }
+#shift-plan .button { white-space: normal; height: auto; line-height: 1.35; }
+#shift-plan details { border-top: 1px solid var(--line); padding-top: 12px; }
+#shift-plan summary { color: var(--accent); cursor: pointer; font-weight: 700; }
+#shift-plan details p { margin-top: 8px; }
+
+@media (max-width: 460px) {
+  #shift-plan { padding: 18px; gap: 16px; }
+  #shift-plan header { gap: 8px; }
+  #shift-plan h1 { font-size: 1rem; }
+}

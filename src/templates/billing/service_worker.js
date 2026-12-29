@@ -14,10 +14,30 @@ const CACHE_PREFIX = "{{ cache_prefix|escapejs }}";
 const OFFLINE_URL = "{{ offline_url|escapejs }}";
 const STATIC_ASSETS = [{% for asset in static_assets %}"{{ asset|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
-  self.skipWaiting();
-});
+async function installAssets() {
+  // Access and captive portals can answer a static request with HTTP 200.
+  const types = {
+    css: ["text/css"], js: ["application/javascript", "text/javascript"],
+    svg: ["image/svg+xml"], png: ["image/png"], woff2: ["font/woff2"],
+  };
+  const shells = new Map([[OFFLINE_URL, "card-v1"]]);
+  {% if offline_shifts %}shells.set("/kiosk/offline/", "shifts-v1");{% endif %}
+  const paths = new Set([...STATIC_ASSETS, ...shells.keys()]);
+  const files = await Promise.all([...paths].map(async path => {
+    const response = await fetch(path, { mode: "same-origin", redirect: "error", cache: "no-store" });
+    const type = response.headers.get("Content-Type")?.split(";")[0].toLowerCase();
+    const expected = shells.has(path)
+      ? type === "text/html" && response.headers.get("X-CampTower-Shell") === shells.get(path)
+      : types[path.split(".").pop()]?.includes(type);
+    if (response.status !== 200 || !expected) throw new Error("Offline-Datei nicht verfügbar.");
+    return [path, response];
+  }));
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(files.map(([path, response]) => cache.put(path, response)));
+  await self.skipWaiting();
+}
+
+self.addEventListener("install", event => event.waitUntil(installAssets()));
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -34,6 +54,13 @@ async function navigate(request) {
     if (response.status < 500 || response.headers.has("X-CampTower-Notice")) return response;
   } catch {
     // A lost response may follow a committed POST. Never retry it.
+    {% if offline_shifts %}
+    const url = new URL(request.url);
+    if (request.method === "GET" && !url.search && ["/kiosk/", "/kiosk/offline/"].includes(url.pathname)) {
+      const shell = await caches.match("/kiosk/offline/", { cacheName: CACHE_NAME });
+      if (shell) return shell;
+    }
+    {% endif %}
   }
   const card = await caches.match(OFFLINE_URL, { cacheName: CACHE_NAME });
   if (!card) return response || Response.error();
@@ -54,7 +81,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.method !== "GET") return;
   if (!STATIC_ASSETS.includes(url.pathname)) return;
-  event.respondWith(caches.match(url.pathname).then((cached) => cached || fetch(request)));
+  event.respondWith(caches.match(url.pathname, { cacheName: CACHE_NAME }).then((cached) => cached || fetch(request)));
 });
 
 self.addEventListener("push", (event) => {

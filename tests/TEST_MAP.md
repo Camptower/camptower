@@ -159,6 +159,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_kiosk_profile_subsidy.py`](test_kiosk_profile_subsidy.py)
 - [`test_kiosk_shifts.py`](test_kiosk_shifts.py)
 - [`test_mobile_touch_form_metadata.py`](test_mobile_touch_form_metadata.py)
+- [`test_offline_shifts.py`](test_offline_shifts.py) prüft Geräte- und Sitzungsbindung, Rechte, Fristen, Journal, Konflikte und parallele Vergabe mit PostgreSQL.
 - [`test_pwa.py`](test_pwa.py)
 
 ### Buchungen, Verpflegung, Teilnahme und Dienste
@@ -339,6 +340,7 @@ node --test tests/requestFailureFilter.test.js
 
 ### PWA
 
+- [`e2e/offline_shifts.spec.js`](e2e/offline_shifts.spec.js) nutzt einen lokalen Störungsproxy, aktive Worker, einen vollständigen Browserneustart und den privaten Kiosk in drei Browsern. [`offline_authority.py`](offline_authority.py) stellt die Zulassung ausschließlich im isolierten Test bereit.
 - [`e2e/pwa.spec.js`](e2e/pwa.spec.js)
 
 ## Node-Test
