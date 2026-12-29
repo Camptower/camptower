@@ -1,0 +1,7 @@
+Breite,Hoehe,Theme,Reduce,Aktive_Filter,Filterhoehe,Aktion_xywh,Vor_Loslassen_xywh,Active,Klick_bis_X_Fokus_ms,Klick_bis_Feld_ms,Nach_Ziehen_offen,Fokus_zurueck,Menuefokus_zurueck,POST
+1280,1024,H,False,1,44,"[756.7, 108, 142.3, 44]","[756.7, 108, 142.3, 44]",True,9.9,69.5,1,True,True,0
+1280,1024,D,True,1,44,"[756.7, 108, 142.3, 44]","[756.7, 108, 142.3, 44]",True,8.6,58.1,1,True,True,0
+390,884,H,False,1,44,"[8, 276, 374, 44]","[8, 276, 374, 44]",False,13.0,113.0,1,True,True,0
+390,884,D,True,1,44,"[8, 276, 374, 44]","[8, 276, 374, 44]",False,6.6,69.8,1,True,True,0
+768,1024,H,False,1,44,"[12, 479.2, 635.5, 44]","[12, 479.2, 635.5, 44]",False,7.8,78.8,1,True,True,0
+320,640,H,False,1,44,"[8, 276, 304, 44]","[8, 276, 304, 44]",False,9.6,76.8,1,True,True,0

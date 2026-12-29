@@ -72,11 +72,19 @@ def configured_push_endpoint_policy() -> PushEndpointPolicy:
     return PushEndpointPolicy.from_origins(getattr(settings, "WEB_PUSH_ALLOWED_ORIGINS", ()))
 
 
-def is_allowed_push_endpoint(endpoint: object) -> bool:
-    """Return whether the endpoint is currently allowed for Web Push delivery."""
+def delivery_push_endpoint_policy() -> PushEndpointPolicy:
+    """Resolve the operator restriction once per destination check or manual batch."""
     from .operator_policy import latest
 
-    if not configured_push_endpoint_policy().allows(endpoint):
-        return False
+    policy = configured_push_endpoint_policy()
+    if not policy.allowed_origins:
+        return policy
     row = latest("push")
-    return not row or not row.provider or _canonical_origin(endpoint, require_origin=False) == row.provider
+    if row and row.provider:
+        return PushEndpointPolicy(policy.allowed_origins.intersection([row.provider]))
+    return policy
+
+
+def is_allowed_push_endpoint(endpoint: object) -> bool:
+    """Return whether the endpoint is currently allowed for Web Push delivery."""
+    return delivery_push_endpoint_policy().allows(endpoint)

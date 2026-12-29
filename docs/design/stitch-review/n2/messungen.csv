@@ -1,0 +1,35 @@
+Fall,Version,Zugang,Rolle,Vorgang,Eingabe,Breite,Höhe,Modus,Antwortverzögerung_ms,POST_Nr,Browser_ab_Auslösung_ms,Server_ab_Eingang_1_ms,Django_bis_Antwort_ms,HTTP_am_Server,Aktive_Einträge,Bestätigungen
+1,Main,Seite,V,Zahlung,Enter,1280,1024,Hell,1650,1,10,0,13,302,2,2
+1,Main,Seite,V,Zahlung,Enter,1280,1024,Hell,1650,2,408,395,12,302,2,2
+1,N2,Seite,V,Zahlung,Enter,1280,1024,Hell,1650,1,5,0,13,200,1,1
+2,Main,Seite,V,Zahlung,Touch,390,884,Hell,1650,1,31,0,7,302,2,2
+2,Main,Seite,V,Zahlung,Touch,390,884,Hell,1650,2,414,383,9,302,2,2
+2,N2,Seite,V,Zahlung,Touch,390,884,Hell,1650,1,15,0,10,200,1,1
+3,Main,Tab,B,Zahlung,Enter,1280,1024,Hell,1650,1,13,0,9,302,2,2
+3,Main,Tab,B,Zahlung,Enter,1280,1024,Hell,1650,2,405,393,13,302,2,2
+3,N2,Tab,B,Zahlung,Enter,1280,1024,Hell,1650,1,4,0,14,200,1,1
+4,Main,Tab,B,Kostenposition,Enter,1280,1024,Hell,1650,1,13,0,9,302,2,2
+4,Main,Tab,B,Kostenposition,Enter,1280,1024,Hell,1650,2,404,391,11,302,2,2
+4,N2,Tab,B,Kostenposition,Enter,1280,1024,Hell,1650,1,8,0,16,200,1,1
+5,Main,Seite ohne JS,B,Zahlung,Touch,390,884,Hell,1650,1,7,0,13,302,2,2
+5,Main,Seite ohne JS,B,Zahlung,Touch,390,884,Hell,1650,2,410,403,13,302,2,2
+5,N2,Seite ohne JS,B,Zahlung,Touch,390,884,Hell,1650,1,13,0,9,302,1,1
+5,N2,Seite ohne JS,B,Zahlung,Touch,390,884,Hell,1650,2,412,399,8,302,1,1
+6,Main,Dialog,V,Zahlung,Touch,390,884,Hell,1650,1,15,0,8,200,1,1
+6,N2,Dialog,V,Zahlung,Touch,390,884,Hell,1650,1,17,0,9,200,1,1
+7,Main,Dialog,B,Kostenposition,Enter,1280,1024,Hell,1650,1,2,0,9,200,1,1
+7,N2,Dialog,B,Kostenposition,Enter,1280,1024,Hell,1650,1,4,0,13,200,1,1
+8,Main,Seite ohne JS,B,Kostenposition,Touch,390,884,Hell,1650,1,12,0,9,302,2,2
+8,Main,Seite ohne JS,B,Kostenposition,Touch,390,884,Hell,1650,2,413,400,9,302,2,2
+8,N2,Seite ohne JS,B,Kostenposition,Touch,390,884,Hell,1650,1,14,0,10,302,1,1
+8,N2,Seite ohne JS,B,Kostenposition,Touch,390,884,Hell,1650,2,413,399,12,302,1,1
+9,Main,Seite,B,Kostenposition,Touch,390,884,Dunkel,1650,1,31,0,9,302,2,2
+9,Main,Seite,B,Kostenposition,Touch,390,884,Dunkel,1650,2,432,402,16,302,2,2
+9,N2,Seite,B,Kostenposition,Touch,390,884,Dunkel,1650,1,19,0,10,200,1,1
+10,Main,Tab,V,Zahlung,Enter,1280,1024,Dunkel,1650,1,14,0,7,302,2,2
+10,Main,Tab,V,Zahlung,Enter,1280,1024,Dunkel,1650,2,411,392,10,302,2,2
+10,N2,Tab,V,Zahlung,Enter,1280,1024,Dunkel,1650,1,5,0,9,200,1,1
+11,Main,Dialog,B,Kostenposition,Touch,390,884,Dunkel,1650,1,19,0,10,200,1,1
+11,N2,Dialog,B,Kostenposition,Touch,390,884,Dunkel,1650,1,14,0,10,200,1,1
+12,Main,Dialog,V,Zahlung,Enter,1280,1024,Dunkel,1650,1,3,0,8,200,1,1
+12,N2,Dialog,V,Zahlung,Enter,1280,1024,Dunkel,1650,1,4,0,10,200,1,1

@@ -15,6 +15,31 @@ from tests.factories import CampFactory, GroupFactory, ParticipantFactory, Price
 from tests.kiosk_helpers import authenticate_kiosk_session
 
 
+def _close_booking_before_camp_lock(monkeypatch, camp, meal_date):
+    original_fetch_all = QuerySet._fetch_all
+    state = {"override_injected": False}
+
+    def inject_close_before_camp_lock(queryset):
+        was_unfetched = queryset._result_cache is None
+        if (
+            was_unfetched
+            and not state["override_injected"]
+            and queryset.query.select_for_update
+            and queryset.model is Camp
+        ):
+            state["override_injected"] = True
+            MealBookingOverride.objects.create(
+                camp=camp,
+                meal_date=meal_date,
+                meal=MealSignup.Meal.DINNER,
+                state=MealBookingOverride.State.CLOSED,
+            )
+        original_fetch_all(queryset)
+
+    monkeypatch.setattr(QuerySet, "_fetch_all", inject_close_before_camp_lock)
+    return state
+
+
 @pytest.mark.django_db
 def test_meal_manager_can_reopen_tomorrow_after_cutoff_per_meal(kiosk_client, monkeypatch):
     """Reproduce issue #416: cutoff closure must be overridable per meal slot."""
@@ -270,23 +295,7 @@ def test_booking_rechecks_manual_close_after_acquiring_camp_lock(kiosk_client, m
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
     session.save()
-    original_fetch_all = QuerySet._fetch_all
-    override_injected = False
-
-    def close_booking_before_camp_lock(queryset):
-        nonlocal override_injected
-        was_unfetched = queryset._result_cache is None
-        if was_unfetched and not override_injected and queryset.query.select_for_update and queryset.model is Camp:
-            override_injected = True
-            MealBookingOverride.objects.create(
-                camp=camp,
-                meal_date=meal_date,
-                meal=MealSignup.Meal.DINNER,
-                state=MealBookingOverride.State.CLOSED,
-            )
-        original_fetch_all(queryset)
-
-    monkeypatch.setattr(QuerySet, "_fetch_all", close_booking_before_camp_lock)
+    override_state = _close_booking_before_camp_lock(monkeypatch, camp, meal_date)
 
     response = kiosk_client.post(
         reverse("kiosk-home"),
@@ -300,7 +309,7 @@ def test_booking_rechecks_manual_close_after_acquiring_camp_lock(kiosk_client, m
         },
     )
 
-    assert override_injected is True
+    assert override_state["override_injected"] is True
     assert response.status_code == 302
     assert not MealSignup.objects.filter(
         participant=participant,
@@ -338,23 +347,7 @@ def test_retraction_rechecks_manual_close_after_acquiring_camp_lock(kiosk_client
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
     session.save()
-    original_fetch_all = QuerySet._fetch_all
-    override_injected = False
-
-    def close_booking_before_camp_lock(queryset):
-        nonlocal override_injected
-        was_unfetched = queryset._result_cache is None
-        if was_unfetched and not override_injected and queryset.query.select_for_update and queryset.model is Camp:
-            override_injected = True
-            MealBookingOverride.objects.create(
-                camp=camp,
-                meal_date=meal_date,
-                meal=MealSignup.Meal.DINNER,
-                state=MealBookingOverride.State.CLOSED,
-            )
-        original_fetch_all(queryset)
-
-    monkeypatch.setattr(QuerySet, "_fetch_all", close_booking_before_camp_lock)
+    override_state = _close_booking_before_camp_lock(monkeypatch, camp, meal_date)
 
     response = kiosk_client.post(
         reverse("kiosk-home"),
@@ -363,7 +356,7 @@ def test_retraction_rechecks_manual_close_after_acquiring_camp_lock(kiosk_client
 
     signup.refresh_from_db()
     charge.refresh_from_db()
-    assert override_injected is True
+    assert override_state["override_injected"] is True
     assert response.status_code == 200
     assert signup.status == MealSignup.Status.ACTIVE
     assert charge.deleted_at is None

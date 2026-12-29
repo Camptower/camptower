@@ -86,8 +86,8 @@ def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_ca
 
     assert job["runs-on"] == "ubuntu-24.04"
     assert container["image"] == (
-        "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
-        "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
+        "mcr.microsoft.com/playwright:v1.66.1-noble@sha256:"
+        "6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
     )
     assert "python scripts/check_playwright_image.py" in run_commands
     assert "python -m pip install -r requirements-dev.txt" in run_commands
@@ -243,6 +243,29 @@ def test_ci_has_diagnosable_jobs_and_stable_aggregate_gate() -> None:
         "position-report-performance",
     }
     assert "failure|cancelled|*) exit 1" in gate["steps"][0]["run"]
+
+
+def test_postgresql_concurrency_job_includes_all_db_specific_cases() -> None:
+    jobs = dict(_ci_workflow()["jobs"])
+    job = dict(jobs["security-concurrency"])
+    step = next(dict(item) for item in job["steps"] if item.get("name") == "PostgreSQL concurrency regression tests")
+    tool, *selectors = step["run"].split()
+    assert tool == "pytest"
+    assert all(selector.startswith("tests/") for selector in selectors)
+    assert {
+        "tests/test_security_concurrency.py",
+        "tests/test_seed_staging_demo.py",
+        "tests/test_extend_staging_demo.py",
+        "tests/test_consent_guardian_access.py::test_issue_stores_only_scoped_digests_and_link_or_code_consumes_same_ticket",
+        "tests/test_consent_guardian_delivery.py::test_admin_send_delivers_neutral_link_and_code_without_persisting_plaintext",
+        "tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot",
+        "tests/test_consent_guardian_submissions.py::test_guardian_portal_submission_is_pending_and_records_verified_contact_not_child_self",
+        "tests/test_consent_guardians.py::test_admin_can_revoke_contact_and_foreign_camp_contacts_are_hidden",
+        "tests/test_operator_policy.py::test_postgres_concurrent_policy_writes_only_one_winner",
+        "tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once",
+        "tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row",
+        "tests/test_credit_payout.py::test_concurrent_payouts_cannot_exceed_credit_on_postgresql",
+    } <= set(selectors)
 
 
 def test_position_report_benchmark_uses_sqlite_and_postgres_matrix_and_uploads_results() -> None:

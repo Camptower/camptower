@@ -14,7 +14,8 @@
         <h1>{{ title }}</h1>
       </div>
     </header>
-    <form method="post" class="form-grid"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data">
+    <form method="post" class="form-grid"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data"
+          {% if entry_name %}data-entry-name="{{ entry_name }}" data-entry-check="{{ entry_check }}" data-entry-return="{{ participant_return }}"{% endif %}>
       {% csrf_token %}
       {% if form.feature_meals %}
         {{ form.non_field_errors }}
@@ -45,9 +46,25 @@
       <div class="form-actions">
         {% if participant_return %}<a class="button button-secondary" href="{{ participant_return }}">Abbrechen</a>
         {% elif participant %}<a class="button button-secondary" href="{% url 'participant-detail' participant.pk %}">Abbrechen</a>{% endif %}
-        <button type="submit">Speichern</button>
+        <button type="submit"{% if entry_error %} disabled{% endif %}>Speichern</button>
       </div>
     </form>
+    {% if entry_name %}
+      {% if entry_error %}
+        <div class="entry-status-actions">
+          <a class="button" href="{{ entry_check }}">Einträge prüfen</a>
+          <a class="button button-secondary" href="{{ request.get_full_path }}">Neues Formular öffnen</a>
+        </div>
+      {% else %}
+        <div role="status" aria-atomic="true" data-entry-status></div>
+        <noscript>
+          <p>Falls die Bestätigung ausbleibt, kannst du dieses Formular erneut senden.</p>
+          <div class="entry-status-actions">
+            <a class="button button-secondary" href="{{ entry_check }}">Einträge prüfen</a>
+          </div>
+        </noscript>
+      {% endif %}
+    {% endif %}
   </section>
   {% if form.feature_consent %}
     <dialog class="contextual-dialog" id="new-camp-impact" aria-labelledby="new-camp-impact-title">

@@ -1,0 +1,15 @@
+Zugang,Rolle,Vorgang,Eingabe,Breite,Hoehe,Theme,Antwortverzoegerung_ms,POST_Nr,Browser_ab_Ausloesung_ms,Server_ab_erstem_Eingang_ms,Server_bis_Antwortbeginn_ms,HTTP_Server,HTTP_im_Browser,Datensaetze_nach_Versuch
+Seite,V,Zahlung,Enter,1280,1024,H,1650,1,30,0,20,302,,2
+Seite,V,Zahlung,Enter,1280,1024,H,1650,2,433,406,23,302,302,2
+Seite,V,Zahlung,Touch,390,884,H,1650,1,36,0,16,302,,2
+Seite,V,Zahlung,Touch,390,884,H,1650,2,435,399,14,302,302,2
+Tab,B,Zahlung,Enter,1280,1024,H,1650,1,16,0,15,302,,2
+Tab,B,Zahlung,Enter,1280,1024,H,1650,2,436,419,19,302,302,2
+Tab,B,Kostenposition,Enter,1280,1024,H,1650,1,19,0,21,302,,2
+Tab,B,Kostenposition,Enter,1280,1024,H,1650,2,439,420,22,302,302,2
+Seite ohne JS,B,Zahlung,Touch,390,884,H,1650,1,35,0,35,302,,2
+Seite ohne JS,B,Zahlung,Touch,390,884,H,1650,2,467,432,27,302,302,2
+Dialog,V,Zahlung,Touch,390,884,H,1650,1,24,0,16,200,200,1
+Dialog,B,Kostenposition,Enter,1280,1024,H,1650,1,9,0,20,200,200,1
+Portal,Vertretung,Erklärung,Enter,390,884,H,1650,1,11,0,32,302,,1
+Portal,Vertretung,Erklärung,Enter,390,884,H,1650,2,425,414,27,409,409,1

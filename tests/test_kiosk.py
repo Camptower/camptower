@@ -1,5 +1,5 @@
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -12,6 +12,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 from reportlab.pdfgen.canvas import Canvas
 
+from billing.finance_export import build_finance_export_data
 from billing.kiosk_access import (
     KIOSK_ACCESS_COOKIE_NAME,
     KIOSK_FAMILY_MEMBER_SESSION_KEY,
@@ -2867,6 +2868,81 @@ def test_kiosk_can_cancel_own_quick_booking_within_cancel_window(kiosk_client):
     charge.refresh_from_db()
     assert charge.deleted_at is not None
     assert charge.deleted_by is None
+    original_day = timezone.localdate(charge.created_at)
+    export = build_finance_export_data(camp=camp, period_start=original_day, period_end=timezone.localdate())
+    assert sorted(row.amount for row in export.rows if row.reference == charge.booking_reference) == [
+        Decimal("-1.50"),
+        Decimal("1.50"),
+    ]
+
+
+@pytest.mark.django_db
+def test_restoring_own_quick_cancel_preserves_each_cancellation_in_finance_export(kiosk_client, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from billing.models import BookingAuditLog
+    from tests.factories import SuperUserFactory
+
+    today = timezone.localdate()
+    tomorrow = today + timedelta(days=1)
+    start = timezone.make_aware(datetime.combine(today, time(23, 56)))
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    camp = CampFactory(starts_on=today, ends_on=tomorrow)
+    participant = ParticipantFactory(camp=camp)
+    charge = Charge.objects.create(
+        participant=participant,
+        kind=Charge.Kind.DRINK,
+        description="Wasser (Kiosk)",
+        unit_price=Decimal("1.50"),
+        occurred_on=today,
+        kiosk_booked_by=participant,
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    admin = ChargeAdmin(Charge, AdminSite())
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    charges = Charge.objects.filter(pk=charge.pk)
+
+    def export(first=today, last=tomorrow):
+        return build_finance_export_data(camp=camp, period_start=first, period_end=last)
+
+    # Both cancellations fall inside the original 15-minute window, across midnight.
+    for cycle, minutes in enumerate((2, 7), start=1):
+        cancel_time = start + timedelta(minutes=minutes)
+        monkeypatch.setattr(timezone, "now", lambda now=cancel_time: now)
+        response = kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk})
+        assert response.status_code == 302
+        charge.refresh_from_db()
+        assert charge.deleted_at == cancel_time
+        assert not charge.kiosk_action_audit_logs.exists()
+        cancelled = export()
+        assert cancelled.totals["income"] == 0
+        restore_time = cancel_time + timedelta(minutes=3)
+        monkeypatch.setattr(timezone, "now", lambda now=restore_time: now)
+        admin.restore_selected_charges(request, charges)
+        restored = charge.audit_logs.filter(action=BookingAuditLog.Action.RESTORED).latest("pk")
+        assert restored.before["deleted_at"] == cancel_time.astimezone(UTC).isoformat()
+        data = export()
+        assert len({row.id for row in data.rows}) == len(data.rows) == cycle * 2 + 1
+        assert set(cancelled.rows).issubset(data.rows)
+        assert data.totals["income"] == Decimal("1.50")
+        assert data == export()
+        assert export(today, today).totals["income"] == 0
+        assert export(tomorrow, tomorrow).totals["income"] == Decimal("1.50")
+
+    # A later admin deletion must not invalidate either earlier self-cancellation.
+    admin.soft_delete_selected_charges(request, charges)
+    assert export().totals["income"] == 0
+    admin.restore_selected_charges(request, charges)
+    assert export().totals["income"] == Decimal("1.50")
+    assert len(export().rows) == 7
 
 
 @pytest.mark.django_db
@@ -3003,6 +3079,35 @@ def test_kiosk_linked_quick_booking_can_be_cancelled_by_booking_participant(kios
     charge.refresh_from_db()
     assert charge.kiosk_booked_by == booker
     assert charge.deleted_at is not None
+    today = timezone.localdate(charge.deleted_at)
+    data = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert sorted(row.amount for row in data.rows if row.reference == charge.booking_reference) == [
+        Decimal("-1.50"),
+        Decimal("1.50"),
+    ]
+
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+    restored = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert len(restored.rows) == 3
+    assert restored.totals["income"] == Decimal("1.50")
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "quick_cancel", "charge_id": charge.pk}).status_code == 302
+    )
+    replay = build_finance_export_data(camp=camp, period_start=today, period_end=today)
+    assert len({row.id for row in replay.rows}) == len(replay.rows) == 4
+    assert replay.totals["income"] == 0
+    assert replay == build_finance_export_data(camp=camp, period_start=today, period_end=today)
 
 
 @pytest.mark.django_db
@@ -3650,6 +3755,74 @@ def test_kiosk_retracts_meal_signup_and_soft_deletes_food_charge(kiosk_client, m
     assert signup.status == MealSignup.Status.RETRACTED
     assert signup.retracted_at is not None
     assert charge.deleted_at is not None
+
+    def movements(day):
+        export = build_finance_export_data(camp=camp, period_start=day, period_end=day)
+        return [row.amount for row in export.rows if row.reference == charge.booking_reference]
+
+    assert movements(date(2026, 7, 1)) == [Decimal("-7.00")]
+    assert movements(date(2026, 7, 2)) == [Decimal("7.00")]
+    assert movements(date(2026, 7, 3)) == []
+    assert movements(date(2026, 7, 1)) == [Decimal("-7.00")]
+    assert not charge.audit_logs.exists()
+
+
+@pytest.mark.django_db
+def test_restored_self_meal_remains_exportable_after_kiosk_rebooking(kiosk_client, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from django.contrib.admin import AdminSite
+    from django.test import RequestFactory
+
+    from billing.admin import ChargeAdmin
+    from tests.factories import SuperUserFactory
+
+    _freeze_meal_lock_time(monkeypatch, timezone.make_aware(datetime(2026, 7, 1, 10, 0)))
+    camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 10))
+    participant = ParticipantFactory(camp=camp)
+    PriceRuleFactory(
+        camp=camp,
+        kind=PriceRule.Kind.MEAL,
+        meal_type=MealSignup.Meal.DINNER,
+        is_default=True,
+        unit_price=Decimal("7.00"),
+        name="Abendessen",
+        foerdersatz=0,
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+    payload = {
+        "action": "meal",
+        "meal-meal_dates": date(2026, 7, 2).isoformat(),
+        "meal-meal": MealSignup.Meal.DINNER,
+        "meal-variant": MealSignup.Variant.NORMAL,
+    }
+    assert kiosk_client.post(reverse("kiosk-home"), payload).status_code == 302
+    signup = MealSignup.objects.get(participant=participant)
+    charge = signup.charge
+    assert (
+        kiosk_client.post(reverse("kiosk-home"), {"action": "meal_retract", "meal_signup_id": signup.pk}).status_code
+        == 302
+    )
+    charge.refresh_from_db()
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    old_ids = {row.id for row in data.rows if row.reference == charge.booking_reference}
+    assert sorted(row.amount for row in data.rows if row.reference == charge.booking_reference) == [
+        Decimal("-7.00"),
+        Decimal("7.00"),
+    ]
+    request = RequestFactory().post("/admin/billing/charge/")
+    request.user = SuperUserFactory()
+    request._messages = MagicMock()
+    ChargeAdmin(Charge, AdminSite()).restore_selected_charges(request, Charge.objects.filter(pk=charge.pk))
+    assert kiosk_client.post(reverse("kiosk-home"), payload).status_code == 302
+    signup.refresh_from_db()
+    assert signup.status == MealSignup.Status.ACTIVE
+    data = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+    entries = [row for row in data.rows if row.reference == charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [Decimal("-7.00"), Decimal("7.00"), Decimal("7.00")]
+    assert old_ids < {row.id for row in entries}
 
 
 @pytest.mark.django_db
@@ -4520,7 +4693,9 @@ def test_kiosk_meal_calendars_keep_slots_descriptions_prices_and_aria_separate(k
     assert breakfast_day["meals"][0]["price_rule"].name == "Standard Frühstück"
     assert breakfast_day["status"] == "booked"
     assert dinner_day["status"] == "empty"
-    assert f'name="meal_signup_id" value="{breakfast_signup.pk}"' in content
+    assert f'data-meal-signup-id="{breakfast_signup.pk}"' in content
+    assert 'id="breakfast-meal-calendar"' not in content
+    assert 'id="breakfast-meal-day-detail-' not in content
 
     dinner_calendar = content[
         content.index('id="meal-calendar-dialog"') : content.index(
@@ -4528,15 +4703,17 @@ def test_kiosk_meal_calendars_keep_slots_descriptions_prices_and_aria_separate(k
         )
     ]
     breakfast_calendar = content[
-        content.index('id="breakfast-meal-calendar"') : content.index(
-            "</dialog>", content.index('id="breakfast-meal-calendar"')
+        content.index('id="breakfast-meal-dialog"') : content.index(
+            "</dialog>", content.index('id="breakfast-meal-dialog"')
         )
     ]
     assert "Pasta mit Salat" in dinner_calendar
     assert "Pasta mit Salat" not in breakfast_calendar
     assert "Standard Frühstück" not in dinner_calendar
     assert "Standard Frühstück" in breakfast_calendar
-    assert "Frühstück:" in breakfast_calendar
+    assert "Frühstück nach Lagertag auswählen" in breakfast_calendar
+    assert "Gebucht" in breakfast_calendar
+    assert 'data-dialog-target="breakfast-bookings-dialog"' in breakfast_calendar
     assert "Abendessen:" in dinner_calendar
     assert 'aria-label="' in dinner_calendar
     assert 'aria-label="' in breakfast_calendar
@@ -4597,7 +4774,11 @@ def test_kiosk_breakfast_booking_without_price_is_rejected(kiosk_client, monkeyp
     )
 
     assert response.status_code == 200
-    assert b"kein Preis hinterlegt" in response.content
+    assert response.context["breakfast_meal_dialog_open"] is True
+    assert response.context["meal_dialog_open"] is False
+    breakfast_dialog = response.content.decode().split('id="breakfast-meal-dialog"', 1)[1].split("</dialog>", 1)[0]
+    assert 'role="alert"' in breakfast_dialog
+    assert "kein Preis hinterlegt" in breakfast_dialog
     assert not MealSignup.objects.filter(participant=participant).exists()
     assert not Charge.objects.filter(participant=participant, kind=Charge.Kind.FOOD).exists()
 

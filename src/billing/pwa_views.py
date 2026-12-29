@@ -5,7 +5,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
-PWA_CACHE_VERSION = 91
+PWA_CACHE_VERSION = 95
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 4,
     "kiosk": PWA_CACHE_VERSION + 2,
@@ -79,6 +79,7 @@ def manifest(_request: HttpRequest, surface: str) -> JsonResponse:
 def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
     """Serve the service worker at a URL matching its allowed scope."""
     config = PWA_SURFACES[surface]
+    offline_url = f"/offline/?surface={surface}"
     response = render(
         request,
         "billing/service_worker.js",
@@ -86,10 +87,10 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
             "cache_name": f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}",
             "cache_prefix": f"fliegerlager-{surface}-",
             "local_live_ui": settings.LOCAL_TEST_LIVE_UI,
-            "offline_url": "/offline/",
+            "offline_url": offline_url,
             "notification_icon_url": static(f"billing/icons/{config['icon']}-192.png"),
             "static_assets": [
-                "/offline/",
+                offline_url,
                 static("billing/app-v8.css"),
                 static("billing/kiosk-recovery.css"),
                 static("billing/kiosk-shell-layout.css"),
@@ -127,7 +128,7 @@ def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
 
 def offline(request: HttpRequest) -> HttpResponse:
     """Render a generic offline fallback without application data."""
-    return render(request, "billing/offline.html")
+    return render(request, "billing/offline.html", {"pwa_surface": request.GET.get("surface")})
 
 
 def pwa_template_context(surface: str) -> dict[str, Any]:

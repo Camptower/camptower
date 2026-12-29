@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, TypedDict, cast
 from uuid import UUID
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Max, Prefetch, Q, Sum
@@ -45,7 +46,7 @@ from .models import (
     ShiftAuditLog,
     validate_credit_payout_metadata,
 )
-from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP, is_admin
+from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP, is_admin, is_editor
 from .runtime_limits import current_limits
 
 _ATTENDANCE_PREFETCH_ATTRIBUTE = "prefetched_attendance_days"
@@ -710,6 +711,32 @@ class SettlementResult:
         return tuple(dict.fromkeys(line.target_name for line in self.lines if line.target_name))
 
 
+def _build_settlement_result(
+    participant: Participant,
+    lines: list[SettlementLine],
+    *,
+    total_paid: Decimal,
+    total_advanced: Decimal,
+    total_payouts: Decimal,
+) -> SettlementResult:
+    """Build a settlement result from loaded inputs and rounded line totals."""
+    total_gross = money(sum((line.gross_total for line in lines), ZERO))
+    total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
+    total_due = money(sum((line.total for line in lines), ZERO))
+    balance = money(total_due - total_paid - total_advanced + total_payouts)
+    return SettlementResult(
+        participant=participant,
+        lines=lines,
+        total_gross=total_gross,
+        total_subsidy=total_subsidy,
+        total_due=total_due,
+        total_paid=total_paid,
+        total_advanced=total_advanced,
+        total_payouts=total_payouts,
+        balance=balance,
+    )
+
+
 def money(value):
     return (value or ZERO).quantize(Decimal("0.01"))
 
@@ -819,6 +846,51 @@ def create_credit_payout(
 
 def rate(value):
     return (value or ZERO).quantize(Decimal("0.0001"))
+
+
+@transaction.atomic
+def create_participant_entry(
+    *,
+    participant: Participant,
+    actor_id: int | None,
+    nonce: UUID,
+    model: type[Charge] | type[Payment],
+    values: dict[str, Any],
+) -> tuple[Charge | Payment, bool]:
+    """Record one validated form intent, retaining the marker through edits and soft deletion."""
+    if actor_id is None:
+        raise PermissionDenied
+    account = Participant.objects.filter(pk=participant.pk, camp_id=participant.camp_id, archived_at__isnull=True)
+    # SQLite needs a write before any reads. PostgreSQL must still allow audit FK checks during deletion.
+    if connection.vendor == "sqlite":
+        available = bool(account.update(archived_at=F("archived_at")))
+    else:
+        available = account.select_for_update(no_key=True).exists()
+    if not available:
+        raise ValidationError("Das Zahlungskonto ist nicht mehr verfügbar.")
+    actor = get_user_model().objects.filter(pk=actor_id, is_active=True).first()
+    if actor is None or not is_editor(actor):
+        raise PermissionDenied
+    member = values.get("family_member")
+    if (
+        member is not None
+        and not ParticipantFamilyMember.objects.select_for_update(no_key=True)
+        .filter(pk=member.pk, guardian=participant)
+        .exists()
+    ):
+        raise ValidationError("Das Zielmitglied gehört nicht mehr zu diesem Zahlungskonto.")
+
+    # Look up the nonce alone, including deleted rows. Never use the amounts or dates as keys.
+    entry, created = model.objects.select_for_update(no_key=True).get_or_create(
+        entry_nonce=nonce, defaults={**values, "participant": participant}
+    )
+    if not created and (
+        entry.participant_id != participant.pk
+        or entry.deleted_at is not None
+        or any(getattr(entry, name) != value for name, value in values.items())
+    ):
+        raise ValidationError("Dieses Formular wurde bereits verwendet. Die neuen Angaben wurden nicht gespeichert.")
+    return entry, created
 
 
 def _lock_manual_charge_camp(camp_id: int) -> Camp:
@@ -1307,6 +1379,28 @@ def charge_audit_snapshot(charge: Charge) -> dict[str, str | None]:
     family_member = charge.family_member
     if family_member is not None:
         snapshot["family_member"] = family_member.full_name
+    canonical = charge.position_report_description
+    if canonical is not None and (
+        family_member is not None
+        or charge.kiosk_booked_by_id is not None
+        or charge.description.startswith(canonical + " für ")
+    ):
+        # The canonical label remains reliable even if a nullable kiosk actor
+        # relation was later cleared. Do not copy unrelated report labels.
+        snapshot["position_report_description"] = canonical
+    return snapshot
+
+
+def booking_restore_snapshot(charge: Charge) -> dict[str, str | None]:
+    """Capture restore state, retaining an unaudited self-service cancellation time."""
+    snapshot = charge_audit_snapshot(charge)
+    if (
+        charge.deleted_at is not None
+        and charge.deleted_by_id is None
+        and charge.kiosk_booked_by_id == charge.participant_id
+        and charge.kind in {Charge.Kind.DRINK, Charge.Kind.FOOD}
+    ):
+        snapshot["deleted_at"] = charge.deleted_at.isoformat()
     return snapshot
 
 
@@ -1315,6 +1409,7 @@ def kiosk_charge_audit_snapshot(charge: Charge) -> dict[str, str | None]:
     snapshot = charge_audit_snapshot(charge)
     snapshot.pop("description", None)
     snapshot.pop("family_member", None)
+    snapshot.pop("position_report_description", None)
     snapshot["deleted_at"] = charge.deleted_at.isoformat() if charge.deleted_at else None
     return snapshot
 
@@ -1349,6 +1444,19 @@ def create_booking_audit_log(
     if charge.deleted_at is not None:
         return None
     after = charge_audit_snapshot(charge)
+    if (
+        changed_by is not None
+        and (
+            charge.family_member_id is not None
+            or charge.kiosk_booked_by_id is not None
+            or before.get("position_report_description") is not None
+        )
+        and charge.position_report_description is None
+        and before.get("description") != after.get("description")
+    ):
+        # Record explicit human-entered free text. A null marker cannot be
+        # inferred merely from a missing canonical label on an old kiosk charge.
+        after["position_report_description"] = None
     if before == after:
         return None
     return BookingAuditLog.objects.create(
@@ -1493,7 +1601,7 @@ def restore_booking_from_audit_log(audit_log: BookingAuditLog, changed_by: Any) 
     if locked_audit_log.participant_id is None:
         raise ValidationError("Diese Buchung kann keinem Teilnehmer mehr zugeordnet werden.")
 
-    before = charge_audit_snapshot(restored_charge)
+    before = booking_restore_snapshot(restored_charge)
     restored_charge.deleted_at = None
     restored_charge.deleted_by = None
     restored_charge.save(update_fields=["deleted_at", "deleted_by"])
@@ -1811,6 +1919,34 @@ def payment_audit_snapshot(payment: Payment) -> dict[str, str | None]:
         "method": payment.method,
         "note": payment.note,
     }
+
+
+def create_payment_update_audit_log(
+    payment: Payment,
+    original: Payment,
+    changed_by: Any,
+) -> PaymentAuditLog | None:
+    """Append a snapshot pair for an active payment edit, including ownership provenance."""
+    before = {
+        **payment_audit_snapshot(original),
+        "participant_id": str(original.participant_id),
+        "camp_id": str(original.participant.camp_id),
+    }
+    after = {
+        **payment_audit_snapshot(payment),
+        "participant_id": str(payment.participant_id),
+        "camp_id": str(payment.participant.camp_id),
+    }
+    if before == after:
+        return None
+    return PaymentAuditLog.objects.create(
+        participant_id=original.participant_id,
+        payment=payment,
+        changed_by=changed_by,
+        action=PaymentAuditLog.Action.UPDATED,
+        before=before,
+        after=after,
+    )
 
 
 def create_payment_delete_audit_log(
@@ -2437,9 +2573,6 @@ def calculate_participant_settlement(participant):
         + drink_charge_lines(participant)
         + shared_expense_charge_lines(participant)
     )
-    total_gross = money(sum((line.gross_total for line in lines), ZERO))
-    total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
-    total_due = money(sum((line.total for line in lines), ZERO))
     total_paid = money(participant.payments.filter(deleted_at__isnull=True).aggregate(total=Sum("amount"))["total"])
     total_advanced = money(
         Expense.objects.filter(
@@ -2449,17 +2582,12 @@ def calculate_participant_settlement(participant):
         ).aggregate(total=Sum("amount"))["total"]
     )
     total_payouts = money(sum((payout.amount for payout in participant.credit_payouts.all()), ZERO))
-    balance = money(total_due - total_paid - total_advanced + total_payouts)
-    return SettlementResult(
-        participant=participant,
-        lines=lines,
-        total_gross=total_gross,
-        total_subsidy=total_subsidy,
-        total_due=total_due,
+    return _build_settlement_result(
+        participant,
+        lines,
         total_paid=total_paid,
         total_advanced=total_advanced,
         total_payouts=total_payouts,
-        balance=balance,
     )
 
 
@@ -2552,24 +2680,17 @@ def calculate_participant_settlements(
             + drink_charge_lines(participant, prefetched_participant.settlement_drink_entries)
             + shared_expense_charge_lines(participant, prefetched_participant.settlement_expense_allocations)
         )
-        total_gross = money(sum((line.gross_total for line in lines), ZERO))
-        total_subsidy = money(sum((line.subsidy_amount for line in lines), ZERO))
-        total_due = money(sum((line.total for line in lines), ZERO))
         total_paid = money(sum((payment.amount for payment in prefetched_participant.settlement_payments), ZERO))
         total_advanced = money(
             sum((expense.amount for expense in prefetched_participant.settlement_advanced_expenses), ZERO)
         )
         total_payouts = money(sum((payout.amount for payout in prefetched_participant.settlement_payouts), ZERO))
-        results[participant_id] = SettlementResult(
-            participant=participant,
-            lines=lines,
-            total_gross=total_gross,
-            total_subsidy=total_subsidy,
-            total_due=total_due,
+        results[participant_id] = _build_settlement_result(
+            participant,
+            lines,
             total_paid=total_paid,
             total_advanced=total_advanced,
             total_payouts=total_payouts,
-            balance=money(total_due - total_paid - total_advanced + total_payouts),
         )
     return results
 

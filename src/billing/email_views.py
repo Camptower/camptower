@@ -1,13 +1,18 @@
 import json
 import smtplib
+from collections import Counter
+from datetime import timedelta
+from typing import Any
+from uuid import uuid4
 
 from django.contrib import messages
 from django.core import signing
 from django.db.models import Count, Q
 from django.db.models.functions import Length
+from django.http import HttpRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
@@ -15,7 +20,7 @@ from .email_credentials import EmailCredentialError
 from .email_delivery import (
     has_valid_recipient_email,
     information_recipient_mapping,
-    queue_information_email_batch,
+    queue_information_notifications,
     queue_settlement_email_batch,
     requeue_failed_email_delivery,
     resolve_information_recipients,
@@ -23,61 +28,106 @@ from .email_delivery import (
     send_configuration_test_email,
     settlement_recipient_mapping,
 )
-from .email_forms import CampAnnouncementForm, EmailConfigurationForm, InformationEmailForm, SettlementEmailForm
-from .models import Camp, CampAnnouncement, EmailBatch, EmailConfiguration, EmailDelivery, EmailTestLog, SettlementRun
-from .notifications import queue_information_push_batch
+from .email_forms import (
+    CampAnnouncementForm,
+    EmailConfigurationForm,
+    InformationEmailForm,
+    ManualEmailContentForm,
+    SettlementEmailForm,
+)
+from .models import (
+    Camp,
+    CampAnnouncement,
+    EmailBatch,
+    EmailConfiguration,
+    EmailDelivery,
+    EmailTestLog,
+    ManualDispatchPreview,
+    SettlementRun,
+)
+from .notifications import InformationPushTarget, resolve_information_push_targets
 from .permissions import admin_required, editor_required, is_admin, is_huebers, meal_manager_required
 
-EMAIL_PREVIEW_SIGNING_SALT = "billing.manual-email-preview.v1"
-EMAIL_PREVIEW_RECIPIENT_HMAC_SALT = "billing.manual-email-preview.recipient-mapping.v1"
+EMAIL_PREVIEW_SIGNING_SALT = "billing.manual-email-preview.v2"
+EMAIL_PREVIEW_HMAC_SALT = "billing.manual-email-preview.content.v2"
 EMAIL_PREVIEW_MAX_AGE_SECONDS = 60 * 60
 PRIVATE_SYSTEM_EMAIL_KINDS = (EmailBatch.Kind.ACCOUNT_RECOVERY, EmailBatch.Kind.EMAIL_CHANGE)
 
 
-def _recipient_mapping_digest(recipient_mapping: list[dict[str, object]]) -> str:
-    """Return a keyed SHA-256 digest of the recipient mapping without exposing PII in tokens."""
-    serialized = json.dumps(recipient_mapping, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return salted_hmac(EMAIL_PREVIEW_RECIPIENT_HMAC_SALT, serialized, algorithm="sha256").hexdigest()
+def _preview_key(request: HttpRequest, scope: str) -> str:
+    """Isolate the latest decision in each session, camp or invoice run."""
+    return salted_hmac(
+        "billing.manual-email-preview.scope", f"{request.session.session_key}:{scope}", algorithm="sha256"
+    ).hexdigest()
 
 
-def _preview_payload(
+def _compose_form[F: ManualEmailContentForm](
+    request: HttpRequest, form_type: type[F], *, selection: str, preview_key: str, **kwargs: Any
+) -> tuple[F, str]:
+    """Only preview and confirm validate a complete message. Draft actions never submit it."""
+    actions = request.POST.getlist("action")
+    action = actions[0] if len(actions) == 1 else ""
+    form = form_type(request.POST if action in {"preview", "confirm"} else None, **kwargs)
+    if request.method == "POST" and (action != "confirm" or form.errors):
+        ManualDispatchPreview.objects.filter(pk=preview_key).delete()
+        if not form.is_bound:
+            form.restore_draft(request.POST, selection, action)
+    return form, action
+
+
+def _preview_digest(
     *,
-    kind: str,
-    scope_id: int,
+    key: str,
     user_id: int,
-    subject: str,
-    body: str,
-    selected_ids: list[str],
-    recipient_mapping: list[dict[str, object]],
-) -> dict[str, object]:
-    """Return the normalized state a sender explicitly previewed."""
-    return {
-        "kind": kind,
-        "scope_id": scope_id,
-        "user_id": user_id,
-        "subject": subject,
-        "body": body,
-        "selected_ids": sorted(int(selected_id) for selected_id in selected_ids),
-        "recipient_mapping_digest": _recipient_mapping_digest(recipient_mapping),
+    camp: Camp,
+    form: ManualEmailContentForm,
+    recipients: list[dict[str, object]],
+    people: list[tuple[int, str]] | None = None,
+    devices: list[InformationPushTarget] | None = None,
+) -> str:
+    """Bind every validated field, the displayed context and the actual destinations to this decision."""
+    payload = {
+        "scope": key,
+        "user": user_id,
+        "camp": [camp.pk, camp.name, camp.year],
+        "fields": form.cleaned_data,
+        "recipients": recipients,
+        "people": people,
+        "devices": devices,
     }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return salted_hmac(EMAIL_PREVIEW_HMAC_SALT, encoded, algorithm="sha256").hexdigest()
 
 
-def _sign_preview(payload: dict[str, object]) -> str:
-    """Sign one preview state without storing server-side session data."""
-    return signing.dumps(payload, salt=EMAIL_PREVIEW_SIGNING_SALT, compress=True)
+def _sign_preview(key: str, digest: str) -> str:
+    """Keep only a short-lived nonce. A stale session write must never resurrect a preview."""
+    now = timezone.now()
+    nonce = uuid4()
+    ManualDispatchPreview.objects.filter(expires_at__lte=now).delete()
+    ManualDispatchPreview.objects.update_or_create(
+        pk=key,
+        defaults={"nonce": nonce, "expires_at": now + timedelta(seconds=EMAIL_PREVIEW_MAX_AGE_SECONDS)},
+    )
+    return signing.dumps({"digest": digest, "nonce": nonce.hex}, salt=EMAIL_PREVIEW_SIGNING_SALT)
 
 
-def _matches_preview_token(token: str, payload: dict[str, object]) -> bool:
-    """Return whether a non-expired token represents exactly the current form state."""
+def _consume_preview(request: HttpRequest, key: str, digest: str) -> str:
+    """Only one concurrent request can delete the matching authorization."""
+    error = (
+        "Auswahl oder Inhalt wurde nach der Vorschau geändert oder die Vorschau ist abgelaufen. Bitte erneut prüfen."
+    )
+    tokens = request.POST.getlist("preview_token")
+    if len(tokens) != 1:
+        raise ValueError(error)
     try:
-        signed_payload = signing.loads(
-            token,
-            salt=EMAIL_PREVIEW_SIGNING_SALT,
-            max_age=EMAIL_PREVIEW_MAX_AGE_SECONDS,
-        )
-    except signing.BadSignature:
-        return False
-    return signed_payload == payload
+        signed = signing.loads(tokens[0], salt=EMAIL_PREVIEW_SIGNING_SALT, max_age=EMAIL_PREVIEW_MAX_AGE_SECONDS)
+    except signing.BadSignature as exc:
+        raise ValueError(error) from exc
+    nonce = signed["nonce"]
+    consumed, _ = ManualDispatchPreview.objects.filter(pk=key, nonce=nonce, expires_at__gt=timezone.now()).delete()
+    if not consumed or not constant_time_compare(signed["digest"], digest):
+        raise ValueError(error)
+    return nonce
 
 
 @sensitive_post_parameters("cloudflare_token", "password")
@@ -157,115 +207,99 @@ def information_email_compose(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     can_view_profile_pii = is_admin(request.user)
     configuration = EmailConfiguration.load()
-    participants = list(camp.participants.filter(archived_at__isnull=True).order_by("last_name", "first_name", "pk"))
-    initial = {
-        "subject": f"Information zu {camp.name} {camp.year}",
-        "channels": "email",
-        "show_in_kiosk": False,
-        "participants": [str(participant.pk) for participant in participants],
-    }
-    form = InformationEmailForm(
-        request.POST or None,
+    key = _preview_key(request, f"information:{camp.pk}")
+    form, action = _compose_form(
+        request,
+        InformationEmailForm,
+        selection="participants",
+        preview_key=key,
         camp=camp,
         include_email_addresses=can_view_profile_pii,
-        initial=initial,
+        initial={"subject": f"Information zu {camp.name} {camp.year}"},
     )
-    preview = None
-    preview_token = ""
-    if request.method == "POST" and form.is_valid():
-        channels = form.cleaned_data["channels"]
-        if channels in {"email", "both"} and not configuration.enabled:
-            form.add_error(None, "Der E-Mail-Versand ist in den Einstellungen deaktiviert.")
-        else:
-            preview = resolve_information_recipients(
-                camp=camp,
-                participant_ids=form.cleaned_data["participants"],
+    context = {
+        "camp": camp,
+        "configuration": configuration,
+        "form": form,
+        "targets": form["participants"],
+        "missing_participants": [person for person in form.people if not has_valid_recipient_email(person.email)],
+        "announcements": camp.announcements.order_by("-created_at"),
+        "can_view_profile_pii": can_view_profile_pii,
+        "preview_token": "",
+    }
+    if form.is_valid():
+        data = form.cleaned_data
+        channels = data["channels"]
+        selected_ids = data["participants"]
+        wants_email = channels in {"email", "both"}
+        wants_push = channels in {"push", "both"}
+        try:
+            recipients = resolve_information_recipients(camp=camp, participant_ids=selected_ids) if wants_email else []
+            push_targets = (
+                resolve_information_push_targets(camp=camp, participant_ids=selected_ids) if wants_push else []
             )
-            if channels in {"email", "both"} and not preview:
-                form.add_error(None, "Für die ausgewählten Teilnehmer wurde keine gültige E-Mail-Adresse gefunden.")
-            recipient_mapping = information_recipient_mapping(preview)
-            preview_payload = _preview_payload(
-                kind=EmailBatch.Kind.INFORMATION,
-                scope_id=camp.pk,
+            mapping = information_recipient_mapping(recipients)
+            selected = set(selected_ids)
+            people = [person for person in form.people if str(person.pk) in selected]
+            digest = _preview_digest(
+                key=key,
                 user_id=request.user.pk,
-                subject=form.cleaned_data["subject"],
-                body=form.cleaned_data["body"],
-                selected_ids=form.cleaned_data["participants"],
-                recipient_mapping=recipient_mapping,
+                camp=camp,
+                form=form,
+                recipients=mapping,
+                people=[(person.pk, person.full_name) for person in people],
+                devices=push_targets,
             )
-            preview_token = _sign_preview(preview_payload)
-            if request.POST.get("action") == "confirm":
-                if not _matches_preview_token(request.POST.get("preview_token", ""), preview_payload):
-                    form.add_error(
-                        None,
-                        "Auswahl oder Inhalt wurde nach der Vorschau geändert. Bitte Vorschau erneut prüfen.",
-                    )
-                else:
-                    success_parts = []
-                    batch = None
-                    if channels in {"email", "both"}:
-                        try:
-                            batch = queue_information_email_batch(
-                                camp=camp,
-                                participant_ids=form.cleaned_data["participants"],
-                                subject=form.cleaned_data["subject"],
-                                body=form.cleaned_data["body"],
-                                created_by=request.user,
-                                expected_recipient_mapping=recipient_mapping,
-                            )
-                            success_parts.append(f"{batch.deliveries.count()} E-Mail(s)")
-                        except ValueError as error:
-                            form.add_error(None, str(error))
-                            batch = None
+            # A refused confirmation must not become usable again when a channel recovers.
+            nonce = _consume_preview(request, key, digest) if action == "confirm" else None
+            if wants_email and not configuration.enabled:
+                raise ValueError("Der E-Mail-Versand ist in den Einstellungen deaktiviert.")
+            if wants_email and not recipients:
+                raise ValueError("Für die ausgewählten Teilnehmer wurde keine gültige E-Mail-Adresse gefunden.")
+            if not recipients and not push_targets and not data["show_in_kiosk"]:
+                raise ValueError(
+                    "Kein aktives Gerät für die Auswahl. Bitte andere Personen oder einen anderen Kanal wählen."
+                )
+            if nonce is not None:
+                batch, push_count = queue_information_notifications(
+                    dispatch_id=nonce,
+                    camp=camp,
+                    participant_ids=selected_ids,
+                    subject=data["subject"],
+                    body=data["body"],
+                    created_by=request.user,
+                    expected_recipient_mapping=mapping if wants_email else None,
+                    expected_push_targets=push_targets if wants_push else None,
+                    show_in_kiosk=data["show_in_kiosk"],
+                )
+                effects = []
+                if batch:
+                    effects.append("1 E-Mail-Adresse" if len(recipients) == 1 else f"{len(recipients)} E-Mail-Adressen")
+                if push_count:
+                    effects.append("1 Gerät" if push_count == 1 else f"{push_count} Geräte")
+                if effects:
+                    messages.success(request, f"Versand vorgemerkt für {' und '.join(effects)}.")
+                if data["show_in_kiosk"]:
+                    messages.success(request, "Die Ankündigung ist im Kiosk für das gesamte Lager sichtbar.")
+                if is_huebers(request.user):
+                    return redirect("camp-meal-overview", camp_id=camp.pk)
+                if batch and can_view_profile_pii:
+                    return redirect("email-batch-detail", batch_id=batch.pk)
+                return redirect("camp-detail", camp_id=camp.pk)
 
-                    if not form.errors and channels in {"push", "both"}:
-                        push_count = queue_information_push_batch(
-                            camp=camp,
-                            participant_ids=form.cleaned_data["participants"],
-                            title=form.cleaned_data["subject"],
-                            body=form.cleaned_data["body"],
-                        )
-                        success_parts.append(f"{push_count} Push-Benachrichtigung(en)")
-
-                    if not form.errors and form.cleaned_data.get("show_in_kiosk"):
-                        CampAnnouncement.objects.create(
-                            camp=camp,
-                            title=form.cleaned_data["subject"],
-                            body=form.cleaned_data["body"],
-                            created_by=request.user,
-                        )
-                        success_parts.append("Kiosk-Ankündigung")
-
-                    if not form.errors and success_parts:
-                        messages.success(
-                            request,
-                            f"Versand vorgemerkt: {', '.join(success_parts)}.",
-                        )
-                        if is_huebers(request.user):
-                            return redirect("camp-meal-overview", camp_id=camp.pk)
-                        if batch:
-                            return redirect("email-batch-detail", batch_id=batch.pk)
-                        return redirect("camp-detail", camp_id=camp.pk)
-    missing_participants = [
-        participant for participant in participants if not has_valid_recipient_email(participant.email)
-    ]
-    preview_context = (
-        preview if can_view_profile_pii or preview is None else [{"names": recipient.names} for recipient in preview]
-    )
-    return render(
-        request,
-        "billing/information_email_compose.html",
-        {
-            "camp": camp,
-            "configuration": configuration,
-            "form": form,
-            "missing_participants": missing_participants,
-            "preview": preview_context,
-            "preview_token": preview_token,
-            "announcements": camp.announcements.all().order_by("-created_at"),
-            "can_view_profile_pii": can_view_profile_pii,
-        },
-    )
+            devices = Counter(target.participant_id for target in push_targets)
+            context.update(
+                preview_token=_sign_preview(key, digest),
+                preview=recipients if can_view_profile_pii else [{"names": r.names} for r in recipients],
+                selected_count=len(people),
+                channel_label=dict(form.CHANNEL_CHOICES)[channels],
+                push_rows=[(person.full_name, devices[person.pk]) for person in people] if wants_push else [],
+                push_count=len(push_targets),
+                missing_selected=[person.full_name for person in people if not has_valid_recipient_email(person.email)],
+            )
+        except ValueError as error:
+            form.add_error(None, str(error))
+    return render(request, "billing/information_email_compose.html", context)
 
 
 @editor_required
@@ -306,90 +340,69 @@ def settlement_email_compose(request, run_id):
     """Preview and manually confirm invoice PDFs from one immutable settlement run."""
     run = get_object_or_404(SettlementRun.objects.select_related("camp"), pk=run_id)
     configuration = EmailConfiguration.load()
-    settlements = list(run.settlements.select_related("participant").order_by("participant_name", "pk"))
-    eligible_ids = [
-        settlement.pk for settlement in settlements if has_valid_recipient_email(settlement.participant.email)
-    ]
-    initial = {
-        "subject": f"Abrechnung {run.camp.name} {run.camp.year} · V{run.version}",
-        "body": "Im Anhang findest du deine Abrechnung.",
-        "settlements": [str(settlement_id) for settlement_id in eligible_ids],
-    }
-    form = SettlementEmailForm(
-        request.POST or None,
-        run=run,
-        initial=initial,
-    )
-    preview = None
-    preview_token = ""
-    has_previously_sent = False
-    has_already_queued = False
-    if request.method == "POST" and form.is_valid():
-        if not configuration.enabled:
-            form.add_error(None, "Der E-Mail-Versand ist in den Einstellungen deaktiviert.")
-        else:
-            preview = resolve_settlement_recipients(
-                run=run,
-                settlement_ids=form.cleaned_data["settlements"],
-            )
-            recipient_mapping = settlement_recipient_mapping(preview)
-            preview_payload = _preview_payload(
-                kind=EmailBatch.Kind.SETTLEMENT,
-                scope_id=run.pk,
-                user_id=request.user.pk,
-                subject=form.cleaned_data["subject"],
-                body=form.cleaned_data["body"],
-                selected_ids=form.cleaned_data["settlements"],
-                recipient_mapping=recipient_mapping,
-            )
-            preview_token = _sign_preview(preview_payload)
-            has_previously_sent = any(recipient.previously_sent for recipient in preview)
-            has_already_queued = any(recipient.already_queued for recipient in preview)
-            if request.POST.get("action") == "confirm":
-                if not _matches_preview_token(request.POST.get("preview_token", ""), preview_payload):
-                    form.add_error(
-                        None,
-                        "Auswahl oder Inhalt wurde nach der Vorschau geändert. Bitte Vorschau erneut prüfen.",
-                    )
-                elif has_already_queued:
-                    form.add_error(None, "Mindestens eine Rechnung ist bereits zum Versand vorgemerkt.")
-                elif not has_previously_sent or request.POST.get("confirm_resend") == "yes":
-                    try:
-                        batch = queue_settlement_email_batch(
-                            run=run,
-                            settlement_ids=form.cleaned_data["settlements"],
-                            subject=form.cleaned_data["subject"],
-                            body=form.cleaned_data["body"],
-                            created_by=request.user,
-                            expected_recipient_mapping=recipient_mapping,
-                            confirm_resend=request.POST.get("confirm_resend") == "yes",
-                        )
-                    except ValueError as error:
-                        form.add_error(None, str(error))
-                    else:
-                        messages.success(
-                            request,
-                            f"{batch.deliveries.count()} Rechnung(en) wurden zum Versand vorgemerkt.",
-                        )
-                        return redirect("email-batch-detail", batch_id=batch.pk)
-    missing_snapshots = [
-        settlement for settlement in settlements if not has_valid_recipient_email(settlement.participant.email)
-    ]
-    return render(
+    key = _preview_key(request, f"settlement:{run.pk}")
+    form, action = _compose_form(
         request,
-        "billing/settlement_email_compose.html",
-        {
-            "camp": run.camp,
-            "configuration": configuration,
-            "form": form,
-            "missing_snapshots": missing_snapshots,
-            "preview": preview,
-            "preview_token": preview_token,
-            "has_previously_sent": has_previously_sent,
-            "has_already_queued": has_already_queued,
-            "run": run,
+        SettlementEmailForm,
+        selection="settlements",
+        preview_key=key,
+        run=run,
+        initial={
+            "subject": f"Abrechnung {run.camp.name} {run.camp.year} · V{run.version}",
+            "body": "Im Anhang findest du deine Abrechnung.",
         },
     )
+    context = {
+        "camp": run.camp,
+        "run": run,
+        "configuration": configuration,
+        "form": form,
+        "targets": form["settlements"],
+        "missing_snapshots": [s for s in form.snapshots if not has_valid_recipient_email(s.participant.email)],
+        "preview_token": "",
+    }
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            recipients = resolve_settlement_recipients(run=run, settlement_ids=data["settlements"])
+            mapping = settlement_recipient_mapping(recipients)
+            digest = _preview_digest(key=key, user_id=request.user.pk, camp=run.camp, form=form, recipients=mapping)
+            previously_sent = any(recipient.previously_sent for recipient in recipients)
+            already_queued = any(recipient.already_queued for recipient in recipients)
+            confirm_resend = request.POST.getlist("confirm_resend") == ["yes"]
+            if action == "confirm" and previously_sent and not already_queued and not confirm_resend:
+                raise ValueError("Bereits versendete Rechnungen müssen erneut bestätigt werden.")
+            nonce = _consume_preview(request, key, digest) if action == "confirm" else None
+            if not configuration.enabled:
+                raise ValueError("Der E-Mail-Versand ist in den Einstellungen deaktiviert.")
+            if nonce is not None:
+                if already_queued:
+                    raise ValueError("Mindestens eine Rechnung ist bereits zum Versand vorgemerkt.")
+                batch = queue_settlement_email_batch(
+                    run=run,
+                    settlement_ids=data["settlements"],
+                    subject=data["subject"],
+                    body=data["body"],
+                    created_by=request.user,
+                    expected_recipient_mapping=mapping,
+                    confirm_resend=confirm_resend,
+                )
+                count = len(recipients)
+                summary = "1 Rechnung wurde" if count == 1 else f"{count} Rechnungen wurden"
+                messages.success(request, f"{summary} zum Versand vorgemerkt.")
+                return redirect("email-batch-detail", batch_id=batch.pk)
+
+            context.update(
+                preview_token=_sign_preview(key, digest),
+                preview=recipients,
+                selected_count=len(recipients),
+                address_count=len({recipient.email for recipient in recipients}),
+                has_previously_sent=previously_sent,
+                has_already_queued=already_queued,
+            )
+        except ValueError as error:
+            form.add_error(None, str(error))
+    return render(request, "billing/settlement_email_compose.html", context)
 
 
 @admin_required
