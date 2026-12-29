@@ -25,20 +25,20 @@ from billing.models import (
 from billing.permissions import EDITOR_GROUP
 from billing.services import charge_audit_snapshot, payment_audit_snapshot
 from tests.factories import (
+    ActorFactory,
     ChargeFactory,
     ExpenseFactory,
     GroupFactory,
     ParticipantFactory,
     ParticipantFamilyMemberFactory,
     PaymentFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
 @pytest.mark.django_db
 def test_charge_admin_disables_hard_delete_and_locks_soft_deleted_ledger_fields():
-    admin_user = SuperUserFactory(username="charge-admin")
+    admin_user = SuperUserActorFactory(username="charge-admin")
     active_charge = ChargeFactory(description="Aktive Buchung", unit_price=Decimal("12.00"))
     deleted_charge = ChargeFactory(
         participant=active_charge.participant,
@@ -75,7 +75,7 @@ def test_charge_admin_disables_hard_delete_and_locks_soft_deleted_ledger_fields(
 
 @pytest.mark.django_db
 def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(client):
-    admin_user = SuperUserFactory(username="charge-form-admin")
+    admin_user = SuperUserActorFactory(username="charge-form-admin")
     participant = ParticipantFactory()
     other_participant = ParticipantFactory(camp=participant.camp)
     family_member = ParticipantFamilyMemberFactory(guardian=participant)
@@ -172,7 +172,7 @@ def test_deleted_charge_admin_change_is_read_only_and_active_remains_editable(cl
 
 @pytest.mark.django_db
 def test_non_admin_cannot_execute_charge_admin_soft_delete_or_restore():
-    editor = UserFactory(username="charge-editor", is_staff=True)
+    editor = ActorFactory(username="charge-editor", is_staff=True)
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     active_charge = ChargeFactory(description="Bleibt aktiv")
     deleted_charge = ChargeFactory(
@@ -200,7 +200,7 @@ def test_non_admin_cannot_execute_charge_admin_soft_delete_or_restore():
 
 @pytest.mark.django_db
 def test_admin_charge_soft_delete_and_restore_actions_mutate_and_audit_cleanly():
-    admin_user = SuperUserFactory(username="charge-action-admin")
+    admin_user = SuperUserActorFactory(username="charge-action-admin")
     charge = ChargeFactory(description="Lagerbuchung", unit_price=Decimal("4.50"))
     expected_before_snapshot = charge_audit_snapshot(charge)
     request = RequestFactory().post("/admin/billing/charge/")
@@ -234,7 +234,7 @@ def test_admin_charge_soft_delete_and_restore_actions_mutate_and_audit_cleanly()
 
 @pytest.mark.django_db
 def test_charge_admin_restore_handles_validation_error_cleanly_and_propagates_unexpected_error(monkeypatch):
-    admin_user = SuperUserFactory(username="charge-restore-admin")
+    admin_user = SuperUserActorFactory(username="charge-restore-admin")
     valid_charge = ChargeFactory(description="Gültig", deleted_at=timezone.now(), deleted_by=admin_user)
     invalid_charge = ChargeFactory(
         participant=valid_charge.participant,
@@ -320,7 +320,7 @@ def test_charge_admin_restore_handles_validation_error_cleanly_and_propagates_un
 
 @pytest.mark.django_db
 def test_booking_audit_log_admin_permissions_and_readonly_fields():
-    admin_user = SuperUserFactory(username="booking-audit-admin")
+    admin_user = SuperUserActorFactory(username="booking-audit-admin")
     charge = ChargeFactory()
     audit_log = BookingAuditLog.objects.create(
         participant=charge.participant,
@@ -376,7 +376,7 @@ def test_booking_audit_log_admin_permissions_and_readonly_fields():
 def test_audit_log_admin_details_are_view_only_and_restore_action_remains(
     client, model, object_name, restore_action, relation, factory, snapshot
 ):
-    admin_user = SuperUserFactory(username=f"{object_name}-view-admin")
+    admin_user = SuperUserActorFactory(username=f"{object_name}-view-admin")
     deleted_entry = factory(deleted_at=timezone.now(), deleted_by=admin_user)
     audit_log = model.objects.create(
         participant=deleted_entry.participant,
@@ -410,7 +410,7 @@ def test_audit_log_admin_details_are_view_only_and_restore_action_remains(
 
 @pytest.mark.django_db
 def test_non_admin_cannot_restore_charges_from_booking_audit_log():
-    editor = UserFactory(username="booking-audit-editor", is_staff=True)
+    editor = ActorFactory(username="booking-audit-editor", is_staff=True)
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     deleted_charge = ChargeFactory(deleted_at=timezone.now(), deleted_by=editor)
     audit_log = BookingAuditLog.objects.create(
@@ -436,7 +436,7 @@ def test_non_admin_cannot_restore_charges_from_booking_audit_log():
 
 @pytest.mark.django_db
 def test_booking_audit_log_admin_restores_deleted_charge_and_skips_non_restorable_cleanly(monkeypatch):
-    admin_user = SuperUserFactory(username="booking-audit-restore-admin")
+    admin_user = SuperUserActorFactory(username="booking-audit-restore-admin")
     valid_charge = ChargeFactory(description="Wiederherstellbar", deleted_at=timezone.now(), deleted_by=admin_user)
     non_restorable_charge = ChargeFactory(
         participant=valid_charge.participant,
@@ -604,7 +604,7 @@ def test_credit_payout_is_append_only_on_instance_and_queryset():
         participant=ParticipantFactory(),
         amount=Decimal("15.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(username="payout-creator"),
+        created_by=SuperUserActorFactory(username="payout-creator"),
         idempotency_key=uuid4(),
         note="Original",
     )
@@ -627,7 +627,7 @@ def test_credit_payout_is_append_only_on_instance_and_queryset():
 
 @pytest.mark.django_db
 def test_participant_delete_clears_audit_log_foreign_keys_via_set_null():
-    admin_user = SuperUserFactory(username="participant-delete-admin")
+    admin_user = SuperUserActorFactory(username="participant-delete-admin")
     participant = ParticipantFactory()
     charge = ChargeFactory(participant=participant)
     payment = PaymentFactory(participant=participant)

@@ -1,8 +1,9 @@
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import requests
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from pywebpush import WebPushException, webpush
 
 from .models import (
@@ -31,7 +33,7 @@ from .models import (
 )
 from .operator_policy import push_policy
 from .permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
-from .push_endpoints import is_allowed_push_endpoint
+from .push_endpoints import delivery_push_endpoint_policy, is_allowed_push_endpoint
 from .recovery_tokens import (
     RECOVERY_TOKEN_PLACEHOLDER,
     activate_account_recovery_push_token,
@@ -953,38 +955,83 @@ def cleanup_push_messages(*, now: Any | None = None) -> int:
     return deleted
 
 
+class InformationPushTarget(NamedTuple):
+    subscription_id: int
+    participant_id: int
+    family_member_id: int | None
+    registration_digest: str
+
+
+def resolve_information_push_targets(
+    *, camp: Camp, participant_ids: Sequence[int | str], lock: bool = False
+) -> list[InformationPushTarget]:
+    """Use the same active owners, devices and limits for preview and enqueue."""
+    from .feature_controls import feature_enabled
+
+    if not participant_ids or not camp.is_active or not feature_enabled(camp, "notifications"):
+        return []
+    selected = Participant.objects.filter(camp=camp, archived_at__isnull=True, pk__in=participant_ids).exclude(
+        status=Participant.Status.PENDING_APPROVAL
+    )
+    subscriptions = (
+        PushSubscription.objects.select_related("family_member")
+        .filter(
+            Q(participant__in=selected)
+            | Q(
+                family_member__guardian__in=selected,
+                family_member__is_active=True,
+                family_member__role=ParticipantFamilyMember.Role.COMPANION,
+            ),
+            is_active=True,
+        )
+        .order_by("device_name", "created_at", "pk")
+    )
+    if lock:
+        subscriptions = subscriptions.select_for_update(of=("self",))
+    policy = delivery_push_endpoint_policy()
+    allowed = (subscription for subscription in subscriptions if policy.allows(subscription.endpoint))
+    return [
+        InformationPushTarget(
+            subscription.pk,
+            subscription.participant_id or cast(ParticipantFamilyMember, subscription.family_member).guardian_id,
+            subscription.family_member_id,
+            salted_hmac(
+                "billing.manual-push.registration",
+                json.dumps([subscription.endpoint, subscription.p256dh, subscription.auth]),
+                algorithm="sha256",
+            ).hexdigest(),
+        )
+        for subscription in _bounded_participant_push_subscriptions(allowed)
+    ]
+
+
 @transaction.atomic
 def queue_information_push_batch(
     *,
     camp: Camp,
-    participant_ids: list[int | str],
+    participant_ids: Sequence[int | str],
     title: str,
     body: str,
     target_url: str = "/kiosk/",
+    expected_targets: list[InformationPushTarget] | None = None,
+    dispatch_id: str | None = None,
 ) -> int:
     """Enqueue PushMessages for supported registered devices of selected camp participants."""
-    p_ids = [int(p_id) for p_id in participant_ids]
-    if not p_ids:
-        return 0
-    from .feature_controls import feature_enabled
-
     locked_camp = Camp.objects.select_for_update().filter(pk=camp.pk).first()
-    if locked_camp is None or not feature_enabled(locked_camp, "notifications"):
+    if locked_camp is None:
         return 0
     camp = locked_camp
-
-    subscriptions = PushSubscription.objects.select_related("family_member").filter(
-        Q(participant_id__in=p_ids) | Q(family_member__guardian_id__in=p_ids, family_member__is_active=True),
-        is_active=True,
-    )
+    targets = resolve_information_push_targets(camp=camp, participant_ids=participant_ids, lock=True)
+    if expected_targets is not None and targets != expected_targets:
+        raise ValueError("Die Push-Ziele haben sich seit der Vorschau geändert. Bitte erneut prüfen.")
 
     created_count = 0
     now = timezone.now()
-    batch_ts = int(now.timestamp())
-    for subscription in _bounded_participant_push_subscriptions(subscriptions):
-        dedupe_key = f"info:{camp.pk}:{batch_ts}:{subscription.pk}"
-        PushMessage.objects.get_or_create(
-            subscription=subscription,
+    batch_key = dispatch_id or str(int(now.timestamp()))
+    for target in targets:
+        dedupe_key = f"info:{camp.pk}:{batch_key}:{target.subscription_id}"
+        _, created = PushMessage.objects.get_or_create(
+            subscription_id=target.subscription_id,
             dedupe_key=dedupe_key,
             defaults={
                 "category": "announcement",
@@ -997,5 +1044,5 @@ def queue_information_push_batch(
                 "feature_id": "notifications",
             },
         )
-        created_count += 1
+        created_count += int(created)
     return created_count

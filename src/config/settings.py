@@ -16,6 +16,7 @@ ROOT_DIR = BASE_DIR.parent
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 LOCAL_TEST_INSTANCE = DEBUG and os.getenv("CAMPTOWER_LOCAL_TEST_INSTANCE") == "1"
 LOCAL_TEST_LIVE_UI = LOCAL_TEST_INSTANCE and os.getenv("CAMPTOWER_LOCAL_TEST_LIVE_UI") == "1"
+DATEV_EXPORT_CONFIG = os.getenv("DATEV_EXPORT_CONFIG", "")
 FIRST_ADMIN_SETUP_TOKEN = os.getenv("FIRST_ADMIN_SETUP_TOKEN", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-change-me")
 if not DEBUG and (SECRET_KEY == "dev-only-change-me" or len(SECRET_KEY) < 50):

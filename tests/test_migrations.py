@@ -1,12 +1,15 @@
 import importlib
-from datetime import timedelta
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from django.apps import apps
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models import DateTimeField
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -39,6 +42,23 @@ KIOSK_MODE_OLD_TARGET = [("billing", "0080_accountrecoverydeliveryrequest")]
 KIOSK_MODE_NEW_TARGET = [("billing", "0081_accountrecoverytoken_kiosk_mode")]
 FINANCE_OLD_TARGET = [("billing", "0087_settlement_last_sent_email_delivery_id")]
 FINANCE_NEW_TARGET = [("billing", "0088_finance_check_constraints")]
+
+
+@contextmanager
+def _rehearse_immediate_fk_checks() -> Iterator[None]:
+    """Check foreign keys before the schema change in the documented recovery drills.
+
+    PostgreSQL cannot alter a table with pending trigger events. These historical
+    steps update or delete rows before altering that same table in one transaction.
+    """
+    if connection.vendor != "postgresql":
+        yield
+        return
+
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        yield
 
 
 @pytest.mark.django_db(transaction=True)
@@ -101,6 +121,15 @@ def _create_historical_credit_payouts(historical_apps, amounts: list[Decimal]):
 def _restore_current_migration_state() -> None:
     executor = MigrationExecutor(connection)
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.fixture
+def restore_current_schema(transactional_db: None) -> Iterator[None]:
+    """Restore the current schema before pytest-django flushes the historical data."""
+    yield
+    _restore_current_migration_state()
+    executor = MigrationExecutor(connection)
+    assert not executor.migration_plan(executor.loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -308,7 +337,8 @@ def test_account_recovery_migration_reverse_removes_companion_devices_before_con
         )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(ACCOUNT_RECOVERY_ROLLBACK_TARGET)
+        with _rehearse_immediate_fk_checks():
+            executor.migrate(ACCOUNT_RECOVERY_ROLLBACK_TARGET)
         rolled_back_apps = executor.loader.project_state(ACCOUNT_RECOVERY_ROLLBACK_TARGET).apps
         LegacyPushSubscription = rolled_back_apps.get_model("billing", "PushSubscription")
 
@@ -375,7 +405,8 @@ def test_account_recovery_migration_reverse_removes_recovery_batches_before_lega
         )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(ACCOUNT_RECOVERY_BASE_TARGET)
+        with _rehearse_immediate_fk_checks():
+            executor.migrate(ACCOUNT_RECOVERY_BASE_TARGET)
         rolled_back_apps = executor.loader.project_state(ACCOUNT_RECOVERY_BASE_TARGET).apps
         LegacyEmailBatch = rolled_back_apps.get_model("billing", "EmailBatch")
         LegacyEmailDelivery = rolled_back_apps.get_model("billing", "EmailDelivery")
@@ -630,25 +661,27 @@ def test_legacy_charge_cancellation_columns_are_migrated_and_removed() -> None:
         after={},
     )
     table = connection.ops.quote_name(Charge._meta.db_table)
+    cancelled_at = datetime(2026, 6, 3, 15, 0, tzinfo=UTC)
 
     with connection.cursor() as cursor:
         cursor.execute(f"ALTER TABLE {table} ADD COLUMN cancellation_note TEXT NOT NULL DEFAULT ''")
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN cancelled_at datetime NULL")
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN cancelled_at {DateTimeField().db_type(connection)} NULL")
         cursor.execute(f"ALTER TABLE {table} ADD COLUMN cancelled_by_id INTEGER NULL")
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN is_cancelled bool NOT NULL DEFAULT 0")
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN is_cancelled bool NOT NULL DEFAULT FALSE")
         cursor.execute(
             f"UPDATE {table} SET cancellation_note = %s, cancelled_at = %s, cancelled_by_id = %s, "
             "is_cancelled = %s WHERE id = %s",
-            ["Legacy-Storno", "2026-06-03 15:00:00", user.pk, True, charge.pk],
+            ["Legacy-Storno", cancelled_at, user.pk, True, charge.pk],
         )
 
-    with connection.schema_editor() as schema_editor:
+    with _rehearse_immediate_fk_checks(), connection.schema_editor() as schema_editor:
         migration.remove_legacy_charge_cancellation_columns(apps, schema_editor)
 
     charge.refresh_from_db()
     audit_log.refresh_from_db()
-    assert charge.deleted_at is not None
+    assert charge.deleted_at == cancelled_at
     assert charge.deleted_by == user
+    assert charge.unit_price == Decimal("12.50")
     assert audit_log.action == BookingAuditLog.Action.DELETED
     assert not set(migration.LEGACY_CHARGE_COLUMNS) & charge_columns()
 
@@ -663,6 +696,8 @@ def test_legacy_charge_cancellation_columns_are_migrated_and_removed() -> None:
 
 @pytest.mark.django_db(transaction=True)
 def test_legacy_charge_cleanup_is_a_noop_for_current_schema() -> None:
+    executor = MigrationExecutor(connection)
+    assert not executor.migration_plan(executor.loader.graph.leaf_nodes())
     before = charge_columns()
 
     with connection.schema_editor() as schema_editor:
@@ -684,6 +719,7 @@ def test_legacy_charge_cleanup_removes_a_partial_legacy_schema() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_price_element_subsidy_migration_preserves_existing_camp_rate() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0013_remove_legacy_charge_cancellation_columns")]
@@ -777,6 +813,7 @@ def test_booking_link_permissions_migration_removes_existing_role_mutation_right
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_kiosk_audit_migration_snapshots_existing_family_member_names() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0049_protect_kiosk_audit_family_members")]
@@ -822,6 +859,7 @@ def test_kiosk_audit_migration_snapshots_existing_family_member_names() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_family_member_youth_group_migration_defaults_false_and_rolls_back() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0058_charge_family_member_attribution")]
@@ -857,11 +895,10 @@ def test_family_member_youth_group_migration_defaults_false_and_rolls_back() -> 
             for column in connection.introspection.get_table_description(cursor, "billing_participantfamilymember")
         }
     assert "is_youth_group" not in columns
-    executor = MigrationExecutor(connection)
-    executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
 def test_shift_assignment_migration_preserves_legacy_null_identity() -> None:
     executor = MigrationExecutor(connection)
     old_target = [("billing", "0059_participantfamilymember_is_youth_group")]
@@ -886,8 +923,6 @@ def test_shift_assignment_migration_preserves_legacy_null_identity() -> None:
     )
 
     assert new_assignment.family_member_id is None
-    executor = MigrationExecutor(connection)
-    executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1445,3 +1480,39 @@ def test_tariff_settings_merge_preserves_existing_data(first):
             assert limits.get(actor_id=user.pk).camp_bytes == 123456789
     finally:
         _restore_current_migration_state()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_participant_entry_nonce_preserves_historical_entries_and_the_kiosk_key():
+    previous = [("billing", "0114_payment_audit_updated")]
+    target = [("billing", "0115_participant_entry_nonce")]
+    old = MigrationExecutor(connection).migrate(previous).apps
+    camp = old.get_model("billing", "Camp").objects.create(name="Sommerlager", year=2026)
+    person = old.get_model("billing", "Participant").objects.create(camp=camp, first_name="Alex", last_name="Beispiel")
+    kiosk_key = uuid4()
+    for key in (kiosk_key, None):
+        old.get_model("billing", "Charge").objects.create(
+            participant_id=person.pk,
+            kind="other",
+            description="Material",
+            unit_price=5,
+            kiosk_confirmation_nonce=key,
+        )
+        old.get_model("billing", "Payment").objects.create(
+            participant_id=person.pk, paid_on=timezone.localdate(), amount=5
+        )
+
+    current = MigrationExecutor(connection).migrate(target).apps
+    for model in ("Charge", "Payment"):
+        entries = current.get_model("billing", model).objects.filter(participant_id=person.pk)
+        first, second = entries.filter(entry_nonce__isnull=True)
+        nonce = uuid4()
+        entries.filter(pk=first.pk).update(entry_nonce=nonce, deleted_at=timezone.now())
+        with pytest.raises(IntegrityError), transaction.atomic():
+            entries.filter(pk=second.pk).update(entry_nonce=nonce)
+    assert current.get_model("billing", "Charge").objects.filter(kiosk_confirmation_nonce=kiosk_key).exists()
+
+    rolled_back = MigrationExecutor(connection).migrate(previous).apps
+    assert rolled_back.get_model("billing", "Charge").objects.get(kiosk_confirmation_nonce=kiosk_key).unit_price == 5
+    assert rolled_back.get_model("billing", "Payment").objects.filter(participant_id=person.pk, amount=5).count() == 2

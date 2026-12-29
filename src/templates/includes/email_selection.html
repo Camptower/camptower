@@ -1,0 +1,58 @@
+<form method="post" class="stack email-recipient-form email-selection">
+  {% csrf_token %}
+  {# The first submitter is the implicit Enter action, including without JavaScript. #}
+  <button type="submit" name="action" value="preview" hidden{% if not targets|length %} disabled{% endif %}>Versandvorschau anzeigen</button>
+  {{ form.non_field_errors }}
+  {% if form.channels %}
+    <section class="panel stack" aria-labelledby="email-channels">
+      <h2 id="email-channels">Versandkanal wählen</h2>
+      {{ form.channels.errors }}
+      <div role="radiogroup" aria-labelledby="email-channels">{{ form.channels }}</div>
+      {{ form.show_in_kiosk.errors }}
+      <label class="email-kiosk">{{ form.show_in_kiosk }} Zusätzlich im Kiosk für das gesamte Lager anzeigen</label>
+    </section>
+  {% endif %}
+  <section class="panel stack">
+    <h2>Inhalt</h2>
+    <div class="email-field">
+      {{ form.subject.label_tag }}
+      {{ form.subject.errors }}
+      {{ form.subject }}
+    </div>
+    <div class="email-field">
+      {{ form.body.label_tag }}
+      {{ form.body.errors }}
+      {{ form.body }}
+    </div>
+  </section>
+
+  <section class="panel stack" aria-labelledby="email-targets">
+    <h2 id="email-targets"{% if request.POST.action == "select_all" or request.POST.action == "clear" %} tabindex="-1" autofocus{% endif %}>
+      {% if run %}Rechnungen{% else %}Empfänger{% endif %} auswählen
+    </h2>
+    {{ targets.errors }}
+    {% if targets|length %}
+      <div class="actions">
+        <button class="button-secondary" type="submit" name="action" value="select_all" formnovalidate>
+          Alle {% if run %}Rechnungen{% else %}Personen{% endif %} ({{ targets|length }}) auswählen
+        </button>
+        <button class="button-secondary" type="submit" name="action" value="clear" formnovalidate>Auswahl aufheben</button>
+      </div>
+      <div role="group" aria-labelledby="email-targets" class="email-choices">{{ targets }}</div>
+    {% elif run %}
+      <p>Keine Rechnungen mit gültiger E-Mail-Adresse in diesem Lauf.</p>
+    {% else %}
+      <p>Keine Personen in diesem Lager verfügbar.</p>
+    {% endif %}
+    {% if missing_participants %}
+      <p>Keine gültige E-Mail-Adresse ({{ missing_participants|length }}) · Nur mit registriertem Gerät per Push erreichbar:
+        {% for person in missing_participants %}{{ person.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% elif missing_snapshots %}
+      <p>Keine gültige E-Mail-Adresse ({{ missing_snapshots|length }}) · Vom Versand ausgeschlossen:
+        {% for snapshot in missing_snapshots %}{{ snapshot.participant_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% endif %}
+  </section>
+  <div class="actions email-actions">
+    <button type="submit" name="action" value="preview"{% if not targets|length %} disabled{% endif %}>Versandvorschau anzeigen</button>
+  </div>
+</form>

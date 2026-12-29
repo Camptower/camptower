@@ -20,7 +20,7 @@ from billing.models import (
 )
 from billing.permissions import HUEBERS_GROUP
 from billing.services import calculate_meal_overview
-from tests.factories import CampFactory, GroupFactory, ParticipantFactory, SuperUserFactory, UserFactory
+from tests.factories import ActorFactory, CampFactory, GroupFactory, ParticipantFactory, SuperUserActorFactory
 
 
 def test_meal_order_is_read_only_in_raw_django_admin():
@@ -205,7 +205,7 @@ def test_camp_meal_overview_renders_counts_for_admin(client):
         meal=MealSignup.Meal.DINNER,
         variant=MealSignup.Variant.NORMAL,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("camp-meal-overview", args=[camp.pk]))
 
@@ -228,7 +228,7 @@ def test_camp_meal_overview_shows_both_notification_settings(client):
         meal_participant_reminders_enabled=False,
         meal_order_reminders_enabled=True,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("camp-meal-overview", args=[camp.pk]))
     content = response.content.decode()
@@ -247,7 +247,7 @@ def test_camp_meal_overview_exposes_dinner_calendar_states_without_breakfast_loc
     monkeypatch.setattr("billing.services.timezone.localdate", lambda: today)
     monkeypatch.setattr("billing.services.timezone.localtime", lambda value=None, timezone=None: fixed_now)
     camp = CampFactory(starts_on=today - timedelta(days=1), ends_on=date(2026, 7, 2))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     content = client.get(reverse("camp-meal-overview", args=[camp.pk])).content.decode()
 
@@ -262,7 +262,7 @@ def test_camp_meal_overview_exposes_dinner_calendar_states_without_breakfast_loc
 def test_camp_meal_overview_preloads_manual_dinner_states_for_all_days(client):
     today = timezone.localdate()
     camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=6))
-    user = SuperUserFactory()
+    user = SuperUserActorFactory()
     MealBookingOverride.objects.create(
         camp=camp,
         meal_date=today + timedelta(days=1),
@@ -290,7 +290,7 @@ def test_camp_meal_overview_renders_sent_order_as_locked_without_manual_override
     meal_date = today + timedelta(days=1)
     camp = CampFactory(starts_on=today, ends_on=meal_date)
     MealOrder.objects.create(camp=camp, meal_date=meal_date, is_sent=True)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("camp-meal-overview", args=[camp.pk]))
 
@@ -329,7 +329,7 @@ def test_camp_meal_overview_renders_booking_details_only_in_their_meal_dialogs(c
         meal=MealSignup.Meal.DINNER,
         variant=MealSignup.Variant.NORMAL,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("camp-meal-overview", args=[camp.pk]))
 
@@ -352,7 +352,7 @@ def test_camp_meal_overview_escapes_booking_names(client):
         meal=MealSignup.Meal.DINNER,
         variant=MealSignup.Variant.NORMAL,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     content = client.get(reverse("camp-meal-overview", args=[camp.pk])).content.decode()
 
@@ -363,7 +363,7 @@ def test_camp_meal_overview_escapes_booking_names(client):
 @pytest.mark.django_db
 def test_camp_meal_overview_renders_and_saves_menu_for_huebers(client):
     camp = CampFactory(starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 2))
-    huebers = UserFactory()
+    huebers = ActorFactory()
     huebers.groups.add(GroupFactory(name=HUEBERS_GROUP))
     client.force_login(huebers)
 
@@ -391,7 +391,7 @@ def test_camp_meal_overview_renders_and_saves_menu_for_huebers(client):
 @pytest.mark.django_db
 def test_meal_overview_marks_next_day_order_as_sent(client):
     camp = CampFactory()
-    user = SuperUserFactory()
+    user = SuperUserActorFactory()
     client.force_login(user)
 
     response = client.post(reverse("meal-order-mark-sent", args=[camp.pk]))
@@ -407,7 +407,7 @@ def test_meal_overview_can_unmark_sent_order_for_current_camp_day(client, monkey
     monkeypatch.setattr("billing.views.timezone.localdate", lambda: today)
     camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=1))
     order = MealOrder.objects.create(camp=camp, meal_date=today, is_sent=True)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("meal-order-mark-sent", args=[camp.pk]),
@@ -423,7 +423,7 @@ def test_meal_overview_can_unmark_sent_order_for_current_camp_day(client, monkey
 @pytest.mark.django_db
 def test_meal_overview_not_sent_does_not_create_missing_order(client):
     camp = CampFactory()
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(reverse("meal-order-mark-sent", args=[camp.pk]), {"state": "not_sent"})
 
@@ -435,7 +435,7 @@ def test_meal_overview_not_sent_does_not_create_missing_order(client):
 def test_meal_overview_not_sent_does_not_rewrite_already_unmarked_order(client):
     today = timezone.localdate()
     camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=1))
-    original_user = UserFactory()
+    original_user = ActorFactory()
     original_unmarked_at = timezone.now() - timedelta(hours=1)
     order = MealOrder.objects.create(
         camp=camp,
@@ -444,7 +444,7 @@ def test_meal_overview_not_sent_does_not_rewrite_already_unmarked_order(client):
         unmarked_at=original_unmarked_at,
         unmarked_by=original_user,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("meal-order-mark-sent", args=[camp.pk]),
@@ -460,7 +460,7 @@ def test_meal_overview_not_sent_does_not_rewrite_already_unmarked_order(client):
 @pytest.mark.django_db
 def test_meal_overview_rejects_unknown_order_state(client):
     camp = CampFactory()
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(reverse("meal-order-mark-sent", args=[camp.pk]), {"state": "unknown"})
 
@@ -472,7 +472,7 @@ def test_meal_overview_rejects_unknown_order_state(client):
 def test_meal_overview_rejects_empty_explicit_order_date(client):
     camp = CampFactory()
     order = MealOrder.objects.create(camp=camp, meal_date=timezone.localdate() + timedelta(days=1), is_sent=True)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("meal-order-mark-sent", args=[camp.pk]),
@@ -487,7 +487,7 @@ def test_meal_overview_rejects_empty_explicit_order_date(client):
 @pytest.mark.django_db
 def test_marking_order_sent_locks_camp_before_order_row(client, monkeypatch):
     camp = CampFactory()
-    user = SuperUserFactory()
+    user = SuperUserActorFactory()
     client.force_login(user)
     original_fetch_all = QuerySet._fetch_all
     locked_models = []

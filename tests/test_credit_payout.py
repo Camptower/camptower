@@ -27,7 +27,7 @@ from tests.factories import (
     ExpenseFactory,
     ParticipantFactory,
     PaymentFactory,
-    SuperUserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -51,6 +51,20 @@ def _participant_with_credit():
 def _require_sqlite():
     if connection.vendor != "sqlite":
         pytest.skip("SQLite preserves values beyond DecimalField precision for constraint testing")
+
+
+def _hide_first_payout_lookup(monkeypatch):
+    real_filter = CreditPayout.objects.filter
+    calls = 0
+
+    def hide_first_lookup(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return CreditPayout.objects.none()
+        return real_filter(*args, **kwargs)
+
+    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
 
 
 @pytest.mark.django_db
@@ -79,7 +93,7 @@ def test_available_credit_excludes_soft_deleted_charges_in_single_settlement():
 @pytest.mark.django_db
 def test_full_and_partial_payouts_update_balance_without_negative_payment_records():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
 
     partial = create_credit_payout(
         participant, Decimal("30.00"), CreditPayout.Method.BANK_TRANSFER, admin_user, uuid4()
@@ -96,7 +110,7 @@ def test_full_and_partial_payouts_update_balance_without_negative_payment_record
 @pytest.mark.django_db
 def test_balance_includes_payouts_and_historical_settlement_snapshot_is_unchanged():
     participant, camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     run = create_settlement_run(camp, admin_user)
     snapshot = Settlement.objects.get(run=run, participant=participant)
     original_balance = snapshot.balance
@@ -113,7 +127,7 @@ def test_balance_includes_payouts_and_historical_settlement_snapshot_is_unchange
 @pytest.mark.django_db
 def test_credit_payout_endpoint_is_admin_only_post_only_and_mutates_only_on_success(client):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     editor = get_user_model().objects.create_user(username="editor", password="test")
     editor.groups.add(Group.objects.create(name="Bearbeiter"))
     url = reverse("credit-payout-create", args=[participant.pk])
@@ -136,7 +150,7 @@ def test_credit_payout_endpoint_is_admin_only_post_only_and_mutates_only_on_succ
 @pytest.mark.django_db
 def test_duplicate_idempotency_key_is_a_noop():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
 
     first = create_credit_payout(participant, Decimal("30.00"), CreditPayout.Method.CASH, admin_user, key)
@@ -150,7 +164,7 @@ def test_duplicate_idempotency_key_is_a_noop():
 @pytest.mark.parametrize("changed_field", ["external_reference", "note"])
 def test_replay_rejects_changed_payout_metadata(changed_field):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first_values = {"external_reference": "Ticket 42", "note": "Übergabe"}
     changed_values = {**first_values, changed_field: "Anderer Wert"}
@@ -182,7 +196,7 @@ def test_replay_rejects_changed_payout_metadata(changed_field):
 @pytest.mark.django_db
 def test_identical_payout_replay_compares_trimmed_metadata_without_second_write():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
 
     first = create_credit_payout(
@@ -217,7 +231,7 @@ def test_identical_payout_replay_compares_trimmed_metadata_without_second_write(
 )
 def test_payout_metadata_length_is_validated_before_idempotent_replay(field, value):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = {"external_reference": "Ticket 42", "note": "Übergabe"}
 
@@ -247,7 +261,7 @@ def test_payout_metadata_length_is_validated_before_idempotent_replay(field, val
 @pytest.mark.django_db
 def test_post_lock_replay_rejects_changed_payout_metadata(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = {"external_reference": "Ticket 42", "note": "Übergabe"}
     create_credit_payout(
@@ -259,17 +273,7 @@ def test_post_lock_replay_rejects_changed_payout_metadata(monkeypatch):
         **first,
     )
 
-    real_filter = CreditPayout.objects.filter
-    calls = 0
-
-    def hide_first_lookup(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return CreditPayout.objects.none()
-        return real_filter(*args, **kwargs)
-
-    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
+    _hide_first_payout_lookup(monkeypatch)
 
     with pytest.raises(ValidationError) as exc_info:
         create_credit_payout(
@@ -289,7 +293,7 @@ def test_post_lock_replay_rejects_changed_payout_metadata(monkeypatch):
 @pytest.mark.django_db
 def test_post_lock_identical_payout_replay_returns_existing_row(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     values = {"external_reference": "Ticket 42", "note": "Übergabe"}
     first = create_credit_payout(
@@ -301,17 +305,7 @@ def test_post_lock_identical_payout_replay_returns_existing_row(monkeypatch):
         **values,
     )
 
-    real_filter = CreditPayout.objects.filter
-    calls = 0
-
-    def hide_first_lookup(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return CreditPayout.objects.none()
-        return real_filter(*args, **kwargs)
-
-    monkeypatch.setattr(CreditPayout.objects, "filter", hide_first_lookup)
+    _hide_first_payout_lookup(monkeypatch)
 
     replay = create_credit_payout(
         participant,
@@ -361,7 +355,7 @@ def _credit_payout_idempotency_integrity_error():
 @pytest.mark.django_db
 def test_insert_integrity_error_revalidates_existing_payout_metadata(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = create_credit_payout(
         participant,
@@ -397,7 +391,7 @@ def test_insert_integrity_error_revalidates_existing_payout_metadata(monkeypatch
 @pytest.mark.django_db
 def test_insert_integrity_error_returns_identical_existing_payout(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = create_credit_payout(
         participant,
@@ -432,7 +426,7 @@ def test_insert_integrity_error_returns_identical_existing_payout(monkeypatch):
 @pytest.mark.django_db
 def test_insert_integrity_error_revalidates_postgresql_idempotency_constraint(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = create_credit_payout(
         participant,
@@ -467,7 +461,7 @@ def test_insert_integrity_error_revalidates_postgresql_idempotency_constraint(mo
 @pytest.mark.django_db
 def test_insert_integrity_error_for_other_named_constraint_is_reraised(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     create_credit_payout(
         participant,
@@ -500,7 +494,7 @@ def test_insert_integrity_error_for_other_named_constraint_is_reraised(monkeypat
 @pytest.mark.django_db
 def test_unknown_insert_integrity_error_is_not_treated_as_replay(monkeypatch):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     _hide_initial_payout_lookups(monkeypatch)
 
     def unrelated_integrity_error(*args, **kwargs):
@@ -523,7 +517,7 @@ def test_unknown_insert_integrity_error_is_not_treated_as_replay(monkeypatch):
 @pytest.mark.django_db
 def test_historical_payout_metadata_whitespace_is_semantically_canonicalized():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     key = uuid4()
     first = create_credit_payout(
         participant,
@@ -561,7 +555,7 @@ def test_historical_payout_metadata_whitespace_is_semantically_canonicalized():
 @pytest.mark.django_db
 def test_credit_payout_rejects_invalid_amount_and_sensitive_coordinates():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
 
     with pytest.raises(ValidationError):
         create_credit_payout(participant, Decimal("0.00"), CreditPayout.Method.CASH, admin_user, uuid4())
@@ -604,7 +598,7 @@ def test_credit_payout_rejects_representative_payment_coordinates_at_model_bound
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         note=value,
     )
@@ -646,7 +640,7 @@ def test_credit_payout_service_rejects_payment_coordinates(value):
             participant,
             Decimal("10.00"),
             CreditPayout.Method.CASH,
-            SuperUserFactory(),
+            SuperUserActorFactory(),
             uuid4(),
             note=value,
         )
@@ -658,7 +652,7 @@ def test_credit_payout_model_rejects_standalone_email_address():
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         external_reference="payer@example.test",
     )
@@ -699,7 +693,7 @@ def test_credit_payout_service_rejects_standalone_email_address():
             participant,
             Decimal("10.00"),
             CreditPayout.Method.CASH,
-            SuperUserFactory(),
+            SuperUserActorFactory(),
             uuid4(),
             note="payer@example.test",
         )
@@ -715,7 +709,7 @@ def test_credit_payout_model_rejects_unicode_whitespace_iban(iban):
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         note=iban,
     )
@@ -755,7 +749,7 @@ def test_credit_payout_service_rejects_unicode_whitespace_iban(iban):
             participant,
             Decimal("10.00"),
             CreditPayout.Method.CASH,
-            SuperUserFactory(),
+            SuperUserActorFactory(),
             uuid4(),
             note=iban,
         )
@@ -780,7 +774,7 @@ def test_credit_payout_model_accepts_context_free_business_id():
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         external_reference="Ticket 1234567890128",
     )
@@ -809,7 +803,7 @@ def test_credit_payout_service_accepts_context_free_business_id():
         participant,
         Decimal("10.00"),
         CreditPayout.Method.CASH,
-        SuperUserFactory(),
+        SuperUserActorFactory(),
         uuid4(),
         external_reference="Ticket 1234567890128",
     )
@@ -824,7 +818,7 @@ def test_credit_payout_model_rejects_visa_and_mastercard_test_numbers(card_numbe
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         note=card_number,
     )
@@ -843,7 +837,7 @@ def test_credit_payout_service_rejects_visa_and_mastercard_test_numbers(card_num
             participant,
             Decimal("10.00"),
             CreditPayout.Method.CASH,
-            SuperUserFactory(),
+            SuperUserActorFactory(),
             uuid4(),
             note=card_number,
         )
@@ -856,7 +850,7 @@ def test_credit_payout_model_rejects_embedded_known_card_numbers(text):
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
         note=text,
     )
@@ -890,7 +884,7 @@ def test_credit_payout_service_rejects_embedded_known_card_numbers(text):
             participant,
             Decimal("10.00"),
             CreditPayout.Method.CASH,
-            SuperUserFactory(),
+            SuperUserActorFactory(),
             uuid4(),
             note=text,
         )
@@ -914,7 +908,7 @@ def test_credit_payout_metadata_validation_keeps_harmless_values(value):
 @pytest.mark.django_db
 def test_editor_sees_payout_amount_and_method_but_not_historical_metadata(client):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     editor = get_user_model().objects.create_user(username="payout-editor", password="test")
     editor.groups.add(Group.objects.create(name="Bearbeiter"))
     payout = CreditPayout(
@@ -940,7 +934,7 @@ def test_editor_sees_payout_amount_and_method_but_not_historical_metadata(client
 @pytest.mark.django_db
 def test_admin_sees_historical_payout_metadata_for_audit(client):
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     payout = CreditPayout(
         participant=participant,
         amount=Decimal("10.00"),
@@ -975,7 +969,7 @@ def test_credit_payout_full_clean_rejects_amounts_outside_decimal_field_contract
         participant=ParticipantFactory(),
         amount=invalid_amount,
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
     )
 
@@ -992,7 +986,7 @@ def test_credit_payout_full_clean_accepts_boundary_amounts(valid_amount):
         participant=ParticipantFactory(),
         amount=valid_amount,
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
     )
 
@@ -1016,7 +1010,7 @@ def test_credit_payout_sqlite_database_rejects_amounts_outside_decimal_field_con
         participant=ParticipantFactory(),
         amount=invalid_amount,
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
     )
 
@@ -1045,7 +1039,7 @@ def test_credit_payout_sqlite_database_rejects_amounts_outside_decimal_field_con
         participant=ParticipantFactory(),
         amount=Decimal("1.00"),
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
     )
 
@@ -1068,7 +1062,7 @@ def test_credit_payout_database_accepts_boundary_amounts(valid_amount):
         participant=ParticipantFactory(),
         amount=valid_amount,
         method=CreditPayout.Method.CASH,
-        created_by=SuperUserFactory(),
+        created_by=SuperUserActorFactory(),
         idempotency_key=uuid4(),
     )
 
@@ -1080,7 +1074,7 @@ def test_credit_payout_database_accepts_boundary_amounts(valid_amount):
 @pytest.mark.django_db
 def test_credit_payout_is_append_only_and_admin_read_only():
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     payout = create_credit_payout(participant, Decimal("10.00"), CreditPayout.Method.CASH, admin_user, uuid4())
 
     payout.amount = Decimal("11.00")
@@ -1099,7 +1093,7 @@ def test_credit_payout_is_append_only_and_admin_read_only():
 @pytest.mark.django_db
 def test_participant_ui_and_settlement_export_distinguish_payouts(client):
     participant, camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
     create_credit_payout(participant, Decimal("10.00"), CreditPayout.Method.CASH, admin_user, uuid4())
     client.force_login(admin_user)
 
@@ -1124,7 +1118,7 @@ def test_concurrent_payouts_cannot_exceed_credit_on_postgresql():
     if connection.vendor != "postgresql":
         pytest.skip("requires PostgreSQL row-lock semantics")
     participant, _camp = _participant_with_credit()
-    admin_user = SuperUserFactory()
+    admin_user = SuperUserActorFactory()
 
     def payout(_: int):
         close_old_connections()
