@@ -80,6 +80,22 @@ def test_unconfigured_has_no_ui_or_preparation(client, actor):
     assert client.get("/kiosk/offline/").status_code == 404
 
 
+@pytest.mark.parametrize("missing", ["current", "admit", "instance"])
+def test_incomplete_authority_does_not_offer_or_cache_an_offline_plan(client, actor, settings, missing):
+    from tests.offline_authority import TestAuthority
+
+    adapter = TestAuthority()
+    if missing == "instance":
+        settings.OFFLINE_SHIFT_AUTHORITY = TestAuthority
+    else:
+        setattr(adapter, missing, None)
+        settings.OFFLINE_SHIFT_AUTHORITY = adapter
+    assert b"/kiosk/offline/" not in client.get("/kiosk/shifts/").content
+    assert b"shifts-v1" not in client.get("/kiosk/service-worker.js").content
+    assert client.get("/kiosk/offline/").status_code == 404
+    assert post(client, "prepare").status_code == 404
+
+
 def test_private_entry_and_single_effect(client, offer):
     from billing.models import Charge, Payment
 

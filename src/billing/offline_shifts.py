@@ -59,12 +59,20 @@ class Claim(Grant):
 class Authority(Protocol):
     """No production adapter until tenant isolation and serialized admission are available."""
 
-    def current(self, camp_id: int, participant_id: int) -> Grant | None: ...
-    def admit(self, claim: Claim) -> Claim | None: ...
+    def current(self, camp_id: int, participant_id: int) -> Grant | None:
+        """Return the live authority for this exact actor, denying access by default."""
+        return None
+
+    def admit(self, claim: Claim) -> Claim | None:
+        """Authorize this single claim or refuse it, even with an existing grant."""
+        return None
 
 
 def authority() -> Authority | None:
-    return getattr(settings, "OFFLINE_SHIFT_AUTHORITY", None)
+    adapter = getattr(settings, "OFFLINE_SHIFT_AUTHORITY", None)
+    if isinstance(adapter, type) or not all(callable(getattr(adapter, name, None)) for name in ("current", "admit")):
+        return None
+    return adapter
 
 
 def _digest(purpose: str, *parts: object) -> str:

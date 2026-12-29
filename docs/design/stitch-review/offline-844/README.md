@@ -36,6 +36,12 @@ Die private Startadresse `/kiosk/` zeigt den gespeicherten Stand ohne Namen, Fre
 | --- | --- |
 | ![Beim Scrollen sichtbar gebliebene offene Anfrage mit erzwungenen Systemfarben](dienstplan-kontrast.png) | ![Laufender Abgleich mit weiterhin offenem Vorgang nach Rückkehr derselben Sitzung](dienstplan-abgleich.png) |
 
+Nach der erneuten Zugangsprüfung zeigt auch die private Startseite `/kiosk/` den weiterhin offenen Vorgang. Der Hinweis hat einen eigenen Platz unter der Kopfzeile. Die erste Karte und ihre Schaltflächen bleiben frei. Die Aufnahmen zeigen den laufenden Abgleich vor dem Eintreffen des Belegs.
+
+| Desktop · 1280 × 800 · hell | Mobil · 390 × 844 · dunkel |
+| --- | --- |
+| ![Privater Kiosk mit noch offenem Dienstwunsch](dienstplan-kiosk.png) | ![Abgleich oberhalb der ersten Kiosk-Karte](dienstplan-kiosk-mobil.png) |
+
 Die allgemeine Notfallkarte sperrt Eingaben in Verwaltung, Zentralkiosk und privatem Kiosk. Die Aufnahmen zeigen `/offline/?surface=kiosk` im isolierten Test. In der Standardkonfiguration fehlt der Link zum Offline-Dienstplan.
 
 | Desktop · 1280 × 800 · hell | Mobil · 390 × 844 · dunkel |
@@ -44,6 +50,6 @@ Die allgemeine Notfallkarte sperrt Eingaben in Verwaltung, Zentralkiosk und priv
 
 ## Gestaltungs- und Prüfbasis
 
-Das [UI-Audit](../../ui-audit.md) dokumentiert das Stitch-Projekt `10047472687122415544`. Der Einstieg verwendet den vorhandenen Dienstplan mit `node_5725111169200797267` und `node_14652323892800581734`. Die eigenständige Ansicht nutzt die vorhandene Offline-Karte aus `node_15405931217189857364` und `node_875968379310870993` mit den CampTower-Farben, Schriften, Schaltflächen und dem Logo. Auswahl, Abgleich und Konflikt sind Anwendungszustände dieser Karte. Für sie liegt kein separater neuer Stitch-Export vor.
+Das [UI-Audit](../../ui-audit.md) dokumentiert das Stitch-Projekt `10047472687122415544`. Der Einstieg verwendet den vorhandenen Dienstplan mit `node_5725111169200797267` und `node_14652323892800581734`. Die private Startseite folgt `node_7616560706951260963` und `node_9942821016988884108`. Die eigenständige Ansicht nutzt die vorhandene Offline-Karte aus `node_15405931217189857364` und `node_875968379310870993` mit den CampTower-Farben, Schriften, Schaltflächen und dem Logo. Auswahl, Abgleich und Konflikt sind Anwendungszustände dieser Karte. Für sie liegt kein separater neuer Stitch-Export vor.
 
 [Playwright](../../../../tests/e2e/offline_shifts.spec.js) erzeugt die Bilder mit `CAMPTOWER_UI_EVIDENCE=1`. Die Tests prüfen unter anderem geladene Schriften, Tastaturwahl, den zuerst gesperrten Bestätigungsknopf, Überlauf bis 320 Pixel Breite, Fehlerzustände und das tatsächliche Serverergebnis. Die mobilen Bilder zeigen Browserfenster. Die Home-Screen-Probe auf einem realen iPhone steht aus.

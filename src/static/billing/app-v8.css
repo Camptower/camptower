@@ -3566,7 +3566,13 @@ body:has(.login-card) > .page > .admin-content {
 }
 
 .shift-sync-status {
-  top: calc(6rem + var(--mobile-safe-area-top));
+  top: calc(4.5rem + var(--mobile-safe-area-top));
+  width: min(calc(100% - 32px), 1352px);
+  margin: 16px auto 0;
+}
+
+html:has(.shift-sync-status:not([hidden])) {
+  scroll-padding-top: calc(10rem + var(--mobile-safe-area-top));
 }
 
 .offline-page__status {

@@ -328,8 +328,20 @@ test("Access-Anmeldung nach der Vergabe klärt den Beleg beim Kioskstart",
     const resume = holdAnswer(network, "status");
     await page.getByRole("link", { name: "Erneut anmelden" }).click();
     await waitForPageFonts(page, /\/kiosk\/$/);
-    await expect(page.locator("#shift-sync-link")).toHaveText("Dienstplan · Abgleich läuft · 1 Anfrage offen");
-    await expect(page.locator("#shift-sync-link")).toBeInViewport();
+    const notice = page.locator("#shift-sync-link");
+    await expect(notice).toHaveText("Dienstplan · Abgleich läuft · 1 Anfrage offen");
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    const gap = () => notice.evaluate(el =>
+      document.querySelector(".kiosk-live-home").getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect(await gap()).toBeGreaterThanOrEqual(8);
+    await evidence(page, info, "dienstplan-kiosk");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await gap()).toBeGreaterThanOrEqual(8);
+    await evidence(page, info, "dienstplan-kiosk-mobil");
+    await page.setViewportSize({ width: 320, height: 360 });
+    await checkStickyStatus(page, notice);
     resume();
     await expect(page.locator("#shift-sync-link")).toHaveText("Dienstplan · Dienst übernommen");
     expect(await localRows(page)).toEqual([]);

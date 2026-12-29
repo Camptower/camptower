@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from tests.e2e.sqlite_snapshot import worker_database
+from tests.offline_authority import TestAuthority
 
 from config.settings import *  # noqa: F403
 from config.settings import DATABASES
@@ -13,11 +14,9 @@ MEDIA_ROOT = _database.with_suffix(".media")
 BACKUP_DIR = _database.with_suffix(".backups")
 
 # Only this isolated Playwright worker can opt in. Normal settings have no switch.
-if os.environ.get("E2E_OFFLINE_SHIFT_MORNING"):
-    from tests.offline_authority import TestAuthority
+OFFLINE_SHIFT_AUTHORITY = TestAuthority() if os.environ.get("E2E_OFFLINE_SHIFT_MORNING") else None
 
-    OFFLINE_SHIFT_AUTHORITY = TestAuthority()
-
+if OFFLINE_SHIFT_AUTHORITY is not None:
     # Share a running test clock with the browser, even across a real local midnight.
     from datetime import datetime, timedelta
     from time import monotonic

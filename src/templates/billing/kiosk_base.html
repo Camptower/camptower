@@ -51,12 +51,12 @@
         </nav>
       </div>
     </header>{% endblock %}
+    {% if offline_shifts and participant %}
+      <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
+        <a href="{% url 'pwa-offline-shifts' %}" class="offline-page__status" id="shift-sync-link" data-logout-tag="{% logout_tag request %}"></a>
+      </div>
+    {% endif %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
-      {% if offline_shifts and participant %}
-        <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
-          <a href="{% url 'pwa-offline-shifts' %}" class="offline-page__status" id="shift-sync-link" data-logout-tag="{% logout_tag request %}"></a>
-        </div>
-      {% endif %}
       {% for message in messages %}
         {% if message.extra_tags == "kiosk-checkin-error" %}
           <section class="message {{ message.tags }}" role="alert">
