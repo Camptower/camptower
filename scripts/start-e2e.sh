@@ -13,6 +13,10 @@ export PASSKEY_ORIGIN="${PASSKEY_ORIGIN:-http://localhost:${port}}"
 
 existing_pids="$(lsof -ti "tcp:${port}" || true)"
 if [ -n "$existing_pids" ]; then
+  if [[ -n "${E2E_DB_SNAPSHOT_DIR:-}" ]]; then
+    echo "Playwright port already in use: ${port}" >&2
+    exit 1
+  fi
   kill $existing_pids || true
   sleep 1
   remaining_pids="$(lsof -ti "tcp:${port}" || true)"
@@ -23,12 +27,17 @@ fi
 
 db_path="${DATABASE_URL#sqlite://}"
 mkdir -p "$(dirname "$db_path")"
-rm -f "$db_path"
 
 if [ -x ".venv/bin/python" ]; then
   PYTHON=".venv/bin/python"
 else
   PYTHON="python"
+fi
+
+if [[ -n "${E2E_DB_SNAPSHOT_DIR:-}" ]]; then
+  "$PYTHON" tests/e2e/sqlite_snapshot.py "$E2E_DB_SNAPSHOT_DIR" "$db_path"
+else
+  rm -f "$db_path"
 fi
 
 $PYTHON src/manage.py migrate --noinput

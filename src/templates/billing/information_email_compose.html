@@ -1,135 +1,70 @@
 {% extends "base.html" %}
+{% load billing_format %}
 {% block content %}
   <div class="page-heading">
     <div>
       <h1>Information versenden</h1>
-      <p>{{ camp.name }} {{ camp.year }} · Manuelle Auswahl für E-Mail, Push-Benachrichtigung & Kiosk-Ankündigungen.</p>
+      <p>{{ camp.name }} {{ camp.year }}</p>
     </div>
-    <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a>
+    {% if user|is_huebers_user %}
+      <a class="button button-secondary" href="{% url 'camp-meal-overview' camp.pk %}">Zur Essensübersicht</a>
+    {% else %}
+      <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a>
+    {% endif %}
   </div>
 
-  {% if not configuration.enabled %}
-    <section class="message warning" role="status">
-      Der E-Mail-Versand ist deaktiviert. (Push-Benachrichtigungen und Kiosk-Ankündigungen können weiterhin versendet werden).
-      <a href="{% url 'email-settings' %}">E-Mail-Einstellungen öffnen</a>
-    </section>
-  {% endif %}
-
-  {% if announcements %}
-    <section class="panel stack" style="margin-bottom: 1.5rem;">
-      <h2>Aktive Kiosk-Ankündigungen</h2>
-      <div class="table-responsive">
-        <table class="table responsive-record-table" data-sortable data-filterable>
-          <thead>
-            <tr>
-              <th data-sort-type="date">Datum</th>
-              <th>Titel</th>
-              <th>Inhalt</th>
-              <th>Status</th>
-              <th data-sort="none">Aktionen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for announcement in announcements %}
-              <tr>
-                <td data-label="Datum">{{ announcement.created_at|date:"d.m.Y H:i" }}</td>
-                <td data-label="Titel"><strong>{{ announcement.title }}</strong></td>
-                <td data-label="Inhalt">{{ announcement.body|truncatewords:20 }}</td>
-                <td data-label="Status">
-                  {% if announcement.is_active %}
-                    <span class="badge badge-success">Aktiv</span>
-                  {% else %}
-                    <span class="badge badge-muted">Inaktiv</span>
-                  {% endif %}
-                </td>
-                <td data-label="Aktionen" class="responsive-record-table__actions">
-                  <a class="button button-secondary button-small" href="{% url 'announcement-edit' camp.pk announcement.pk %}">Bearbeiten</a>
-                  <form method="post" action="{% url 'announcement-delete' camp.pk announcement.pk %}" style="display: inline;" onsubmit="return confirm('Ankündigung wirklich löschen?');">
-                    {% csrf_token %}
-                    <button type="submit" class="button button-danger button-small">Löschen</button>
-                  </form>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {% endif %}
-
-  <form method="post" class="stack email-recipient-form">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-
-    <section class="panel stack">
-      <h2>Versandkanäle</h2>
-      {{ form.channels.errors }}
-      <p>
-        <label><strong>Versandkanal wählen:</strong></label>
-        {{ form.channels }}
-      </p>
-      {{ form.show_in_kiosk.errors }}
-      <p class="checkbox-row">
-        {{ form.show_in_kiosk }}
-        <label for="{{ form.show_in_kiosk.id_for_label }}">Zusätzlich als Ankündigung im Kiosk anzeigen</label>
-      </p>
-    </section>
-
-    <section class="panel stack">
-      <h2>Inhalt</h2>
-      {{ form.subject.errors }}
-      <p>{{ form.subject.label_tag }} {{ form.subject }}</p>
-      {{ form.body.errors }}
-      <p>{{ form.body.label_tag }} {{ form.body }}</p>
-    </section>
-
-    <section class="panel stack">
-      <h2>Empfänger auswählen</h2>
-      {{ form.participants.errors }}
-      {{ form.participants }}
-      {% if missing_participants %}
-        <h3>Keine gültige E-Mail-Adresse (nur Push möglich, falls registriert)</h3>
-        <ul>
-          {% for participant in missing_participants %}
-            <li>{{ participant.full_name }} · Keine gültige E-Mail-Adresse</li>
-          {% endfor %}
-        </ul>
-      {% endif %}
-    </section>
-
-    {% if preview %}
-      <input type="hidden" name="preview_token" value="{{ preview_token }}">
-      <section class="panel stack" aria-labelledby="email-preview-heading">
-        <h2 id="email-preview-heading">Versandvorschau</h2>
-        <p>Vorschau der gewählten Empfänger und Kanäle.</p>
-        <table data-sortable data-filterable>
-          <thead>
-            <tr>
-              {% if can_view_profile_pii %}
-                <th>Adresse</th>
-              {% else %}
-                <th>Empfängerstatus</th>
-              {% endif %}
-              <th>Ausgewählte Teilnehmer</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for recipient in preview %}
-              <tr>
-                {% if can_view_profile_pii %}
-                  <td>{{ recipient.email }}</td>
-                {% else %}
-                  <td>E-Mail-Adresse geschützt</td>
-                {% endif %}
-                <td>{{ recipient.names|join:", " }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        <button type="submit" name="action" value="confirm">Versand verbindlich bestätigen</button>
+  {% if preview_token %}
+    {% include "includes/email_preview.html" %}
+  {% else %}
+    {% if not configuration.enabled %}
+      <section class="message warning" role="status">
+        Der E-Mail-Versand ist deaktiviert. Push und Kiosk-Ankündigungen bleiben verfügbar.
+        {% if can_view_profile_pii %}<a href="{% url 'email-settings' %}">E-Mail-Einstellungen öffnen</a>{% endif %}
       </section>
-    {% else %}
-      <button type="submit" name="action" value="preview">Versandvorschau anzeigen</button>
     {% endif %}
-  </form>
+    {% include "includes/email_selection.html" %}
+    {% if announcements %}
+      <section class="panel stack" aria-label="Kiosk-Ankündigungen">
+        <h2>Aktive Kiosk-Ankündigungen</h2>
+        <div class="table-responsive">
+          <table class="table responsive-record-table" data-sortable data-filterable>
+            <thead>
+              <tr>
+                <th data-sort-type="date">Datum</th>
+                <th>Titel</th>
+                <th>Inhalt</th>
+                <th>Status</th>
+                {% if not user|is_huebers_user %}<th data-sort="none">Aktionen</th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for announcement in announcements %}
+                <tr>
+                  <td data-label="Datum">{{ announcement.created_at|date:"d.m.Y H:i" }}</td>
+                  <td data-label="Titel"><strong>{{ announcement.title }}</strong></td>
+                  <td data-label="Inhalt">{{ announcement.body|truncatewords:20 }}</td>
+                  <td data-label="Status">
+                    {% if announcement.is_active %}
+                      <span class="badge badge-success">Aktiv</span>
+                    {% else %}
+                      <span class="badge badge-muted">Inaktiv</span>
+                    {% endif %}
+                  </td>
+                  {% if not user|is_huebers_user %}
+                  <td data-label="Aktionen" class="responsive-record-table__actions">
+                    <a class="button button-secondary button-small" href="{% url 'announcement-edit' camp.pk announcement.pk %}">Bearbeiten</a>
+                    <form method="post" action="{% url 'announcement-delete' camp.pk announcement.pk %}" style="display: inline;" onsubmit="return confirm('Ankündigung wirklich löschen?');">
+                      {% csrf_token %}
+                      <button type="submit" class="button button-danger button-small">Löschen</button>
+                    </form>
+                  </td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+  {% endif %}
 {% endblock %}

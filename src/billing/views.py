@@ -14,11 +14,12 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
+from django.contrib.messages.storage.base import Message
 from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, SuspiciousOperation, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, Q, Value, When
-from django.forms import BaseForm
+from django.forms import BaseForm, CharField, HiddenInput
 from django.forms import IntegerField as IntegerFormField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.http.response import HttpResponseBase
@@ -201,6 +202,7 @@ from .services import (
     add_shift_assignment,
     admin_interface_contacts,
     assign_custom_tariff_group,
+    booking_restore_snapshot,
     calculate_camp_settlements,
     calculate_meal_overview,
     calculate_participant_settlement,
@@ -214,6 +216,7 @@ from .services import (
     create_custom_tariff_group,
     create_kiosk_action_audit_log,
     create_manual_charge,
+    create_participant_entry,
     create_payment_delete_audit_log,
     create_settlement_run,
     generate_shifts_from_templates,
@@ -304,6 +307,15 @@ def _pre_camp_meal_booking_allowed(camp: Camp, meal: str) -> bool:
     if meal == MealSignup.Meal.DINNER:
         return camp.allow_dinner_prebooking_before_camp
     return False
+
+
+def _kiosk_meal_retraction_allowed(camp: Camp, meal: str) -> bool:
+    """Preserve phase restrictions; permit pre-camp breakfast only if released."""
+    if camp.is_post_camp():
+        return False
+    if camp.is_pre_camp():
+        return meal == MealSignup.Meal.BREAKFAST and _pre_camp_meal_booking_allowed(camp, meal)
+    return True
 
 
 @admin_required
@@ -2078,15 +2090,32 @@ def _billing_saved(request: HttpRequest, owner: Participant | Camp) -> HttpRespo
 
 
 def _billing_form(
-    request: HttpRequest, owner: Participant | Camp, form: BaseForm, title: str, *, show_participant: bool = True
+    request: HttpRequest,
+    owner: Participant | Camp,
+    form: BaseForm,
+    title: str,
+    *,
+    show_participant: bool = True,
+    entry_name: str = "",
+    entry_error: str = "",
 ) -> HttpResponse:
     if request.method == "POST" and request.get_preferred_type(["text/html", "application/json"]) == "application/json":
-        return JsonResponse({"fields": str(form.as_p())}, status=422)
+        data = {"fields": str(form.as_p())}
+        if entry_error:
+            data["entry_error"] = entry_error
+        return JsonResponse(data, status=422)
 
     context: dict[str, Any] = {"contextual_form": True, "form": form, "title": title}
     return_url = _billing_return_url(request, owner)
     if isinstance(owner, Participant):
         context.update(camp=owner.camp, participant_return=return_url)
+        if entry_name:
+            section = "payments" if isinstance(form, PaymentForm) else "bookings"
+            context.update(
+                entry_name=entry_name,
+                entry_error=entry_error,
+                entry_check=reverse("participant-detail", args=[owner.pk], query={"section": section}),
+            )
         if show_participant:
             context["participant"] = owner
     else:
@@ -2094,18 +2123,63 @@ def _billing_form(
     return render(request, "billing/form.html", context)
 
 
-@editor_required
-def charge_create(request, participant_id):
-    participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    form = ChargeForm(request.POST or None, guardian=participant)
-    form.instance.participant = participant
+def _entry_nonce(request: HttpRequest, signer: signing.TimestampSigner) -> uuid.UUID:
+    """Accept exactly one signed intent for the current user, session, account and entry type."""
+    try:
+        (token,) = request.POST.getlist("entry_token")
+        return uuid.UUID(signer.unsign(token, max_age=timedelta(hours=1)))
+    except (signing.BadSignature, ValueError) as exc:
+        raise ValidationError(
+            "Dieses Formular ist ungültig oder abgelaufen. Bitte prüfe die bisherigen Einträge."
+        ) from exc
+
+
+def _participant_entry(request: HttpRequest, participant: Participant, form: PaymentForm | ChargeForm) -> HttpResponse:
+    """Issue a fresh, scoped intent on GET and keep it across validation and transport retries."""
+    model = form.Meta.model
+    name = "Zahlung" if model is Payment else "Kostenposition"
+    signer = signing.TimestampSigner(
+        salt=f"billing.entry:{model.__name__}:{participant.camp_id}:{participant.pk}:"
+        f"{request.user.pk}:{request.session.session_key}"
+    )
+    form.fields["entry_token"] = CharField(
+        widget=HiddenInput, required=False, initial=lambda: signer.sign(uuid.uuid4().hex)
+    )
+    entry_error = ""
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            charge = form.save(commit=False)
-            charge.save()
-        messages.success(request, "Kostenposition wurde gespeichert.")
-        return _billing_saved(request, participant)
-    return _billing_form(request, participant, form, "Kostenposition erfassen")
+        try:
+            entry, created = create_participant_entry(
+                participant=participant,
+                actor_id=request.user.pk,
+                model=model,
+                values={field: form.cleaned_data[field] for field in form.Meta.fields},
+                nonce=_entry_nonce(request, signer),
+            )
+        except ValidationError as error:
+            entry_error = error.messages[0]
+            form.add_error(None, entry_error)
+        else:
+            reference = entry.payment_reference if isinstance(entry, Payment) else entry.booking_reference
+            confirmation = f"{name} wurde gespeichert. {reference}"
+            replay = f"{name} {reference} ist bereits gespeichert. Kein weiterer Eintrag."
+            pending = messages.get_messages(request)
+            if created:
+                messages.success(request, confirmation)
+            elif (
+                Message(messages.SUCCESS, confirmation) not in pending and Message(messages.INFO, replay) not in pending
+            ):
+                messages.info(request, replay)
+            return _billing_saved(request, participant)
+    return _billing_form(request, participant, form, f"{name} erfassen", entry_name=name, entry_error=entry_error)
+
+
+@editor_required
+@never_cache
+def charge_create(request: HttpRequest, participant_id: int) -> HttpResponse:
+    participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
+    form = ChargeForm(request.POST if request.method == "POST" else None, guardian=participant)
+    form.instance.participant = participant
+    return _participant_entry(request, participant, form)
 
 
 @admin_required
@@ -2253,17 +2327,11 @@ def booking_audit_batch_restore(request: HttpRequest, participant_id: int) -> Ht
 
 
 @editor_required
-def payment_create(request, participant_id):
+@never_cache
+def payment_create(request: HttpRequest, participant_id: int) -> HttpResponse:
     participant = get_object_or_404(Participant, pk=participant_id, archived_at__isnull=True)
-    form = PaymentForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            payment = form.save(commit=False)
-            payment.participant = participant
-            payment.save()
-        messages.success(request, "Zahlung wurde gespeichert.")
-        return _billing_saved(request, participant)
-    return _billing_form(request, participant, form, "Zahlung erfassen")
+    form = PaymentForm(request.POST if request.method == "POST" else None)
+    return _participant_entry(request, participant, form)
 
 
 @admin_required
@@ -4620,9 +4688,19 @@ def _book_meal_for_target(
                 "updated_at",
             ]
         )
+    # Rebooking normally replaces the current meal charge. Once a booking
+    # audit exists, however, changing or restoring that same charge must also
+    # extend its immutable ledger history.
     charge = signup.charge
+    ledger_before = None
+    ledger_was_deleted = False
     if charge is None:
         charge = Charge(participant=participant, kind=Charge.Kind.FOOD)
+    else:
+        charge = Charge.objects.select_for_update(of=("self",)).get(pk=charge.pk)
+        if charge.audit_logs.exists():
+            ledger_was_deleted = charge.deleted_at is not None
+            ledger_before = booking_restore_snapshot(charge)
     charge.participant = participant
     charge.family_member = family_member
     charge.kind = Charge.Kind.FOOD
@@ -4636,6 +4714,17 @@ def _book_meal_for_target(
     charge.deleted_at = None
     charge.deleted_by = None
     charge.save()
+    if ledger_before is not None:
+        if ledger_was_deleted:
+            BookingAuditLog.objects.create(
+                participant=charge.participant,
+                charge=charge,
+                action=BookingAuditLog.Action.RESTORED,
+                before=ledger_before,
+                after=charge_audit_snapshot(charge),
+            )
+        else:
+            create_booking_audit_log(charge, ledger_before, None)
     if signup.charge_id != charge.pk:
         signup.charge = charge
         signup.save(update_fields=["charge", "updated_at"])
@@ -4707,6 +4796,8 @@ def _retract_meal_signup(
         or locked_signup.participant_id != affected_participant.pk
         or locked_signup.family_member_id != (affected_family_member.pk if affected_family_member is not None else None)
     ):
+        return False
+    if not _kiosk_meal_retraction_allowed(locked_camp, locked_signup.meal):
         return False
     if meal_booking_state(
         locked_camp,
@@ -5253,6 +5344,8 @@ def kiosk_home(request, kiosk_mode="private"):
         if (
             is_pre_camp
             and action not in PRE_CAMP_KIOSK_ACTIONS
+            # Retraction must resolve the actual signup and its authorization first.
+            and action != "meal_retract"
             and not pre_camp_meal_action
             and not (action == "checkin" and checkin_available)
         ):
@@ -5902,6 +5995,9 @@ def kiosk_home(request, kiosk_mode="private"):
                 )
             if signup is None or _target_token_for_signup(signup) not in targets_by_token:
                 messages.error(request, "Essensanmeldung wurde nicht gefunden.")
+            elif not _kiosk_meal_retraction_allowed(participant.camp, signup.meal):
+                messages.error(request, "Diese Funktion ist erst ab Lagerbeginn verfügbar.")
+                return redirect(_kiosk_route(kiosk_mode, "home"))
             elif is_meal_change_locked(participant.camp, signup.meal_date, meal=signup.meal):
                 messages.error(request, meal_change_lock_message(participant.camp, signup.meal_date, meal=signup.meal))
             elif signup.participant_id != participant.pk and not _matches_kiosk_meal_retraction(
@@ -6089,7 +6185,11 @@ def kiosk_home(request, kiosk_mode="private"):
                             target_participant=participant,
                             description=f"Spende erfasst (Betrag: {amount:.2f} €)",
                         )
-                    messages.success(request, f"Vielen Dank für deine Spende von {money_eur(amount)}!")
+                    messages.success(
+                        request,
+                        f"Vielen Dank für deine Spende von {money_eur(amount)}!",
+                        extra_tags="donation-confirmed",
+                    )
                 else:
                     messages.error(request, "Bitte einen Betrag größer als 0 eingeben.")
             except (ValueError, InvalidOperation):
@@ -6143,13 +6243,21 @@ def kiosk_home(request, kiosk_mode="private"):
     dinner_calendar_days = _kiosk_meal_calendar(
         participant.camp, participant, meal_signups, meal_targets, meal=MealSignup.Meal.DINNER
     )
+    authorized_breakfast_targets = _target_lookup(meal_targets)
+    breakfast_signups = [
+        signup
+        for signup in meal_signups
+        if signup.meal == MealSignup.Meal.BREAKFAST and _target_token_for_signup(signup) in authorized_breakfast_targets
+    ]
     breakfast_calendar_days = _kiosk_meal_calendar(
-        participant.camp, participant, meal_signups, meal_targets, meal=MealSignup.Meal.BREAKFAST
+        participant.camp, participant, breakfast_signups, meal_targets, meal=MealSignup.Meal.BREAKFAST
     )
     meal_calendar_days = dinner_calendar_days
     is_meal_post = request.method == "POST" and request.POST.get("action") == "meal"
     selected_meal_date_values = set(request.POST.getlist(meal_form.add_prefix("meal_dates"))) if is_meal_post else set()
-    for meal_calendar_day in meal_calendar_days:
+    breakfast_meal_post = is_meal_post and request.POST.get("meal-meal") == MealSignup.Meal.BREAKFAST
+    selected_calendar_days = breakfast_calendar_days if breakfast_meal_post else meal_calendar_days
+    for meal_calendar_day in selected_calendar_days:
         meal_calendar_day["selected"] = meal_calendar_day["date"].isoformat() in selected_meal_date_values
     selected_meal_target_tokens = set(request.POST.getlist("meal-target")) if is_meal_post else set()
     if not selected_meal_target_tokens and (not is_meal_post or request.POST.get("meal-targets-submitted") != "1"):
@@ -6226,8 +6334,10 @@ def kiosk_home(request, kiosk_mode="private"):
         "today_dinner": today_dinner,
         "next_open_shift": next_open_shift,
         "breakfast_calendar_days": breakfast_calendar_days,
+        "breakfast_has_bookings": bool(breakfast_signups),
+        "breakfast_meal_dialog_open": breakfast_meal_post and bool(meal_form.errors),
         "meal_calendar_groups": _group_kiosk_meal_calendar(dinner_calendar_days),
-        "meal_dialog_open": is_meal_post and bool(meal_form.errors),
+        "meal_dialog_open": is_meal_post and not breakfast_meal_post and bool(meal_form.errors),
         "meal_dialog_step": "persons" if selected_meal_date_values else "dates",
         "drink_rules": quick_form.fields["price_rule"].queryset.filter(kind=PriceRule.Kind.DRINK),
         "snack_rules": quick_form.fields["price_rule"].queryset.filter(kind=PriceRule.Kind.MEAL),

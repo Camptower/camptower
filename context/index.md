@@ -25,5 +25,5 @@ Dieser Index ergänzt [AGENTS.md](../AGENTS.md), nicht den Code. Öffne nur den 
 
 - **Context Delta:** Wenn ein PR eine hier beschriebene Fachregel, einen Einstieg oder den Nachweistest ändert, aktualisiere nur den betroffenen Eintrag im selben PR. Falls nichts betroffen ist, reicht im PR „Context Delta: keiner“.
 - **Aktualität:** Jeder Fachbereich nennt den Stand seiner letzten fachlichen Prüfung. Ein Link oder ein Datum allein beweist keine Aktualität. Wenn die verlinkte Stelle spätere Änderungen hat, prüfe die relevante Aussage im aktuellen Checkout. Bei Widerspruch gelten aktueller Code und Tests; kennzeichne die abweichende Dokumentation.
-- **Blocker:** Nach zwei gleichartigen Fehlschlägen erst die Hypothese oder Methode wechseln. Der dritte gleichartige Fehlschlag ist eine Obergrenze, kein Ziel. Im Draft-PR festhalten: Ziel, Pfad, bereinigte Fehlermeldung, Belege und nächster prüfbarer Schritt. Ohne zuständige Freigabe nicht erneut probieren.
+- **Blocker:** Wenn eine Methode scheitert, nutze den Befund für einen anderen Ansatz. Dokumentiere ungelöste Blocker mit geprüfter Fehlermeldung, Beleg und nächstem prüfbaren Schritt; beachte die Freigabegrenzen in AGENTS.md.
 - Keine Secrets, Rohtranskripte, personenbezogenen Daten oder Produktionsdaten übernehmen.

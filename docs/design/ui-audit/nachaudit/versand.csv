@@ -1,0 +1,5 @@
+Pfad,Breite,Hoehe,Theme,Feld,Ziele,Vorausgewaehlt,Kanal,Vorschau_HTTP,Zeilen,Fokus_Enter,Submitter,Y_Bestaetigen,Deaktiviert,POST_Vorschau,POST_Bestaetigung
+/camps/1/emails/information/,390,884,light,participants,36,36,email,200,35,subject,confirm,4765.96875,False,1,0
+/camps/1/emails/information/,1280,1024,dark,participants,36,36,email,200,35,subject,confirm,4498.34375,False,1,0
+/settlements/runs/1/email/,1280,1024,light,settlements,1,1,,200,1,subject,confirm,1142.125,False,1,0
+/settlements/runs/1/email/,390,884,dark,settlements,1,1,,200,1,subject,confirm,1203.375,False,1,0

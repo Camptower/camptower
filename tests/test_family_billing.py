@@ -28,14 +28,14 @@ from billing.services import (
     restore_booking_from_audit_log,
 )
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     GroupFactory,
     ParticipantFactory,
     ParticipantFamilyMemberFactory,
     PriceRuleFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -99,7 +99,7 @@ def test_family_camp_fees_are_attributed_once_to_the_guardian_for_stay_and_role(
     cost_center = get_cost_center_evaluation(camp)["camp_flat"]
     assert cost_center["income"] == Decimal("250.00")
     assert cost_center["income_count"] == 1
-    run = create_settlement_run(camp, SuperUserFactory())
+    run = create_settlement_run(camp, SuperUserActorFactory())
     snapshot = run.settlements.get().data
     assert [line["target_name"] for line in snapshot["lines"] if line["target_name"]] == [companion.full_name]
     assert run.total_due == Decimal("250.00")
@@ -301,7 +301,7 @@ def test_guardian_own_charge_keeps_guardian_subsidy_factors():
 def test_family_member_youth_group_is_editable_with_confirmation_and_invalid_post_is_rejected(client, role):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, role=role, is_youth_group=False)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     client.force_login(admin)
 
     form = ParticipantFamilyMemberForm(
@@ -379,7 +379,7 @@ def test_inactive_family_members_receive_no_new_automatic_fee_but_snapshots_rema
         camp_flat_duration=PriceRule.CampFlatDuration.ONE_WEEK,
         is_default=True,
     )
-    run = create_settlement_run(camp, SuperUserFactory())
+    run = create_settlement_run(camp, SuperUserActorFactory())
     member.is_active = False
     member.save(update_fields=["is_active", "updated_at"])
 
@@ -399,7 +399,7 @@ def test_family_target_survives_charge_audit_and_settlement_snapshot_round_trip(
     charge = ChargeFactory(participant=guardian, family_member=member, description="Abendessen")
 
     audit_snapshot = charge_audit_snapshot(charge)
-    run = create_settlement_run(guardian.camp, SuperUserFactory())
+    run = create_settlement_run(guardian.camp, SuperUserActorFactory())
     settlement_line = run.settlements.get().data["lines"][0]
 
     assert audit_snapshot["family_member"] == member.full_name
@@ -412,7 +412,7 @@ def test_family_target_survives_soft_delete_and_restore_in_guardian_audit_contex
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, first_name="Wiederherstellen")
     charge = ChargeFactory(participant=guardian, family_member=member)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     audit = create_booking_delete_audit_log(charge, charge_audit_snapshot(charge), admin)
 
     charge.deleted_at = timezone.now()
@@ -430,7 +430,7 @@ def test_family_target_survives_soft_delete_and_restore_in_guardian_audit_contex
 def test_editor_can_view_family_billing_but_only_admin_can_edit_family_member(client):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, first_name="Sichtbar")
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
@@ -446,7 +446,7 @@ def test_editor_can_view_family_billing_but_only_admin_can_edit_family_member(cl
 def test_family_member_edit_rejects_ownership_tampering(client):
     guardian = ParticipantFactory()
     foreign_member = ParticipantFamilyMemberFactory(guardian=ParticipantFactory(camp=guardian.camp))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("participant-family-member-edit", args=[guardian.pk, foreign_member.pk]),
@@ -636,7 +636,7 @@ def test_family_target_is_preserved_in_current_csv_xlsx_and_pdf_exports(client, 
     guardian = ParticipantFactory(first_name="Jan", last_name="Guardian")
     member = ParticipantFamilyMemberFactory(guardian=guardian, first_name="Mila", last_name="Familie")
     ChargeFactory(participant=guardian, family_member=member, description="Familienbuchung")
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     csv_response = client.get(reverse("export-settlements-csv", args=[guardian.camp_id]))
     workbook_response = client.get(reverse("export-workbook", args=[guardian.camp_id]))
@@ -673,7 +673,7 @@ def test_charge_edit_rejects_a_target_from_another_guardian(client):
     guardian = ParticipantFactory()
     charge = ChargeFactory(participant=guardian)
     foreign_member = ParticipantFamilyMemberFactory(guardian=ParticipantFactory(camp=guardian.camp))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.post(
         reverse("charge-edit", args=[charge.pk]),
@@ -698,9 +698,10 @@ def test_charge_create_accepts_the_guardians_family_member_and_rejects_foreign_t
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian)
     foreign_member = ParticipantFamilyMemberFactory(guardian=ParticipantFactory(camp=guardian.camp))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("charge-create", args=[guardian.pk])
     data = {
+        "entry_token": client.get(url).context["form"]["entry_token"].value(),
         "kind": Charge.Kind.OTHER,
         "description": "Familienkosten",
         "quantity": "1",
@@ -710,11 +711,13 @@ def test_charge_create_accepts_the_guardians_family_member_and_rejects_foreign_t
     }
 
     accepted = client.post(url, {**data, "family_member": member.pk})
+    data["entry_token"] = client.get(url).context["form"]["entry_token"].value()
     rejected = client.post(url, {**data, "family_member": foreign_member.pk})
 
     assert accepted.status_code == 302
     assert Charge.objects.get(description="Familienkosten").family_member == member
     assert rejected.status_code == 200
+    assert "family_member" in rejected.context["form"].errors
     assert Charge.objects.filter(family_member=foreign_member).count() == 0
 
 
@@ -722,7 +725,7 @@ def test_charge_create_accepts_the_guardians_family_member_and_rejects_foreign_t
 def test_family_member_financial_edit_requires_confirmation_but_name_edit_does_not(client):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, arrival_date=date(2026, 7, 1))
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("participant-family-member-edit", args=[guardian.pk, member.pk])
     data = {
         "first_name": member.first_name,
@@ -749,7 +752,7 @@ def test_family_member_financial_edit_requires_confirmation_but_name_edit_does_n
 def test_family_member_financial_edit_persists_only_after_explicit_confirmation(client):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, is_active=True)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("participant-family-member-edit", args=[guardian.pk, member.pk])
     data = {
         "first_name": member.first_name,
@@ -770,7 +773,7 @@ def test_family_member_financial_edit_persists_only_after_explicit_confirmation(
 def test_family_member_role_edit_requires_confirmation_before_persisting(client):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, role="child")
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("participant-family-member-edit", args=[guardian.pk, member.pk])
     data = {
         "first_name": member.first_name,
@@ -805,7 +808,7 @@ def test_family_member_combined_settlement_changes_use_one_confirmation(client):
         departure_date=date(2026, 7, 5),
         is_active=True,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     url = reverse("participant-family-member-edit", args=[guardian.pk, member.pk])
     data = {
         "first_name": member.first_name,
@@ -842,7 +845,7 @@ def test_family_member_combined_settlement_changes_use_one_confirmation(client):
 def test_family_member_edit_rejects_invalid_and_csrf_missing_financial_updates(client):
     guardian = ParticipantFactory()
     member = ParticipantFamilyMemberFactory(guardian=guardian, is_active=True)
-    admin = SuperUserFactory()
+    admin = SuperUserActorFactory()
     client.force_login(admin)
     csrf_client = Client(enforce_csrf_checks=True)
     csrf_client.force_login(admin)
@@ -881,7 +884,7 @@ def test_participant_detail_renders_immutable_family_audit_target_name(client):
     )
     member.first_name = "Neu"
     member.save(update_fields=["first_name", "updated_at"])
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("participant-detail", args=[guardian.pk]), {"section": "family"})
 

@@ -253,6 +253,10 @@ jobs:
           tests/test_consent_guardian_delivery.py::test_admin_can_revoke_invitation_but_foreign_camp_cannot
           tests/test_consent_guardian_submissions.py::test_guardian_portal_submission_is_pending_and_records_verified_contact_not_child_self
           tests/test_consent_guardians.py::test_admin_can_revoke_contact_and_foreign_camp_contacts_are_hidden
+          tests/test_operator_policy.py::test_postgres_concurrent_policy_writes_only_one_winner
+          tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once
+          tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row
+          tests/test_credit_payout.py::test_concurrent_payouts_cannot_exceed_credit_on_postgresql
 
   position-report-performance:
     name: Position report benchmark (${{ matrix.database }})

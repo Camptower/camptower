@@ -8,13 +8,31 @@ from django.utils import timezone
 from billing.models import Camp, Charge, DrinkEntry, Expense, Participant, ParticipantFamilyMember, Payment, PriceRule
 
 
-class UserFactory(factory.django.DjangoModelFactory):
+class _UserFactoryBase(factory.django.DjangoModelFactory):
     class Meta:
         model = User
+        abstract = True
         skip_postgeneration_save = True
 
     username = factory.Sequence(lambda n: f"user{n}")
     email = factory.LazyAttribute(lambda user: f"{user.username}@example.test")
+
+
+class ActorFactory(_UserFactoryBase):
+    """Persist an audit actor or force_login user without a usable default password."""
+
+    password = factory.django.Password(None)
+
+
+class SuperUserActorFactory(ActorFactory):
+    """Use the same superuser and staff flags as a credentialed SuperUserFactory."""
+
+    is_staff = True
+    is_superuser = True
+
+
+class UserFactory(_UserFactoryBase):
+    """Create accounts for real sign-in and password lifecycle scenarios."""
 
     @factory.post_generation
     def password(self, create, extracted, **_kwargs):

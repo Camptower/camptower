@@ -10,7 +10,14 @@ from django.test import RequestFactory
 from billing.admin import ParticipantAdmin, ParticipantFamilyMemberAdmin
 from billing.attendance import target_stay_for
 from billing.forms import ParticipantFamilyMemberForm, ParticipantForm
-from billing.models import AttendanceDay, KioskActionAuditLog, Participant, ParticipantFamilyMember, PriceRule
+from billing.models import (
+    AttendanceDay,
+    KioskActionAuditLog,
+    Participant,
+    ParticipantFamilyMember,
+    PriceRule,
+    TimeStampedModel,
+)
 from billing.services import (
     calculate_participant_settlement,
     family_member_camp_flat_duration,
@@ -215,6 +222,39 @@ def test_birth_date_cannot_be_in_the_future_at_age_calculation_date():
 
     with pytest.raises(ValidationError, match="Zukunft"):
         participant.age_on(date(2026, 7, 1))
+
+
+@pytest.mark.parametrize("model", [Participant, ParticipantFamilyMember])
+def test_both_profile_age_methods_use_completed_birthday_contract(model):
+    subject = model()
+    subject.birth_date = date(2008, 7, 2)
+    assert subject.age_on(date(2026, 7, 1)) == 17
+    subject.birth_date = date(2008, 7, 1)
+    assert subject.age_on(date(2026, 7, 1)) == 18
+    subject.birth_date = None
+    assert subject.age_on(date(2026, 7, 1)) is None
+    subject.birth_date = date(2026, 7, 2)
+    with pytest.raises(ValidationError) as error:
+        subject.age_on(date(2026, 7, 1))
+    assert error.value.messages == ["Das Geburtsdatum darf nicht in der Zukunft liegen."]
+
+
+@pytest.mark.parametrize("model", [Participant, ParticipantFamilyMember])
+def test_profile_clean_normalizes_postal_code_and_uses_local_date_for_future_birth(model, monkeypatch):
+    subject = model(birth_date=None, postal_code="  12345  ")
+    monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 1))
+    superclass_clean_calls = []
+    monkeypatch.setattr(TimeStampedModel, "clean", lambda instance: superclass_clean_calls.append(instance))
+
+    subject.clean()
+    assert subject.postal_code == "12345"
+    assert superclass_clean_calls == [subject]
+
+    subject.birth_date = date(2026, 7, 2)
+    with pytest.raises(ValidationError) as error:
+        subject.clean()
+    assert error.value.message_dict == {"birth_date": ["Das Geburtsdatum darf nicht in der Zukunft liegen."]}
+    assert superclass_clean_calls == [subject, subject]
 
 
 @pytest.mark.django_db

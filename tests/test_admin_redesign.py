@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from billing.models import Participant
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
-from tests.factories import CampFactory, ChargeFactory, ParticipantFactory, SuperUserFactory, UserFactory
+from tests.factories import ActorFactory, CampFactory, ChargeFactory, ParticipantFactory, SuperUserActorFactory
 
 
 @pytest.mark.django_db
@@ -18,7 +18,7 @@ def test_participant_views_keep_archive_and_pin_status_scoped(client, admin):
     active = ParticipantFactory(camp=camp, first_name="Mara", last_name="Beispiel")
     archived = ParticipantFactory(camp=camp, first_name="Timo", last_name="Archiv", archived_at=timezone.now())
     ParticipantFactory(camp=camp, first_name="Ada", last_name="Anfrage", status=Participant.Status.PENDING_APPROVAL)
-    user = SuperUserFactory() if admin else UserFactory()
+    user = SuperUserActorFactory() if admin else ActorFactory()
     if not admin:
         user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
     client.force_login(user)
@@ -49,7 +49,7 @@ def test_open_balance_filter_matches_overview_for_pending_or_cancelled_participa
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp, status=status)
     ChargeFactory(participant=participant, unit_price=Decimal("10.00"))
-    user = SuperUserFactory() if admin else UserFactory()
+    user = SuperUserActorFactory() if admin else ActorFactory()
     if not admin:
         user.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
     client.force_login(user)
@@ -68,7 +68,7 @@ def test_participant_status_tabs_match_dashboard_and_keep_cancelled_people_finda
     enrolled = ParticipantFactory(camp=camp, status=Participant.Status.ACTIVE)
     ParticipantFactory(camp=camp, status=Participant.Status.PENDING_APPROVAL)
     cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
     client.force_login(editor)
     url = reverse("camp-detail", args=[camp.pk])
@@ -91,7 +91,7 @@ def test_participant_status_tabs_match_dashboard_and_keep_cancelled_people_finda
 def test_cancelled_tab_remains_available_when_every_participant_is_cancelled(client):
     camp = CampFactory()
     cancelled = ParticipantFactory(camp=camp, status=Participant.Status.CANCELLED)
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
     client.force_login(editor)
 
@@ -108,7 +108,7 @@ def test_cancelled_tab_remains_available_when_every_participant_is_cancelled(cli
 
 @pytest.mark.django_db
 def test_anonymous_application_login_keeps_the_unscoped_public_shell(client):
-    UserFactory()
+    ActorFactory()
     response = client.get(reverse("login"))
 
     assert response.status_code == 200
@@ -120,7 +120,7 @@ def test_anonymous_application_login_keeps_the_unscoped_public_shell(client):
 @pytest.mark.django_db
 @pytest.mark.parametrize("admin", [False, True])
 def test_mobile_header_is_available_without_camp_context(client, admin):
-    account = SuperUserFactory() if admin else UserFactory()
+    account = SuperUserActorFactory() if admin else ActorFactory()
     client.force_login(account)
     response = client.get(reverse("camp-list"))
     assert response.status_code == 200
@@ -134,7 +134,7 @@ def test_mobile_header_is_available_without_camp_context(client, admin):
 @pytest.mark.django_db
 def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gated(client):
     camp = CampFactory()
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(Group.objects.get_or_create(name=EDITOR_GROUP)[0])
     client.force_login(editor)
 
@@ -159,7 +159,7 @@ def test_camp_task_navigation_groups_existing_actions_and_keeps_admin_links_gate
 @pytest.mark.django_db
 def test_admin_role_sees_report_and_configuration_links_in_camp_task_navigation(client):
     camp = CampFactory()
-    admin = UserFactory()
+    admin = ActorFactory()
     admin.groups.add(Group.objects.get_or_create(name=ADMIN_GROUP)[0])
     client.force_login(admin)
 
@@ -176,7 +176,7 @@ def test_admin_role_sees_report_and_configuration_links_in_camp_task_navigation(
 @pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
 def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(client, role):
     camp = CampFactory()
-    user = SuperUserFactory() if role == "superuser" else UserFactory()
+    user = SuperUserActorFactory() if role == "superuser" else ActorFactory()
     if role != "superuser":
         group_name = ADMIN_GROUP if role == "admin" else EDITOR_GROUP
         user.groups.add(Group.objects.get_or_create(name=group_name)[0])
@@ -201,7 +201,7 @@ def test_camp_task_navigation_links_kjfp_precheck_under_reports_for_admins(clien
 @pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
 def test_camp_task_navigation_links_global_legal_settings_for_admins(client, role):
     camp = CampFactory()
-    user = SuperUserFactory() if role == "superuser" else UserFactory()
+    user = SuperUserActorFactory() if role == "superuser" else ActorFactory()
     if role != "superuser":
         group_name = ADMIN_GROUP if role == "admin" else EDITOR_GROUP
         user.groups.add(Group.objects.get_or_create(name=group_name)[0])
@@ -226,7 +226,7 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
     other_camp = CampFactory(name="Anderes Testlager")
     groups = {"admin": ADMIN_GROUP, "editor": EDITOR_GROUP, "huebers": HUEBERS_GROUP}
     if role in groups:
-        user = UserFactory()
+        user = ActorFactory()
         user.groups.add(Group.objects.get_or_create(name=groups[role])[0])
         client.force_login(user)
 
@@ -266,7 +266,7 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
     participant.arrival_date = date(2026, 6, 1)
     participant.departure_date = date(2026, 6, 8)
     participant.save(update_fields=["arrival_date", "departure_date", "booked_nights"])
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("participant-detail", args=[participant.pk]))
 
@@ -315,7 +315,7 @@ def test_participant_detail_has_one_current_context_and_section_navigation(clien
 
 @pytest.mark.django_db
 def test_technical_admin_uses_native_theme_and_mobile_controls(client):
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     dashboard = client.get(reverse("admin:index"))
     changelist = client.get(reverse("admin:billing_participant_changelist"))
@@ -336,7 +336,7 @@ def test_technical_admin_uses_native_theme_and_mobile_controls(client):
 @pytest.mark.parametrize("role", ("admin", "superuser", "editor"))
 def test_camp_sidebar_rules_link_preserves_access_and_marks_current_page(client, role):
     camp = CampFactory()
-    user = SuperUserFactory() if role == "superuser" else UserFactory()
+    user = SuperUserActorFactory() if role == "superuser" else ActorFactory()
     if role != "superuser":
         group_name = ADMIN_GROUP if role == "admin" else EDITOR_GROUP
         user.groups.add(Group.objects.get_or_create(name=group_name)[0])
