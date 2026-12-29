@@ -51,6 +51,8 @@ async function editor(page, group, suffix) {
   page.on("response", response => {
     if (response.request().method() === "POST") posts.push(response.status());
   });
+  // Before deferred handlers run, Enter can follow the full-page fallback instead of opening the dialog.
+  await page.waitForLoadState("domcontentloaded");
   return posts;
 }
 
