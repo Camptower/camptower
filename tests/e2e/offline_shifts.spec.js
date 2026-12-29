@@ -11,7 +11,9 @@ const morning = "2027-07-12T06:00:00Z";
 // Firefox can still reach localhost from the service worker during setOffline().
 // Interrupt the actual connection for the entire origin, including navigations.
 const test = base.extend({
-  context: async ({ context }, use) => {
+  installed: [true, { option: true }],
+  context: async ({ context, installed }, use) => {
+    if (installed) await simulateInstallation(context);
     await context.clock.install({ time: new Date(morning) });
     await use(context);
   },
@@ -24,6 +26,11 @@ const test = base.extend({
         return response.end("Access login required");
       }
       const api = request.url.startsWith("/kiosk/offline/v1/");
+      if (fault.gateway && (api || request.url === "/kiosk/" || request.url === "/kiosk/offline/")) {
+        if (fault.gateway === "timeout") return;
+        response.writeHead(fault.gateway, { "Content-Type": "text/html" });
+        return response.end("<h1>Gateway unavailable</h1>");
+      }
       if (api && fault.hold && request.url.endsWith("/" + fault.hold.action + "/")) {
         await fault.hold.wait;
       }
@@ -54,7 +61,7 @@ const test = base.extend({
             response.writeHead(307, { Location: "/access-login/" });
             response.end();
           });
-        } else if (claim && fault.loseResponse) {
+        } else if (claim && (fault.loseResponse || fault.loseFirst && fault.accepted === 1)) {
           incoming.resume();
           incoming.on("end", () => response.destroy());
         } else {
@@ -115,20 +122,22 @@ async function login(page, person = "Mira Probe") {
   await waitForPageFonts(page, /\/kiosk\/$/);
 }
 
-async function prepare(page, info) {
+async function openOffers(page, info) {
   seed(info);
   await login(page);
+  await expect(page.locator("#shift-sync-link")).toContainText("Offline bereit");
   await page.goto("/kiosk/shifts/");
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect(page.locator("#shift-sync-link")).toContainText("Offline bereit");
   if (info.title.startsWith("Tagesplan zeigt")) {
     await evidence(page, info, "dienstplan-einstieg");
     await page.setViewportSize({ width: 390, height: 844 });
     await evidence(page, info, "dienstplan-einstieg-mobil");
     await page.setViewportSize({ width: 1280, height: 800 });
   }
-  await page.getByRole("link", { name: "Offline vorbereiten" }).click();
-  await page.getByRole("button", { name: "Tagesplan speichern" }).click();
-  await expect(page.locator("#result")).toHaveText("Tagesplan gespeichert");
+  await page.getByRole("link", { name: "Offline-Angebote öffnen" }).click();
+  await expect(page.getByRole("button", { name: "Tagesplan speichern" })).toHaveCount(0);
+  await expect(page.locator("#result")).toHaveText("Offline bereit");
   await expect(page.getByText("Privattext")).toHaveCount(0);
 }
 
@@ -148,7 +157,7 @@ print(json.dumps([ShiftAssignment.objects.filter(shift__camp__is_active=True).co
 
 test("Private Tagesplanung übersteht Offline-Neustart und bucht genau einen eigenen Dienst",
   { tag: "@cross-browser" }, async ({ page, context, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     const before = counts(info);
     network.disconnected = true;
     await context.setOffline(true);
@@ -158,10 +167,11 @@ test("Private Tagesplanung übersteht Offline-Neustart und bucht genau einen eig
     await page.close();
     const restarted = await context.newPage();
     await restarted.goto("/kiosk/");
-    await expect(restarted.locator("#result")).toHaveText("Keine Internetverbindung");
-    await expect(restarted.locator("#connection")).toHaveText("Offline · nur gespeicherte Zeiten");
+    await expect(restarted.locator("#result")).toHaveText("Ergebnis offen");
+    await expect(restarted.locator("#connection")).toHaveText("Offline · 1 Anfrage offen");
     await expect(restarted.locator("#today")).toContainText("Küche");
-    await expect(restarted.getByRole("radio")).toHaveCount(0);
+    await expect(restarted.getByRole("radio")).toHaveCount(2);
+    await expect(restarted.getByRole("radio", { checked: true })).toHaveCount(0);
     await expect(restarted.locator("#cancel")).toBeHidden();
     await expect(restarted.getByText(/Mira|Privattext/)).toHaveCount(0);
     await evidence(restarted, info, "dienstplan-neustart");
@@ -183,10 +193,22 @@ async function localRows(page) {
       };
       open.onerror = () => reject(open.error);
     });
-    return rows.map(({ device, box, ...metadata }) => ({
-      ...metadata, nonExtractable: device?.extractable === false, encrypted: box instanceof ArrayBuffer,
+    return rows.map(row => ({
+      ...row,
+      nonExtractable: [...row.tickets, ...row.queue, ...row.receipts].every(t => t.device.extractable === false)
+        && row.tickets.every(t => !t.seal.extractable && t.seal.usages.join() === "encrypt"),
+      encrypted: row.queue.length > 0 && row.queue.every(t => t.box instanceof ArrayBuffer),
     }));
   });
+}
+
+async function checkSettled(page) {
+  const [record] = await localRows(page);
+  expect(record.queue).toEqual([]);
+  expect(record.receipts).toHaveLength(1);
+  expect(record.receipts[0].box).toBeUndefined();
+  expect(record.nonExtractable).toBe(true);
+  expect(JSON.stringify(record)).not.toMatch(/Mira|Probe|device_key|data_key|Privattext|choice|csrf|pin_hash/i);
 }
 
 test("Gespeicherte Zeiten verraten weder eigene noch belegte Plätze",
@@ -203,47 +225,53 @@ ShiftAssignment.objects.create(shift=shift,
 `);
     await page.goto("/kiosk/shifts/");
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.getByRole("link", { name: "Offline vorbereiten" }).click();
-    await page.locator("#prepare").click();
+    await page.getByRole("link", { name: "Offline-Angebote öffnen" }).click();
     await expect(page.getByRole("radio")).toHaveCount(1);
     await expect(page.getByRole("radio", { name: /Abwasch/ })).toBeVisible();
     const [{ plan }] = await localRows(page);
-    expect(plan.slots).toEqual([
-      { category: "Küche", start: "18:45", end: "19:00" },
-      { category: "Abwasch", start: "18:55", end: "19:00" },
+    expect(plan.items).toEqual([
+      ["shift", "Küche", "18:45 – 19:00", "2027-07-12", ""],
+      ["shift", "Abwasch", "18:55 – 19:00", "2027-07-12", ""],
     ]);
+    expect(plan.available).toBeUndefined();
     runDjangoShell(info.workerIndex, `
 from billing.models import Participant, Shift, ShiftAssignment
 ShiftAssignment.objects.create(shift=Shift.objects.get(camp__is_active=True, name="Abwasch"),
     participant=Participant.objects.get(camp__is_active=True, first_name="Jonas"))
 `);
     await page.reload();
-    await page.locator("#prepare").click();
-    await expect(page.locator("#result")).toHaveText("Keine passenden Dienste");
+    await expect(page.locator("#result")).toHaveText("Keine passenden Angebote");
     const [readOnly] = await localRows(page);
-    expect(readOnly.plan.slots).toEqual(plan.slots);
-    expect(readOnly.operation).toBeUndefined();
+    expect(readOnly.plan.items).toEqual(plan.items);
+    expect(readOnly.plan.available).toBeUndefined();
+    await expect(page.getByRole("radio")).toHaveCount(0);
     network.disconnected = true;
     await page.goto("/kiosk/");
     await expect(page.locator("#today")).toContainText("Küche");
     await expect(page.locator("#today")).toContainText("Abwasch");
-    await expect(page.getByRole("radio")).toHaveCount(0);
+    // On cold start both neutral slots look the same, including full and own shifts.
+    await expect(page.getByRole("radio")).toHaveCount(2);
+    await expect(page.locator("#request")).toBeDisabled();
     expect(network.claims).toBe(0);
   });
 
 test("Auch nach komplettem Browserneustart bleibt genau eine Anfrage im privaten Profil",
   { tag: "@cross-browser" }, async ({ network, playwright, browserName }, info) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "camp-offline-"));
+    // Both processes must see the same running clock. Resetting to 08:00:00
+    // during relaunch would simulate clock rollback instead of a normal restart.
+    const clockStart = performance.now();
     const launch = async () => {
       const profile = await playwright[browserName].launchPersistentContext(dir, { baseURL: network.origin });
-      await profile.clock.install({ time: new Date(morning) });
+      await simulateInstallation(profile);
+      await profile.clock.install({ time: new Date(Date.parse(morning) + performance.now() - clockStart) });
       return profile;
     };
     let browser;
     try {
       browser = await launch();
       const start = await browser.newPage();
-      await prepare(start, info);
+      await openOffers(start, info);
       network.disconnected = true;
       await requestSlot(start);
       await expect(start.locator("#result")).toHaveText("Ergebnis offen");
@@ -252,7 +280,7 @@ test("Auch nach komplettem Browserneustart bleibt genau eine Anfrage im privaten
       browser = await launch();
       const reopened = await browser.newPage();
       await reopened.goto("/kiosk/");
-      await expect(reopened.locator("#result")).toHaveText("Keine Internetverbindung");
+      await expect(reopened.locator("#result")).toHaveText("Ergebnis offen");
       await expect(reopened.locator("#today")).toContainText("Küche");
       expect(await localRows(reopened)).toEqual([pending]);
       network.disconnected = false;
@@ -268,7 +296,7 @@ test("Auch nach komplettem Browserneustart bleibt genau eine Anfrage im privaten
 
 test("Login statt API-Bestätigung hält den Auftrag bis zur erneuten Zugangsprüfung offen",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     const before = counts(info);
     network.block = 302;
     await requestSlot(page);
@@ -294,12 +322,12 @@ test("Login statt API-Bestätigung hält den Auftrag bis zur erneuten Zugangspr�
     await page.locator("#retry").click();
     await expect(page.locator("#result")).toHaveText("Dienst übernommen");
     expect(network.claims).toBe(1);
-    expect(await localRows(page)).toEqual([]);
+    await checkSettled(page);
   });
 
 test("Verlorene Bestätigung wird über das Journal geklärt, auch bei erneutem Öffnen",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.loseResponse = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -316,7 +344,7 @@ test("Verlorene Bestätigung wird über das Journal geklärt, auch bei erneutem 
 
 test("Access-Anmeldung nach der Vergabe klärt den Beleg beim Kioskstart",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.loginAfterCommit = true;
     await requestSlot(page);
     await expect(page.locator("#connection")).toHaveText("Zugang prüfen · 1 Anfrage offen");
@@ -329,7 +357,7 @@ test("Access-Anmeldung nach der Vergabe klärt den Beleg beim Kioskstart",
     await page.getByRole("link", { name: "Erneut anmelden" }).click();
     await waitForPageFonts(page, /\/kiosk\/$/);
     const notice = page.locator("#shift-sync-link");
-    await expect(notice).toHaveText("Dienstplan · Abgleich läuft · 1 Anfrage offen");
+    await expect(notice).toHaveText("Buchungen · Abgleich läuft · 1 Anfrage offen");
     await expect(notice).toBeInViewport({ ratio: 1 });
     const gap = () => notice.evaluate(el =>
       document.querySelector(".kiosk-live-home").getBoundingClientRect().top - el.getBoundingClientRect().bottom);
@@ -343,29 +371,29 @@ test("Access-Anmeldung nach der Vergabe klärt den Beleg beim Kioskstart",
     await page.setViewportSize({ width: 320, height: 360 });
     await checkStickyStatus(page, notice);
     resume();
-    await expect(page.locator("#shift-sync-link")).toHaveText("Dienstplan · Dienst übernommen");
-    expect(await localRows(page)).toEqual([]);
+    await expect(page.locator("#shift-sync-link")).toHaveText("Buchungen · Dienst übernommen");
+    await checkSettled(page);
     expect(network.claims).toBe(1);
     expect(counts(info)[0]).toBe(1);
   });
 
 test("Ein Beleg über eine andere Auswahl bestätigt den eigenen Wunsch nicht",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.wrongReceipt = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis unklar");
     expect((await localRows(page))[0].encrypted).toBe(true);
     await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
     await expect(page.locator("#result")).toHaveText("Dienst übernommen");
-    expect(await localRows(page)).toEqual([]);
+    await checkSettled(page);
     expect(network.claims).toBe(1);
     expect(counts(info)[0]).toBe(1);
   });
 
 test("Abmelden bei gestörter API sperrt die Anfrage in allen offenen Tabs",
   { tag: "@cross-browser" }, async ({ page, context, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.block = 503;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -389,7 +417,7 @@ test("Abmelden bei gestörter API sperrt die Anfrage in allen offenen Tabs",
 
 test("Ein inzwischen belegter Platz bleibt bei der anderen Person",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -403,12 +431,12 @@ ShiftAssignment.objects.create(shift=Shift.objects.get(camp__is_active=True, nam
     await expect(page.locator("#result")).toHaveText("Dienst nicht mehr verfügbar");
     await evidence(page, info, "dienstplan-konflikt");
     expect(counts(info)[0]).toBe(1);
-    expect(await localRows(page)).toEqual([]);
+    await checkSettled(page);
   });
 
 test("Gültiger Netzzugang hebt einen Widerruf in CampTower nicht auf",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -427,7 +455,7 @@ CampFeatureOverride.objects.create(camp=Camp.objects.get(is_active=True), featur
 
 test("Nach Kontowechsel kann nur das ursprüngliche Konto die Anfrage klären",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -438,10 +466,14 @@ test("Nach Kontowechsel kann nur das ursprüngliche Konto die Anfrage klären",
     await page.request.post("/kiosk/logout/", { headers: { "X-CSRFToken": csrf } });
     await login(page, "Jonas Probe");
     await page.goto("/kiosk/offline/");
-    await expect(page.locator("#prepare")).toBeVisible();
+    await expect(page.locator("#result")).toHaveText("Offline bereit");
     await expect(page.locator("#cancel")).toBeHidden();
-    await expect(page.locator("#today")).toBeHidden();
-    expect((await localRows(page))[0]).toEqual(original);
+    await expect(page.locator("#pending")).toBeHidden();
+    const records = await localRows(page);
+    const sealed = records.find(r => r.owner === original.owner);
+    expect(sealed.plan).toBeNull();
+    expect(sealed.queue).toEqual(original.queue);
+    expect(records.find(r => r.owner !== original.owner).queue).toEqual([]);
     await page.goto("/kiosk/");
     await page.getByRole("button", { name: "Abmelden", exact: true }).first().click();
     await waitForPageFonts(page, /\/kiosk\/login\//);
@@ -450,18 +482,18 @@ test("Nach Kontowechsel kann nur das ursprüngliche Konto die Anfrage klären",
     await expect(page.locator("#result")).toHaveText("Bestätigung abgelaufen");
     await page.locator("#cancel").click();
     await expect(page.locator("#result")).toHaveText("Anfrage abgebrochen");
-    expect(await localRows(page)).toEqual([]);
+    await checkSettled(page);
     expect(network.claims).toBe(0);
     expect(counts(info)[0]).toBe(0);
   });
 
 test("Abweichender Kalendertag erlaubt keine irreführende Offline-Vorbereitung",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     await page.reload();
-    await expect(page.locator("#prepare")).toBeVisible();
+    await expect(page.locator("#result")).toHaveText("Offline bereit");
     await page.clock.setSystemTime(new Date(Date.parse(morning) + 86400000));
-    await page.locator("#prepare").click();
+    await page.reload();
     await expect(page.locator("#result")).toHaveText("Gerätedatum prüfen");
     await expect(page.getByRole("radio")).toHaveCount(0);
     expect(await localRows(page)).toEqual([]);
@@ -475,17 +507,16 @@ test("Abweichender Kalendertag erlaubt keine irreführende Offline-Vorbereitung"
 
 test("Ablauf, Zeitmanipulation und Abbruch bleiben ohne Dienstvergabe",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     await page.evaluate(() => {
       const wall = Date.now;
       Date.now = () => wall() - 600000;
       window.dispatchEvent(new Event("pageshow"));
     });
-    await expect(page.locator("#result")).toHaveText("Vorbereitung abgelaufen");
+    await expect(page.locator("#result")).toHaveText("Offline-Stand abgelaufen");
     await expect(page.getByRole("radio")).toHaveCount(0);
     await page.reload();
-    await page.locator("#prepare").click();
-    await expect(page.locator("#result")).toHaveText("Tagesplan gespeichert");
+    await expect(page.locator("#result")).toHaveText("Offline bereit");
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -506,7 +537,7 @@ OfflineShiftOperation.objects.filter(state="prepared").update(expires_at=F("crea
 
 test("Ein Offline-Abbruch entfernt den verschlüsselten Wunsch vor der Wiederverbindung",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -580,12 +611,12 @@ function holdAnswer(network, action) {
 
 test("Dauerstatus bleibt bei Teilnetz und Access bis zum geprüften Beleg sichtbar",
   { tag: "@cross-browser" }, async ({ page, network, browserName }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     await page.setViewportSize({ width: 320, height: 360 });
     const banner = page.locator("#connection");
     network.disconnected = true;
     await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-    await expect(banner).toHaveText("Offline · Wunsch lokal speicherbar");
+    await expect(banner).toHaveText("Offline · Anfragen lokal speicherbar");
     await checkStickyStatus(page, banner);
     await requestSlot(page);
     await expect(banner).toHaveText("Offline · 1 Anfrage offen");
@@ -651,7 +682,7 @@ test("Tagesplan zeigt nur freigegebene Zeiten und bleibt per Tastatur bedienbar"
       if (event.type() === "error") consoleErrors.push(event.text());
     });
     await page.setViewportSize({ width: 1280, height: 800 });
-    await prepare(page, info);
+    await openOffers(page, info);
     await expect(page.locator("#request")).toBeDisabled();
     expect(consoleErrors).toEqual([]);
     const cached = await page.evaluate(async () => {
@@ -694,7 +725,7 @@ test("Tagesplan zeigt nur freigegebene Zeiten und bleibt per Tastatur bedienbar"
 
 test("Manipulierter Ausgangskorb und Geräteverlust lösen keine Übernahme aus",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     network.block = 503;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
@@ -709,7 +740,7 @@ test("Manipulierter Ausgangskorb und Geräteverlust lösen keine Übernahme aus"
         const read = store.getAll();
         read.onsuccess = () => {
           const [row] = read.result;
-          new Uint8Array(row.box)[0] ^= 1;
+          new Uint8Array(row.queue[0].box)[0] ^= 1;
           store.put(row, row.owner);
         };
       };
@@ -733,7 +764,7 @@ access.save()
 
 test("Ohne beschreibbaren Gerätespeicher keine Bestätigung und kein Versand",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     await page.evaluate(() => {
       IDBObjectStore.prototype.put = () => { throw new DOMException("Test", "QuotaExceededError"); };
     });
@@ -747,7 +778,7 @@ test("Ohne beschreibbaren Gerätespeicher keine Bestätigung und kein Versand",
 
 test("Ohne lokale Daten bleibt der Offline-Start auf Notfallhilfe beschränkt",
   { tag: "@cross-browser" }, async ({ page, context, network }, info) => {
-    await prepare(page, info);
+    await openOffers(page, info);
     const before = counts(info);
     await page.evaluate(() => new Promise((resolve, reject) => {
       const deletion = indexedDB.deleteDatabase("camptower-private-shifts-v1");
@@ -766,7 +797,7 @@ test("Ohne lokale Daten bleibt der Offline-Start auf Notfallhilfe beschränkt",
     await page.goto("/kiosk/shifts/");
     await expect(page.getByRole("heading", { name: /Keine Internetverbindung/ })).toBeVisible();
     await expect(page.locator(".offline-page__status")).toHaveText("Offline · Eingaben gesperrt");
-    await page.getByRole("link", { name: "Offline-Dienstplan" }).click();
+    await page.getByRole("link", { name: "Offline-Angebote" }).click();
     await expect(page.locator("#today")).toBeHidden();
     expect(counts(info)).toEqual(before);
     expect(network.claims).toBe(0);
@@ -789,4 +820,462 @@ test("Eine Anmeldeseite statt Skript darf keinen Offline-Cache füllen",
     });
     expect(state).toBe("redundant");
     expect(await page.evaluate(async path => Boolean(await caches.match(path)), network.captive)).toBe(false);
+  });
+
+async function simulateInstallation(context) {
+  // Exercise the real iOS app entry condition without claiming a physical iPhone test.
+  await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+}
+
+function addMenu(info) {
+  runDjangoShell(info.workerIndex, `
+from billing.models import Camp, PriceRule
+camp = Camp.objects.get(is_active=True)
+PriceRule.objects.create(camp=camp, kind="drink", name="Wasser 0,5 l", unit_price="1.50")
+PriceRule.objects.create(camp=camp, kind="drink", name="Privattext Test", unit_price="1.00")
+PriceRule.objects.create(camp=camp, kind="meal",meal_type="dinner", name="Essen intern",is_default=True,unit_price="6.50")
+`);
+}
+
+function totals(info) {
+  return JSON.parse(runDjangoShell(info.workerIndex, `
+import json
+from billing.models import Charge, MealSignup, Payment, ShiftAssignment
+print(json.dumps([Charge.objects.filter(participant__camp__is_active=True,kind="drink").count(),
+     MealSignup.objects.filter(participant__camp__is_active=True,status="active").count(),
+     Charge.objects.filter(participant__camp__is_active=True,kind="food").count(),
+     ShiftAssignment.objects.filter(shift__camp__is_active=True).count(),
+     Payment.objects.filter(participant__camp__is_active=True).count()]))
+`).trim());
+}
+
+test("Installierte private PWA lädt beim normalen Einstieg alle Angebote ohne Vorbereitung",
+  { tag: "@cross-browser" }, async ({ page, context, network, browserName }, info) => {
+    const errors = [];
+    context.on("weberror", error => errors.push(error.error().message));
+    seed(info);
+    addMenu(info);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await expect(page.locator("#shift-sync-link")).toContainText("Offline bereit");
+    await expect(page.getByText("Offline vorbereiten")).toHaveCount(0);
+    await evidence(page, info, "angebote-einstieg");
+    expect(totals(info)).toEqual([0,0,0,0,0]);
+    network.disconnected = true;
+    await context.setOffline(true);
+    await expect(page.locator("#connection")).toContainText("Offline");
+    await expect(page.getByRole("radio", { name: /Wasser 0,5 l/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Küche/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Abendessen/ }).first()).toBeVisible();
+    await expect(page.getByText(/Privattext|Mira|Essen intern/)).toHaveCount(0);
+    await evidence(page, info, "angebote-offline");
+    await page.close();
+    const restarted = await context.newPage();
+    await restarted.setViewportSize({ width: 390, height: 844 });
+    await restarted.emulateMedia({ colorScheme: "dark" });
+    await restarted.goto("/kiosk/");
+    for (const n of [1,2]) {
+      await restarted.getByRole("radio", { name: /Wasser 0,5 l/ }).check();
+      await expect(restarted.locator("#request")).toContainText(/1,50.*buchen/);
+      if (n === 1) {
+        await expect(restarted.locator("#request")).toBeInViewport({ ratio: 1 });
+        await evidence(restarted, info, "angebote-wasser");
+        await restarted.setViewportSize({ width: 320, height: 640 });
+        if (browserName === "chromium") {
+          await restarted.emulateMedia({ forcedColors: "active" });
+          await evidence(restarted, info, "angebote-kontrast");
+          await restarted.emulateMedia({ forcedColors: "none" });
+        }
+        await checkStickyStatus(restarted, restarted.locator("#connection"));
+        await restarted.setViewportSize({ width: 390, height: 844 });
+      }
+      await restarted.locator("#request").click();
+      await expect(restarted.locator("#connection")).toContainText(n === 1 ? "1 Anfrage offen" : "2 Anfragen offen");
+    }
+    await restarted.getByRole("radio", { name: /Abendessen.*Vegan/ }).first().check();
+    await expect(restarted.locator("#request")).toContainText(/6,50.*buchen/);
+    await restarted.locator("#request").click();
+    await expect(restarted.locator("#connection")).toContainText("3 Anfragen offen");
+    await requestSlot(restarted);
+    await expect(restarted.locator("#connection")).toContainText("4 Anfragen offen");
+    await restarted.evaluate(() => window.scrollTo(0, 0));
+    await evidence(restarted, info, "angebote-offen");
+    expect(totals(info)).toEqual([0,0,0,0,0]);
+    network.disconnected = false;
+    await context.setOffline(false);
+    await expect(restarted.locator("#result")).toHaveText("4 Anfragen bestätigt", { timeout: 15000 });
+    await evidence(restarted, info, "angebote-belege");
+    await restarted.setViewportSize({ width: 1280, height: 800 });
+    await restarted.emulateMedia({ colorScheme: "light" });
+    await evidence(restarted, info, "angebote-desktop");
+    expect(totals(info)).toEqual([2,1,1,1,0]);
+    await restarted.reload();
+    await expect(restarted.locator("#shift-sync-link")).toHaveText("Buchungen · Ergebnisse ansehen");
+    await restarted.locator("#shift-sync-link").click();
+    await expect(restarted.locator("#receipts li")).toHaveCount(4);
+    expect(totals(info)).toEqual([2,1,1,1,0]);
+    expect(network.claims).toBe(4);
+    expect(errors).toEqual([]);
+  });
+
+async function normalStart(page, info) {
+  seed(info);
+  addMenu(info);
+  await login(page);
+  await expect(page.locator("#shift-sync-link")).toContainText("Offline bereit");
+}
+
+async function orderWater(page) {
+  await page.getByRole("radio", { name: /Wasser 0,5 l/ }).check();
+  await expect(page.locator("#request")).toContainText(/Wasser.*1,50.*buchen/);
+  await page.locator("#request").click();
+}
+
+function waterBalance(info) {
+  return JSON.parse(runDjangoShell(info.workerIndex, `
+import json
+from billing.models import Charge, Participant
+from billing.services import calculate_participant_settlement
+person = Participant.objects.get(camp__is_active=True,first_name="Mira")
+water = Charge.objects.filter(participant=person,kind="drink")
+print(json.dumps([water.count(), str(calculate_participant_settlement(person).balance),
+                  water.values("kiosk_confirmation_nonce").distinct().count()]))
+`).trim());
+}
+
+test("WLAN bleibt online bei Gateway-Fehler und verlorener Antwort für zweimal Wasser",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    network.gateway = 502;
+    await page.goto("/kiosk/");
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await expect(page.locator("#connection")).toHaveText("Offline · Anfragen lokal speicherbar");
+    await page.evaluate(() => {
+      window.onlineSignals = 0;
+      window.addEventListener("online", () => window.onlineSignals++);
+    });
+    for (let count = 1; count <= 2; count++) {
+      await orderWater(page);
+      await expect(page.locator("#outbox li")).toHaveCount(count);
+      await expect(page.locator("#request")).toBeDisabled();
+      await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    }
+    const [row] = await localRows(page);
+    expect(row.nonExtractable).toBe(true);
+    expect(row.encrypted).toBe(true);
+    expect(new Set(row.queue.map(t => t.operation)).size).toBe(2);
+    expect(JSON.stringify(row.queue)).not.toMatch(/drink|Wasser|Mira|1\.50|device_key|data_key|csrf|pin_hash/i);
+    expect(waterBalance(info)).toEqual([0, "0.00", 0]);
+    network.loseFirst = true;
+    network.gateway = null;
+    // Leave the actual page open. No manual retry, reload or synthetic online event.
+    await expect.poll(() => network.accepted, { timeout: 15000 }).toBe(1);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    expect(waterBalance(info)).toEqual([1, "1.50", 1]);
+    await expect(page.locator("#result")).toHaveText("2 Anfragen bestätigt", { timeout: 25000 });
+    expect(await page.evaluate(() => window.onlineSignals)).toBe(0);
+    expect(waterBalance(info)).toEqual([2, "3.00", 2]);
+    expect(network.accepted).toBe(2);
+    await expect(page.locator("#receipts li")).toHaveCount(2);
+    await expect(page.locator("#pending")).toBeHidden();
+  });
+
+test("Server-Timeout bei bestehendem WLAN wechselt ohne Netzsignal zum lokalen Angebot und zurück",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    network.gateway = "timeout";
+    await page.goto("/kiosk/");
+    await expect(page.locator("#connection")).toHaveText("Offline · Anfragen lokal speicherbar", { timeout: 15000 });
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await orderWater(page);
+    await expect(page.locator("#outbox li")).toHaveCount(1);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen", { timeout: 15000 });
+    expect(network.claims).toBe(0);
+    network.gateway = null;
+    await expect(page.locator("#result")).toHaveText("Getränk gebucht", { timeout: 25000 });
+    expect(waterBalance(info)).toEqual([1, "1.50", 1]);
+    expect(network.accepted).toBe(1);
+  });
+
+test("Nach Verlust der CampTower-Sitzung gleicht nur die erneut angemeldete Person ab",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    network.disconnected = true;
+    await page.goto("/kiosk/");
+    await orderWater(page);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    const [{ queue }] = await localRows(page);
+    runDjangoShell(info.workerIndex, `
+from django.contrib.sessions.models import Session
+Session.objects.all().delete()
+`);
+    network.disconnected = false;
+    await page.locator("#retry").click();
+    await expect(page.locator("#connection")).toHaveText("Zugang prüfen · 1 Anfrage offen");
+    await expect(page.locator("#sign-in")).toBeVisible();
+    await expect(page.locator("#today")).toBeHidden();
+    expect((await localRows(page))[0].queue).toEqual(queue);
+    expect(network.claims).toBe(0);
+    await login(page, "Jonas Probe");
+    await expect(page.locator("#shift-sync-link")).toContainText("Offline bereit");
+    await expect(page.locator("#shift-sync-link")).not.toContainText("offen");
+    expect(network.claims).toBe(0);
+    await page.getByRole("button", { name: "Abmelden", exact: true }).first().click();
+    await waitForPageFonts(page, /\/kiosk\/login\//);
+    await login(page);
+    await expect(page.locator("#shift-sync-link")).toHaveText("Buchungen · Getränk gebucht");
+    expect(network.accepted).toBe(1);
+    expect(waterBalance(info)).toEqual([1, "1.50", 1]);
+    const [settled] = await localRows(page);
+    expect(settled.receipts[0].operation).toBe(queue[0].operation);
+    expect(settled.queue).toEqual([]);
+  });
+
+for (const state of ["bestellt", "gesperrt"]) {
+  test(`Abendessen für morgen inzwischen ${state} bleibt ohne Belastung`,
+    { tag: "@cross-browser" }, async ({ page, network }, info) => {
+      await normalStart(page, info);
+      network.disconnected = true;
+      await page.goto("/kiosk/");
+      await page.getByRole("radio", { name: /Abendessen.*Vegan.*13\.07/ }).check();
+      await expect(page.locator("#request")).toContainText("6,50");
+      await page.locator("#request").click();
+      await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+      runDjangoShell(info.workerIndex, `
+from billing.models import Camp,MealOrder,MealBookingOverride
+camp=Camp.objects.get(is_active=True)
+if "${state}"=="bestellt":
+    MealOrder.objects.create(camp=camp,meal_date=camp.ends_on)
+else:
+    MealBookingOverride.objects.create(camp=camp,meal_date=camp.ends_on,meal="dinner",state="closed")
+`);
+      network.disconnected = false;
+      await page.locator("#retry").click();
+      await expect(page.locator("#result")).toHaveText("Essen gesperrt");
+      await expect(page.locator("#detail")).toContainText("nichts gebucht");
+      await expect(page.locator("#receipts li")).toContainText("13.07.");
+      expect(totals(info)).toEqual([0,0,0,0,0]);
+      await page.reload();
+      await expect(page.locator("#shift-sync-link")).toHaveText("Buchungen · Ergebnisse ansehen");
+      await page.locator("#shift-sync-link").click();
+      await expect(page.locator("#result")).toHaveText("Essen gesperrt");
+      expect(network.claims).toBe(1);
+    });
+}
+
+test.describe("Browser ohne Installation", () => {
+  test.use({ installed: false });
+  test("Ein Verweis aus einer Android-App belegt keine Installation der persönlichen PWA",
+    { tag: "@cross-browser" }, async ({ context, page, network }, info) => {
+      seed(info);
+      addMenu(info);
+      await context.addInitScript(() => Object.defineProperty(document, "referrer", { value: "android-app://example" }));
+      await login(page);
+      await page.goto("/kiosk/offline/");
+      await expect(page.locator("#result")).toHaveText("Nur in der installierten App verfügbar");
+      await expect(page.locator("#request")).toBeHidden();
+      expect(network.claims).toBe(0);
+      expect(await page.evaluate(async () =>
+        (await indexedDB.databases()).some(db => db.name === "camptower-private-shifts-v1"))).toBe(false);
+    });
+
+  test("Eine normale Browsersitzung speichert keine persönlichen Aufträge",
+    { tag: "@cross-browser" }, async ({ page, network }, info) => {
+      seed(info);
+      await login(page);
+      await expect(page.locator("#shift-sync-link")).toBeHidden();
+      await page.goto("/kiosk/offline/");
+      await expect(page.locator("#result")).toHaveText("Nur in der installierten App verfügbar");
+      await expect(page.locator("#request")).toBeHidden();
+      expect(network.claims).toBe(0);
+      expect(counts(info)[0]).toBe(0);
+    });
+});
+
+// The Chromium application window exercises the real manifest and display mode.
+// The other three-engine flows emulate the separate iOS standalone entry signal.
+test("Chromium installiert die persönliche PWA und startet sie über das App-Symbol ohne Netz",
+  async ({ playwright, network }, info) => {
+    seed(info);
+    addMenu(info);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "camp-chromium-installed-"));
+    const profile = await playwright.chromium.launchPersistentContext(dir, {
+      channel: "chromium", baseURL: network.origin,
+      args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"],
+    });
+    try {
+      await profile.clock.install({ time: new Date(morning) });
+      const tab = await profile.newPage();
+      await login(tab);
+      await expect(tab.locator("#shift-sync-link")).toBeHidden();
+      const session = await profile.newCDPSession(tab);
+      const manifestId = network.origin + "/kiosk/";
+      await session.send("PWA.install", { manifestId });
+      await session.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
+      async function launch() {
+        const [app] = await Promise.all([profile.waitForEvent("page"), session.send("PWA.launch", { manifestId })]);
+        await app.waitForURL(manifestId, { waitUntil: "load" });
+        await expect(app.locator("html")).toHaveAttribute("data-pwa-installed", "true");
+        expect(await app.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(true);
+        return app;
+      }
+      const online = await launch();
+      await expect(online.locator("#shift-sync-link")).toContainText("Offline bereit");
+      await online.close();
+      network.disconnected = true;
+      const disconnected = await launch();
+      await expect(disconnected.locator("#connection")).toHaveText("Offline · Anfragen lokal speicherbar");
+      await orderWater(disconnected);
+      await expect(disconnected.locator("#result")).toHaveText("Ergebnis offen");
+      expect(network.claims).toBe(0);
+      await disconnected.close();
+      network.disconnected = false;
+      const resumed = await launch();
+      await expect(resumed.locator("#shift-sync-link")).toContainText("Getränk gebucht");
+      expect(network.accepted).toBe(1);
+      expect(waterBalance(info)).toEqual([1, "1.50", 1]);
+      await session.send("PWA.uninstall", { manifestId });
+    } finally {
+      await profile.close();
+      await fs.rm(dir, { force: true, recursive: true });
+    }
+  });
+
+test("Ein älteres Fenster darf den aktualisierten Preis im zweiten Fenster nicht verlieren",
+  { tag: "@cross-browser" }, async ({ page, context, network }, info) => {
+    await normalStart(page, info);
+    await page.locator("#shift-sync-link").click();
+    await expect(page.locator("#result")).toHaveText("Offline bereit");
+    const [old] = await localRows(page);
+    const fresh = await context.newPage();
+    runDjangoShell(info.workerIndex, `
+from billing.models import PriceRule
+PriceRule.objects.filter(camp__is_active=True, name="Wasser 0,5 l").update(unit_price="1.75")
+`);
+    await fresh.goto("/kiosk/offline/");
+    await expect(fresh.getByRole("radio", { name: /Wasser.*1,75/ })).toBeVisible();
+    const [latest] = await localRows(fresh);
+    expect(latest.plan.catalog).not.toBe(old.plan.catalog);
+    network.disconnected = true;
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await expect(page.getByRole("radio", { name: /Wasser.*1,75/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Wasser.*1,50/ })).toHaveCount(0);
+    expect((await localRows(page))[0].plan.catalog).toBe(latest.plan.catalog);
+    await page.getByRole("radio", { name: /Wasser/ }).check();
+    await expect(page.locator("#request")).toContainText("1,75");
+    await page.locator("#request").click();
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    network.disconnected = false;
+    await page.locator("#retry").click();
+    await expect(page.locator("#result")).toHaveText("Getränk gebucht");
+    await fresh.bringToFront();
+    await fresh.reload();
+    await expect(fresh.locator("#receipts li")).toContainText("1,75");
+    expect(network.claims).toBe(1);
+    expect(waterBalance(info)).toEqual([1, "1.75", 1]);
+  });
+
+test("Zurückgesetzter Wasserpreis bleibt im Konflikt und ein unverändertes Essen wird einmal gebucht",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    await page.setViewportSize({ width: 390, height: 844 });
+    network.disconnected = true;
+    await page.goto("/kiosk/");
+    await orderWater(page);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    await page.getByRole("radio", { name: /Abendessen.*Vegan.*13\.07/ }).check();
+    await expect(page.locator("#request")).toContainText("6,50");
+    await page.locator("#request").click();
+    await expect(page.locator("#connection")).toHaveText("Offline · 2 Anfragen offen");
+    runDjangoShell(info.workerIndex, `
+from billing.models import PriceRule
+rule=PriceRule.objects.filter(camp__is_active=True, name="Wasser 0,5 l")
+rule.update(unit_price="1.85")
+rule.update(unit_price="1.50")
+`);
+    network.disconnected = false;
+    await page.locator("#retry").click();
+    await expect(page.locator("#result")).toHaveText("1 bestätigt · 1 im Konflikt");
+    await expect(page.locator("#receipts [data-state=conflict]")).toContainText("Wasser");
+    await expect(page.locator("#receipts [data-state=committed]")).toContainText("Abendessen");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await evidence(page, info, "angebote-konflikt");
+    expect(totals(info)).toEqual([0,1,1,0,0]);
+    await page.goto("/kiosk/offline/");
+    await expect(page.locator("#result")).toHaveText("1 bestätigt · 1 im Konflikt");
+    expect(network.claims).toBe(2);
+    expect(totals(info)).toEqual([0,1,1,0,0]);
+  });
+
+test("Geöffnete persönliche Startseite erkennt den Serverausfall im WLAN und hält Access getrennt",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    const notice = page.locator("#shift-sync-link");
+    network.gateway = 502;
+    await page.clock.fastForward(31000);
+    await expect(notice).toContainText("Offline · Anfragen lokal speicherbar");
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await notice.click();
+    await expect(page.locator("#connection")).toHaveText("Offline · Anfragen lokal speicherbar");
+    await orderWater(page);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    await orderWater(page);
+    await expect(page.locator("#connection")).toHaveText("Offline · 2 Anfragen offen");
+    const [{ queue }] = await localRows(page);
+    network.gateway = null;
+    network.loginAfterCommit = true;
+    await page.locator("#retry").click();
+    await expect(page.locator("#connection")).toHaveText("Zugang prüfen · 2 Anfragen offen");
+    expect(network.loginPosts).toBe(0);
+    expect(network.accepted).toBe(1);
+    expect(waterBalance(info)).toEqual([1, "1.50", 1]);
+    network.loginAfterCommit = false;
+    for (const login of [302, 401, 403, 200]) {
+      network.block = login;
+      const response = page.waitForResponse(r => r.url().endsWith("/v1/context/") && r.status() === login);
+      await page.locator("#retry").click();
+      await response;
+      await expect(page.locator("#retry")).toBeEnabled();
+      await expect(page.locator("#connection")).toHaveText("Zugang prüfen · 2 Anfragen offen");
+      await expect(page.locator("#result")).toHaveText("Anmeldung erforderlich");
+      await expect(page.locator("#request")).toBeHidden();
+      expect((await localRows(page))[0].queue).toEqual(queue);
+      expect(network.claims).toBe(1);
+    }
+    network.block = null;
+    await page.getByRole("link", { name: "Erneut anmelden" }).click();
+    await expect(notice).toHaveText("Buchungen · 2 Anfragen bestätigt");
+    expect(network.claims).toBe(2);
+    expect(network.loginPosts).toBe(0);
+    expect(waterBalance(info)).toEqual([2, "3.00", 2]);
+  });
+
+test("Laufende Zugangsprüfung verschiebt die Auswahl im Dienstplan nicht",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await normalStart(page, info);
+    const resume = holdAnswer(network, "context");
+    const querying = page.waitForRequest(r => r.url().endsWith("/v1/context/"));
+    await page.goto("/kiosk/shifts/");
+    await querying;
+    await waitForPageFonts(page, /\/kiosk\/shifts\/$/);
+    const menu = page.getByRole("link", { name: "Offline-Angebote öffnen" });
+    const status = page.locator("#shift-sync-link");
+    const top = () => menu.evaluate(el => el.getBoundingClientRect().top);
+    let initial;
+    try {
+      await expect(status).toHaveText("Buchungen · Prüfung");
+      await expect(menu).toBeVisible();
+      initial = await top();
+    } finally {
+      resume();
+    }
+    await expect(status).toHaveText("Buchungen · Offline bereit");
+    expect(await top()).toBe(initial);
+    await menu.click();
+    await expect(page.locator("#result")).toHaveText("Offline bereit");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator("#deadline")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#deadline")).toContainText("Abgleich bis");
+    expect(network.claims).toBe(0);
   });

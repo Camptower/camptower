@@ -1,10 +1,9 @@
 from typing import Any
 
 from django.conf import settings
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
-from django.views.decorators.http import require_GET
 
 PWA_CACHE_VERSION = 96
 PWA_SURFACE_CACHE_VERSIONS = {
@@ -87,18 +86,8 @@ def _offline_shifts_enabled(surface: str | None) -> bool:
 
 
 def _cache_name(surface: str, shifts: bool) -> str:
-    suffix = "-shifts" if shifts else ""
+    suffix = "-private-v2" if shifts else ""
     return f"fliegerlager-{surface}-v{PWA_SURFACE_CACHE_VERSIONS[surface]}{suffix}"
-
-
-@require_GET
-def offline_shifts(request: HttpRequest) -> HttpResponse:
-    """Precacheable, anonymous document. Never render session data or a CSRF token here."""
-    if not _offline_shifts_enabled("kiosk"):
-        raise Http404
-    response = render(request, "billing/offline_shifts.html", {"cache_name": _cache_name("kiosk", True)})
-    response["X-CampTower-Shell"] = "shifts-v1"
-    return response
 
 
 def service_worker(request: HttpRequest, surface: str) -> HttpResponse:
@@ -174,6 +163,7 @@ def pwa_template_context(surface: str) -> dict[str, Any]:
     return {
         "pwa_surface": surface,
         "offline_shifts": _offline_shifts_enabled(surface),
+        "offline_cache": _cache_name(surface, True) if surface == "kiosk" else "",
         "pwa_manifest_url": reverse(f"pwa-manifest-{suffix}"),
         "pwa_worker_url": reverse(f"pwa-worker-{suffix}"),
         "pwa_worker_scope": PWA_SURFACES[surface]["scope"],

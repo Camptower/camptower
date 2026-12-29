@@ -92,6 +92,7 @@ def test_incomplete_authority_does_not_offer_or_cache_an_offline_plan(client, ac
         settings.OFFLINE_SHIFT_AUTHORITY = adapter
     assert b"/kiosk/offline/" not in client.get("/kiosk/shifts/").content
     assert b"shifts-v1" not in client.get("/kiosk/service-worker.js").content
+    assert b"private-v2" not in client.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
     assert client.get("/kiosk/offline/").status_code == 404
     assert post(client, "prepare").status_code == 404
 
@@ -489,6 +490,9 @@ def test_api_is_csrf_protected_and_shell_is_anonymous(client, offer):
     assert post(strict, "prepare").status_code == 403
     shell = strict.get("/kiosk/offline/")
     assert shell.status_code == 200 and not shell.cookies
+    assert shell["X-CampTower-Shell"] == "private-v2" and "no-store" in shell["Cache-Control"]
+    assert b"fliegerlager-kiosk-v98-private-v2" in shell.content
+    assert b"private-v2" in strict.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
     assert not any(term in shell.content.decode() for term in ("Ada", "csrfmiddlewaretoken", "Testcamp", "Privattext"))
     assert b"offline-shifts.js" in strict.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
     for path in ["/central/kiosk/service-worker.js", "/service-worker.js"]:

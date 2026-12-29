@@ -27,13 +27,15 @@ Verwaltung, privatem und zentralem Kiosk bleibt **Offline · Eingaben gesperrt**
 Scrollen sichtbar. Eine Netzmeldung des Browsers hebt den Stopp nicht auf. Nach Prüfung des
 letzten Vorgangs die jeweilige Oberfläche über den angebotenen Link frisch öffnen.
 
-Nur im isolierten [Test des privaten Offline-Dienstplans](architecture/offline-betrieb.md) lässt sich
-der heutige Plan vorab speichern. Eine volljährige Person kann dort einen eigenen Dienstwunsch für
-den automatischen Abgleich freigeben. Die Auswahl liegt verschlüsselt in IndexedDB. Erst die geprüfte
-Serverantwort bestätigt die Vergabe. Der Hinweis unterscheidet die gespeicherte Ansicht,
-das lokale Vormerken und den Abgleich. Bei **1 Anfrage offen** keine zweite Anfrage stellen.
-Bei **Zugang prüfen** an der festen Kioskadresse erneut anmelden oder die Leitung kontaktieren.
-Eine produktive Freischaltung steht aus. Das folgende Papierverfahren gilt unabhängig davon weiter.
+Im isolierten [Test der persönlichen PWA](architecture/offline-betrieb.md) lädt die installierte App
+nach der Anmeldung automatisch Angebote. **Buchungen · Offline bereit** zeigt den erfolgreichen ersten
+Abgleich an. Volljährige Hauptpersonen können für sich Getränke, Mahlzeiten und Dienste auswählen.
+Jede ausdrückliche Bestätigung speichert eine eigene Anfrage verschlüsselt in IndexedDB. Kosten und
+Dienstvergabe entstehen erst bei erfolgreicher Serverprüfung. **Offline · 2 Anfragen offen** bleibt
+beim Scrollen sichtbar. Bei unklarem Ausgang dieselbe Anfrage nicht neu stellen. Die geöffnete App
+versucht den Abgleich bei Netzrückkehr und nach einer Wartezeit auch bei weiterhin aktivem WLAN.
+Bei **Zugang prüfen** erneut mit demselben Konto anmelden oder die Leitung kontaktieren.
+Die Standardkonfiguration bleibt gesperrt. Das folgende Papierverfahren gilt unabhängig davon weiter.
 
 Manifest, Service Worker und statische Assets bleiben als technische PWA-Ressourcen erreichbar. Ohne gültigen
 Lagerzugang liefern Geschäftsrouten keine Daten und nehmen keine schreibenden Requests an.

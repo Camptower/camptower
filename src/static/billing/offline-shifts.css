@@ -17,6 +17,7 @@
 #shift-plan header img { display: block; }
 #shift-plan h1 { flex: 1; margin: 0; }
 #shift-plan h2 { font-size: 1rem; margin: 0 0 4px; }
+#shift-plan h3 { font-size: .9375rem; margin: 16px 0 6px; }
 
 .shift-result {
   padding: 14px 16px;
@@ -29,15 +30,20 @@
 #shift-plan .shift-result p { margin-top: 4px; }
 
 #shift-plan .shift-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   padding: 12px;
   margin: 8px 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font-weight: 700;
-  flex-wrap: wrap;
+  scroll-margin-block: 84px 118px;
+  line-height: 1.4;
 }
 
+#shift-plan .shift-option strong { grid-column: 2; overflow-wrap: anywhere; }
+#shift-plan .shift-option span:empty { display: none; }
 #shift-plan label.shift-option { cursor: pointer; }
 #shift-plan .shift-option:has(:checked) {
   border-color: var(--accent);
@@ -46,14 +52,35 @@
 
 #shift-plan input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 #shift-plan .shift-option span {
-  margin-left: auto;
-  font-weight: 400;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: var(--text);
 }
 
 #shift-plan #actions { display: grid; text-align: center; gap: 12px; }
 #shift-plan .button { white-space: normal; height: auto; line-height: 1.35; }
+#shift-plan #request:not(:disabled) {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 2;
+  box-shadow: 0 0 0 5px var(--panel);
+}
+#shift-plan #request:disabled { background: var(--panel-soft); color: var(--muted); border-color: var(--line); }
+#shift-plan :is(ul, ol) { display: grid; list-style: none; padding: 0; margin: 8px 0; gap: 8px; }
+#shift-plan li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+#shift-plan #outbox li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+#shift-plan li span { font-size: .875rem; line-height: 1.4; color: var(--muted); }
+#shift-plan li[data-state="committed"] strong { color: var(--ok); }
+#shift-plan li[data-state="conflict"] strong { color: var(--warning); }
+#shift-plan #dismiss { width: 100%; }
+#shift-plan #dismiss, #shift-plan li .button { font-size: .875rem; }
 #shift-plan details { border-top: 1px solid var(--line); padding-top: 12px; }
 #shift-plan summary { color: var(--accent); cursor: pointer; font-weight: 700; }
 #shift-plan details p { margin-top: 8px; }
@@ -62,4 +89,10 @@
   #shift-plan { padding: 18px; gap: 16px; }
   #shift-plan header { gap: 8px; }
   #shift-plan h1 { font-size: 1rem; }
+  #shift-plan .shift-option { padding: 10px; gap: 8px; }
+}
+
+@media (forced-colors: active) {
+  #shift-plan .shift-option:has(:checked) { outline: 2px solid Highlight; }
+  #shift-plan #request:disabled { border-color: GrayText; color: GrayText; }
 }

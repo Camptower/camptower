@@ -9,13 +9,13 @@
     <div{% if not standalone %} data-offline-title="{{ title }}"{% endif %}>
       {% if standalone %}<h1 id="offline-title">{{ title }}</h1>{% endif %}
       <p>Vorgang unklar? Nicht erneut senden oder die Seite neu laden. Ausgabe und Zahlungen stoppen. Uhrzeit und Station der Lagerleitung melden.</p>
-      <p>Gerät sperren. Die Sitzung kann aktiv bleiben. Notfallkarte verwenden und nach Wiederverbindung zuerst die Einträge prüfen. {% if offline_shifts %}Nur bestätigte Dienstanfragen werden automatisch abgeglichen.{% else %}Kein automatischer Versand.{% endif %}</p>
+      <p>Gerät sperren. Die Sitzung kann aktiv bleiben. Notfallkarte verwenden und nach Wiederverbindung zuerst die Einträge prüfen. {% if offline_shifts %}Nur ausdrücklich in der persönlichen App angefragte Buchungen werden automatisch abgeglichen.{% else %}Kein automatischer Versand.{% endif %}</p>
     </div>
     {% endwith %}
     {% if pwa_surface == "central" %}
       <a class="button" href="{% url 'central-kiosk-home' %}">Kiosk öffnen</a>
     {% elif pwa_surface == "kiosk" %}
-      {% if offline_shifts %}<a class="button button-secondary" id="offline-shift-link" href="{% url 'pwa-offline-shifts' %}">Offline-Dienstplan</a>{% endif %}
+      {% if offline_shifts %}<a class="button button-secondary" id="offline-shift-link" href="{% url 'pwa-offline-shifts' %}">Offline-Angebote</a>{% endif %}
       <a class="button" href="{% url 'kiosk-home' %}">Kiosk öffnen</a>
     {% else %}
       <a class="button" href="{% url 'camp-list' %}">Verwaltung öffnen</a>

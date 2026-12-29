@@ -111,3 +111,22 @@ for model_label in SEED_OWNERSHIP_MODELS:
         sender=apps.get_model(model_label),
         dispatch_uid=f"billing.seed_ownership_cleanup.{model_label}",
     )
+
+
+@receiver(post_save, sender="billing.PriceRule")
+@receiver(post_delete, sender="billing.PriceRule")
+@receiver(post_save, sender="billing.MealOrder")
+@receiver(post_delete, sender="billing.MealOrder")
+@receiver(post_save, sender="billing.MealBookingOverride")
+@receiver(post_delete, sender="billing.MealBookingOverride")
+@receiver(post_save, sender="billing.MealPlanEntry")
+@receiver(post_delete, sender="billing.MealPlanEntry")
+def mark_offline_offer_change(sender, instance, using, raw=False, **kwargs):
+    """Keep the first intervening edit, even if a later edit restores the exact same values."""
+    from .models import PriceRule
+    from .offline_versions import invalidate
+
+    drink = isinstance(instance, PriceRule) and instance.kind == PriceRule.Kind.DRINK
+    meal = not isinstance(instance, PriceRule) or instance.kind == PriceRule.Kind.MEAL
+    if drink or meal:
+        invalidate([instance.camp_id], using, drinks=drink, meals=meal)

@@ -21,7 +21,7 @@ async function installAssets() {
     svg: ["image/svg+xml"], png: ["image/png"], woff2: ["font/woff2"],
   };
   const shells = new Map([[OFFLINE_URL, "card-v1"]]);
-  {% if offline_shifts %}shells.set("/kiosk/offline/", "shifts-v1");{% endif %}
+  {% if offline_shifts %}shells.set("/kiosk/offline/", "private-v2");{% endif %}
   const paths = new Set([...STATIC_ASSETS, ...shells.keys()]);
   const files = await Promise.all([...paths].map(async path => {
     const response = await fetch(path, { mode: "same-origin", redirect: "error", cache: "no-store" });
@@ -49,19 +49,26 @@ self.addEventListener("activate", (event) => {
 
 async function navigate(request) {
   let response;
+  {% if offline_shifts %}
+  const url = new URL(request.url);
+  const participant = request.method === "GET" && !url.search && ["/kiosk/", "/kiosk/offline/"].includes(url.pathname);
+  {% endif %}
   try {
+    {% if offline_shifts %}
+    response = participant ? await fetch(request, { signal: AbortSignal.timeout(8000) }) : await fetch(request);
+    {% else %}
     response = await fetch(request);
+    {% endif %}
     if (response.status < 500 || response.headers.has("X-CampTower-Notice")) return response;
   } catch {
     // A lost response may follow a committed POST. Never retry it.
-    {% if offline_shifts %}
-    const url = new URL(request.url);
-    if (request.method === "GET" && !url.search && ["/kiosk/", "/kiosk/offline/"].includes(url.pathname)) {
-      const shell = await caches.match("/kiosk/offline/", { cacheName: CACHE_NAME });
-      if (shell) return shell;
-    }
-    {% endif %}
   }
+  {% if offline_shifts %}
+  if (participant) {
+    const shell = await caches.match("/kiosk/offline/", { cacheName: CACHE_NAME });
+    if (shell?.headers.get("X-CampTower-Shell") === "private-v2") return shell;
+  }
+  {% endif %}
   const card = await caches.match(OFFLINE_URL, { cacheName: CACHE_NAME });
   if (!card) return response || Response.error();
   const headers = new Headers(card.headers);

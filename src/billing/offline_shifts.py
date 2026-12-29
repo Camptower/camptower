@@ -1,4 +1,4 @@
-"""One private, non-financial shift request. No general form replay or offline authority."""
+"""Authenticated private PWA journal. No generic form replay or offline booking authority."""
 
 import hashlib
 import hmac
@@ -6,7 +6,7 @@ import json
 import re
 import secrets
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from math import ceil
 from typing import Protocol
@@ -15,8 +15,9 @@ from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpRequest, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
+from django.shortcuts import render
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
@@ -31,7 +32,16 @@ from .kiosk_access import (
     kiosk_access_from_request,
 )
 from .kiosk_security import KIOSK_PIN_FINGERPRINT_SESSION_KEY, kiosk_pin_fingerprint
-from .models import Camp, CampKioskAccess, OfflineShiftOperation, Participant, ParticipantPin, Shift, ShiftAssignment
+from .models import (
+    Camp,
+    CampKioskAccess,
+    OfflineCatalog,
+    OfflineShiftOperation,
+    Participant,
+    ParticipantPin,
+    Shift,
+    ShiftAssignment,
+)
 
 # Only these exact public labels and times can appear after a cold start.
 CATEGORIES = ("Küche", "Abwasch", "Spüldienst", "Reinigung", "Platzdienst", "Aufbau", "Abbau")
@@ -48,12 +58,15 @@ class Grant:
     camp_id: int
     participant_id: int
     until: datetime
+    # Existing shift-only providers must explicitly admit each cost-bearing command family.
+    scopes: tuple[str, ...] = field(default=("shifts",), kw_only=True)
 
 
 @dataclass(frozen=True)
 class Claim(Grant):
     operation: str
     digest: str
+    scope: str = "shifts"
 
 
 class Authority(Protocol):
@@ -75,6 +88,19 @@ def authority() -> Authority | None:
     return adapter
 
 
+@never_cache
+@require_http_methods(["GET"])
+def shell(request: HttpRequest) -> HttpResponse:
+    """The worker stores only this anonymous shell, never a personalized document."""
+    from .pwa_views import _cache_name
+
+    if authority() is None:
+        raise Http404
+    response = render(request, "billing/offline_shifts.html", {"cache_name": _cache_name("kiosk", True)})
+    response["X-CampTower-Shell"] = "private-v2"
+    return response
+
+
 def _digest(purpose: str, *parts: object) -> str:
     return salted_hmac(
         "billing.offline-shifts.v1." + purpose,
@@ -84,11 +110,26 @@ def _digest(purpose: str, *parts: object) -> str:
 
 
 def logout_tag(request: HttpRequest) -> str:
-    """Local cleanup only, never accepted as a credential or used to select a claim."""
-    return _digest("logout", request.session.session_key)
+    """Local cleanup and revocation only. Never accepted as a credential."""
+    return _digest(
+        "logout", getattr(request, "kiosk_grant_key", ""), request.session.get(KIOSK_PARTICIPANT_SESSION_KEY)
+    )
+
+
+def revoke_catalogs(request: HttpRequest) -> None:
+    """Serialize explicit logout against admission. Session expiry alone permits fresh authentication."""
+    access = getattr(request, "kiosk_access", None)
+    if not access or not request.session.get(KIOSK_PARTICIPANT_SESSION_KEY):
+        return
+    Camp.objects.select_for_update().get(pk=access.camp_id)
+    OfflineCatalog.objects.filter(
+        camp_id=access.camp_id, logout_tag=logout_tag(request), revoked_at__isnull=True
+    ).update(revoked_at=timezone.now())
 
 
 def eligible(actor: Participant, today: date) -> bool:
+    if actor.status not in (Participant.Status.REGISTERED, Participant.Status.ACTIVE):
+        return False
     if actor.is_child or actor.is_companion or not actor.birth_date or actor.birth_date > today:
         return False
     return (actor.age_on(today) or 0) >= 18
@@ -101,6 +142,9 @@ class Identity:
     authorization: str
     grant: Grant
     until: datetime
+    catalog_authorization: str
+    scopes: frozenset[str]
+    catalog_until: datetime
 
 
 def _identity(request: HttpRequest, provider: Authority) -> Identity:
@@ -131,7 +175,6 @@ def _identity(request: HttpRequest, provider: Authority) -> Identity:
         or not pin.pin_hash
         or values.get(KIOSK_PIN_FINGERPRINT_SESSION_KEY) != kiosk_pin_fingerprint(pin.pin_hash)
         or not eligible(actor, today)
-        or not feature_enabled(camp, "shifts")
     ):
         raise PermissionDenied
     consent = feature_enabled(camp, "consent")
@@ -149,27 +192,49 @@ def _identity(request: HttpRequest, provider: Authority) -> Identity:
         or timezone.is_naive(grant.until)
     ):
         raise PermissionDenied
+    scopes = frozenset(
+        name for name in ("shifts", "drinks", "meals") if name in grant.scopes and feature_enabled(camp, name)
+    )
+    if not scopes:
+        raise PermissionDenied
     day_end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
-    until = min(day_end.astimezone(UTC), session.expire_date, grant.until.astimezone(UTC))
+    catalog_until = min(day_end.astimezone(UTC), grant.until.astimezone(UTC))
+    until = min(catalog_until, session.expire_date)
     if until <= timezone.now():
         raise PermissionDenied
     owner = _digest("owner", grant.tenant, grant.generation, camp.pk, access.generation, actor.pk, device, "private")
+    switches = list(
+        camp.feature_overrides.select_for_update()
+        .filter(feature_id__in=["shifts", "meals", "drinks", "consent"])
+        .order_by("pk")
+        .values_list("feature_id", "pk", "enabled", "updated_at")
+    )
+    consents = [(r.definition.pk, r.status, r.submission.pk if r.submission else None) for r in requirements]
+    # Preserve the binding for a pending 0117 request. The catalog can survive a new
+    # login only on this device with the same person, PIN, grant revision and rights.
     authorization = _digest(
         "authorization",
         owner,
         grant.revision,
         request.session.session_key,
         pin.pin_hash,
-        list(
-            camp.feature_overrides.select_for_update()
-            .filter(feature_id__in=["shifts", "consent"])
-            .order_by("pk")
-            .values_list("pk", "enabled", "updated_at")
-        ),
+        [row[1:] for row in switches if row[0] in ("shifts", "consent")],
         consent,
-        [(r.definition.pk, r.status, r.submission.pk if r.submission else None) for r in requirements],
+        consents,
     )
-    return Identity(actor, owner, authorization, grant, until)
+    binding = _digest("catalog", owner, grant.revision, pin.pin_hash, sorted(scopes), switches, consent, consents)
+    actor.camp = camp
+    return Identity(actor, owner, authorization, grant, until, binding, scopes, catalog_until)
+
+
+def _authorized(op: OfflineShiftOperation, identity: Identity) -> bool:
+    if op.catalog is not None:
+        if any(offer["kind"] + "s" not in identity.scopes for offer in op.catalog.offers.values()):
+            raise PermissionDenied
+        return op.catalog.revoked_at is None and op.authorization == identity.catalog_authorization
+    if "shifts" not in identity.scopes:
+        raise PermissionDenied
+    return op.authorization == identity.authorization
 
 
 def _version(shift: Shift) -> str:
@@ -206,24 +271,12 @@ def _unique_local_minute(day: date, clock: time) -> bool:
     )
 
 
-def _prepare(request: HttpRequest, identity: Identity) -> JsonResponse:
-    # Ten elapsed minutes, even when the local clock moves back an hour.
-    now = timezone.now().astimezone(UTC)
+def _slots(actor: Participant, now: datetime):
     local = timezone.localtime(now)
     today = local.date()
-    window = timedelta(minutes=10)
-    recent = OfflineShiftOperation.objects.filter(owner=identity.owner, created_at__gt=now - window)
-    if recent.count() >= 10:
-        retry = recent.earliest("created_at").created_at + window - now
-        response = _reply(error="rate_limit", status=429)
-        response["Retry-After"] = str(max(1, ceil(retry.total_seconds())))
-        return response
-    schedule = []
-    offers = []
-    versions = {}
     shifts = (
         Shift.objects.filter(
-            camp_id=identity.actor.camp_id,
+            camp_id=actor.camp_id,
             date=today,
             name__in=CATEGORIES,
             start_time__gt=local.time(),
@@ -251,22 +304,43 @@ def _prepare(request: HttpRequest, identity: Identity) -> JsonResponse:
             "start": shift.start_time.isoformat(timespec="minutes"),
             "end": shift.end_time.isoformat(timespec="minutes"),
         }
-        schedule.append(slot)
         assignments = list(shift.assignments.all())
-        if len(assignments) >= shift.required_slots or any(
-            a.offered_for_exchange or a.participant_id == identity.actor.pk for a in assignments
-        ):
-            continue
-        ref = secrets.token_hex(16)
-        versions[ref] = [shift.pk, _version(shift)]
-        offers.append({"choice": ref, **slot})
+        available = len(assignments) < shift.required_slots and not any(
+            a.offered_for_exchange or a.participant_id == actor.pk for a in assignments
+        )
+        yield shift, slot, available
+
+
+def _prepare(request: HttpRequest, identity: Identity) -> JsonResponse:
+    # Ten elapsed minutes, even when the local clock moves back an hour.
+    now = timezone.now().astimezone(UTC)
+    window = timedelta(minutes=10)
+    recent = OfflineShiftOperation.objects.filter(
+        owner=identity.owner, catalog__isnull=True, created_at__gt=now - window
+    )
+    if recent.count() >= 10:
+        retry = recent.earliest("created_at").created_at + window - now
+        response = _reply(error="rate_limit", status=429)
+        response["Retry-After"] = str(max(1, ceil(retry.total_seconds())))
+        return response
+    if "shifts" not in identity.scopes:
+        raise PermissionDenied
+    schedule = []
+    offers = []
+    versions = {}
+    for shift, slot, available in _slots(identity.actor, now):
+        schedule.append(slot)
+        if available:
+            ref = secrets.token_hex(16)
+            versions[ref] = [shift.pk, _version(shift)]
+            offers.append({"choice": ref, **slot})
     if not offers:
         return _reply(
             state="empty", owner=identity.owner, logout_tag=logout_tag(request), schedule=schedule, server_time=now
         )
     # Never accept a client-created journal ID. Expired, unused preparations cannot be recreated.
     OfflineShiftOperation.objects.filter(
-        owner=identity.owner, state=State.PREPARED, expires_at__lt=now - timedelta(days=1)
+        owner=identity.owner, catalog__isnull=True, state=State.PREPARED, expires_at__lt=now - timedelta(days=1)
     ).delete()
     op = OfflineShiftOperation.objects.create(
         owner=identity.owner,
@@ -293,11 +367,15 @@ def _result(op: OfflineShiftOperation) -> JsonResponse:
         state=op.state,
         resolved_at=op.resolved_at.astimezone(UTC) if op.resolved_at else None,
         choice=op.choice,
+        kind=op.kind,
+        reason=op.reason,
+        item=op.catalog.offers[op.choice]["item"] if op.catalog is not None and op.choice else None,
     )
 
 
-def _finish(op: OfflineShiftOperation, state: State, choice: str = "") -> JsonResponse:
+def _finish(op: OfflineShiftOperation, state: State, choice: str = "", reason: str = "") -> JsonResponse:
     op.state = state
+    op.reason = reason
     op.choice = choice
     op.offers = {}
     op.resolved_at = timezone.now()
@@ -313,10 +391,11 @@ def _admission(request: HttpRequest, provider: Authority, data: dict[str, str]) 
         if not _valid_proof(op, "claim", data):
             raise PermissionDenied
         choice = data["choice"]
+        offers = op.catalog.offers if op.catalog is not None else op.offers
         if (
             op.state != State.PREPARED
-            or op.authorization != identity.authorization
-            or choice not in op.offers
+            or not _authorized(op, identity)
+            or choice not in offers
             or timezone.now() >= op.expires_at
         ):
             return None
@@ -328,7 +407,9 @@ def _admission(request: HttpRequest, provider: Authority, data: dict[str, str]) 
             identity.actor.pk,
             min(op.expires_at, identity.until, timezone.now() + timedelta(seconds=30)),
             op.pk.hex,
-            _digest("claim", op.authorization, choice, op.offers[choice]),
+            _digest("claim", op.authorization, choice, offers[choice]),
+            scope=offers[choice]["kind"] + "s" if op.catalog is not None else "shifts",
+            scopes=identity.grant.scopes,
         )
     if provider.admit(claim) != claim or timezone.now() >= claim.until:
         raise PermissionDenied
@@ -345,11 +426,36 @@ def _claim(
 ) -> JsonResponse:
     from .views import _book_open_kiosk_shifts
 
-    if choice not in op.offers:
+    offers = op.catalog.offers if op.catalog is not None else op.offers
+    if choice not in offers:
         return _reply(error="unknown_choice", status=422)
-    if not claim or claim.digest != _digest("claim", op.authorization, choice, op.offers[choice]):
+    if not claim or claim.digest != _digest("claim", op.authorization, choice, offers[choice]):
         raise PermissionDenied
-    pk, version = op.offers[choice]
+    if op.catalog is not None:
+        from .offline_catalog import book_cost
+
+        offer = offers[choice]
+        op.kind = offer["kind"]
+        now = timezone.now().astimezone(UTC)
+        if (
+            op.catalog.camp_id != identity.actor.camp_id
+            or now < op.catalog.issued_at
+            or now >= min(op.catalog.expires_at, claim.until)
+            or claim.scope != op.kind + "s"
+        ):
+            raise PermissionDenied
+        if op.kind in {"drink", "meal"}:
+            reason = book_cost(op, identity.actor, offer)
+            if reason:
+                return _finish(op, State.CONFLICT, choice, reason)
+            if not _authorized(op, _identity(request, provider)) or timezone.now() >= claim.until:
+                raise PermissionDenied
+            return _finish(op, State.COMMITTED, choice)
+        if op.kind != "shift" or not offer["open"]:
+            return _finish(op, State.CONFLICT, choice, "shift_changed")
+        pk, version = offer["pk"], offer["version"]
+    else:
+        pk, version = op.offers[choice]
     shift = Shift.objects.select_for_update().filter(pk=pk, camp_id=identity.actor.camp_id).first()
     if (
         not shift
@@ -367,9 +473,9 @@ def _claim(
         .exclude(pk=shift.pk)
         .exists()
     ):
-        return _finish(op, State.CONFLICT, choice)
+        return _finish(op, State.CONFLICT, choice, "shift_changed")
     if (
-        _identity(request, provider).authorization != op.authorization
+        not _authorized(op, _identity(request, provider))
         or timezone.now() >= claim.until
         or shift.start_time <= timezone.localtime().time()
     ):
@@ -377,15 +483,11 @@ def _claim(
     # Reuse the open-slot command, never the interactive exchange path.
     booked, _ = _book_open_kiosk_shifts(identity.actor, [pk], shift.date)
     if not booked:
-        return _finish(op, State.CONFLICT, choice)
+        return _finish(op, State.CONFLICT, choice, "shift_changed")
     op.assignment_id = ShiftAssignment.objects.get(shift=shift, participant=identity.actor, family_member=None).pk
     # Roll back BOTH the assignment and journal if a wait crossed a permission boundary.
     current = _identity(request, provider)
-    if (
-        op.authorization != current.authorization
-        or timezone.now() >= claim.until
-        or shift.start_time <= timezone.localtime().time()
-    ):
+    if not _authorized(op, current) or timezone.now() >= claim.until or shift.start_time <= timezone.localtime().time():
         raise PermissionDenied
     return _finish(op, State.COMMITTED, choice)
 
@@ -408,7 +510,13 @@ def _operate(
 ) -> JsonResponse:
     identity = _identity(request, provider)
     if action == "context":
-        return _reply(owner=identity.owner, csrf=get_token(request), server_time=timezone.now())
+        return _reply(
+            owner=identity.owner, csrf=get_token(request), server_time=timezone.now(), logout_tag=logout_tag(request)
+        )
+    if action == "catalog":
+        from .offline_catalog import issue
+
+        return issue(request, identity, data.get("known"))
     if action == "prepare":
         return _prepare(request, identity)
 
@@ -426,12 +534,17 @@ def _operate(
 
     choice = data["choice"]
     if op.state != State.PREPARED:
+        # A receipt is readable after expiry, never by a different or revoked principal.
+        if op.state != State.ABORTED and op.catalog is not None and not _authorized(op, identity):
+            raise PermissionDenied
+        if op.kind and op.kind + "s" not in identity.scopes:
+            raise PermissionDenied
         if action == "claim" and choice != op.choice:
             return _reply(error="key_reused", status=409)
         return _result(op)
     if action == "abort":
         return _finish(op, State.ABORTED)
-    if op.authorization != identity.authorization or timezone.now() >= op.expires_at:
+    if not _authorized(op, identity) or timezone.now() >= op.expires_at:
         return _reply(operation=op.pk.hex, state="review")
     if action == "status":
         return _reply(operation=op.pk.hex, state="prepared", data_key=_key(op, "data"))
@@ -442,7 +555,7 @@ def _operate(
 @require_http_methods(["GET", "POST"])
 def api(request: HttpRequest, action: str) -> JsonResponse:
     provider = authority()
-    if provider is None or action not in {"context", "prepare", "challenge", "status", "claim", "abort"}:
+    if provider is None or action not in {"context", "prepare", "catalog", "challenge", "status", "claim", "abort"}:
         raise Http404
     if (action == "context") != (request.method == "GET"):
         return _reply(error="method", status=405)
@@ -454,8 +567,10 @@ def api(request: HttpRequest, action: str) -> JsonResponse:
             data = json.loads(request.body)
         except (ValueError, RecursionError):
             return _reply(error="invalid", status=400)
-        expected = {} if action == "prepare" else {"operation": 32}
-        if action not in {"prepare", "challenge"}:
+        expected = {} if action in {"prepare", "catalog"} else {"operation": 32}
+        if action == "catalog" and data:
+            expected["known"] = 32
+        if action not in {"prepare", "catalog", "challenge"}:
             expected.update(challenge=32, proof=64, choice=32 if action == "claim" else 0)
         if (
             not isinstance(data, dict)
@@ -478,6 +593,7 @@ def api(request: HttpRequest, action: str) -> JsonResponse:
         ParticipantPin.DoesNotExist,
         Session.DoesNotExist,
         OfflineShiftOperation.DoesNotExist,
+        OfflineCatalog.DoesNotExist,
     ):
         return _reply(error="access", status=403)
     except TimeoutError:

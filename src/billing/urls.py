@@ -532,7 +532,7 @@ urlpatterns = [
     ),
     path("kiosk/login/", views.kiosk_login, {"kiosk_mode": "private"}, name="kiosk-login"),
     path("kiosk/register/", views.kiosk_self_register, {"kiosk_mode": "private"}, name="kiosk-self-register"),
-    path("kiosk/offline/", pwa_views.offline_shifts, name="pwa-offline-shifts"),
+    path("kiosk/offline/", offline_shifts.shell, name="pwa-offline-shifts"),
     path("kiosk/offline/v1/<slug:action>/", offline_shifts.api, name="kiosk-offline-api"),
     path("kiosk/shifts/", views.kiosk_shifts, {"kiosk_mode": "private"}, name="kiosk-shifts"),
     path(

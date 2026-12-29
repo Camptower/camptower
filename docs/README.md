@@ -49,7 +49,7 @@ Der typische Ablauf:
 - [`../tests/e2e/README.md`](../tests/e2e/README.md): Playwright-End-to-End-Tests.
 - [`passkeys.md`](passkeys.md): Passkey-Betrieb, Sicherheitsgrenzen und Recovery.
 - [`pwa-push.md`](pwa-push.md): PWA-Gerätemodi, Offline-Grenzen, VAPID-Konfiguration und Push-Worker.
-- [Offline-Betrieb auf installierten Geräten](architecture/offline-betrieb.md) mit dem isolierten Test des privaten Dienstplans, Abgleich und offenen Freigaben.
+- [Offline-Betrieb auf installierten Geräten](architecture/offline-betrieb.md) mit automatischem Laden, persönlichen Anfragen für Getränke, Essen und Dienste, Serverabgleich und offenen Freigaben im isolierten Test.
 - [`email-delivery.md`](email-delivery.md): manuelle Empfängerauswahl, verschlüsselte Zugangsdaten und E-Mail-Outbox.
 - [`../SECURITY.md`](../SECURITY.md): private Meldung von Sicherheitslücken, Offenlegung und offene CRA-Entscheidungen (`#695`).
 - [`release-security.md`](release-security.md): Release-Kanäle, Update-/Rollback-Runbook, CI-Gates, GitHub-Rulesets, Ausnahmenregister und Kompatibilitätsmatrix.

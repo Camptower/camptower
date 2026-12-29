@@ -7,7 +7,7 @@
     <div class="kiosk-shifts-heading">
       <h1>Dienstplan</h1>
       {% if offline_shifts and not active_family_member and participant|offline_adult %}
-        <div class="actions"><a class="button button-secondary" href="{% url 'pwa-offline-shifts' %}">Offline vorbereiten</a></div>
+        <div class="actions" id="private-offline-entry" hidden><a class="button button-secondary" href="{% url 'pwa-offline-shifts' %}">Offline-Angebote öffnen</a></div>
       {% endif %}
     </div>
 

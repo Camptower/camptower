@@ -1,18 +1,19 @@
-# Privaten Dienstplan auf eine kurze Netzpause vorbereiten
+# Persönliche PWA bei einer Netzpause weiterverwenden
 
 ## Änderung
 
-Die Notfallkarte hält den Hinweis auf gesperrte Eingaben auch beim Scrollen sichtbar. Der private Offline-Dienstplan unterscheidet gespeicherte Zeiten, lokale Vormerkung, offene Anfrage, Zugangskontrolle und laufenden Abgleich.
-
-Im isolierten Test können Erwachsene im privaten Kiosk heutige Dienstzeiten speichern und einen eigenen Dienst ausdrücklich zur späteren Anfrage freigeben. Die App hält den Wunsch verschlüsselt offen und zeigt die Übernahme erst nach dem Abgleich mit CampTower an. Eine neue Vergabe ist höchstens zehn Minuten ab Vorbereitung möglich.
+Im isolierten Test lädt die installierte App nach Anmeldung automatisch Angebote. Volljährige Hauptpersonen können für sich Getränke, Mahlzeiten und Dienste ausdrücklich anfragen. Pro Absicht liegt ein eigener verschlüsselter Auftrag auf dem Gerät. Der dauerhafte Hinweis unterscheidet lokale Eingabe, offene Anfragen, Zugangskontrolle, laufenden Abgleich und Ergebnis. Erst ein geprüfter Serverbeleg bestätigt die Buchung. Die Notfallkarte behält den sichtbaren Schreibstopp.
 
 ## Betroffene Dateien
 
-- `src/billing/offline_shifts.py`, `models.py`, Migration 0117, Routen und Template-Helfer für aktuelle Rechte, Journal, Status und Abbruch.
-- `pwa_views.py`, Service Worker, Kiosk-Templates, Offline-Karte, `app-v8.css` und `offline-shifts.js` mit eigenem Stylesheet für den privaten Start und den Abgleich.
+- `src/billing/offline_shifts.py`, `offline_catalog.py`, `offline_versions.py`, `models.py`, `signals.py` und Migrationen 0117 und 0118 für Zulassung, Angebotsstände, Journal, Abbruch und Wiederholungen.
+- `views.py`, Routen und Template-Helfer für die bestehenden Buchungswege und den Widerruf beim Abmelden.
+- `pwa_views.py`, Service Worker, Kiosk-Templates, Offline-Karte, `app-v8.css` und `offline-shifts.js` mit eigenem Stylesheet für den privaten Start und Abgleich.
 - `config/settings.py` legt den Dateityp der lokalen WOFF2-Schriften auch auf Systemen ohne MIME-Tabelle fest. Die Prüfung vor dem Speichern im Offline-Cache bleibt aktiv.
-- Tests und CI für SQLite, PostgreSQL, Chromium, Firefox und WebKit. [Ablauf und Grenzen](../docs/architecture/offline-betrieb.md) mit [Bildbelegen](../docs/design/stitch-review/offline-844/README.md).
+- [Ablauf und Grenzen](../docs/architecture/offline-betrieb.md), [Bildbelege](../docs/design/stitch-review/offline-844/README.md), Tests und CI für SQLite, PostgreSQL, Chromium, Firefox und WebKit.
 
 ## Prüfung und offene Punkte
 
-Die Tests simulieren Netzverlust, Browserneustart, Anmeldeseiten, entzogenen Zugriff, Ablauf, Konflikte, konkurrierende Vergabe und verlorene Antworten. Die Standardkonfiguration bleibt ausgeschaltet. Echte Mandantentrennung, zentrale Freigabe, iPhone-Probe und der betriebliche Wiederanlauf stehen aus. Das Papierverfahren bleibt unabhängig. Zahlungs- und Kostenbuchungen bleiben online.
+Die Tests umfassen die echte Manifest-Installation in Chromium, Netzverlust und Serverausfälle bei bestehendem WLAN, Neustart, Access, Identitätswechsel, Widerruf, Ablauf, parallele Übertragung, Preisänderungen, Catering-Sperren und verlorene Antworten. Zwei getrennte Wasseranfragen zu je 1,50 € ergeben auch nach Wiederholung genau 3 € Kosten. Zahlungen, Zentralkiosk und privilegierte Änderungen bleiben online.
+
+In der Standardkonfiguration bleibt die Erweiterung gesperrt. Mandantentrennung, zentrale Freigabe, unabhängige Sicherung und Wiederanlauf, Löschfristen, iPhone-Probe und betriebliche Abnahme stehen aus. Das Papierverfahren bleibt unabhängig.
