@@ -3721,6 +3721,23 @@ class ConsentReminderDelivery(TimeStampedModel):
         return f"Consent reminder {self.pk} ({self.status})"
 
 
+class InstanceBranding(models.Model):
+    """One public identity for this installation. Never retain the original upload."""
+
+    revision = models.PositiveBigIntegerField(default=0)
+    display_name = models.CharField(max_length=40, blank=True)
+    digest = models.CharField(max_length=64, blank=True)
+    small = models.BinaryField(default=bytes)
+    large = models.BinaryField(default=bytes)
+    maskable = models.BinaryField(default=bytes)
+
+    class Meta:
+        default_permissions = ()
+
+    def __str__(self) -> str:
+        return self.display_name or "CampTower"
+
+
 class OperatorPolicy(models.Model):
     """Immutable, per-section history. External keys and passwords never belong here."""
 

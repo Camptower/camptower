@@ -3,7 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <section class="login-card system-form-card">
-    {% include "includes/system_form_heading.html" with heading=title only %}
+    {% include "includes/system_form_heading.html" with brand=brand heading=title only %}
     <form method="post" class="login-card__form">
       {% csrf_token %}
       {{ form.as_p }}

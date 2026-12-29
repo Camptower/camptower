@@ -1,0 +1,28 @@
+{% load static %}
+<details class="limits-options" id="branding"{% if active_section == "branding" %} open{% endif %}>
+  <summary>Erscheinungsbild</summary>
+  <form method="post" action="{% url 'operator-update' section='branding' %}" enctype="multipart/form-data" class="operator-form">
+    {% csrf_token %}
+    {{ form.revision }}
+    {% if form.errors %}
+      <div role="alert">
+        {{ form.non_field_errors }}{{ form.revision.errors }}{{ form.reset_brand.errors }}
+        <a href="{% url 'operator-settings' %}#branding">Aktuelle Werte laden</a>
+      </div>
+    {% endif %}
+    <p>Name und Logo sind öffentlich sichtbar. Verwende keine personenbezogenen Daten.</p>
+    <div class="limits-grid">
+      {% include "includes/setting_field.html" with field=form.display_name %}
+      {% include "includes/setting_field.html" with field=form.logo %}
+    </div>
+    <p>PNG oder JPEG, bis 2 MiB und 4 Megapixel. Ohne neue Datei bleibt das Logo erhalten. Ein leerer Name verwendet den Standard.</p>
+    <p>Vorschau · <img id="branding-preview" src="{{ brand.logo }}" alt="" width="64" height="64" style="object-fit:contain; vertical-align:middle">
+      <strong style="overflow-wrap:anywhere">{{ brand.name }}</strong>
+    </p>
+    <p>Bereits installierte Apps übernehmen Änderungen je nach Gerät verzögert. Eventuell musst du die App neu installieren.</p>
+    <div class="operator-password">{{ form.current_password.as_field_group }}</div>
+    <button type="submit">Erscheinungsbild speichern</button>
+    <button type="submit" class="button button-secondary" name="reset_brand" value="yes">Standard wiederherstellen</button>
+  </form>
+  <script defer src="{% static 'billing/branding.js' %}"></script>
+</details>

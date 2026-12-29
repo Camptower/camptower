@@ -25,7 +25,8 @@
     <div class="kiosk-login-card">
       <article class="kiosk-login-card__hero">
         <div class="kiosk-hero__copy">
-          <img src="{% static 'billing/camptower-logo.svg' %}" width="36" height="36" alt="CampTower">
+          <img src="{{ brand.logo }}" width="36" height="36" alt="{{ brand.name }}">
+          {% if brand.custom_name %}<p style="overflow-wrap:anywhere">{{ brand.name }}</p>{% endif %}
           <h1>Kiosk öffnen</h1>
           {% if camp %}<p>{{ camp.name }}</p>{% endif %}
         </div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Betreiberbereich · CampTower{% endblock %}
+{% block title %}Betreiberbereich · {{ brand.name }}{% endblock %}
 {% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
 {% block content %}
   <div class="toolbar">
@@ -21,6 +21,7 @@
         {% include "includes/operator_form.html" with section="passkeys" form=passkeys_form revision=passkeys_revision title="Passkeys" %}
       </details>
     </section>
+    {% include "includes/branding_form.html" with form=branding_form %}
     <section class="panel" aria-labelledby="messages-title">
       <h2 id="messages-title">E-Mail und Push</h2>
       <details class="operator-switch" id="push"{% if active_section == 'push' %} open{% endif %}>
