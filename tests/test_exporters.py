@@ -14,6 +14,7 @@ from billing.models import Charge, Expense, MealSignup, PriceRule
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
 from billing.services import create_settlement_run
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     DrinkEntryFactory,
@@ -22,8 +23,7 @@ from tests.factories import (
     ParticipantFactory,
     ParticipantFamilyMemberFactory,
     PaymentFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -169,9 +169,9 @@ def test_export_routes_require_editor_access(client, export_dataset, route_name,
 def test_export_routes_allow_editor_and_admin_access(client, export_dataset, route_name, arg_getter, user_kind):
     camp, participant = export_dataset
     if user_kind == "admin":
-        user = SuperUserFactory(username="admin")
+        user = SuperUserActorFactory(username="admin")
     else:
-        user = UserFactory(username="editor")
+        user = ActorFactory(username="editor")
         user.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(user)
 
@@ -183,7 +183,7 @@ def test_export_routes_allow_editor_and_admin_access(client, export_dataset, rou
 @pytest.mark.django_db
 def test_settlement_csv_exports_calculated_kiosk_charges_payments_and_expenses(client, export_dataset):
     camp, _participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-settlements-csv", args=[camp.pk]))
 
@@ -223,7 +223,7 @@ def test_csv_exports_escape_formula_like_text_values(client):
         quantity=Decimal("1.00"),
         unit_price=Decimal("2.00"),
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     settlement_response = client.get(reverse("export-settlements-csv", args=[camp.pk]))
     drinks_response = client.get(reverse("export-drinks-csv", args=[camp.pk]))
@@ -235,7 +235,7 @@ def test_csv_exports_escape_formula_like_text_values(client):
 @pytest.mark.django_db
 def test_csv_exports_leave_regular_text_values_unchanged(client, export_dataset):
     camp, _participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-drinks-csv", args=[camp.pk]))
 
@@ -245,7 +245,7 @@ def test_csv_exports_leave_regular_text_values_unchanged(client, export_dataset)
 @pytest.mark.django_db
 def test_participant_import_template_export_contains_headers_and_examples(client, export_dataset):
     camp, _participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("participant-import-template", args=[camp.pk]))
 
@@ -272,7 +272,7 @@ def test_participant_import_template_export_contains_headers_and_examples(client
 @pytest.mark.django_db
 def test_drinks_csv_exports_legacy_entries_and_kiosk_drink_charges(client, export_dataset):
     camp, _participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-drinks-csv", args=[camp.pk]))
 
@@ -288,7 +288,7 @@ def test_drinks_csv_exports_legacy_entries_and_kiosk_drink_charges(client, expor
 @pytest.mark.django_db
 def test_workbook_export_contains_settlement_and_participant_sheets(client, export_dataset):
     camp, _participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-workbook", args=[camp.pk]))
 
@@ -339,12 +339,12 @@ def test_workbook_export_isolates_participant_contact_pii_by_role(client, export
         actual_nights=3,
     )
     if user_kind == "superuser":
-        user = SuperUserFactory(username="workbook-superuser")
+        user = SuperUserActorFactory(username="workbook-superuser")
     elif user_kind == "admin_group":
-        user = UserFactory(username="workbook-admin-group")
+        user = ActorFactory(username="workbook-admin-group")
         user.groups.add(GroupFactory(name=ADMIN_GROUP))
     else:
-        user = UserFactory(username="workbook-editor")
+        user = ActorFactory(username="workbook-editor")
         user.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(user)
 
@@ -452,7 +452,7 @@ def test_workbook_export_compares_cost_center_income_and_expenses(client):
         allocation_method=Expense.AllocationMethod.COST_CENTER,
         cost_center=Expense.CostCenter.FOOD_BREAKFAST,
     )
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-workbook", args=[camp.pk]))
 
@@ -587,7 +587,7 @@ def test_workbook_export_uses_family_child_youth_subsidy_totals():
 @pytest.mark.django_db
 def test_participant_pdf_export_returns_pdf_preview(client, export_dataset):
     _camp, participant = export_dataset
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
 
     response = client.get(reverse("export-participant-pdf", args=[participant.pk]))
 
@@ -609,7 +609,7 @@ def test_invoice_pdf_uses_structured_letterhead(invoice_source, recording_pdf_ca
     )
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -677,7 +677,7 @@ def test_invoice_pdf_uses_compact_letterhead_on_continuation_pages(invoice_sourc
         ChargeFactory(participant=participant, description=f"Buchung {index + 1}")
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -710,7 +710,7 @@ def test_invoice_pdf_prints_every_grouped_booking_reference_and_date(
     ]
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -731,7 +731,7 @@ def test_invoice_pdf_places_separators_clear_of_the_following_position(invoice_s
     ChargeFactory(participant=participant, description="Zweite Buchung", occurred_on=date(2026, 7, 29))
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -755,7 +755,7 @@ def test_invoice_pdf_numbers_every_page(invoice_source, recording_pdf_canvases):
         ChargeFactory(participant=participant, description=f"Buchung {index + 1}")
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -776,7 +776,7 @@ def test_long_invoice_pdf_uses_continuation_pages_for_closing_blocks(invoice_sou
         ChargeFactory(participant=participant, description=f"Buchung {index + 1}")
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         content = settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         content = participant_pdf_response(participant).content
@@ -792,7 +792,7 @@ def test_long_invoice_moves_summary_above_footer(invoice_source, recording_pdf_c
         ChargeFactory(participant=participant, description=f"Buchung {index + 1}")
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)
@@ -829,7 +829,7 @@ def test_long_invoice_keeps_payment_box_above_footer(
         PaymentFactory(participant=participant, amount=Decimal("210.00"))
 
     if invoice_source == "snapshot":
-        run = create_settlement_run(participant.camp, SuperUserFactory())
+        run = create_settlement_run(participant.camp, SuperUserActorFactory())
         settlement_snapshot_pdf_bytes(run.settlements.get())
     else:
         participant_pdf_response(participant)

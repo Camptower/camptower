@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from billing.models import CampFeatureOverride, Shift, ShiftAssignment
 from billing.services import create_settlement_run
-from tests.factories import CampFactory, ChargeFactory, ParticipantFactory, PaymentFactory, SuperUserFactory
+from tests.factories import CampFactory, ChargeFactory, ParticipantFactory, PaymentFactory, SuperUserActorFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -29,7 +29,7 @@ def overview(client, camp):
     ],
 )
 def test_phase_drives_charts_and_detail_navigation(client, offset, phase, heading, cards):
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     start = timezone.localdate() + timedelta(days=offset)
     camp = CampFactory(starts_on=start, ends_on=start + timedelta(days=9))
     html = overview(client, camp)
@@ -48,7 +48,7 @@ def test_phase_drives_charts_and_detail_navigation(client, offset, phase, headin
 
 
 def test_open_accounts_are_not_offset_by_someone_elses_credit(client):
-    user = SuperUserFactory()
+    user = SuperUserActorFactory()
     client.force_login(user)
     today = timezone.localdate()
     camp = CampFactory(starts_on=today - timedelta(days=6), ends_on=today - timedelta(days=1))
@@ -70,7 +70,7 @@ def test_open_accounts_are_not_offset_by_someone_elses_credit(client):
 
 
 def test_no_false_all_clear_and_no_disabled_cards(client):
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     day = timezone.localdate()
     camp = CampFactory(starts_on=day, ends_on=day + timedelta(days=2))
     empty = overview(client, camp)
@@ -91,7 +91,7 @@ def test_meal_quantity_matches_the_order_overview_for_active_bookings(client):
     from billing.models import MealSignup
     from billing.services import calculate_meal_overview
 
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
     camp = CampFactory(starts_on=today, ends_on=tomorrow)
@@ -112,7 +112,7 @@ def test_meal_quantity_matches_the_order_overview_for_active_bookings(client):
 def test_manual_drinks_do_not_count_as_kiosk_sales(client):
     from billing.models import Charge
 
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     today = timezone.localdate()
     camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=3))
     ChargeFactory(participant=ParticipantFactory(camp=camp), kind=Charge.Kind.DRINK, occurred_on=today)
@@ -125,7 +125,7 @@ def test_manual_drinks_do_not_count_as_kiosk_sales(client):
 def test_seven_day_chart_excludes_other_camps_reversals_and_manual_entries(client):
     from billing.models import Charge
 
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     end = timezone.localdate() - timedelta(days=5)
     camp = CampFactory(starts_on=end - timedelta(days=12), ends_on=end)
     who = ParticipantFactory(camp=camp)
@@ -155,7 +155,7 @@ def test_seven_day_chart_excludes_other_camps_reversals_and_manual_entries(clien
 
 def test_admin_only_required_checks_and_query_count(client, django_assert_max_num_queries):
     from billing.models import CampConsentDefinitionVersion
-    from tests.factories import GroupFactory, UserFactory
+    from tests.factories import ActorFactory, GroupFactory
 
     day = timezone.localdate() + timedelta(days=12)
     camp = CampFactory(starts_on=day, ends_on=day + timedelta(days=4))
@@ -164,10 +164,10 @@ def test_admin_only_required_checks_and_query_count(client, django_assert_max_nu
         camp=camp, kind="declaration", key="rules", version=1, title="Test", text="Beispiel", required=True
     ).publish()
     ParticipantFactory.create_batch(40, camp=camp)
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     with django_assert_max_num_queries(35):
         assert 'data-chart="consent"' in overview(client, camp)
-    editor = UserFactory()
+    editor = ActorFactory()
     editor.groups.add(GroupFactory(name="Bearbeiter"))
     client.force_login(editor)
     html = overview(client, camp)
@@ -175,7 +175,7 @@ def test_admin_only_required_checks_and_query_count(client, django_assert_max_nu
 
 
 def test_final_day_and_incomplete_payments_are_explicit(client):
-    client.force_login(SuperUserFactory())
+    client.force_login(SuperUserActorFactory())
     today = timezone.localdate()
     camp = CampFactory(starts_on=today, ends_on=today)
     person = ParticipantFactory(camp=camp)

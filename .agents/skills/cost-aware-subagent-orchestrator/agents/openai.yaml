@@ -1,4 +1,4 @@
 interface:
-  display_name: "Cost-aware Subagent Orchestrator"
-  short_description: "Delegate within explicit agent and token budgets"
-  default_prompt: "Use $cost-aware-subagent-orchestrator to define a hard execution budget, split this work, and assign each bounded task to the least expensive capable agent without exceeding the budget."
+  display_name: "Cost-aware Orchestrator (compatibility)"
+  short_description: "Use the native Workers workflow"
+  default_prompt: "Use the Workers skill for proportional, authorized delegation and verification."

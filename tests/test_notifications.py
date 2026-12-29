@@ -11,6 +11,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
+from django.db.models.signals import post_save
 from django.urls import reverse
 from django.utils import timezone
 from pywebpush import WebPushException
@@ -20,7 +21,12 @@ from billing.kiosk_access import KIOSK_FAMILY_MEMBER_SESSION_KEY, KIOSK_MODE_SES
 from billing.kiosk_security import KIOSK_PIN_FINGERPRINT_SESSION_KEY, kiosk_pin_fingerprint
 from billing.models import (
     AccountRecoveryToken,
+    CampAnnouncement,
+    CampFeatureOverride,
     Charge,
+    EmailBatch,
+    EmailConfiguration,
+    EmailDelivery,
     Expense,
     MealBookingOverride,
     MealOrder,
@@ -2927,10 +2933,285 @@ def test_linked_checkin_change_notifies_affected_partner(
     assert message.target_url == reverse("kiosk-partner-activity")
 
 
+@pytest.fixture
+def manual_push(logged_in_admin):
+    participant = ParticipantFactory(first_name="Kira", email="kira@example.test")
+    subscription = PushSubscription.objects.create(
+        participant=participant, endpoint="https://push.example.test/info", p256dh="key", auth="auth"
+    )
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.save()
+    data = {
+        "subject": "Briefing",
+        "body": "Morgen um 9 Uhr.",
+        "participants": [str(participant.pk)],
+        "channels": "both",
+        "show_in_kiosk": "on",
+    }
+    return reverse("information-email-compose", args=[participant.camp_id]), data, subscription
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "change",
+    [
+        "channel",
+        "kiosk",
+        "device",
+        "endpoint",
+        "keys",
+        "disabled",
+        "archive",
+        "foreign",
+        "missing_email",
+        "during_save",
+    ],
+)
+def test_information_confirmation_rechecks_all_channels_before_any_effect(client, manual_push, change):
+    url, data, subscription = manual_push
+    participant = subscription.participant
+    preview = client.post(url, {**data, "action": "preview"})
+    assert preview.status_code == 200
+    assert preview.context["preview_token"]
+    assert b'value="confirm"' in preview.content
+    assert subscription.endpoint.encode() not in preview.content
+    assert not (EmailBatch.objects.exists() or PushMessage.objects.exists() or CampAnnouncement.objects.exists())
+
+    confirmation = {**data, "action": "confirm", "preview_token": preview.context["preview_token"]}
+    if change == "channel":
+        confirmation["channels"] = "push"
+    elif change == "kiosk":
+        del confirmation["show_in_kiosk"]
+    elif change == "device":
+        subscription.delete()
+        PushSubscription.objects.create(
+            participant=participant, endpoint="https://push.example.test/replaced", p256dh="key", auth="auth"
+        )
+    elif change == "endpoint":
+        subscription.endpoint = "https://push.example.test/updated"
+        subscription.save()
+    elif change == "keys":
+        subscription.p256dh = "rotated"
+        subscription.save()
+    elif change == "disabled":
+        CampFeatureOverride.objects.create(camp=participant.camp, feature_id="notifications", enabled=False)
+    elif change == "archive":
+        participant.archived_at = timezone.now()
+        participant.save()
+    elif change == "foreign":
+        other = ParticipantFactory(camp=CampFactory(name="Anderes Lager"), email="other@example.test")
+        confirmation["participants"] = [str(other.pk)]
+    elif change == "missing_email":
+        participant.email = ""
+        participant.save()
+
+    def unregister_after_first_write(**kwargs):
+        PushSubscription.objects.filter(pk=subscription.pk).update(is_active=False)
+
+    if change == "during_save":
+        post_save.connect(unregister_after_first_write, sender=EmailBatch)
+    try:
+        response = client.post(url, confirmation)
+    finally:
+        post_save.disconnect(unregister_after_first_write, sender=EmailBatch)
+
+    assert response.status_code == 200
+    assert response.context["form"].errors
+    assert not response.context["preview_token"]
+    assert b'value="confirm"' not in response.content
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.mark.django_db
+def test_incomplete_push_queue_rolls_back_email_and_kiosk(client, manual_push):
+    url, data, _ = manual_push
+    preview = client.post(url, {**data, "action": "preview"})
+    assert preview.context["push_count"] == 1
+    with patch("billing.email_delivery.queue_information_push_batch", return_value=0) as enqueue:
+        response = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    enqueue.assert_called_once()
+    assert "Push konnte nicht vollständig vorgemerkt werden" in response.content.decode()
+    assert not response.context["preview_token"]
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.mark.django_db
+def test_push_only_requires_rechecking_recipient_name(client, manual_push):
+    url, data, subscription = manual_push
+    data["channels"] = "push"
+    preview = client.post(url, {**data, "action": "preview"})
+    assert preview.context["preview_token"]
+    person = subscription.participant
+    person.first_name = "Andere Person"
+    person.save()
+    response = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    assert response.status_code == 200
+    assert not response.context["preview_token"]
+    assert not (PushMessage.objects.exists() or CampAnnouncement.objects.exists())
+
+
+@pytest.mark.django_db
+def test_unreachable_registrations_do_not_consume_manual_device_limits(client, manual_push):
+    url, data, subscription = manual_push
+    for i in range(MAX_PUSH_SUBSCRIPTIONS_PER_OWNER):
+        other = PushSubscription.objects.create(
+            participant=subscription.participant,
+            endpoint=f"https://push.example.test/old-{i}",
+            device_name=f"Alt {i}",
+            p256dh="key",
+            auth="auth",
+        )
+        # The installation can narrow its allowlist after registration.
+        PushSubscription.objects.filter(pk=other.pk).update(endpoint=f"https://old.example.test/{i}")
+    data["channels"] = "push"
+    preview = client.post(url, {**data, "action": "preview"})
+    assert preview.context["push_count"] == 1
+    response = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    assert response.status_code == 302
+    assert PushMessage.objects.get().subscription == subscription
+
+
+@pytest.mark.django_db
+def test_information_preview_shows_only_bounded_push_targets_and_shared_addresses(client, manual_push):
+    url, data, subscription = manual_push
+    participant = subscription.participant
+    second = ParticipantFactory(camp=participant.camp, first_name="Finn", email=participant.email.upper())
+    data["participants"].append(str(second.pk))
+    companion = ParticipantFamilyMemberFactory(guardian=participant, role=ParticipantFamilyMember.Role.COMPANION)
+    other_device = PushSubscription.objects.create(
+        family_member=companion, endpoint="https://push.example.test/companion", p256dh="key", auth="auth"
+    )
+    PushSubscription.objects.create(
+        participant=second, endpoint="https://push.example.test/inactive", p256dh="key", auth="auth", is_active=False
+    )
+    preview = client.post(url, {**data, "action": "preview"})
+    html = preview.content.decode()
+    assert "2 Personen" in html
+    assert "1 E-Mail-Adresse" in html
+    assert "2 Geräte" in html
+    assert "gesamte Lager" in html
+    assert second.full_name in html
+    assert subscription.endpoint not in html and other_device.endpoint not in html
+    assert not (EmailBatch.objects.exists() or PushMessage.objects.exists() or CampAnnouncement.objects.exists())
+
+    response = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    assert response.status_code == 302
+    assert EmailBatch.objects.get().deliveries.get().recipient_names == sorted(
+        [participant.full_name, second.full_name]
+    )
+    assert set(PushMessage.objects.values_list("subscription_id", flat=True)) == {subscription.pk, other_device.pk}
+    assert CampAnnouncement.objects.get().camp == participant.camp
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("reason", ["inactive", "camp", "pending", "child", "origin"])
+def test_push_only_without_reachable_devices_is_not_a_delivery(client, manual_push, settings, reason):
+    url, data, subscription = manual_push
+    participant = subscription.participant
+    if reason == "inactive":
+        subscription.is_active = False
+        subscription.save()
+    elif reason == "camp":
+        CampFactory(name="Anderes aktives Lager", is_active=True)
+    elif reason == "pending":
+        participant.status = Participant.Status.PENDING_APPROVAL
+        participant.save()
+    elif reason == "child":
+        child = ParticipantFamilyMemberFactory(guardian=participant, role=ParticipantFamilyMember.Role.CHILD)
+        PushSubscription.objects.filter(pk=subscription.pk).update(participant=None, family_member=child)
+    else:
+        settings.WEB_PUSH_ALLOWED_ORIGINS = ()
+    data["channels"] = "push"
+    del data["show_in_kiosk"]
+    preview = client.post(url, {**data, "action": "preview"})
+    assert "Kein aktives Gerät" in preview.content.decode()
+    assert not preview.context["preview_token"]
+    assert b'value="confirm"' not in preview.content
+    response = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    assert response.status_code == 200
+    assert not EmailBatch.objects.exists()
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("channel", ["email", "push"])
+def test_unreachable_target_cannot_revive_an_old_confirmation(client, manual_push, channel):
+    url, data, device = manual_push
+    data["channels"] = channel
+    del data["show_in_kiosk"]
+    token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    assert token
+    confirmation = {**data, "action": "confirm", "preview_token": token}
+
+    if channel == "email":
+        Participant.objects.filter(pk=device.participant_id).update(email="")
+    else:
+        PushSubscription.objects.filter(pk=device.pk).update(is_active=False)
+    refused = client.post(url, confirmation)
+    assert refused.status_code == 200
+    assert not refused.context["preview_token"]
+    assert refused.context["form"].non_field_errors()
+
+    if channel == "email":
+        Participant.objects.filter(pk=device.participant_id).update(email=device.participant.email)
+    else:
+        PushSubscription.objects.filter(pk=device.pk).update(is_active=True)
+    assert client.post(url, confirmation).status_code == 200
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.mark.django_db
+def test_explicit_kiosk_announcement_without_reachable_push_does_not_promise_delivery(client, manual_push):
+    url, data, device = manual_push
+    device.delete()
+    data["channels"] = "push"
+    preview = client.post(url, {**data, "action": "preview"})
+    assert preview.context["preview_token"]
+    assert "Es wird kein Push vorgemerkt" in preview.content.decode()
+    assert "im Kiosk für das gesamte Lager sichtbar" in preview.content.decode()
+    assert not CampAnnouncement.objects.exists()
+    response = client.post(
+        url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]}, follow=True
+    )
+    assert "Die Ankündigung ist im Kiosk für das gesamte Lager sichtbar" in response.content.decode()
+    assert b"Versand vorgemerkt" not in response.content
+    assert CampAnnouncement.objects.get().title == data["subject"]
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not PushMessage.objects.exists()
+
+
+@pytest.mark.django_db
+def test_different_manually_confirmed_previews_can_share_a_timestamp(client, manual_push):
+    url, data, subscription = manual_push
+    with patch("billing.notifications.timezone.now", return_value=timezone.now()):
+        for subject in ("Briefing", "Wetter"):
+            data["subject"] = subject
+            token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+            assert token
+            assert client.post(url, {**data, "action": "confirm", "preview_token": token}).status_code == 302
+    assert set(PushMessage.objects.filter(subscription=subscription).values_list("title", flat=True)) == {
+        "Briefing",
+        "Wetter",
+    }
+    assert CampAnnouncement.objects.count() == EmailBatch.objects.count() == EmailDelivery.objects.count() == 2
+
+
 @pytest.mark.django_db
 def test_information_compose_supports_push_and_kiosk_announcement(admin_client):
-    from billing.models import CampAnnouncement
-
     participant = ParticipantFactory(email="participant@example.test")
 
     PushSubscription.objects.create(
@@ -3092,6 +3373,11 @@ def test_information_compose_includes_participants_without_email_and_allows_edit
     )
     assert res_preview.status_code == 200
     token = res_preview.context["preview_token"]
+    assert token
+    assert b'value="confirm"' in res_preview.content
+    assert "1 Gerät" in res_preview.content.decode()
+    assert "anna@example.test" not in res_preview.content.decode()
+    assert not (EmailBatch.objects.exists() or PushMessage.objects.exists() or CampAnnouncement.objects.exists())
 
     res_confirm = client.post(
         url,

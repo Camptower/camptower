@@ -19,11 +19,11 @@ from billing.services import (
     restore_payment_from_audit_log,
 )
 from tests.factories import (
+    ActorFactory,
     GroupFactory,
     ParticipantFactory,
     PaymentFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -45,7 +45,7 @@ def test_payment_admin_exposes_soft_delete_actions():
 
 @pytest.mark.django_db
 def test_payment_audit_admin_reports_expected_validation_errors(monkeypatch):
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     payment = PaymentFactory()
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin_user
@@ -84,7 +84,7 @@ def test_payment_audit_admin_reports_expected_validation_errors(monkeypatch):
 
 @pytest.mark.django_db
 def test_payment_audit_admin_reports_mixed_restore_results_without_pii_in_logs(monkeypatch, caplog):
-    admin_user = SuperUserFactory(username="admin", email="admin@example.test")
+    admin_user = SuperUserActorFactory(username="admin", email="admin@example.test")
     valid_payment = PaymentFactory(note="valid private note")
     invalid_payment = PaymentFactory(participant=valid_payment.participant, note="invalid private note")
     audit_logs = []
@@ -138,7 +138,7 @@ def test_payment_audit_admin_reports_mixed_restore_results_without_pii_in_logs(m
 
 @pytest.mark.django_db
 def test_payment_audit_admin_reports_all_failed_restores(monkeypatch, caplog):
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     payment = PaymentFactory()
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin_user
@@ -181,7 +181,7 @@ def test_payment_audit_admin_reports_all_failed_restores(monkeypatch, caplog):
 
 @pytest.mark.django_db
 def test_payment_admin_reports_missing_audit_in_mixed_batch(monkeypatch, caplog):
-    admin_user = SuperUserFactory(username="admin", email="admin@example.test")
+    admin_user = SuperUserActorFactory(username="admin", email="admin@example.test")
     valid_payment = PaymentFactory(note="valid private note")
     missing_audit_payment = PaymentFactory(participant=valid_payment.participant, note="missing private note")
     PaymentAuditLog.objects.create(
@@ -226,7 +226,7 @@ def test_payment_admin_reports_missing_audit_in_mixed_batch(monkeypatch, caplog)
 
 @pytest.mark.django_db
 def test_payment_admin_success_restore_uses_success_message_level():
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     payment = PaymentFactory()
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin_user
@@ -254,7 +254,7 @@ def test_payment_admin_success_restore_uses_success_message_level():
 
 @pytest.mark.django_db
 def test_payment_audit_admin_success_restore_uses_success_message_level():
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     payment = PaymentFactory()
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin_user
@@ -281,7 +281,7 @@ def test_payment_audit_admin_success_restore_uses_success_message_level():
 
 @pytest.mark.django_db
 def test_payment_audit_admin_propagates_unexpected_errors_and_rolls_back(monkeypatch):
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     participant = ParticipantFactory()
     payments = [PaymentFactory(participant=participant), PaymentFactory(participant=participant)]
     audit_logs = []
@@ -317,7 +317,9 @@ def test_payment_audit_admin_propagates_unexpected_errors_and_rolls_back(monkeyp
         )
 
     assert list(
-        Payment.objects.filter(pk__in=[payment.pk for payment in payments]).values_list("deleted_at", flat=True)
+        Payment.objects.filter(pk__in=[payment.pk for payment in payments])
+        .order_by("pk")
+        .values_list("deleted_at", flat=True)
     ) == [
         payments[0].deleted_at,
         payments[1].deleted_at,
@@ -327,7 +329,7 @@ def test_payment_audit_admin_propagates_unexpected_errors_and_rolls_back(monkeyp
 
 @pytest.mark.django_db
 def test_editor_cannot_execute_payment_admin_actions_or_mutate_payment_audit():
-    editor = UserFactory(username="editor", is_staff=True)
+    editor = ActorFactory(username="editor", is_staff=True)
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     payment = PaymentFactory()
     deleted_payment = PaymentFactory(participant=payment.participant)
@@ -367,7 +369,7 @@ def test_editor_cannot_execute_payment_admin_actions_or_mutate_payment_audit():
 
 @pytest.mark.django_db
 def test_superuser_can_execute_payment_admin_action():
-    admin_user = SuperUserFactory(username="admin")
+    admin_user = SuperUserActorFactory(username="admin")
     payment = PaymentFactory()
     request = RequestFactory().post("/admin/billing/payment/")
     request.user = admin_user
@@ -384,7 +386,7 @@ def test_superuser_can_execute_payment_admin_action():
 
 @pytest.mark.django_db
 def test_admin_soft_deletes_payment_and_records_audit_snapshot(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory(
         amount=Decimal("42.50"),
         method="Überweisung",
@@ -418,7 +420,7 @@ def test_admin_soft_deletes_payment_and_records_audit_snapshot(client):
 
 @pytest.mark.django_db
 def test_editor_cannot_delete_payment_or_create_audit_log(client):
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     payment = PaymentFactory(note="Bleibt bestehen")
     client.force_login(editor)
@@ -434,7 +436,7 @@ def test_editor_cannot_delete_payment_or_create_audit_log(client):
 
 @pytest.mark.django_db
 def test_payment_delete_rejects_get_requests(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory()
     client.force_login(admin)
 
@@ -448,7 +450,7 @@ def test_payment_delete_rejects_get_requests(client):
 
 @pytest.mark.django_db
 def test_deleted_payment_is_hidden_from_participant_detail_and_settlement(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     PaymentFactory(participant=participant, amount=Decimal("10.00"), note="Bleibt aktiv")
     deleted = PaymentFactory(participant=participant, amount=Decimal("25.00"), note="Geloeschte Zahlung")
@@ -468,7 +470,7 @@ def test_deleted_payment_is_hidden_from_participant_detail_and_settlement(client
 
 @pytest.mark.django_db
 def test_deleted_payment_is_excluded_from_bulk_camp_settlements():
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     PaymentFactory(participant=participant, amount=Decimal("10.00"))
     deleted = PaymentFactory(participant=participant, amount=Decimal("25.00"))
@@ -483,7 +485,7 @@ def test_deleted_payment_is_excluded_from_bulk_camp_settlements():
 
 @pytest.mark.django_db
 def test_deleted_payment_cannot_be_deleted_again(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory()
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
@@ -498,7 +500,7 @@ def test_deleted_payment_cannot_be_deleted_again(client):
 
 @pytest.mark.django_db
 def test_admin_restores_deleted_payment_from_audit_log(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory(amount=Decimal("42.50"))
     participant = payment.participant
     client.force_login(admin)
@@ -520,13 +522,13 @@ def test_admin_restores_deleted_payment_from_audit_log(client):
 
 @pytest.mark.django_db
 def test_editor_cannot_restore_deleted_payment(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory()
     client.force_login(admin)
     client.post(reverse("payment-delete", args=[payment.pk]))
     deletion_log = PaymentAuditLog.objects.get(action=PaymentAuditLog.Action.DELETED)
 
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
     response = client.post(reverse("payment-audit-restore", args=[deletion_log.pk]))
@@ -539,7 +541,7 @@ def test_editor_cannot_restore_deleted_payment(client):
 
 @pytest.mark.django_db
 def test_restoring_an_already_restored_payment_is_rejected():
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory()
     audit_log = PaymentAuditLog.objects.create(
         participant=payment.participant,
@@ -556,7 +558,7 @@ def test_restoring_an_already_restored_payment_is_rejected():
 
 @pytest.mark.django_db
 def test_restore_rejects_non_deletion_audit_entries():
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     payment = PaymentFactory()
     audit_log = PaymentAuditLog.objects.create(
         participant=payment.participant,
@@ -573,7 +575,7 @@ def test_restore_rejects_non_deletion_audit_entries():
 
 @pytest.mark.django_db
 def test_deleted_payment_admin_change_is_read_only_for_ledger_fields(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"), paid_on="2026-07-03", method="Überweisung", note="Original")
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
@@ -589,7 +591,7 @@ def test_deleted_payment_admin_change_is_read_only_for_ledger_fields(client):
 
 @pytest.mark.django_db
 def test_crafted_admin_change_cannot_mutate_deleted_payment(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"), paid_on="2026-07-03", method="Überweisung", note="Original")
     other_participant = ParticipantFactory(camp=payment.participant.camp)
     original_participant = payment.participant
@@ -622,7 +624,7 @@ def test_crafted_admin_change_cannot_mutate_deleted_payment(client):
 
 @pytest.mark.django_db
 def test_active_payment_remains_editable_in_admin(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"), method="Überweisung", note="Original")
     client.force_login(admin)
 
@@ -647,7 +649,7 @@ def test_active_payment_remains_editable_in_admin(client):
 
 @pytest.mark.django_db
 def test_restore_replaces_bulk_tampered_ledger_values_with_deletion_snapshot(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"), paid_on="2026-07-03", method="Überweisung", note="Original")
     original_participant = payment.participant
     other_participant = ParticipantFactory(camp=original_participant.camp)
@@ -683,7 +685,7 @@ def test_restore_replaces_bulk_tampered_ledger_values_with_deletion_snapshot(cli
 
 @pytest.mark.django_db
 def test_restore_reloads_locked_rows_before_second_restore():
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"))
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
@@ -709,7 +711,7 @@ def test_restore_reloads_locked_rows_before_second_restore():
 
 @pytest.mark.django_db
 def test_restore_rejects_noncanonical_amount_snapshot():
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"))
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
@@ -732,7 +734,7 @@ def test_restore_rejects_noncanonical_amount_snapshot():
 @pytest.mark.django_db
 @pytest.mark.parametrize("before", [{}, {"amount": "not-a-number"}, {"amount": "42.50", "paid_on": "bad-date"}])
 def test_restore_rejects_invalid_snapshot_without_partial_write(before):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     payment = PaymentFactory(amount=Decimal("42.50"), method="Original", note="Original")
     payment.deleted_at = timezone.now()
     payment.deleted_by = admin
@@ -753,3 +755,37 @@ def test_restore_rejects_invalid_snapshot_without_partial_write(before):
     assert payment.deleted_at is not None
     assert payment.amount == Decimal("42.50")
     assert PaymentAuditLog.objects.filter(action=PaymentAuditLog.Action.RESTORED).count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_payment_edit_audit_migration_preserves_existing_history():
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    previous = ("billing", "0113_merge_email_provider_and_settings")
+    target = ("billing", "0114_payment_audit_updated")
+    payment = PaymentFactory(amount=Decimal("3.45"), method="Bar")
+    snapshot = payment_audit_snapshot(payment)
+    try:
+        old_apps = MigrationExecutor(connection).migrate([previous]).apps
+        old_audit = old_apps.get_model("billing", "PaymentAuditLog")
+        deleted = old_audit.objects.create(
+            participant_id=payment.participant_id, payment_id=payment.pk, action="deleted", before=snapshot, after={}
+        )
+        restored = old_audit.objects.create(
+            participant_id=payment.participant_id,
+            payment_id=payment.pk,
+            action="restored",
+            before=snapshot,
+            after=snapshot,
+        )
+        current_apps = MigrationExecutor(connection).migrate([target]).apps
+        current_audit = current_apps.get_model("billing", "PaymentAuditLog")
+        assert current_audit.objects.get(pk=deleted.pk).before == snapshot
+        assert current_audit.objects.get(pk=restored.pk).after == snapshot
+        assert current_audit.objects.get(pk=deleted.pk).action == "deleted"
+        assert current_audit.objects.get(pk=restored.pk).action == "restored"
+        assert dict(current_audit._meta.get_field("action").choices)["updated"] == "Geändert"
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

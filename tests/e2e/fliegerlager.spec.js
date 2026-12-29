@@ -1,5 +1,5 @@
 const { openCampGroup, openAppearanceSwitch } = require("./kioskAccess");
-const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
+const { fillSetupToken, runDjangoShell, expect, test, waitForPageFonts } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
@@ -319,19 +319,26 @@ test("date helpers keep the Europe/Berlin calendar date across DST boundaries", 
   }
 });
 
+// A worker owns one database. Only remember that this account was used
+// successfully here. Every new page still signs in through the real form.
+let sharedAdminReady = false;
+
 async function setupFirstAdmin(page) {
   await page.goto("/setup/");
   if (page.url().includes("/login/")) {
-    // Other specs can create their own superuser without creating the shared test admin.
-    runDjangoShell(test.info().workerIndex, `
+    if (!sharedAdminReady) {
+      // Another spec may have initialized this worker with a different superuser.
+      runDjangoShell(test.info().workerIndex, `
 from django.contrib.auth import get_user_model
 
 users = get_user_model().objects
 if not users.filter(email__iexact="admin@example.test").exists():
     users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
 `);
-    await loginAsAdmin(page);
+    }
+    await submitAdminLogin(page);
     await expect(page).toHaveURL(/\/camps\/?$/);
+    sharedAdminReady = true;
     return;
   }
   await expect(page).toHaveURL(/\/setup\/?$/);
@@ -347,6 +354,7 @@ if not users.filter(email__iexact="admin@example.test").exists():
 
   await expect(page).toHaveURL(/\/camps\/?$/);
   await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+  sharedAdminReady = true;
 }
 
 async function logout(page) {
@@ -359,6 +367,11 @@ async function logout(page) {
 
 async function loginAsAdmin(page) {
   await page.goto("/login/");
+  await submitAdminLogin(page);
+}
+
+async function submitAdminLogin(page) {
+  await expect(page).toHaveURL(/\/login\/$/);
   await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
   await page.locator("#id_username").fill("admin@example.test");
   await page.locator("#id_password").fill("strong-test-pass-123");
@@ -1272,7 +1285,8 @@ test("Admin can open and close price rule dialogs natively", async ({ page }) =>
 });
 
 async function openSeededKioskScenario(
-  page, testInfo, name, accessPin, { firstName = "Marie", lastName = "Curie" } = {},
+  page, testInfo, name, accessPin,
+  { firstName = "Marie", lastName = "Curie", preCamp = false, partnerBreakfast = false } = {},
 ) {
   const campName = `${name} ${Date.now()}`;
   const participantPin = "123456";
@@ -1283,15 +1297,17 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from billing.forms import MealStandardPricesForm
-from billing.models import Camp, CampKioskAccess, Participant, ParticipantPin, PriceRule
+from billing.models import Camp, CampKioskAccess, Charge, MealSignup, Participant, ParticipantBookingLink, ParticipantPin, PriceRule
 
 users = get_user_model().objects
 if not users.filter(username="admin").exists():
     users.create_superuser("admin", "admin@example.test", "strong-test-pass-123")
 
 today = timezone.localdate()
+pre_camp = os.environ["E2E_PRE_CAMP"] == "1"
 camp = Camp.objects.create(name=os.environ["E2E_CAMP_NAME"], year=today.year,
-                           starts_on=today, ends_on=today + timedelta(days=4), is_active=True)
+                           starts_on=today + timedelta(days=int(pre_camp)), ends_on=today + timedelta(days=4),
+                           allow_breakfast_prebooking_before_camp=pre_camp, is_active=True)
 access = CampKioskAccess(camp=camp)
 access.set_pin(os.environ["E2E_CAMP_PIN"])
 access.save()
@@ -1306,12 +1322,24 @@ prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_
 if not prices.is_valid():
     raise ValueError(prices.errors.as_text())
 prices.save()
+if os.environ["E2E_PARTNER_BREAKFAST"] == "1":
+    partner = Participant.objects.create(camp=camp, first_name="Grace", last_name="Hopper")
+    ParticipantBookingLink.objects.create(inviter=participant, invitee=partner,
+                                          status=ParticipantBookingLink.Status.ACCEPTED)
+    meal_date = today + timedelta(days=2)
+    charge = Charge.objects.create(participant=partner, kind=Charge.Kind.FOOD,
+                                   description="Frühstück", quantity=1, unit_price="5.00",
+                                   occurred_on=meal_date, kiosk_booked_by=partner)
+    MealSignup.objects.create(participant=partner, meal_date=meal_date, meal=MealSignup.Meal.BREAKFAST,
+                              variant=MealSignup.Variant.NORMAL, charge=charge)
 `, {
     E2E_CAMP_NAME: campName,
     E2E_CAMP_PIN: accessPin,
     E2E_PARTICIPANT_PIN: participantPin,
     E2E_FIRST_NAME: firstName,
     E2E_LAST_NAME: lastName,
+    E2E_PRE_CAMP: preCamp ? "1" : "0",
+    E2E_PARTNER_BREAKFAST: partnerBreakfast ? "1" : "0",
   });
 
   await openKiosk(page, "/kiosk/login/", accessPin);
@@ -1587,6 +1615,7 @@ async function createKioskFamilyMember(page, firstName = "Irène", lastName = "C
     "/kiosk/",
   );
   await expect(page.getByText("Familienmitglied wurde angelegt.")).toBeVisible();
+  await expect(page.locator(".message.donation-confirmed")).toHaveCount(0);
 }
 
 test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
@@ -1964,6 +1993,139 @@ test("Breakfast prebooking saves a selected date", async ({ page }) => {
   await expect(page.locator("dialog#meal-calendar-dialog")).toBeHidden();
   await expectModalDialogIds(page, []);
 });
+
+async function attachBreakfastDialog(page, testInfo, name) {
+  if (!process.env.CAMPTOWER_UI_EVIDENCE) return;
+  if (testInfo.project.name !== "webkit") {
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+    return;
+  }
+
+  // WebKit's page.screenshot() injects an inline style to sync animations, violating style-src.
+  await waitForPageFonts(page, page.url());
+  const frame = Promise.withResolvers();
+  await page.screencast.start({
+    size: page.viewportSize(),
+    quality: 100,
+    onFrame: ({ data }) => frame.resolve(data),
+  });
+  try {
+    await testInfo.attach(name, { body: await frame.promise, contentType: "image/jpeg" });
+  } finally {
+    await page.screencast.stop();
+  }
+}
+
+for (const preCamp of [false, true]) {
+  test(`Breakfast bookings can be managed ${preCamp ? "before camp" : "during camp"}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+    await page.setViewportSize(preCamp ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: preCamp ? "dark" : "light" });
+    await openSeededKioskScenario(page, testInfo, "Frühstück verwalten", "786412", {
+      preCamp,
+      partnerBreakfast: true,
+    });
+    const { browserErrors, failedRequests } = trackPageIssues(page);
+    const openBreakfast = preCamp
+      ? page.locator("[data-open-breakfast-preorder]")
+      : page.locator('[data-kiosk-card="food"] [data-food-button][data-meal-type="breakfast"]');
+    await openBreakfast.click();
+    const foodDialog = page.locator("dialog#food-dialog");
+    const breakfastCalendar = page.locator("dialog#breakfast-meal-dialog");
+    const management = page.locator("dialog#breakfast-bookings-dialog");
+    const confirmation = page.locator("dialog#meal-retract-dialog");
+    await foodDialog.getByRole("button", { name: "Für später vorbestellen" }).click();
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    // All legacy DOM and JS target dependencies are gone.
+    await expect(page.locator("#breakfast-meal-calendar, [id^='breakfast-meal-day-detail-'], #breakfast-booking-target-names")).toHaveCount(0);
+    await expect(breakfastCalendar.locator("#breakfast-booking-target-names-dialog")).toContainText("Marie Curie");
+    const days = breakfastCalendar.locator("input[data-breakfast-meal-date-checkbox]:not([disabled])");
+    await days.nth(0).check();
+    await days.nth(1).check();
+    const openManagement = breakfastCalendar.getByRole("button", { name: "Frühstücksbuchungen" });
+    await openManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    const partnerRow = management.locator(".meal-detail-row").filter({ hasText: "Grace Hopper" });
+    await expect(partnerRow).toContainText("Gebucht");
+    await expect(partnerRow).toContainText("5,00 €");
+    const dayGap = await partnerRow.locator("xpath=ancestor::section[1]").evaluate((section) => (
+      section.querySelector(".meal-detail-row").getBoundingClientRect().top
+      - section.querySelector("h3").getBoundingClientRect().bottom
+    ));
+    expect(dayGap).toBeGreaterThanOrEqual(8 - 0.001);
+    expect(dayGap).toBeLessThanOrEqual(16);
+    const retractButton = partnerRow.getByRole("button", { name: "Zurücknehmen" });
+    expect((await retractButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await retractButton.click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await expect(confirmation).toContainText("Grace Hopper");
+    await expect(confirmation).toContainText("Betrag: 5,00 €");
+    await expect(confirmation.getByRole("heading", { name: "Partner-Essensanmeldung zurücknehmen?" })).toBeVisible();
+    const confirmGeometry = await confirmation.evaluate((dialog) => {
+      const note = dialog.querySelector(".kiosk-note").getBoundingClientRect();
+      const buttons = [...dialog.querySelectorAll("#meal-retract-form .dialog-actions > button")]
+        .map((button) => button.getBoundingClientRect());
+      return {
+        gap: buttons[0].top - note.bottom,
+        heights: buttons.map((button) => button.height),
+      };
+    });
+    expect(confirmGeometry.gap).toBeGreaterThanOrEqual(12);
+    expect(confirmGeometry.gap).toBeLessThanOrEqual(24);
+    expect(confirmGeometry.heights).toHaveLength(2);
+    for (const height of confirmGeometry.heights) expect(height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    await expect(partnerRow.getByRole("button", { name: "Zurücknehmen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    await expect(openManagement).toBeFocused();
+    await expect(days.nth(0)).toBeChecked();
+    await expect(days.nth(1)).toBeChecked();
+    let discardPromptSeen = false;
+    page.once("dialog", async (dialog) => {
+      expect(dialog.message()).toBe("Ungespeicherte Änderungen verwerfen?");
+      discardPromptSeen = true;
+      await dialog.dismiss();
+    });
+    await page.keyboard.press("Escape");
+    await expectOnlyModal(page, "breakfast-meal-dialog");
+    expect(discardPromptSeen).toBe(true);
+    await expect(days.nth(0)).toBeChecked();
+    await expect(days.nth(1)).toBeChecked();
+    await breakfastCalendar.getByRole("button", { name: "Frühstücksvorbestellung speichern" }).click();
+    await expect(page.getByText("Essensanmeldung wurde für 2 Tage und 1 Person gespeichert.")).toBeVisible();
+    if (await page.locator("dialog#meal-calendar-dialog").isVisible()) await page.keyboard.press("Escape");
+    await expectModalDialogIds(page, []);
+    const directManagement = page.locator(preCamp ? '[data-kiosk-card="preorders"]' : '[data-kiosk-card="food"]').getByRole("button", { name: "Frühstücksbuchungen", exact: true });
+    await directManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    await expect(management.locator(".meal-detail-row").filter({ hasText: "Marie Curie" })).toHaveCount(2);
+    const ownRow = management.locator(".meal-detail-row").filter({ hasText: "Marie Curie" }).first();
+    await expect(ownRow).toContainText("Gebucht");
+    await ownRow.getByRole("button", { name: "Zurücknehmen" }).click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await expect(confirmation.getByRole("heading", { name: "Essensanmeldung zurücknehmen?", exact: true })).toBeVisible();
+    await expect(confirmation).toContainText("Betrag: 5,00 €");
+    await attachBreakfastDialog(page, testInfo, "breakfast-retraction-confirmation");
+    await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
+    await expect(page.getByText("Essensanmeldung wurde zurückgenommen.")).toBeVisible();
+    await directManagement.click();
+    await expectOnlyModal(page, "breakfast-bookings-dialog");
+    const retracted = management.locator(".meal-detail-row--retracted").filter({ hasText: "Marie Curie" });
+    await expect(retracted).toHaveCount(1);
+    await expect(retracted.getByRole("button", { name: "Zurücknehmen" })).toHaveCount(0);
+    await assertNoUnexpectedOverflow(page);
+    await attachBreakfastDialog(page, testInfo, "breakfast-bookings");
+    await partnerRow.getByRole("button", { name: "Zurücknehmen" }).click();
+    await expectOnlyModal(page, "meal-retract-dialog");
+    await confirmation.getByRole("button", { name: "Jetzt zurücknehmen" }).click();
+    await expect(page.getByText("Essensanmeldung wurde zurückgenommen.")).toBeVisible();
+    await directManagement.click();
+    await expect(management.locator(".meal-detail-row--retracted").filter({ hasText: "Grace Hopper" })).toHaveCount(1);
+    expect(browserErrors).toHaveLength(0);
+    expect(failedRequests).toHaveLength(0);
+  });
+}
 
 test("Kiosk can book a drink after breakfast prebooking", async ({ page }) => {
   test.setTimeout(90_000);
@@ -2352,7 +2514,8 @@ test("Kiosk masonry and expense cards stay responsive and accessible", async ({ 
   await page.getByLabel("Teilnehmer").selectOption({ label: "Marie Curie" });
   await page.getByLabel("PIN:", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  await waitForPageFonts(page, /\/kiosk\/$/);
+  await expect(page.locator("[data-kiosk-masonry]")).toBeVisible();
   browserErrors.length = 0;
   failedRequests.length = 0;
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2531,10 +2694,10 @@ test("Theme switch persists across kiosk and admin layouts", async ({ page }) =>
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("Theme follows the system preference without a saved selection", { tag: "@cross-browser" }, async ({ page, browserName }) => {
-  test.skip(browserName === "firefox", "Firefox does not support Playwright color-scheme emulation.");
+test("Theme follows the system preference without a saved selection", { tag: "@cross-browser" }, async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openKiosk(page, "/kiosk/login/");
+  expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(true);
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("[data-theme-toggle]")).toHaveAttribute("aria-checked", "true");
@@ -2710,6 +2873,8 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await page.getByRole("link", { name: campName, exact: true }).click();
   await page.getByRole("link", { name: "Information versenden" }).click();
   await expect(page.getByRole("heading", { name: "Information versenden" })).toBeVisible();
+  await page.getByRole("radio", { name: "Nur E-Mail", exact: true }).check();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByLabel("Nachricht").fill("Treffpunkt ist morgen um 8 Uhr.");
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
@@ -2734,6 +2899,7 @@ test("Admin configures SMTP and manually confirms exact information recipients",
   await expect(page.getByRole("heading", { name: /Abrechnung .* · V1/ })).toBeVisible();
   await page.getByRole("link", { name: "Rechnungen versenden" }).click();
   await expect(page.getByRole("heading", { name: "Rechnungen versenden" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Ada Lovelace/ }).check();
   await page.getByRole("button", { name: "Versandvorschau anzeigen" }).click();
   await expect(page.getByRole("heading", { name: "Versandvorschau" })).toBeVisible();
   await expect(page.getByText("family@example.test", { exact: true })).toBeVisible();
@@ -3785,12 +3951,26 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
   await expect(bottomNav.getByRole("link", { name: /Dienste|Essen/ })).toHaveCount(0);
 });
 
-test("Kiosk: Participant can donate and receives the confirmed amount without decorative motion", async ({ page }) => {
+test("Kiosk: Participant can donate with one celebration only when motion is allowed", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
   await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
   await logout(page);
 
+  await page.addInitScript(() => {
+    window.celebrations = 0;
+    window.addEventListener("pagehide", () => { window.celebrations = 0; });
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) {
+          if (node.matches?.(".donation-confetti") && node.getAnimations({ subtree: true }).length) {
+            window.celebrations++;
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const celebrations = () => page.evaluate(() => window.celebrations);
   await openKiosk(page, "/kiosk/login/");
   await page.getByLabel("Teilnehmer").selectOption({ label: "Donate Tester" });
   await page.getByLabel("PIN:", { exact: true }).fill("123456");
@@ -3812,11 +3992,70 @@ test("Kiosk: Participant can donate and receives the confirmed amount without de
     }))).toEqual({ isModal: true, containsFocus: true });
 
     const donationAmount = dialog.getByLabel("Betrag in €");
+    if (reducedMotion === "no-preference") {
+      await donationAmount.fill("0");
+      await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
+      await expect(dialog).toBeVisible();
+      expect(await celebrations()).toBe(0);
+      await donationAmount.evaluate((input) => input.form.submit());
+      await expect(page.locator(".message.error")).toContainText("größer als 0");
+      expect(await celebrations()).toBe(0);
+      await page.getByRole("button", { name: "Spenden" }).click();
+    }
     await donationAmount.fill(amount);
     await expect(donationAmount).toHaveValue(amount);
     await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
 
     await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
+    expect(await celebrations()).toBe(reducedMotion === "reduce" ? 0 : 1);
+    await expect(page.locator(".donation-confetti")).toHaveCount(0);
+    await expect(page.locator(".message.success[role=status]")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
+    if (reducedMotion === "no-preference") {
+      await page.goto("/kiosk/");
+      await page.goBack();
+      expect(await celebrations()).toBe(0);
+    }
+    await page.reload();
+    expect(await celebrations()).toBe(0);
   }
+});
+
+test.describe("Kiosk emergency procedure", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("Kiosk lost response after commit requires checking history without replay", async ({ browserName, page, context }, testInfo) => {
+    test.skip(browserName !== "chromium", "Worker request interception");
+    test.setTimeout(60_000);
+    const campName = await setupKioskScenario(page, "Kiosk Netzausfall");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    let commits = 0;
+    await context.route("**/kiosk/", async route => {
+      const request = route.request();
+      if (!request.serviceWorker() || request.method() !== "POST") return route.continue();
+      const response = await route.fetch({ maxRedirects: 0 });
+      expect(response.status()).toBe(302);
+      commits++;
+      await route.abort();
+    });
+    await page.getByRole("button", { name: "Apfelsaft" }).click();
+    await page.locator("#quick-dialog").getByRole("button", { name: "1x" }).click();
+    await expect(page.getByText(/nicht erneut senden/i)).toBeVisible();
+    await expect(page.getByText("Apfelsaft gebucht.")).toHaveCount(0);
+    await page.getByRole("link", { name: "Kiosk öffnen" }).click();
+    await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
+    await page.getByRole("button", { name: "Letzte Schnellbuchungen" }).click();
+    await expect(page.locator("dialog[open]")).toContainText("Apfelsaft");
+    expect(commits).toBe(1);
+    runDjangoShell(testInfo.workerIndex, `
+from billing.finance_export import build_finance_export_data
+from billing.models import Charge
+charge = Charge.objects.get(participant__camp__name=${JSON.stringify(campName)}, kind=Charge.Kind.DRINK)
+assert charge.quantity == 1 and charge.unit_price * 100 == 150
+camp = charge.participant.camp
+report = build_finance_export_data(camp=camp, period_start=camp.starts_on, period_end=camp.ends_on)
+row, = [r for r in report.rows if r.reference == charge.booking_reference]
+assert row.id == f"charge:{charge.pk}" and row.currency == "EUR" and row.amount * 100 == 150
+`);
+  });
 });

@@ -29,6 +29,7 @@ from billing.models import (
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
 from billing.profile_forms import ParticipantFamilyMemberProfileForm, ParticipantProfileForm
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     DrinkEntryFactory,
@@ -36,8 +37,7 @@ from tests.factories import (
     ParticipantFactory,
     ParticipantFamilyMemberFactory,
     PriceRuleFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 from tests.kiosk_helpers import authenticate_kiosk_session
 
@@ -1257,13 +1257,13 @@ def test_kjfp_views_permissions_and_downloads(client, kiosk_client, settings, tm
         assert resp.status_code in (302, 403)
 
     # Ordinary user rejected
-    client.force_login(UserFactory(username="ordinary-kjfp"))
+    client.force_login(ActorFactory(username="ordinary-kjfp"))
     for url in urls:
         resp = client.get(url)
         assert resp.status_code in (302, 403)
 
     # Editor group rejected
-    editor = UserFactory(username="editor-kjfp")
+    editor = ActorFactory(username="editor-kjfp")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
     for url in urls:
@@ -1279,7 +1279,7 @@ def test_kjfp_views_permissions_and_downloads(client, kiosk_client, settings, tm
         assert resp.status_code in (302, 403)
 
     # Admin group user allowed
-    admin_user = UserFactory(username="app-admin-kjfp", is_staff=True)
+    admin_user = ActorFactory(username="app-admin-kjfp", is_staff=True)
     admin_user.groups.add(GroupFactory(name=ADMIN_GROUP))
     client.force_login(admin_user)
     overview_resp = client.get(urls[0])
@@ -1287,7 +1287,7 @@ def test_kjfp_views_permissions_and_downloads(client, kiosk_client, settings, tm
     assert "KJFP-Export" in overview_resp.content.decode("utf-8")
 
     # Superuser allowed + exact download headers
-    client.force_login(SuperUserFactory(username="super-kjfp"))
+    client.force_login(SuperUserActorFactory(username="super-kjfp"))
     wb_resp = client.get(urls[1])
     assert wb_resp.status_code == 200
     assert wb_resp["Content-Type"] == XLSX_CONTENT_TYPE
@@ -1321,7 +1321,7 @@ def test_participant_detail_pii_gate_and_profile_form_whitelist(client):
         kjfp_role=KjfpRole.INTERN,
     )
 
-    editor = UserFactory(username="editor-pii")
+    editor = ActorFactory(username="editor-pii")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
     detail = reverse("participant-detail", args=[participant.pk])
@@ -1332,7 +1332,7 @@ def test_participant_detail_pii_gate_and_profile_form_whitelist(client):
     assert "Männlich (m)" not in editor_html
     assert "Hospitant/in" not in editor_html
 
-    client.force_login(SuperUserFactory(username="admin-pii"))
+    client.force_login(SuperUserActorFactory(username="admin-pii"))
     admin_html = client.get(detail, {"section": "profile"}).content.decode()
     admin_html += client.get(detail, {"section": "family"}).content.decode()
     assert "46483" in admin_html
@@ -1534,7 +1534,7 @@ def test_participant_create_and_edit_restrict_admin_pii_and_kjfp_role_from_edito
         actual_nights=4,
     )
 
-    editor = UserFactory(username="editor-form-gate")
+    editor = ActorFactory(username="editor-form-gate")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
@@ -1620,7 +1620,7 @@ def test_participant_create_and_edit_restrict_admin_pii_and_kjfp_role_from_edito
     assert (created.email, created.postal_code, created.kjfp_role) == ("", "", "")
 
     # Admin users retain full access to PII fields and kjfp_role.
-    admin_user = UserFactory(username="admin-form-gate")
+    admin_user = ActorFactory(username="admin-form-gate")
     admin_user.groups.add(GroupFactory(name=ADMIN_GROUP))
     client.force_login(admin_user)
     admin_edit_get = client.get(reverse("participant-edit", args=[participant.pk]))
@@ -1892,7 +1892,7 @@ def test_kjfp_bundle_reconciles_unreadable_receipts_streams_response_and_normali
         )
 
     # Normal admin download returns streaming FileResponse with intact ZIP contents
-    client.force_login(SuperUserFactory(username="kjfp-stream-admin"))
+    client.force_login(SuperUserActorFactory(username="kjfp-stream-admin"))
     resp = client.get(reverse("camp-kjfp-bundle", args=[camp.pk]))
     assert resp.status_code == 200
     assert isinstance(resp, FileResponse)
@@ -2199,7 +2199,7 @@ def test_participant_import_gates_admin_pii_and_kjfp_role_from_editors(client):
         berufssatz=Decimal("1.0000"),
     )
 
-    editor = UserFactory(username="editor-import-gate")
+    editor = ActorFactory(username="editor-import-gate")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     client.force_login(editor)
 
@@ -2298,7 +2298,7 @@ def test_participant_import_gates_admin_pii_and_kjfp_role_from_editors(client):
         berufssatz=Decimal("1.0000"),
     )
 
-    admin_user = UserFactory(username="admin-import-gate")
+    admin_user = ActorFactory(username="admin-import-gate")
     admin_user.groups.add(GroupFactory(name=ADMIN_GROUP))
     client.force_login(admin_user)
 

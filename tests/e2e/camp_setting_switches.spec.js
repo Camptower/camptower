@@ -136,9 +136,13 @@ async function checkFailedSave(page, setting, confirmed) {
   await expect(sharedStatus(page)).toContainText(errorText);
   expect(requests).toBe(1);
   await expectSwitchState(control, confirmed);
-  await expect(control).not.toHaveAttribute("aria-disabled", "true");
-  await expect(control).toBeFocused();
+  await expect(control).toBeDisabled();
+  const check = sharedStatus(page).getByRole("link", { name: "Stand prüfen" });
+  await expect(check).toBeFocused();
   await page.unroute(endpoint);
+  await check.click();
+  await expect(control).toBeEnabled();
+  await expectSwitchState(control, confirmed);
 }
 
 const viewports = [{ width: 1280, height: 900 }, { width: 390, height: 844 }];
@@ -278,3 +282,26 @@ for (const viewport of viewports) {
     await expect(active).toHaveAttribute("aria-checked", "false");
   });
 }
+
+test("Lost consent switch response requires a fresh read before another change", async ({ page }) => {
+  await openAdmin(page);
+  await openCampSettings(page, "E2E-Lagerzugang");
+  await openCampGroup(page, "camp");
+  await page.locator("#admin-sidebar-items").getByRole("link", { name: "Nutzerfunktionen" }).click();
+  const consent = settingsList.find(setting => setting.key === "consent");
+  const control = campSwitch(page, consent.name);
+  const initial = await control.getAttribute("aria-checked");
+  await page.route(switchEndpoint(consent), async route => {
+    expect((await route.fetch()).ok()).toBeTruthy();
+    await route.abort();
+  }, { times: 1 });
+  await pressSwitch(page, consent, "Enter", initial);
+  await expect(sharedStatus(page)).toContainText("Änderung nicht bestätigt");
+  await expect(control).toBeDisabled();
+  await expect(campSwitch(page, "Essen buchen")).toBeDisabled();
+  await sharedStatus(page).getByRole("link", { name: "Stand prüfen" }).click();
+  await expectSwitchState(control, nextState(initial));
+  await expectConsentNavigation(page, nextState(initial) === "true");
+  await pressSwitch(page, consent, "Enter", nextState(initial));
+  await expectSwitchState(control, initial);
+});

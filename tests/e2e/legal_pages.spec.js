@@ -1,4 +1,4 @@
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { submitFirstAdminForm, expect, test } = require("./fixtures");
 const { configureCampKioskAccess, openCampNavigation, openKiosk } = require("./kioskAccess");
 
 async function setupFirstAdmin(page) {
@@ -10,12 +10,7 @@ async function setupFirstAdmin(page) {
     await expect(page).toHaveURL(/\/camps\/$/);
     return;
   }
-  await page.locator("#id_username").fill("admin");
-  await page.locator("#id_email").fill("admin@example.test");
-  await page.locator("#id_password1").fill("strong-test-pass-123");
-  await page.locator("#id_password2").fill("strong-test-pass-123");
-  await fillSetupToken(page);
-  await page.getByRole("button", { name: "Admin anlegen" }).click();
+  await submitFirstAdminForm(page);
   await expect(page).toHaveURL(/\/camps\/$/);
 }
 

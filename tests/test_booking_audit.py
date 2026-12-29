@@ -16,13 +16,13 @@ from billing.models import BookingAuditLog, Charge, Participant, PriceRule
 from billing.permissions import EDITOR_GROUP
 from billing.services import calculate_participant_settlement, calculate_position_report, create_manual_charge
 from tests.factories import (
+    ActorFactory,
     CampFactory,
     ChargeFactory,
     GroupFactory,
     ParticipantFactory,
     PriceRuleFactory,
-    SuperUserFactory,
-    UserFactory,
+    SuperUserActorFactory,
 )
 
 
@@ -70,7 +70,7 @@ def _charge_admin_change_payload(charge: Charge, **overrides):
 
 @pytest.mark.django_db
 def test_django_admin_description_edit_clears_position_report_description(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     charge = ChargeFactory(
         description="Wasser (Kiosk) für Historisches Ziel",
         position_report_description="Wasser (Kiosk)",
@@ -93,7 +93,7 @@ def test_django_admin_description_edit_clears_position_report_description(client
 
 @pytest.mark.django_db
 def test_django_admin_non_description_edit_preserves_position_report_description(client):
-    admin = SuperUserFactory(username="admin")
+    admin = SuperUserActorFactory(username="admin")
     charge = ChargeFactory(
         description="Wasser (Kiosk) für Historisches Ziel",
         position_report_description="Wasser (Kiosk)",
@@ -132,7 +132,7 @@ def test_editor_can_add_manual_charge_from_price_rule(
     price_rule_kind,
     expected_charge_kind,
 ):
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     rule = PriceRuleFactory(
@@ -172,7 +172,7 @@ def test_editor_can_add_manual_charge_from_price_rule(
 
 @pytest.mark.django_db
 def test_manual_charge_uses_price_rule_name_without_description(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     rule = PriceRuleFactory(camp=participant.camp, name="Übernachtung extra")
     client.force_login(admin)
@@ -195,7 +195,7 @@ def test_manual_charge_uses_price_rule_name_without_description(client):
 @pytest.mark.django_db
 @pytest.mark.parametrize("occurred_on", [None, "not-a-date"])
 def test_manual_charge_rejects_missing_or_invalid_date_without_writing(client, occurred_on):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     rule = PriceRuleFactory(camp=participant.camp)
     payload = {
@@ -219,7 +219,7 @@ def test_manual_charge_rejects_missing_or_invalid_date_without_writing(client, o
 @pytest.mark.django_db
 @pytest.mark.parametrize("occurred_on", ["2025-06-30", "2025-07-05"])
 def test_manual_charge_rejects_date_outside_camp_without_writing(client, occurred_on):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     camp = CampFactory(starts_on="2025-07-01", ends_on="2025-07-04")
     participant = ParticipantFactory(camp=camp)
     rule = PriceRuleFactory(camp=camp)
@@ -244,7 +244,7 @@ def test_manual_charge_rejects_date_outside_camp_without_writing(client, occurre
 
 @pytest.mark.django_db
 def test_manual_charge_service_date_error_maps_to_date_field_accessibly(client, monkeypatch):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     rule = PriceRuleFactory(camp=participant.camp)
 
@@ -282,7 +282,7 @@ def test_manual_charge_service_date_error_maps_to_date_field_accessibly(client, 
 
 @pytest.mark.django_db
 def test_manual_charge_price_rule_label_uses_localized_grouping(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     PriceRuleFactory(camp=participant.camp, name="Großpreis", unit_price=Decimal("1234.50"))
     client.force_login(admin)
@@ -295,7 +295,7 @@ def test_manual_charge_price_rule_label_uses_localized_grouping(client):
 
 @pytest.mark.django_db
 def test_manual_charge_form_exposes_camp_bounded_service_date(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     camp = CampFactory(starts_on="2025-07-01", ends_on="2025-07-04")
     participant = ParticipantFactory(camp=camp)
     PriceRuleFactory(camp=camp)
@@ -385,7 +385,7 @@ def test_manual_charge_form_rejects_inconsistent_camp_boundaries_with_stable_cod
 @pytest.mark.django_db
 @pytest.mark.parametrize("quantity", [None, "abc", "0", "-1", "100"])
 def test_manual_charge_rejects_invalid_quantity_without_writing(client, quantity):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     rule = PriceRuleFactory(camp=participant.camp)
     payload = {
@@ -421,7 +421,7 @@ def test_manual_charge_rejects_invalid_quantity_without_writing(client, quantity
 @pytest.mark.django_db
 @pytest.mark.parametrize("invalid_rule", ["missing", "malformed", "foreign", "archived", "invalid_kind"])
 def test_manual_charge_rejects_unavailable_price_rule_without_writing(client, invalid_rule):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     PriceRuleFactory(camp=participant.camp, name="Verfügbar")
     payload = {
@@ -453,7 +453,7 @@ def test_manual_charge_rejects_unavailable_price_rule_without_writing(client, in
 
 @pytest.mark.django_db
 def test_manual_charge_rejects_too_long_description_without_writing(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory()
     rule = PriceRuleFactory(camp=participant.camp)
     client.force_login(admin)
@@ -476,7 +476,7 @@ def test_manual_charge_rejects_too_long_description_without_writing(client):
 
 @pytest.mark.django_db
 def test_archived_participant_cannot_receive_manual_charge(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(archived_at=timezone.now(), archived_by=admin)
     rule = PriceRuleFactory(camp=participant.camp)
     client.force_login(admin)
@@ -600,7 +600,7 @@ def test_create_manual_charge_rejects_inconsistent_camp_boundaries_with_stable_c
 
 @pytest.mark.django_db
 def test_admin_can_edit_booking_and_creates_audit_log(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     charge = ChargeFactory(
         kind=Charge.Kind.DRINK,
         description="Cola",
@@ -656,7 +656,7 @@ def test_admin_can_edit_booking_and_creates_audit_log(client):
 
 @pytest.mark.django_db
 def test_editor_cannot_edit_booking_or_create_audit_log(client):
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     charge = ChargeFactory(description="Nicht editieren", quantity=Decimal("1.00"))
     client.force_login(editor)
@@ -681,7 +681,7 @@ def test_editor_cannot_edit_booking_or_create_audit_log(client):
 
 @pytest.mark.django_db
 def test_admin_can_delete_booking_and_keeps_audit_log(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     charge = ChargeFactory(
         kind=Charge.Kind.OTHER,
         description="Fehlbuchung",
@@ -719,7 +719,7 @@ def test_admin_can_delete_booking_and_keeps_audit_log(client):
 
 @pytest.mark.django_db
 def test_editor_cannot_delete_booking_or_create_audit_log(client):
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     charge = ChargeFactory(description="Bleibt bestehen", quantity=Decimal("1.00"))
     client.force_login(editor)
@@ -734,7 +734,7 @@ def test_editor_cannot_delete_booking_or_create_audit_log(client):
 
 @pytest.mark.django_db
 def test_deleted_booking_is_hidden_from_participant_detail_and_settlement(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     charge = ChargeFactory(participant=participant, description="Gelöschte Kosten", unit_price=Decimal("9.50"))
     charge.deleted_at = timezone.now()
@@ -753,7 +753,7 @@ def test_deleted_booking_is_hidden_from_participant_detail_and_settlement(client
 
 @pytest.mark.django_db
 def test_deleted_booking_cannot_be_edited_or_deleted_again(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     charge = ChargeFactory(description="Gelöschte Kosten")
     charge.deleted_at = timezone.now()
     charge.deleted_by = admin
@@ -770,7 +770,7 @@ def test_deleted_booking_cannot_be_edited_or_deleted_again(client):
 
 @pytest.mark.django_db
 def test_participant_detail_renders_booking_audit_history_for_admin(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     charge = ChargeFactory(participant=participant, description="Abendessen", quantity=Decimal("1.00"))
     BookingAuditLog.objects.create(
@@ -816,7 +816,7 @@ def test_participant_detail_renders_booking_audit_history_for_admin(client):
 
 @pytest.mark.django_db
 def test_participant_detail_renders_deleted_booking_audit_history(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     charge = ChargeFactory(participant=participant, description="Doppelte Buchung")
     charge.deleted_at = timezone.now()
@@ -849,7 +849,7 @@ def test_participant_detail_renders_deleted_booking_audit_history(client):
 
 @pytest.mark.django_db
 def test_admin_can_restore_deleted_booking_from_audit_log(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     deleted_charge = ChargeFactory(
         participant=participant,
@@ -928,7 +928,7 @@ def test_admin_can_restore_deleted_booking_from_audit_log(client):
 
 @pytest.mark.django_db
 def test_editor_cannot_restore_deleted_booking(client):
-    editor = UserFactory(username="editor")
+    editor = ActorFactory(username="editor")
     editor.groups.add(GroupFactory(name=EDITOR_GROUP))
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace")
     charge = ChargeFactory(participant=participant, description="Doppelte Buchung")
@@ -964,7 +964,7 @@ def test_editor_cannot_restore_deleted_booking(client):
 
 @pytest.mark.django_db
 def test_admin_cannot_restore_deleted_booking_without_participant(client):
-    admin = SuperUserFactory(username="admin", email="admin@example.test")
+    admin = SuperUserActorFactory(username="admin", email="admin@example.test")
     deleted_log = BookingAuditLog.objects.create(
         participant=None,
         charge=None,
@@ -990,3 +990,73 @@ def test_admin_cannot_restore_deleted_booking_without_participant(client):
     assert deleted_log.charge is None
     assert Charge.objects.count() == 0
     assert BookingAuditLog.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_django_admin_edit_produces_financial_audit_after_previous_edit(client):
+    from billing.finance_export import build_finance_export_data
+    from billing.services import charge_audit_snapshot, create_booking_audit_log
+
+    today = timezone.localdate()
+    admin = SuperUserActorFactory()
+    charge = ChargeFactory(unit_price=Decimal("10.00"), quantity=1, occurred_on=today, foerdersatz=0)
+    before = charge_audit_snapshot(charge)
+    charge.unit_price = Decimal("12.00")
+    charge.save()
+    earlier = create_booking_audit_log(charge, before, admin)
+    client.force_login(admin)
+    response = client.post(
+        reverse("admin:billing_charge_change", args=[charge.pk]),
+        _charge_admin_change_payload(charge, description="Material", quantity="2.00", unit_price="8.00"),
+    )
+    assert response.status_code == 302
+    charge.refresh_from_db()
+    export = build_finance_export_data(camp=charge.participant.camp, period_start=today, period_end=today)
+    entries = [row for row in export.rows if row.reference == charge.booking_reference]
+    assert sorted(row.amount for row in entries) == [
+        Decimal("-12.00"),
+        Decimal("-10.00"),
+        Decimal("10.00"),
+        Decimal("12.00"),
+        Decimal("16.00"),
+    ]
+    assert export.totals["income"] == Decimal("16.00")
+    latest = charge.audit_logs.latest("pk")
+    assert latest.changed_by == admin
+    assert latest.before == earlier.after
+    assert latest.after == charge_audit_snapshot(charge)
+
+
+@pytest.mark.django_db
+def test_admin_manual_family_text_preserves_explicit_text_without_leaking_prior_kiosk_name(client):
+    from billing.finance_export import build_finance_export_data
+    from tests.factories import ParticipantFamilyMemberFactory
+
+    today = timezone.localdate()
+    participant = ParticipantFactory(camp__starts_on=today, camp__ends_on=today)
+    family = ParticipantFamilyMemberFactory(guardian=participant, first_name="Synthetic", last_name="Name")
+    charge = ChargeFactory(
+        participant=participant,
+        family_member=family,
+        kiosk_booked_by=participant,
+        kind=Charge.Kind.DRINK,
+        occurred_on=today,
+        description="Wasser (Kiosk) für Synthetic Name",
+        position_report_description="Wasser (Kiosk)",
+        unit_price=Decimal("3.00"),
+        foerdersatz=0,
+    )
+    client.force_login(SuperUserActorFactory())
+    assert (
+        client.post(
+            reverse("admin:billing_charge_change", args=[charge.pk]),
+            _charge_admin_change_payload(charge, description="Manueller Text für Synthetic Name"),
+        ).status_code
+        == 302
+    )
+    data = build_finance_export_data(camp=participant.camp, period_start=today, period_end=today)
+    assert sorted(row.description for row in data.rows) == [
+        "Korrektur Manueller Text für Synthetic Name",
+        "Storno Wasser (Kiosk)",
+        "Wasser (Kiosk)",
+    ]

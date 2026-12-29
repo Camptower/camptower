@@ -16,12 +16,17 @@ from django.utils import timezone
 
 from billing import services as billing_services
 from billing import views as billing_views
+from billing.email_forms import InformationEmailForm
 from billing.kiosk_access import KIOSK_ACCESS_COOKIE_NAME
 from billing.models import (
     BookingAuditLog,
     Camp,
+    CampAnnouncement,
     Charge,
     CreditPayout,
+    EmailBatch,
+    EmailConfiguration,
+    EmailDelivery,
     Expense,
     ExpenseAllocation,
     FirstAdminBootstrapLock,
@@ -75,6 +80,37 @@ def _postgresql_credit_payout(amount: Decimal, *, camp=None):
         idempotency_key=uuid4(),
     )
     return participant, payout
+
+
+def _pause_after_first_state_read(state_reader, initial_read, continue_event):
+    """Pause only the first booking lookup so the locked recheck can run independently."""
+    state_lock = Lock()
+    state_calls = 0
+
+    def pause_after_initial_state_read(*args, **kwargs):
+        nonlocal state_calls
+        state = state_reader(*args, **kwargs)
+        with state_lock:
+            state_calls += 1
+            is_initial_read = state_calls == 1
+        if is_initial_read:
+            initial_read.set()
+            assert continue_event.wait(timeout=10)
+        return state
+
+    return pause_after_initial_state_read
+
+
+def _pause_state_read(state_reader, initial_read, continue_event):
+    """Coordinate the retraction read with the independently committed change."""
+
+    def pause_after_initial_state_read(*args, **kwargs):
+        state = state_reader(*args, **kwargs)
+        initial_read.set()
+        assert continue_event.wait(timeout=10)
+        return state
+
+    return pause_after_initial_state_read
 
 
 def test_expense_approval_waits_for_camp_settlement_lock(monkeypatch):
@@ -533,24 +569,14 @@ def test_manual_close_committed_after_initial_read_blocks_concurrent_meal_bookin
     session.save()
     initial_state_read = Event()
     continue_booking = Event()
-    state_lock = Lock()
-    state_calls = 0
     from billing import views
 
     real_meal_booking_state = views.meal_booking_state
-
-    def pause_after_initial_state_read(*args, **kwargs):
-        nonlocal state_calls
-        state = real_meal_booking_state(*args, **kwargs)
-        with state_lock:
-            state_calls += 1
-            is_initial_read = state_calls == 1
-        if is_initial_read:
-            initial_state_read.set()
-            assert continue_booking.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(views, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        views,
+        "meal_booking_state",
+        _pause_after_first_state_read(real_meal_booking_state, initial_state_read, continue_booking),
+    )
 
     def submit_booking() -> int:
         close_old_connections()
@@ -630,13 +656,11 @@ def test_manual_close_committed_after_initial_read_blocks_concurrent_meal_retrac
 
     real_meal_booking_state = services.meal_booking_state
 
-    def pause_after_initial_state_read(*args, **kwargs):
-        state = real_meal_booking_state(*args, **kwargs)
-        initial_state_read.set()
-        assert continue_retraction.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(services, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        services,
+        "meal_booking_state",
+        _pause_state_read(real_meal_booking_state, initial_state_read, continue_retraction),
+    )
 
     def submit_retraction() -> int:
         close_old_connections()
@@ -695,24 +719,14 @@ def test_order_sent_after_initial_read_blocks_concurrent_meal_booking(kiosk_clie
     session.save()
     initial_state_read = Event()
     continue_booking = Event()
-    state_lock = Lock()
-    state_calls = 0
     from billing import views
 
     real_meal_booking_state = views.meal_booking_state
-
-    def pause_after_initial_state_read(*args, **kwargs):
-        nonlocal state_calls
-        state = real_meal_booking_state(*args, **kwargs)
-        with state_lock:
-            state_calls += 1
-            is_initial_read = state_calls == 1
-        if is_initial_read:
-            initial_state_read.set()
-            assert continue_booking.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(views, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        views,
+        "meal_booking_state",
+        _pause_after_first_state_read(real_meal_booking_state, initial_state_read, continue_booking),
+    )
 
     def submit_booking() -> int:
         close_old_connections()
@@ -780,13 +794,11 @@ def test_order_sent_after_initial_read_blocks_concurrent_meal_retraction(kiosk_c
 
     real_meal_booking_state = services.meal_booking_state
 
-    def pause_after_initial_state_read(*args, **kwargs):
-        state = real_meal_booking_state(*args, **kwargs)
-        initial_state_read.set()
-        assert continue_retraction.wait(timeout=10)
-        return state
-
-    monkeypatch.setattr(services, "meal_booking_state", pause_after_initial_state_read)
+    monkeypatch.setattr(
+        services,
+        "meal_booking_state",
+        _pause_state_read(real_meal_booking_state, initial_state_read, continue_retraction),
+    )
 
     def submit_retraction() -> int:
         close_old_connections()
@@ -951,3 +963,139 @@ def test_parallel_delete_creates_one_audit_entry_across_postgresql_connections(k
     assert statuses == [302, 404]
     assert record.deleted_at is not None
     assert audit_model.objects.filter(action=audit_model.Action.DELETED).count() == 1
+
+
+def test_simultaneous_confirmation_consumes_one_information_preview(client, logged_in_admin, monkeypatch):
+    """Both requests read the same authorized session before racing to enqueue this preview."""
+    _require_postgresql()
+    person = ParticipantFactory(email="participant@example.test")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.save()
+    url = reverse("information-email-compose", args=[person.camp_id])
+    data = {
+        "participants": [person.pk],
+        "channels": "email",
+        "show_in_kiosk": "on",
+        "subject": "Briefing",
+        "body": "Morgen um 9 Uhr.",
+    }
+    preview = client.post(url, {**data, "action": "preview"})
+    token = preview.context["preview_token"]
+    assert token
+    session_key = client.session.session_key
+    ready = Barrier(2)
+    validate = InformationEmailForm.is_valid
+
+    def validate_together(form):
+        valid = validate(form)
+        assert valid
+        ready.wait(timeout=10)
+        return valid
+
+    monkeypatch.setattr(InformationEmailForm, "is_valid", validate_together)
+
+    def confirm():
+        close_old_connections()
+        try:
+            browser = Client()
+            browser.cookies[settings.SESSION_COOKIE_NAME] = session_key
+            return browser.post(url, {**data, "action": "confirm", "preview_token": token}).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [pool.submit(confirm) for _ in range(2)]
+        assert sorted(result.result(timeout=15) for result in results) == [200, 302]
+
+    assert EmailBatch.objects.count() == EmailDelivery.objects.count() == CampAnnouncement.objects.count() == 1
+
+
+@pytest.mark.parametrize("kind", ["payment", "charge"])
+@pytest.mark.parametrize("new_form", [False, True], ids=["retry", "two-intents"])
+def test_concurrent_participant_entries_across_connections(client, logged_in_admin, kind, new_form, monkeypatch):
+    """Submit the actual page and dialog endpoints in parallel after both forms validated."""
+    if connection.vendor == "sqlite" and connection.is_in_memory_db():
+        pytest.skip("Concurrent requests need PostgreSQL or file-backed SQLite")
+    person = ParticipantFactory()
+    url = reverse(f"{kind}-create", args=[person.pk])
+    if kind == "payment":
+        form_class = billing_views.PaymentForm
+        values = {"amount": "5", "paid_on": "2026-07-02"}
+        entries = person.payments
+    else:
+        form_class = billing_views.ChargeForm
+        values = {"kind": "other", "description": "Material", "quantity": "1", "unit_price": "5", "foerdersatz": "0"}
+        entries = person.charges
+
+    def open_form():
+        form = client.get(url).context["form"]
+        return {**values, **{field.name: field.value() for field in form.hidden_fields()}}
+
+    first = open_form()
+    second = open_form() if new_form else first
+    session_key = client.session.session_key
+    ready = Barrier(2)
+    validate = form_class.is_valid
+
+    def validate_together(form):
+        valid = validate(form)
+        assert valid
+        ready.wait(timeout=10)
+        return valid
+
+    monkeypatch.setattr(form_class, "is_valid", validate_together)
+
+    def post(data, accept):
+        close_old_connections()
+        try:
+            browser = Client()
+            browser.cookies[settings.SESSION_COOKIE_NAME] = session_key
+            return browser.post(url, data, HTTP_ACCEPT=accept).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        page = pool.submit(post, first, "text/html")
+        dialog = pool.submit(post, second, "application/json")
+        assert (page.result(timeout=15), dialog.result(timeout=15)) == (302, 200)
+
+    assert entries.filter(deleted_at=None).count() == (2 if new_form else 1)
+    due = Decimal("10.00") if new_form else Decimal("5.00")
+    assert calculate_participant_settlement(person).balance == (-due if kind == "payment" else due)
+
+
+def test_entry_retry_waits_for_payment_deletion_without_blocking_its_audit(client, logged_in_admin, monkeypatch):
+    """The participant lock must allow the deleting transaction's deferred audit FK check."""
+    _require_postgresql()
+    person = ParticipantFactory()
+    url = reverse("payment-create", args=[person.pk])
+    token = client.get(url).context["form"]["entry_token"].value()
+    data = {"amount": "5", "paid_on": "2026-07-02", "entry_token": token}
+    assert client.post(url, data).status_code == 302
+    payment = person.payments.get()
+    retry_client = Client()
+    retry_client.cookies[settings.SESSION_COOKIE_NAME] = client.session.session_key
+    reaching_payment = Event()
+    select_for_update = QuerySet.select_for_update
+
+    def observe_lock(queryset, *args, **kwargs):
+        if queryset.model is type(payment):
+            reaching_payment.set()
+        return select_for_update(queryset, *args, **kwargs)
+
+    def retry():
+        try:
+            return retry_client.post(url, data, HTTP_ACCEPT="application/json").status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            assert client.post(reverse("payment-delete", args=[payment.pk])).status_code == 302
+            monkeypatch.setattr(QuerySet, "select_for_update", observe_lock)
+            replay = pool.submit(retry)
+            assert reaching_payment.wait(timeout=10)
+        assert replay.result(timeout=10) == 422
+    assert person.payments.get().deleted_at is not None
+    assert payment.audit_logs.get().action == PaymentAuditLog.Action.DELETED
