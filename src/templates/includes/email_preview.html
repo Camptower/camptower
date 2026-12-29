@@ -1,0 +1,107 @@
+<div class="stack email-preview">
+  <section class="panel stack">
+    <h2 tabindex="-1" autofocus>Versandvorschau</h2>
+    <p>Die Vorschau ist unverbindlich. Bitte Nachricht und Empfänger prüfen.</p>
+    <div>
+      <strong>{{ form.cleaned_data.subject }}</strong>
+      <p class="email-body">{{ form.cleaned_data.body }}</p>
+    </div>
+  </section>
+
+  {% if preview %}
+    <section class="panel stack">
+      <h2>{% if run %}Rechnungen per E-Mail{% else %}E-Mail{% endif %}</h2>
+      {% if run %}
+        <p>Pro Rechnung wird eine eigene E-Mail mit PDF vorgemerkt, auch bei gleicher Adresse.</p>
+      {% else %}
+        <p>Personen mit derselben Adresse erhalten eine gemeinsame E-Mail.</p>
+      {% endif %}
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="E-Mail-Empfänger">
+        <table class="responsive-record-table" data-sortable data-filterable>
+          <thead>
+            <tr>
+              {% if run or can_view_profile_pii %}<th>Adresse</th>{% else %}<th>Empfängerstatus</th>{% endif %}
+              {% if run %}
+                <th>Teilnehmer</th><th>Anhang</th><th>Vorheriger Versand</th>
+              {% else %}
+                <th>Ausgewählte Teilnehmer</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for recipient in preview %}
+              <tr>
+                {% if run or can_view_profile_pii %}
+                  <td data-label="Adresse">{{ recipient.email }}</td>
+                {% else %}
+                  <td data-label="Status">E-Mail-Adresse geschützt</td>
+                {% endif %}
+                {% if run %}
+                  <td data-label="Teilnehmer">{{ recipient.name }}</td>
+                  <td data-label="Anhang">{{ recipient.filename }}</td>
+                  <td data-label="Vorheriger Versand">
+                    {% if recipient.already_queued %}Zum Versand vorgemerkt{% elif recipient.previously_sent %}Bereits versendet{% else %}–{% endif %}
+                  </td>
+                {% else %}
+                  <td data-label="Ausgewählte Teilnehmer">{{ recipient.names|join:", " }}</td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if missing_selected %}<p>Ohne gültige E-Mail-Adresse · {{ missing_selected|join:", " }}</p>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if push_rows %}
+    <section class="panel stack">
+      <h2>Push</h2>
+      {% if form.cleaned_data.subject|length > 120 or form.cleaned_data.body|length > 300 %}
+        <div>
+          <p>Gekürzte Push-Nachricht</p>
+          <strong>{{ form.cleaned_data.subject|slice:":120" }}</strong>
+          <p class="email-body">{{ form.cleaned_data.body|slice:":300" }}</p>
+        </div>
+      {% endif %}
+      <ul>
+        {% for name, count in push_rows %}
+          <li>{{ name }} · {% if count %}{{ count }} Gerät{{ count|pluralize:"e" }}{% else %}Kein aktives Gerät{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <form method="post" class="panel stack email-recipient-form">
+    {% csrf_token %}
+    {% for field in form %}{{ field.as_hidden }}{% endfor %}
+    <input type="hidden" name="preview_token" value="{{ preview_token }}">
+    <div>
+      <h2>{{ camp.name }} {{ camp.year }}{% if run %} · Abrechnung V{{ run.version }}{% endif %}</h2>
+      <p>{{ form.cleaned_data.subject }}</p>
+    </div>
+    {% if run %}
+      <p>{{ selected_count }} Rechnung{{ selected_count|pluralize:"en" }} als PDF an {{ address_count }} E-Mail-Adresse{{ address_count|pluralize:"n" }} vormerken.</p>
+      {% if has_already_queued %}
+        <p class="message warning" role="status">Mindestens eine Rechnung ist bereits zum Versand vorgemerkt und kann nicht erneut bestätigt werden.</p>
+      {% elif has_previously_sent %}
+        <label><input type="checkbox" name="confirm_resend" value="yes" required> Bereits versendete Rechnungen erneut senden</label>
+      {% endif %}
+    {% else %}
+      <p>{{ selected_count }} Person{{ selected_count|pluralize:"en" }} ausgewählt · {{ channel_label }}<br>
+        {% if preview or push_count %}Vormerkung für {% endif %}{% if preview %}{{ preview|length }} E-Mail-Adresse{{ preview|length|pluralize:"n" }}{% endif %}
+        {% if push_count %}{% if preview %} und {% endif %}{{ push_count }} Gerät{{ push_count|pluralize:"e" }}{% endif %}
+      </p>
+      {% if push_rows and not push_count %}<p class="message warning">Kein aktives Gerät. Es wird kein Push vorgemerkt.</p>{% endif %}
+      {% if form.cleaned_data.show_in_kiosk %}
+        <p class="message warning">Die Ankündigung wird sofort im Kiosk für das gesamte Lager sichtbar.</p>
+      {% else %}
+        <p>Keine Ankündigung im Kiosk.</p>
+      {% endif %}
+    {% endif %}
+    <div class="actions email-actions">
+      <button class="button-secondary" type="submit" name="action" value="edit" formnovalidate>Zurück zur Auswahl</button>
+      <button type="submit" name="action" value="confirm"{% if has_already_queued %} disabled{% endif %}>Versand verbindlich bestätigen</button>
+    </div>
+  </form>
+</div>

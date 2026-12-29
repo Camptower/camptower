@@ -27,17 +27,32 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+async function navigate(request) {
+  let response;
+  try {
+    response = await fetch(request);
+    if (response.status < 500 || response.headers.has("X-CampTower-Notice")) return response;
+  } catch {
+    // A lost response may follow a committed POST. Never retry it.
+  }
+  const card = await caches.match(OFFLINE_URL, { cacheName: CACHE_NAME });
+  if (!card) return response || Response.error();
+  const headers = new Headers(card.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(card.body, { status: response?.status || 503, headers });
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
+  if (request.mode === "navigate" && ["GET", "POST"].includes(request.method)) {
+    event.respondWith(navigate(request));
     return;
   }
 
+  if (request.method !== "GET") return;
   if (!STATIC_ASSETS.includes(url.pathname)) return;
   event.respondWith(caches.match(url.pathname).then((cached) => cached || fetch(request)));
 });

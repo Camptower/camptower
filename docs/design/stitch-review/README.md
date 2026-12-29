@@ -38,6 +38,8 @@ Die fünf Teilprüfungen haben bestehende App-Aufnahmen und Templates mit dem St
 | Unterlagen, Einwilligung, Papiernachweis, Elternkontakte, Einladungen, Korrekturen und Aufbewahrung | `node_1254069492453958641`, `node_4322434294431513833`, `node_5616989819254477397`, `node_2609972016635947890`, `node_7295479631302113642`, `node_5512100478681399848`, `node_9975721103584699336`, `node_3558716968095084518`, `node_3897917649478894206`, `node_3021881608298290097`. Elternkontakte trennen Erfassung und Kontaktkarten. Der Status bleibt je Kontakt sichtbar, auch ohne E-Mail-Adresse. Versand, Verifikation und Widerruf verwenden die bestehenden serverseitigen Voraussetzungen. Gemeinsame Dokumentvorschauen verwenden den angeglichenen Dialograhmen. Spezialisierte Nachweiszustände bleiben bestehen. |
 | Technischer Django-Admin, generische 403/500 und weitere technische Zwischenzustände | Keine exakte Stitch-Zuordnung bestätigt. |
 
+Der [Abgleich zu N9](n9/README.md) ergänzt die Zuordnung für Rundmails, Abrechnungsläufe und Versandaufträge. Er zeigt die bewusste Auswahl und die getrennte Bestätigung für E-Mail, Push, Kiosk-Aushang und Rechnungs-PDFs.
+
 ## Stichproben im laufenden Build
 
 Chromium hat 47 Einstiege bei 1280 und 390 Pixeln ausgeführt. Die 94 Layoutprüfungen meldeten weder horizontales Scrollen auf Dokumentebene noch JavaScript-Fehler. Der absichtlich ungültige Pfad zeigte die 404-Ansicht. Der Kiosk-Hilfeaufruf erreichte ohne Lagerzugang die Zugangsschranke. Die Neuanlage von Schichtvorlagen öffnete die gemeinsame Vorlagenansicht.
@@ -970,3 +972,10 @@ Vorlage im Stitch-Projekt `10047472687122415544` war `node_1770521657517191061` 
 `badge_counts` implementierte die Zählung und die Django-Tests, `badge_browser` den Browserfall. `badge_review` prüfte unabhängig die Zählregeln, Rollen und Darstellung. Die Integration umfasst das gemeinsame Menü, die schmalere Gruppenbeschriftung und die Wiederherstellung der Scrollposition, falls WebKit sie vor dem Laden der Schriften begrenzt.
 
 47 gezielte Django-Tests und 12 Browserfälle in Chromium, Firefox und WebKit prüften unter anderem Lager- und Rollengrenzen, Tastaturbedienung, Menüwechsel und Neuladen. Die abgebildeten Zeilen sind mindestens 44 CSS-Pixel hoch. Auch bei 320 Pixeln Breite musste das Menü nicht horizontal scrollen. Die Prüfung der zugänglichen Beschriftungen erfolgte im Browser ohne praktischen Test mit einem Screenreader.
+
+### Notbetrieb (#693)
+
+Die bestehende Offline-Karte aus `node_15405931217189857364` und `node_875968379310870993`
+führt nach dem Verbindungsverlust per GET zurück zum jeweiligen Einstieg.
+Verwaltung auf `/camps/` nach dem Offline-Ereignis in Chromium mit synthetischem Lager
+[1280 × 800 hell](notbetrieb-1280.png) und [390 × 844 dunkel](notbetrieb-390.png).

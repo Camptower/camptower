@@ -1,0 +1,84 @@
+CAMPTOWER  |  NOTFALLKARTE  |  Version 2                         Blatt 1/2
+Vor Schichtbeginn ausfüllen, unabhängig vom Gerät bereithalten.
+
+Verein / Lagercode ______________  Datum ________  Station _____________
+Leitung / Treffpunkt __________________________________________________
+Vertretung / zweiter Treffpunkt ________________________________________
+Pilottelefon ____________________  Probe um ______  bestätigt von ______
+Bei Netzausfall persönlich zum Treffpunkt, sonst zur Vertretung gehen.
+Ohne getesteten Meldeweg kein Start. Keine PINs oder Kontodaten melden.
+
+STOPP  Auch bei Teilstörung, unklarer Antwort oder unklarer Berechtigung
+[ ] Uhrzeit ______  Station ______  Leitung informiert um ______________
+[ ] Nicht erneut senden, nicht neu laden. Alle betroffenen Geräte sperren.
+    Bei Verlust Leitung sofort informieren, Zugänge widerrufen lassen.
+[ ] Kiosk und Kasse schließen. Keine Ware auf Rechnung, Zahlungen,
+    Auszahlungen, Stornos oder Abschlüsse. Vorhandene Belege sichern.
+[ ] Essen nur nach bestätigtem Plan. Keine neue Bestellung. Bei Zweifeln
+    Küche und Leitung fragen. Anwesenheit vor Ort feststellen. Dienste
+    nach geprüftem Plan besetzen. Keine digitalen Änderungen oder Tausche.
+[ ] Akute Hilfe und Versorgung vor Ort organisieren. Bei fehlendem oder
+    abgelaufenem Blatt keine Angaben daraus übernehmen.
+
+KLÄRUNG  Pro unklarem Vorgang eine Karte an die Leitung, verschlossen.
+Leitung vergibt fortlaufende Nummer je Lager und Tag. Kein Buchungsbeleg.
+Lager / Datum / Nr. __________________  Station _______  Zeit __________
+Art ______________  lokales Kürzel _______  Ausgabe erfolgt? ja/nein/?
+Vernichten bis ____________  Zuständige Leitung ________________________
+Vorhandene Beleg-Nr. ___________  weitere Meldung zu Nr. _______________
+Keine Namen, Gesundheitsdaten, Preise, Zugangsdaten oder Fotos eintragen.
+
+WIEDERANLAUF  Nur berechtigte Verwaltung mit zweiter prüfender Person
+[ ] Frisch anmelden. Verein, Lager, Freigabe, Rolle, Modul, Einwilligung
+    und Fristen prüfen. Bei Zweifel oder Ablauf bleibt der Vorgang offen.
+[ ] Meldungen zusammenführen. Original, Verlauf, Beleg und Finanzexport
+    vergleichen. Keine automatische Übernahme oder erneute Eingabe.
+[ ] Genau einmal bestätigt    [ ] Ohne Wirkung belegt    [ ] Ungeklärt
+Referenz ______________  Differenz in Cent _______  geprüft um __________
+[ ] Alle Rollensätze zurück, abgeglichen und vernichtet. Fehlt eine Seite,
+    bleibt die Freigabe gesperrt. Verlust und fehlende Nummer melden.
+[ ] Null Differenz und alle Fälle geklärt. Leitung gibt Betrieb frei.
+Prüfkürzel __________ / __________  Freigabezeit _______________________
+[ ] Hilfsblatt zurückgenommen und vernichtet um ________ durch _________
+Offene Fälle vor Fristablauf geschützt an die Leitung übergeben.
+Originalbelege und erforderliche Nachweise nach Vereinsregel verwahren.
+
+CAMPTOWER  |  TAGESAUSZÜGE  |  Version 2                         Blatt 2/2
+KONTROLLABSCHNITT  Bei der Leitung behalten. Einmal je Rollensatz.
+Lager / Tag __________  Rolle ______________  Satz-Nr. ____  Stand ______
+Seiten gesamt ____  gültig bis ______  Ausgabe an ________  um ________
+Rückgabe Seiten __________  um _____  fehlend __________  geprüft ______
+Vernichtung Seiten ____________________  um ______  durch ______________
+Seiten 1 bis Gesamtzahl einzeln prüfen. Getrennt ausgeben. Keine Kopien.
+
+---- KÜCHE --------------------------------------------------------------
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
+Essensübersicht. Nur bestätigte Mengen, keine Personen oder Diagnosen.
+Mahlzeit       Variante / Code       Anzahl       Bestellung bestätigt
+____________   ___________________   __________   ______________________
+____________   ___________________   __________   ______________________
+____________   ___________________   __________   ______________________
+____________   ___________________   __________   ______________________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.
+
+---- ANWESENHEITSLEITUNG ------------------------------------------------
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
+Anwesenheitsübersicht. Kürzel vorab eindeutig zuordnen. Vor Ort prüfen.
+Kürzel         Soll laut Plan        Ist / Zeit     Klärung Nr.
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.
+
+---- DIENSTLEITUNG ------------------------------------------------------
+Lager / Tag ____________  Stand ______  gültig bis ______  Satz-Nr. _____
+Dienstplan. Nur aktuelle Schicht. Änderungen vor Ort der Leitung melden.
+Zeit           Aufgabe               Kürzel         Klärung Nr.
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+____________   ___________________   ____________   ____________________
+Seite ___ von ___  geprüft ____ / ____  Rückgabe und Vernichtung melden.

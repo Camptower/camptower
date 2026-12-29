@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 function e2eDatabaseUrl(workerIndex, basePort = Number(process.env.PLAYWRIGHT_PORT || 3101)) {
-  const dbPath = path.join(os.tmpdir(), `e2e_${basePort}_${workerIndex}.sqlite3`);
+  const dbPath = path.join(process.env.E2E_DB_SNAPSHOT_DIR || os.tmpdir(), `e2e_${basePort}_${workerIndex}.sqlite3`);
   return `sqlite:////${dbPath.replace(/^\//, "")}`;
 }
 
@@ -34,16 +34,20 @@ async function fillSetupToken(page) {
   await page.locator("#id_setup_token").fill(setupToken);
 }
 
+async function submitFirstAdminForm(page, username = "admin") {
+  await page.locator("#id_username").fill(username);
+  await page.locator("#id_email").fill("admin@example.test");
+  await page.locator("#id_password1").fill("strong-test-pass-123");
+  await page.locator("#id_password2").fill("strong-test-pass-123");
+  await fillSetupToken(page);
+  await page.getByRole("button", { name: "Admin anlegen" }).click();
+}
+
 async function openAdmin(page) {
   await page.goto("/setup/");
   if (new URL(page.url()).pathname === "/setup/") {
     await expect(page.getByRole("heading", { name: "Ersteinrichtung" })).toBeVisible();
-    await page.locator("#id_username").fill("admin");
-    await page.locator("#id_email").fill("admin@example.test");
-    await page.locator("#id_password1").fill("strong-test-pass-123");
-    await page.locator("#id_password2").fill("strong-test-pass-123");
-    await fillSetupToken(page);
-    await page.getByRole("button", { name: "Admin anlegen" }).click();
+    await submitFirstAdminForm(page);
   } else {
     await expect(page.getByRole("heading", { name: "CampTower" })).toBeVisible();
     await page.getByLabel("Benutzername oder E-Mail:").fill("admin@example.test");
@@ -51,6 +55,23 @@ async function openAdmin(page) {
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   }
   await expect(page).toHaveURL(/\/camps\/$/);
+}
+
+async function openDjangoAdmin(page) {
+  await page.goto("/setup/");
+  if (await page.getByRole("heading", { name: "Ersteinrichtung" }).isVisible().catch(() => false)) {
+    await submitFirstAdminForm(page);
+    await expect(page.getByRole("heading", { name: "Lager" })).toBeVisible();
+    await page.waitForLoadState("load");
+  }
+
+  await page.goto("/admin/login/");
+  if (page.url().includes("/admin/login")) {
+    await page.locator("#id_username").fill("admin");
+    await page.locator("#id_password").fill("strong-test-pass-123");
+    await page.getByRole("button", { name: /Log in|Anmelden/ }).click();
+  }
+  await expect(page).toHaveURL(/\/admin\/?$/);
 }
 
 function waitForHttpServer(baseURL, serverProcess) {
@@ -96,14 +117,15 @@ function waitForHttpServer(baseURL, serverProcess) {
 }
 
 const test = base.extend({
-  djangoServer: [async ({}, use, workerInfo) => {
+  pushOrigins: [process.env.WEB_PUSH_ALLOWED_ORIGINS || "", { scope: "worker", option: true }],
+  djangoServer: [async ({ pushOrigins }, use, workerInfo) => {
     const basePort = Number(process.env.PLAYWRIGHT_PORT || 3101);
     const port = basePort + workerInfo.workerIndex;
     const workerEnv = djangoEnv(workerInfo.workerIndex);
     const dbPath = workerEnv.DATABASE_URL.slice("sqlite:///".length);
     const baseURL = `http://localhost:${port}`;
 
-    if (fs.existsSync(dbPath)) {
+    if (!process.env.E2E_DB_SNAPSHOT_DIR && fs.existsSync(dbPath)) {
       fs.unlinkSync(dbPath);
     }
 
@@ -112,6 +134,7 @@ const test = base.extend({
       FIRST_ADMIN_SETUP_TOKEN: setupToken,
       PLAYWRIGHT_PORT: String(port),
       DJANGO_ALLOWED_HOSTS: 'localhost',
+      WEB_PUSH_ALLOWED_ORIGINS: pushOrigins,
       PASSKEY_ENABLED: '1',
       PASSKEY_RP_ID: 'localhost',
       PASSKEY_RP_NAME: 'Fliegerlager E2E',
@@ -153,4 +176,6 @@ exports.test = test;
 exports.expect = expect;
 exports.runDjangoShell = runDjangoShell;
 exports.openAdmin = openAdmin;
+exports.openDjangoAdmin = openDjangoAdmin;
 exports.fillSetupToken = fillSetupToken;
+exports.submitFirstAdminForm = submitFirstAdminForm;

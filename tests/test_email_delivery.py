@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import smtplib
+import time
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import Mock, patch
@@ -11,6 +12,7 @@ from django.core import mail
 from django.core.mail import get_connection
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -27,10 +29,27 @@ from billing.email_delivery import (
     settlement_recipient_mapping,
 )
 from billing.email_forms import InformationEmailForm
-from billing.models import AccountRecoveryToken, EmailBatch, EmailConfiguration, EmailDelivery, EmailTestLog
+from billing.models import (
+    AccountRecoveryToken,
+    CampAnnouncement,
+    EmailBatch,
+    EmailConfiguration,
+    EmailDelivery,
+    EmailTestLog,
+    ManualDispatchPreview,
+    PushMessage,
+)
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP, HUEBERS_GROUP
 from billing.services import create_settlement_run
-from tests.factories import CampFactory, ChargeFactory, GroupFactory, ParticipantFactory, SuperUserFactory, UserFactory
+from tests.factories import (
+    CampFactory,
+    ChargeFactory,
+    GroupFactory,
+    ParticipantFactory,
+    SuperUserActorFactory,
+    SuperUserFactory,
+    UserFactory,
+)
 
 
 @pytest.mark.django_db
@@ -546,6 +565,230 @@ def test_editor_cannot_open_email_settings(client):
     assert reverse("login") in response["Location"]
 
 
+def _assert_no_dispatch():
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.fixture(params=["information", "settlement"])
+def manual_message(request, logged_in_admin):
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.host = "smtp.example.test"
+    configuration.from_email = "lager@example.test"
+    configuration.save()
+    participant = ParticipantFactory(email="selected@example.test")
+    data = {"subject": "Briefing", "body": "Morgen um 9 Uhr."}
+    if request.param == "information":
+        url = reverse("information-email-compose", args=[participant.camp_id])
+        return url, "participants", {**data, "participants": [str(participant.pk)], "channels": "email"}
+    ChargeFactory(participant=participant)
+    run = create_settlement_run(participant.camp, logged_in_admin)
+    url = reverse("settlement-email-compose", args=[run.pk])
+    return url, "settlements", {**data, "settlements": [str(run.settlements.get().pk)]}
+
+
+@pytest.mark.django_db
+def test_manual_message_starts_empty_and_bulk_actions_only_change_selection(client, manual_message):
+    url, field, data = manual_message
+    response = client.get(url)
+    assert not response.context["form"][field].value()
+    assert b'value="confirm"' not in response.content
+    if field == "participants":
+        assert not response.context["form"]["channels"].value()
+        assert not response.context["form"]["show_in_kiosk"].value()
+
+    draft = {"subject": "Noch ohne Nachricht", "body": ""}
+    for action, selection in [("select_all", data[field]), ("clear", [])]:
+        response = client.post(url, {**draft, "action": action})
+        form = response.context["form"]
+        assert form[field].value() == selection
+        assert form["subject"].value() == draft["subject"]
+        assert not form["body"].value()
+        assert not response.context["preview_token"]
+        assert b'value="confirm"' not in response.content
+        draft[field] = selection
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_manual_message_rejects_missing_selection_and_keeps_draft(client, manual_message):
+    url, field, data = manual_message
+    for action in ("preview", "confirm"):
+        response = client.post(url, {**data, field: [], "action": action})
+        assert response.status_code == 200
+        assert response.context["form"].has_error(field, "required")
+        assert response.context["form"]["body"].value() == data["body"]
+        assert not response.context["preview_token"]
+        assert b'value="confirm"' not in response.content
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_information_requires_explicit_channel_even_for_valid_email(client, logged_in_admin):
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.save()
+    participant = ParticipantFactory(email="selected@example.test")
+    url = reverse("information-email-compose", args=[participant.camp_id])
+    data = {"subject": "Briefing", "body": "Um 9 Uhr.", "participants": [participant.pk]}
+    for action in ("preview", "confirm"):
+        response = client.post(url, {**data, "action": action})
+        assert response.context["form"].has_error("channels", "required")
+        assert not response.context["preview_token"]
+        assert b'value="confirm"' not in response.content
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "change", ["subject", "body", "camp", "missing", "invalid", "expired", "user", "permission", "csrf"]
+)
+def test_manual_message_requires_unchanged_authorized_preview(client, logged_in_admin, manual_message, change):
+    url, _, data = manual_message
+    preview = client.post(url, {**data, "action": "preview"})
+    token = preview.context["preview_token"]
+    assert token
+    assert b'value="confirm"' in preview.content
+    _assert_no_dispatch()
+    confirmation = {**data, "action": "confirm", "preview_token": token}
+    if change in ("subject", "body"):
+        confirmation[change] += " geändert"
+    elif change == "camp":
+        camp = preview.context["camp"]
+        camp.year += 1
+        camp.save()
+    elif change == "missing":
+        del confirmation["preview_token"]
+    elif change == "invalid":
+        confirmation["preview_token"] += "x"
+    elif change == "user":
+        client.force_login(SuperUserActorFactory())
+    elif change == "permission":
+        logged_in_admin.groups.clear()
+    elif change == "csrf":
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(logged_in_admin)
+    with patch("django.core.signing.time.time", return_value=time.time() + (3601 if change == "expired" else 0)):
+        response = client.post(url, confirmation)
+    if change == "permission":
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("login"))
+    elif change == "csrf":
+        assert response.status_code == 403
+    else:
+        assert response.status_code == 200
+        assert response.context["form"].non_field_errors()
+        assert not response.context["preview_token"]
+        assert b'value="confirm"' not in response.content
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_disabled_email_refuses_preview_and_invalidates_confirmation(client, manual_message):
+    url, _, data = manual_message
+    preview = {**data, "action": "preview"}
+    token = client.post(url, preview).context["preview_token"]
+    assert token
+    confirmation = {**data, "action": "confirm", "preview_token": token}
+    EmailConfiguration.objects.update(enabled=False)
+    rejected = client.post(url, confirmation)
+    assert rejected.status_code == 200
+    assert "deaktiviert" in str(rejected.context["form"].non_field_errors())
+    assert not rejected.context["preview_token"]
+    _assert_no_dispatch()
+
+    EmailConfiguration.objects.update(enabled=True)
+    assert client.post(url, confirmation).status_code == 200
+    _assert_no_dispatch()
+    EmailConfiguration.objects.update(enabled=False)
+    unavailable = client.post(url, preview)
+    assert "deaktiviert" in str(unavailable.context["form"].non_field_errors())
+    assert b'value="confirm"' not in unavailable.content
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_preview_storage_expires_independently_of_the_signed_form(client, manual_message):
+    url, _, data = manual_message
+    token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    record = ManualDispatchPreview.objects.get()
+    assert data["subject"] not in str(record)
+    assert record.expires_at <= timezone.now() + timedelta(hours=1)
+    ManualDispatchPreview.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    rejected = client.post(url, {**data, "action": "confirm", "preview_token": token})
+    assert rejected.status_code == 200
+    assert not rejected.context["preview_token"]
+    assert rejected.context["form"].non_field_errors()
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_incomplete_confirmation_needs_another_preview(client, manual_message):
+    url, field, data = manual_message
+    token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    confirmation = {**data, "action": "confirm", "preview_token": token}
+    invalid = client.post(url, {**confirmation, field: []})
+    assert invalid.context["form"].has_error(field, "required")
+    assert not invalid.context["preview_token"]
+    assert client.post(url, confirmation).status_code == 200
+    _assert_no_dispatch()
+
+
+@pytest.mark.django_db
+def test_manual_message_return_to_edit_requires_fresh_preview(client, manual_message):
+    url, field, data = manual_message
+    preview = client.post(url, {**data, "action": "preview"})
+    token = preview.context["preview_token"]
+    assert token
+    assert b'value="edit"' in preview.content
+    assert b"<textarea" not in preview.content
+    response = client.post(url, {**data, "action": "edit", "preview_token": token})
+    form = response.context["form"]
+    assert form[field].value() == data[field]
+    assert form["body"].value() == data["body"]
+    assert form["subject"].value() == data["subject"]
+    assert b'value="confirm"' not in response.content
+    assert not response.context["preview_token"]
+    for action in ("confirm", ["preview", "confirm"]):
+        rejected = client.post(url, {**data, "action": action, "preview_token": token})
+        assert rejected.status_code == 200
+        assert not rejected.context["preview_token"]
+        _assert_no_dispatch()
+
+    new_token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    assert new_token and new_token != token
+    confirmed = {**data, "action": "confirm", "preview_token": new_token}
+    # A concurrent tab can finish writing an older session after this POST returns.
+    stale = client.session
+    stale["unrelated"] = True
+    assert client.post(url, confirmed).status_code == 302
+    assert client.post(url, confirmed).status_code == 200
+    stale.save()
+    assert client.post(url, confirmed).status_code == 200
+    assert EmailBatch.objects.count() == EmailDelivery.objects.count() == 1
+    assert not PushMessage.objects.exists()
+    assert not CampAnnouncement.objects.exists()
+
+
+@pytest.mark.django_db
+def test_only_the_latest_preview_for_this_session_and_form_can_be_confirmed(client, logged_in_admin, manual_message):
+    url, _, data = manual_message
+    first = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    second = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    assert first and second and first != second
+    confirmation = {**data, "action": "confirm", "preview_token": second}
+    other_session = Client()
+    other_session.force_login(logged_in_admin)
+    assert other_session.post(url, confirmation).status_code == 200
+    assert client.post(url, {**confirmation, "preview_token": first}).status_code == 200
+    _assert_no_dispatch()
+    assert client.post(url, confirmation).status_code == 302
+    assert EmailBatch.objects.count() == EmailDelivery.objects.count() == 1
+
+
 @pytest.mark.django_db
 def test_admin_previews_and_confirms_exact_information_recipients(client):
     admin = SuperUserFactory()
@@ -577,6 +820,7 @@ def test_admin_previews_and_confirms_exact_information_recipients(client):
     data = {
         "subject": "Treffpunkt",
         "body": "Wir treffen uns um 18 Uhr.",
+        "channels": "email",
         "participants": [str(first.pk), str(second.pk)],
     }
     preview = client.post(url, {**data, "action": "preview"})
@@ -602,6 +846,10 @@ def test_admin_previews_and_confirms_exact_information_recipients(client):
     assert changed_confirmation.status_code == 200
     assert b"nach der Vorschau ge\xc3\xa4ndert" in changed_confirmation.content
     assert EmailBatch.objects.count() == 0
+    assert not changed_confirmation.context["preview_token"]
+    assert b'value="confirm"' not in changed_confirmation.content
+    preview_token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    assert preview_token
 
     confirmed = client.post(
         url,
@@ -634,6 +882,7 @@ def test_huebers_information_confirmation_returns_to_meal_overview(client):
     data = {
         "subject": "Treffpunkt",
         "body": "Wir treffen uns um 18 Uhr.",
+        "channels": "email",
         "participants": [str(participant.pk)],
     }
 
@@ -668,7 +917,7 @@ def test_information_email_form_omits_email_addresses_by_default():
 @pytest.mark.parametrize(
     ("group_name", "expected_redirect_name"),
     [
-        (EDITOR_GROUP, "email-batch-detail"),
+        (EDITOR_GROUP, "camp-detail"),
         (HUEBERS_GROUP, "camp-meal-overview"),
     ],
 )
@@ -697,9 +946,12 @@ def test_editor_and_huebers_compose_and_deliver_information_emails_without_leaki
     client.force_login(user)
     url = reverse("information-email-compose", args=[first.camp_id])
 
+    entry = client.get(reverse(expected_redirect_name, args=[first.camp_id]))
+    assert url.encode() in entry.content
     get_response = client.get(url)
 
     assert get_response.status_code == 200
+    assert reverse(expected_redirect_name, args=[first.camp_id]).encode() in get_response.content
     get_html = get_response.content.decode()
     assert "Ada Lovelace (E-Mail hinterlegt)" in get_html
     assert "Grace Hopper (E-Mail hinterlegt)" in get_html
@@ -737,13 +989,14 @@ def test_editor_and_huebers_compose_and_deliver_information_emails_without_leaki
     )
 
     batch = EmailBatch.objects.get()
-    expected_location = (
-        reverse(expected_redirect_name, args=[batch.pk])
-        if expected_redirect_name == "email-batch-detail"
-        else reverse(expected_redirect_name, args=[first.camp_id])
-    )
+    expected_location = reverse(expected_redirect_name, args=[first.camp_id])
     assert confirmed.status_code == 302
     assert confirmed["Location"] == expected_location
+    destination = client.get(confirmed["Location"])
+    assert destination.status_code == 200
+    assert "Versand vorgemerkt" in destination.content.decode()
+    for address in (first.email, second.email):
+        assert address.casefold() not in destination.content.decode().casefold()
     assert sorted(batch.deliveries.values_list("recipient_email", flat=True)) == [
         "ada.private@example.test",
         "grace.private@example.test",
@@ -859,6 +1112,10 @@ def test_admin_previews_and_confirms_selected_snapshot_recipient_mapping(client)
     assert changed_confirmation.status_code == 200
     assert b"nach der Vorschau ge\xc3\xa4ndert" in changed_confirmation.content
     assert EmailBatch.objects.count() == 0
+    assert not changed_confirmation.context["preview_token"]
+    assert b'value="confirm"' not in changed_confirmation.content
+    preview_token = client.post(url, {**data, "action": "preview"}).context["preview_token"]
+    assert preview_token
 
     confirmed = client.post(
         url,
@@ -894,6 +1151,7 @@ def test_compose_confirmation_rejects_recipient_address_changed_after_preview(cl
     information_data = {
         "subject": "Information",
         "body": "Nachricht",
+        "channels": "email",
         "participants": [str(participant.pk)],
     }
     information_preview = client.post(information_url, {**information_data, "action": "preview"})
@@ -905,6 +1163,8 @@ def test_compose_confirmation_rejects_recipient_address_changed_after_preview(cl
     }
     settlement_preview = client.post(settlement_url, {**settlement_data, "action": "preview"})
 
+    assert information_preview.context["preview_token"]
+    assert settlement_preview.context["preview_token"]
     participant.email = "changed@example.test"
     participant.save(update_fields=["email", "updated_at"])
 
@@ -1396,6 +1656,9 @@ def test_repeated_invoice_delivery_requires_additional_confirmation(client):
 
     assert preview.status_code == 200
     assert b"Bereits versendete Rechnungen erneut senden" in preview.content
+    refused = client.post(url, {**data, "action": "confirm", "preview_token": preview.context["preview_token"]})
+    assert refused.status_code == 200
+    assert refused.context["form"].non_field_errors()
     assert EmailBatch.objects.count() == 1
 
     confirmed = client.post(
@@ -1410,6 +1673,32 @@ def test_repeated_invoice_delivery_requires_additional_confirmation(client):
 
     assert confirmed.status_code == 302
     assert EmailBatch.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_invoice_confirmation_refuses_changed_resend_status_even_with_extra_checkbox(client, logged_in_admin):
+    person = ParticipantFactory(email="person@example.test")
+    ChargeFactory(participant=person)
+    run = create_settlement_run(person.camp, logged_in_admin)
+    snapshot = run.settlements.get()
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.save()
+    url = reverse("settlement-email-compose", args=[run.pk])
+    draft = {"subject": "Abrechnung", "body": "Im Anhang.", "settlements": [snapshot.pk]}
+    preview = client.post(url, {**draft, "action": "preview"})
+    assert b"confirm_resend" not in preview.content
+    other = queue_settlement_email_batch(
+        run=run, settlement_ids=[snapshot.pk], created_by=logged_in_admin, subject="Rechnung", body="Im Anhang."
+    )
+    other.deliveries.update(status=EmailDelivery.Status.SENT, sent_at=timezone.now())
+    response = client.post(
+        url, {**draft, "action": "confirm", "confirm_resend": "yes", "preview_token": preview.context["preview_token"]}
+    )
+    assert response.status_code == 200
+    assert not response.context["preview_token"]
+    assert response.context["form"].non_field_errors()
+    assert EmailBatch.objects.count() == EmailDelivery.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -1729,6 +2018,7 @@ def test_information_compose_rejects_foreign_recipient_and_header_injection(clie
             "action": "confirm",
             "subject": "Information\nBcc: attacker@example.test",
             "body": "Nachricht",
+            "channels": "email",
             "participants": [str(foreign.pk)],
         },
     )

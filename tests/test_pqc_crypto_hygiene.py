@@ -60,11 +60,36 @@ from billing.notifications import (
     send_due_push_messages,
 )
 from billing.recovery_tokens import RECOVERY_TOKEN_PLACEHOLDER, create_account_recovery_token
+from billing.secret_settings import get_configured_secret_keys
 from billing.views import _kiosk_attendance_fingerprint
 from tests.factories import CampFactory, ParticipantFactory, UserFactory
 
 PRIMARY_SECRET = "pqc-primary-secret-key-with-more-than-fifty-characters-11111"
 ROTATED_SECRET = "pqc-rotated-secret-key-with-more-than-fifty-characters-22222"
+
+
+def test_configured_secret_keys_normalize_fallbacks_and_read_current_settings(settings) -> None:
+    settings.SECRET_KEY = "  primary secret  "
+    settings.SECRET_KEY_FALLBACKS = []
+    assert get_configured_secret_keys() == ("  primary secret  ", ())
+
+    settings.SECRET_KEY = "primary secret"
+    settings.SECRET_KEY_FALLBACKS = [
+        " first fallback ",
+        "",
+        "   ",
+        "primary secret",
+        "first fallback",
+        " second fallback ",
+    ]
+    assert get_configured_secret_keys() == (
+        "primary secret",
+        ("first fallback", "second fallback"),
+    )
+
+    settings.SECRET_KEY = "replacement primary"
+    settings.SECRET_KEY_FALLBACKS = ["replacement fallback"]
+    assert get_configured_secret_keys() == ("replacement primary", ("replacement fallback",))
 
 
 # ---------------------------------------------------------------------------
