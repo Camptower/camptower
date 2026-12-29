@@ -193,6 +193,16 @@ Ohne künstliche Verzögerung bestand der Freigabetest anschließend dreimal in 
 
 **Abgebrochener lokaler Lauf.** Vor der Umstellung auf ausschließlich gezielte lokale Prüfungen war ein weiterer Gesamtlauf gestartet. Ruff, Format, Django, die regulären Tests (3.981 bestanden, 71 bestehende Auslassungen und 2.087 Warnungen in 631,06 s) und 33 Migrationstests in 948,33 s waren abgeschlossen. Playwright wurde bei der Umstellung kontrolliert beendet. Bis dahin bestanden 253 Chromium- und 136 Firefox-Fälle. 13 andere Firefox-Fälle erreichten die 30-s-Grenze. Eine bestehende Auslassung, zwei unterbrochene Fälle und 354 noch nicht ausgeführte Fälle sind getrennt zu zählen. Das Teilergebnis ist kein abgeschlossener Browserlauf. Für den neuen Stand führt nur die GitHub-Pipeline die vollständige CI aus.
 
+## Nachprüfung der Position auf der Detailseite
+
+Im [Folgelauf auf `65d7ad6`](https://github.com/Camptower/camptower/actions/runs/52424616573/job/162173066365) bestanden 124 der 125 Firefox-Fälle, darunter die Freigabe. „Position behält die Kennung“ erreichte in beiden Versuchen die Grenze von 30 s beim Lesen der Kennung. Beide Traces zeigen nach Enter einen Dokumentabruf von `/participants/1/charges/new/` mit HTTP 200 und keinen POST. Die Vollseite war geöffnet, während der Test im modalen Dialog suchte.
+
+Der Test wechselt nach der Teilnehmerliste auf die Detailseite. Erst dort richtet [das verzögert geladene Skript](../../../../src/templates/base.html#L20) den [Klickhandler](../../../../src/static/billing/contextual-dialog.js#L317-L331) für „Position buchen“ ein. Mit 480 ms Verzögerung ausschließlich für dieses Skript auf der Detailseite ließ sich der Wartezustand lokal in Firefox reproduzieren. Die [Dialogprüfung](../../../../tests/e2e/validation_paths.spec.js#L187-L219) wartet jetzt auch nach diesem zweiten Seitenwechsel auf `DOMContentLoaded`. Weder die POST-Aufzeichnung noch die Prüfungen, Zeitgrenzen oder Anwendung ändern sich.
+
+Unter derselben Verzögerung öffnete der korrigierte Test den Dialog per Enter. Der Formularabruf erfolgte per Fetch, die beiden POSTs ergaben 422 und 200. Eine getrennte Gegenprobe mit frühem Enter bestätigte den Weg über die Vollseite mit JavaScript. Das Öffnen löste keinen POST aus. Nach Menge null gab es noch keine Position. Auf beiden Wegen blieben Feldfehler, Fokus und ursprüngliche Kennung erhalten. Nach Korrektur gab es je genau eine Position mit Menge 0,25.
+
+Ohne künstliche Verzögerung bestanden alle zwölf gezielten Fälle in 2,0 min. Chromium, Firefox und WebKit prüften jeweils den Positionsdialog, die Vollseite ohne JavaScript, die Wiederholung bei verlorener Serverantwort und die Freigabe per Enter. Der Dateivergleich mit `65d7ad6` bestätigt, dass alle bisherigen Prüfaussagen unverändert sind.
+
 ## Geltungsbereich
 
 Die Kontrolle der offenen Änderungen auf GitHub ergab am 28.12.2026 um 23:29 UTC keine weitere Überschneidung. [#844](https://github.com/Camptower/camptower/pull/844) betrifft `docs/README.md` und die Offline-Architektur. Die offenen PRs #821 bis #826 ändern nur Abhängigkeitslisten. Die Übernahme von #842 und #843 sowie der Vergleich der betroffenen Dateien sind oben dokumentiert.

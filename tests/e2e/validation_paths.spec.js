@@ -187,6 +187,8 @@ test("Freigabe verdeckt den fehlerhaften Satz auch auf kleinen Geräten nicht", 
 test("Position behält die Kennung und erklärt die Menge am Feld", { tag: "@cross-browser" }, async ({ page, records }, testInfo) => {
   const posts = await editor(page, "participants", "?bereich=teilnehmende");
   await page.locator(`a[href="/participants/${records.person}/"]`).first().click();
+  // The participant detail page installs its own deferred dialog listener.
+  await page.waitForLoadState("domcontentloaded");
   await page.locator(".participant-heading").getByRole("link", { name: "Position buchen" }).press("Enter");
   const dialog = page.locator("#contextual-dialog:modal");
   const token = await dialog.locator("[name=entry_token]").inputValue();
