@@ -1,0 +1,13 @@
+Engine,Pfad,Breite,Hoehe,Theme,Ziele,Vorausgewaehlt,Kanal,Zeilen,Fokus,Submitter,Bestaetigen_y,Vorschau_HTTP,Bestaetigung_HTTP,Push_ohne_Mail_Knopf
+chromium,/camps/1/emails/information/,390,884,light,36,36,email,35,subject,confirm,4592.27,200,0,0
+chromium,/camps/1/emails/information/,1280,1024,dark,36,36,email,35,subject,confirm,4497.81,200,0,0
+chromium,/settlements/runs/1/email/,1280,1024,light,1,1,,1,subject,confirm,1142.12,200,0,
+chromium,/settlements/runs/1/email/,390,884,dark,1,1,,1,subject,confirm,1203.38,200,0,
+firefox,/camps/1/emails/information/,390,884,light,36,36,email,35,subject,confirm,4589.42,200,0,0
+firefox,/camps/1/emails/information/,1280,1024,dark,36,36,email,35,subject,confirm,4494.75,200,0,0
+firefox,/settlements/runs/1/email/,1280,1024,light,1,1,,1,subject,confirm,1138.4,200,0,
+firefox,/settlements/runs/1/email/,390,884,dark,1,1,,1,subject,confirm,1199.65,200,0,
+webkit,/camps/1/emails/information/,390,884,light,36,36,email,35,subject,confirm,4591.64,200,0,0
+webkit,/camps/1/emails/information/,1280,1024,dark,36,36,email,35,subject,confirm,4496.47,200,0,0
+webkit,/settlements/runs/1/email/,1280,1024,light,1,1,,1,subject,confirm,1141.84,200,0,
+webkit,/settlements/runs/1/email/,390,884,dark,1,1,,1,subject,confirm,1203.03,200,0,

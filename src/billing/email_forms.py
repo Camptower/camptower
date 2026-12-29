@@ -1,6 +1,7 @@
 from typing import Any, cast
 
 from django import forms
+from django.http import QueryDict
 
 from .cloudflare_email import CloudflareDeliveryError, cloudflare_address
 from .email_credentials import EmailCredentialError
@@ -22,6 +23,15 @@ class ManualEmailContentForm(forms.Form):
             raise forms.ValidationError("Der Betreff darf keinen Zeilenumbruch enthalten.")
         return subject
 
+    def restore_draft(self, data: QueryDict, selection: str, action: str) -> None:
+        """Restore an unfinished draft without validating or authorizing a dispatch."""
+        self.initial = {name: field.widget.value_from_datadict(data, {}, name) for name, field in self.fields.items()}
+        if action == "select_all":
+            targets = cast(forms.MultipleChoiceField, self.fields[selection])
+            self.initial[selection] = [value for value, _ in cast(list[tuple[str, str]], targets.choices)]
+        elif action == "clear":
+            self.initial[selection] = []
+
 
 class InformationEmailForm(ManualEmailContentForm):
     CHANNEL_CHOICES = [
@@ -33,8 +43,7 @@ class InformationEmailForm(ManualEmailContentForm):
     channels = forms.ChoiceField(
         label="Versandkanal",
         choices=CHANNEL_CHOICES,
-        required=False,
-        initial="email",
+        error_messages={"required": "Bitte einen Versandkanal wählen."},
         widget=forms.RadioSelect,
     )
     show_in_kiosk = forms.BooleanField(
@@ -44,17 +53,13 @@ class InformationEmailForm(ManualEmailContentForm):
     )
     participants = forms.MultipleChoiceField(
         label="Empfänger",
+        error_messages={"required": "Bitte mindestens eine Person auswählen."},
         widget=forms.CheckboxSelectMultiple,
     )
 
-    def clean_channels(self) -> str:
-        return self.cleaned_data.get("channels") or "email"
-
     def __init__(self, *args: Any, camp: Any, include_email_addresses: bool = False, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        participants = camp.participants.filter(
-            archived_at__isnull=True,
-        ).order_by("last_name", "first_name", "pk")
+        self.people = list(camp.participants.filter(archived_at__isnull=True).order_by("last_name", "first_name", "pk"))
         participant_field = cast(forms.MultipleChoiceField, self.fields["participants"])
         participant_field.choices = [
             (
@@ -67,7 +72,7 @@ class InformationEmailForm(ManualEmailContentForm):
                 if has_valid_recipient_email(participant.email)
                 else f"{participant.full_name} (Keine E-Mail)",
             )
-            for participant in participants
+            for participant in self.people
         ]
 
 
@@ -90,19 +95,20 @@ class CampAnnouncementForm(forms.ModelForm):
 class SettlementEmailForm(ManualEmailContentForm):
     settlements = forms.MultipleChoiceField(
         label="Rechnungen",
+        error_messages={"required": "Bitte mindestens eine Rechnung auswählen."},
         widget=forms.CheckboxSelectMultiple,
     )
 
     def __init__(self, *args: Any, run: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        settlements = run.settlements.select_related("participant").order_by("participant_name", "pk")
+        self.snapshots = list(run.settlements.select_related("participant").order_by("participant_name", "pk"))
         settlement_field = cast(forms.MultipleChoiceField, self.fields["settlements"])
         settlement_field.choices = [
             (
                 str(settlement.pk),
                 f"{settlement.participant_name} · {settlement.participant.email}",
             )
-            for settlement in settlements
+            for settlement in self.snapshots
             if has_valid_recipient_email(settlement.participant.email)
         ]
 

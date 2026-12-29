@@ -83,7 +83,6 @@
     const form = control.form;
     if (!form) return;
 
-    const previous = control.dataset.enabled === "true";
     requestPending = true;
     setPending(control, true);
     setStatus("Wird gespeichert …", "pending");
@@ -93,7 +92,7 @@
     if (confirmed) payload.set("confirmed", "1");
     else payload.delete("confirmed");
 
-    let failureMessage = "Änderung nicht gespeichert.";
+    let failureMessage = "";
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -101,19 +100,14 @@
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       });
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        result = {};
+      const result = await response.json();
+      if (!response.redirected && [400, 409].includes(response.status) && typeof result.error === "string") {
+        setStatus(result.error, "error");
+        return;
       }
-      if (!response.ok) {
+      if (response.redirected || !response.ok || result.enabled !== desired || typeof result.changed !== "boolean") {
         if (typeof result.error === "string") failureMessage = result.error;
-        throw new Error("save-rejected");
-      }
-      if (typeof result.enabled !== "boolean" || result.enabled !== desired) {
-        if (typeof result.error === "string") failureMessage = result.error;
-        throw new Error("invalid-response");
+        throw new Error("unconfirmed-response");
       }
 
       if (control.dataset.campSwitchKey === "consent") {
@@ -128,9 +122,15 @@
       setSwitch(control, result.enabled);
       if (result.changed === false) setStatus("Einstellung bereits " + (result.enabled ? "aktiv." : "deaktiviert."), "neutral");
       else setStatus(`Gespeichert. ${control.dataset.switchLabel} ${result.enabled ? "aktiviert" : "deaktiviert"}.`, "success");
-    } catch (error) {
-      setSwitch(control, previous);
-      setStatus(failureMessage, "error");
+    } catch {
+      // The POST may have committed. The switches still show the last confirmed state.
+      for (const item of switches) item.disabled = true;
+      setStatus([failureMessage, "Änderung nicht bestätigt. Anzeige eventuell veraltet."].filter(Boolean).join(" "), "error");
+      const check = document.createElement("a");
+      check.href = window.location.pathname + window.location.search;
+      check.textContent = "Stand prüfen";
+      status.append(" ", check);
+      check.focus();
     } finally {
       setPending(control, false);
       requestPending = false;

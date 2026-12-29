@@ -25,13 +25,15 @@ Start Django with `.venv/bin/python src/manage.py runserver`. For containers, co
 4. Run the verification commands below.
 5. Submit a Conventional Commit and a pull request with rationale and verification evidence.
 
-`npm run test:local` uses four portable pytest worker processes by default and keeps migration tests serial. Set `PYTEST_WORKERS=2` on a constrained system or `PYTEST_WORKERS=0` for the previous fully serial behavior when diagnosing failures.
+By default, `npm run test:local` runs four regular pytest workers. With at least two workers, standard Django settings, no `.env` file and no `DATABASE_URL`, the serial migration tests run alongside them with a separate in-memory SQLite database and pytest cache. Playwright can start at the same time if Node reports at least two more CPUs than the regular worker count. Otherwise it runs after both Python steps. On a four-core machine, use `PYTEST_WORKERS=2` for concurrent execution. Use `PYTEST_WORKERS=0` for serial Python execution. See the [local test guide](tests/README.md#lokal-ausführen) for isolation and logging.
 
 Do not commit `.env`, credentials, participant data, payment details, PINs, generated test artifacts, or local databases.
 
 ## Verification
 
-Run focused tests during development. Before requesting review, run:
+Run focused tests during development. For documentation-only changes, check the affected links, examples and statements against the repository and report the results.
+
+Run the [full checks](AGENTS.md#deliver-the-change) below before committing changes under `src/` or `tests/` and before requesting review of runtime changes.
 
 ```bash
 npm run test:local
@@ -46,7 +48,7 @@ npm run test:local
 - Keep one logical change per commit and do not include unrelated working-tree changes.
 - Explain the problem, rationale, affected areas, tests, and remaining risks in the pull request.
 - Include sample output for modified exports.
-- For visible UI, layout, or design changes, embed screenshots in the pull request under a collapsed `<details>` block. Use inline Markdown images, not bare links. Show before and after when the comparison helps. Include representative desktop and mobile views for every design change as required by `AGENTS.md`.
+- For visible UI, layout, or design changes, embed screenshots as inline Markdown images in a collapsed `<details>` block in the pull request. Show before and after when the comparison helps. Include representative desktop and mobile views for every design change as required by the [UI and Stitch contract](context/agent-engineering.md#ui-and-stitch).
 - Use synthetic placeholder data for all design screenshots. Check the images for secrets and personal data before posting. If you cannot capture a required view, state which view is missing and why. Omit the screenshot section for backend-only or documentation-only changes.
 - CI must pass before review or merge.
 
@@ -67,7 +69,7 @@ Report suspected vulnerabilities privately following [SECURITY.md](SECURITY.md) 
 
 ## Agent Configuration
 
-`AGENTS.md` is the repository source of truth. `CLAUDE.md` and `.agents/rules/repository-guidelines.md` import it for Claude Code and Google Antigravity; do not duplicate project rules in those adapters.
+[AGENTS.md](AGENTS.md) is the source of truth for agent instructions. [GEMINI.md](GEMINI.md) imports it using a repository-relative path. Keep adapters portable and link to the canonical rules.
 
 
 ## Lizenzierung von Beiträgen

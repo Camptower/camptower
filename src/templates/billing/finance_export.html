@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Finanzdaten exportieren · {{ camp }}{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/finance-export.css' %}">{% endblock %}
+{% block content %}
+  <div class="finance-export stack">
+    <header class="stack">
+      <a href="{% url 'camp-finance-details' camp.pk %}">← Zurück zu den Finanzen</a>
+      <div>
+        <h1>Finanzdaten exportieren</h1>
+        <p>{{ camp }} · Zeitraum wählen und Buchungsdaten herunterladen</p>
+      </div>
+    </header>
+    <section class="panel stack" aria-labelledby="export-form-heading">
+      <h2 id="export-form-heading">Exportzeitraum</h2>
+      <form method="post" class="stack">
+        {% csrf_token %}
+        {% if form.errors %}
+          <div class="errorlist" role="alert">
+            <strong>Download nicht möglich</strong>
+            {{ form.non_field_errors }}{{ form.format.errors }}
+          </div>
+        {% endif %}
+        <div class="finance-export__dates">
+          <div>{{ form.start.label_tag }}{{ form.start }}{{ form.start.errors }}</div>
+          <div>{{ form.end.label_tag }}{{ form.end }}{{ form.end.errors }}</div>
+        </div>
+        <div class="finance-export__actions">
+          <button type="submit" name="format" value="xlsx">Excel herunterladen</button>
+          {% if admin %}
+            <button type="submit" class="button-secondary" name="format" value="datev" aria-describedby="datev-hint">DATEV herunterladen</button>
+            <small id="datev-hint">Erfordert hinterlegte Kontierung</small>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+    <section class="panel stack" aria-labelledby="format-hints-heading">
+      <h2 id="format-hints-heading">Formathinweise</h2>
+      <p><strong>Excel (.xlsx)</strong> zeigt Forderungen, Ausgaben und Zahlungen getrennt. Zahlungen begleichen Forderungen und zählen nicht erneut als Einnahmen.</p>
+      <p>Beide Grenztage zählen mit. Es gilt der aktuelle Stand. Berechnete Pauschalen fallen auf das Lagerende. Gespeicherte Abrechnungsläufe bleiben unverändert.</p>
+      {% if admin %}
+        <p><strong>DATEV (.csv)</strong> erzeugt einen Buchungsstapel zum manuellen Import. Prüfe vor dem Import, ob du den Zeitraum schon übernommen hast.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,349 @@
+Lauf,Breite,Hoehe,Theme,Reduce,ForcedColors,Eingabe,Dauer_Input,Property_Input,Wechsel,Ereignis,ms_seit_Click,Checked,X_px,Dauer_Kugel,Pseudo,Property,elapsed_ms,Fokus_auf_Input
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,click,0.09,False,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,input,1.27,False,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,change,1.32,False,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionrun,8.17,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionstart,8.25,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionrun,8.27,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionstart,8.32,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,8.4,False,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,23.75,False,13.98,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,41.66,False,9.889,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,57.26,False,6.133,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,73.6,False,3.558,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,90.48,False,1.889,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,107.09,False,0.85,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,123.7,False,0.265,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,140.48,False,0.02,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionend,156.91,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,transitionend,157.24,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,157.28,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,173.79,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,190.21,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,206.78,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,223.49,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,1,rAF,240.27,False,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,click,0.12,True,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,input,0.99,True,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,change,1.04,True,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionrun,1.23,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionstart,1.27,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionrun,1.3,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionstart,1.32,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,1.35,True,0,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,17.43,True,2.02,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,33.73,True,6.112,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,50.65,True,9.867,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,67.4,True,12.442,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,84.18,True,14.111,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,101.67,True,15.15,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,117.6,True,15.736,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,133.8,True,15.98,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionend,150.5,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,transitionend,150.66,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,150.7,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,167.05,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,183.78,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,200.4,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,216.96,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,233.77,True,16,"0.14s, 0.14s",,,,True
+motion-hlr,1280,1024,light,True,False,Space,1e-05s,none,2,rAF,250.44,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,click,0.09,False,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,input,1.34,False,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,change,1.39,False,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionrun,10.19,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionstart,10.26,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionrun,10.29,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionstart,10.34,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,10.41,False,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,26.48,False,13.981,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,43.25,False,9.889,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,59.81,False,6.133,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,77.18,False,3.558,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,93.17,False,1.889,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,109.85,False,0.85,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,126.95,False,0.265,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,143.42,False,0.02,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionend,159.78,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,transitionend,160.18,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,160.2,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,176.5,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,193.05,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,209.75,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,226.38,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,1,rAF,243.02,False,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,click,0,True,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,input,0.66,True,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,change,0.7,True,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionrun,12.57,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionstart,12.65,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionrun,12.67,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionstart,12.68,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,12.7,True,0,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,29.57,True,2.02,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,45.86,True,6.112,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,62.85,True,9.867,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,79.34,True,12.442,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,96.39,True,14.111,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,113.22,True,15.15,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,129.45,True,15.735,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,146.02,True,15.98,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionend,162.65,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,transitionend,162.8,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,162.82,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,179.4,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,196.03,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,212.55,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,229.42,True,16,"0.14s, 0.14s",,,,True
+motion-dmr,390,844,dark,True,False,Touch,1e-05s,none,2,rAF,245.88,True,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,click,0.06,False,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,input,1.49,False,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,change,1.55,False,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.1,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.17,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.19,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.24,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.26,False,16,"0.14s, 0.14s",,border-top-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.27,False,16,"0.14s, 0.14s",,border-top-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.29,False,16,"0.14s, 0.14s",,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.32,False,16,"0.14s, 0.14s",,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.33,False,16,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.34,False,16,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.35,False,16,"0.14s, 0.14s",,border-left-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.36,False,16,"0.14s, 0.14s",,border-left-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionrun,3.38,False,16,"0.14s, 0.14s",,border-right-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionstart,3.39,False,16,"0.14s, 0.14s",,border-right-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,3.45,False,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,19.67,False,13.98,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,36.76,False,9.888,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,52.98,False,6.133,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,69.74,False,3.558,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,86.35,False,1.889,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,102.95,False,0.85,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,119.61,False,0.264,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,136.35,False,0.02,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153,False,0,"0.14s, 0.14s",,background-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.35,False,0,"0.14s, 0.14s",,border-bottom-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.36,False,0,"0.14s, 0.14s",,border-left-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.38,False,0,"0.14s, 0.14s",,border-right-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.39,False,0,"0.14s, 0.14s",,border-top-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.4,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,transitionend,153.41,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,153.42,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,169.6,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,186.31,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,202.83,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,219.62,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",1,rAF,236.34,False,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,click,0.02,True,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,input,0.84,True,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,change,0.91,True,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.28,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.35,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.36,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.38,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.4,True,0,"0.14s, 0.14s",,border-top-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.41,True,0,"0.14s, 0.14s",,border-top-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.42,True,0,"0.14s, 0.14s",,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.43,True,0,"0.14s, 0.14s",,background-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.45,True,0,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.45,True,0,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.47,True,0,"0.14s, 0.14s",,border-left-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.48,True,0,"0.14s, 0.14s",,border-left-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionrun,10.49,True,0,"0.14s, 0.14s",,border-right-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionstart,10.5,True,0,"0.14s, 0.14s",,border-right-color,0,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,10.52,True,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,26.85,True,0,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,43.59,True,2.019,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,60.26,True,6.111,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,76.89,True,9.867,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,93.6,True,12.442,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,110.27,True,14.111,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,127.09,True,15.15,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,143.63,True,15.736,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,160.22,True,15.98,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.41,True,16,"0.14s, 0.14s",,background-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.6,True,16,"0.14s, 0.14s",,border-bottom-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.61,True,16,"0.14s, 0.14s",,border-left-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.63,True,16,"0.14s, 0.14s",,border-right-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.64,True,16,"0.14s, 0.14s",,border-top-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.65,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,transitionend,177.67,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,177.68,True,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,193.61,True,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,210.14,True,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,226.97,True,16,"0.14s, 0.14s",,,,True
+motion-hln,1280,1024,light,False,False,Space,"0.14s, 0.14s","background-color, border-color",2,rAF,243.51,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,click,0.05,False,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,input,1.08,False,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,change,1.15,False,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,10.75,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,10.84,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,10.86,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,10.95,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,10.98,False,16,"0.14s, 0.14s",,border-top-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,11,False,16,"0.14s, 0.14s",,border-top-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,11.01,False,16,"0.14s, 0.14s",,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,11.04,False,16,"0.14s, 0.14s",,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,11.06,False,16,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,11.06,False,16,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,11.08,False,16,"0.14s, 0.14s",,border-left-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,11.09,False,16,"0.14s, 0.14s",,border-left-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionrun,11.1,False,16,"0.14s, 0.14s",,border-right-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionstart,11.11,False,16,"0.14s, 0.14s",,border-right-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,11.53,False,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,27.3,False,13.981,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,44.31,False,9.888,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,60.51,False,6.133,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,77.07,False,3.558,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,93.92,False,1.889,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,110.42,False,0.85,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,127.1,False,0.264,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,143.89,False,0.02,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.52,False,0,"0.14s, 0.14s",,background-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.85,False,0,"0.14s, 0.14s",,border-bottom-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.88,False,0,"0.14s, 0.14s",,border-left-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.9,False,0,"0.14s, 0.14s",,border-right-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.91,False,0,"0.14s, 0.14s",,border-top-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.92,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,transitionend,160.93,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,160.95,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,177.25,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,193.87,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,210.59,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,227.09,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",1,rAF,244,False,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,click,0,True,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,input,1.43,True,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,change,1.47,True,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.47,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.54,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.57,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.58,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.71,True,0,"0.14s, 0.14s",,border-top-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.72,True,0,"0.14s, 0.14s",,border-top-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.73,True,0,"0.14s, 0.14s",,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.75,True,0,"0.14s, 0.14s",,background-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.76,True,0,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.77,True,0,"0.14s, 0.14s",,border-bottom-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.78,True,0,"0.14s, 0.14s",,border-left-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.8,True,0,"0.14s, 0.14s",,border-left-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionrun,12.81,True,0,"0.14s, 0.14s",,border-right-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionstart,12.83,True,0,"0.14s, 0.14s",,border-right-color,0,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,13.04,True,0,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,28.71,True,2.02,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,45.47,True,6.111,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,62.02,True,9.868,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,78.66,True,12.443,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,95.32,True,14.111,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,112.29,True,15.15,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,128.72,True,15.736,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,145.3,True,15.98,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,161.99,True,16,"0.14s, 0.14s",,background-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.23,True,16,"0.14s, 0.14s",,border-bottom-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.25,True,16,"0.14s, 0.14s",,border-left-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.27,True,16,"0.14s, 0.14s",,border-right-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.28,True,16,"0.14s, 0.14s",,border-top-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.29,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,transitionend,162.3,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,162.33,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,178.59,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,195.28,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,212.05,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,228.63,True,16,"0.14s, 0.14s",,,,True
+motion-dmn,390,844,dark,False,False,Touch,"0.14s, 0.14s","background-color, border-color",2,rAF,245.56,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,click,0.04,False,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,input,1.25,False,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,change,1.31,False,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionrun,1.73,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionstart,1.81,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionrun,1.83,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionstart,1.89,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,1.95,False,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,4.64,False,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,20.57,False,13.981,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,37.24,False,9.888,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,54.49,False,6.133,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,70.78,False,3.558,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,87.29,False,1.888,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,103.91,False,0.85,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,120.64,False,0.265,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,137.47,False,0.02,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionend,154.1,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,transitionend,154.47,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,154.5,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,170.55,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,187.21,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,203.89,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,220.47,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,1,rAF,237.22,False,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,click,0.01,True,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,input,0.75,True,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,change,0.79,True,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionrun,4.26,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionstart,4.33,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionrun,4.34,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionstart,4.36,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,4.37,True,0,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,20.97,True,2.02,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,37.88,True,6.112,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,54.31,True,9.867,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,71.09,True,12.442,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,87.68,True,14.111,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,104.63,True,15.15,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,121.02,True,15.736,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,137.59,True,15.98,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionend,154.28,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,transitionend,154.42,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,154.45,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,170.97,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,187.62,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,204.4,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,221.02,True,16,"0.14s, 0.14s",,,,True
+motion-hmrf,390,844,light,True,True,Space,1e-05s,none,2,rAF,237.56,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,click,0.04,False,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,input,1.1,False,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,change,1.17,False,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionrun,1.48,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionstart,1.57,False,16,"0.14s, 0.14s",::before,transform,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionrun,1.58,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionstart,1.64,False,16,"0.14s, 0.14s",::before,background-color,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,1.7,False,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,7.84,False,13.98,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,25.08,False,9.888,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,41.43,False,6.133,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,58.3,False,3.558,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,74.59,False,1.889,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,91.29,False,0.85,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,107.95,False,0.265,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,124.73,False,0.02,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionend,141.39,False,0,"0.14s, 0.14s",::before,background-color,140,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,transitionend,141.71,False,0,"0.14s, 0.14s",::before,transform,140,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,141.74,False,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,157.92,False,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,202.07,False,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,1,rAF,237.24,False,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,click,0.05,True,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,input,1.54,True,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,change,1.62,True,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionrun,7.8,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionstart,7.87,True,0,"0.14s, 0.14s",::before,transform,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionrun,7.88,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionstart,7.9,True,0,"0.14s, 0.14s",::before,background-color,0,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,7.91,True,0,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,24.21,True,2.02,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,40.75,True,6.111,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,57.65,True,9.868,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,74.21,True,12.442,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,90.87,True,14.111,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,107.58,True,15.15,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,124.26,True,15.736,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,141.04,True,15.98,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionend,157.48,True,16,"0.14s, 0.14s",::before,background-color,140,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,transitionend,157.67,True,16,"0.14s, 0.14s",::before,transform,140,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,157.73,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,174.74,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,190.68,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,207.45,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,224.3,True,16,"0.14s, 0.14s",,,,True
+motion-dlr,1280,1024,dark,True,False,Space,1e-05s,none,2,rAF,240.73,True,16,"0.14s, 0.14s",,,,True

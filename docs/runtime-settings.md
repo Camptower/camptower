@@ -238,9 +238,9 @@ die Django-Konfiguration, die Python-Dienste und deren Startdateien.
 A umfasst externe Startparameter, Geheimnisse und Vertrauensgrenzen,
 B die ableitbaren Werte, C fachlich relevante Einstellungen und
 Integrationen, D Standardwerte und optionale Betriebsparameter.
-Mit dem optionalen SSO-Kontolink sind es 87 Werte. Davon liegen 13
+Mit dem optionalen SSO-Kontolink und DATEV-Kontierungsprofil sind es 88 Werte. Davon liegen 13
 nach Übernahme in der App-Datenbank und 14 im Updater (C).
-39 externe Werte (A), fünf Ableitungen (B) und 16
+40 externe Werte (A), fünf Ableitungen (B) und 16
 Voreinstellungen (D) bleiben. Die externe Kanalfreigabe und die Liste
 der Push-Dienste lassen sich im jeweiligen Formular nur einschränken. Bei Änderungen an A, B oder D die betroffenen
 Dienste gemeinsam neu erstellen. Bei Host-, Proxy- und Identitätsregeln müsste
@@ -261,6 +261,7 @@ HTTPS und SSO nur den konfigurierten Zustand, keine Erreichbarkeitsprüfung.
 | A | `APP_IMAGE`, `UPDATER_IMAGE`, `APP_BIND_ADDRESS`, `APP_PORT`, `PERSISTENCE_DIR`, `PERSISTENCE_ROOT`, `BACKUP_DIR`, `POSTGRES_MAJOR`, `UPDATE_STATE_FILE`, `COMPOSE_PROJECT_NAME` | Images, Netze und Volumes. Vor Upgrades bisherige Pfade und Projektnamen erhalten. Teilweise intern im Container festgelegt. |
 | B | `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DJANGO_HTTPS`, `PASSKEY_RP_ID`, `PASSKEY_ORIGIN` | Ableitung wie oben. Nur nach expliziter Passkey-Aktivierung genau den DNS-Host und HTTPS-Ursprung übernehmen. Widersprüche verhindern den Start im abgeleiteten Modus. |
 | C | `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`, `EXPENSE_RECEIPT_CAMP_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT`, `KIOSK_EXPENSE_PENDING_REQUEST_LIMIT` | Dynamische Grenzen. Alte Umgebungswerte bleiben in Byte bzw. Stück. |
+| A | `DATEV_EXPORT_CONFIG` | Optionale, leere Kontierungsprofile für den Webprozess. Betreiber stimmt sie fachlich ab; siehe [Finanzexport](finance-export.md). |
 | A | `AUTHELIA_SSO_ACCOUNT_URL` | Optionaler HTTPS-Link zum externen Konto, standardmäßig leer. Nur die App erhält ihn. Er aktiviert kein SSO und ändert keine Berechtigungen. |
 | A | `AUTHELIA_SSO_ENABLED` | App, standardmäßig aus. Nur nach Einrichtung der vertrauenswürdigen Proxy-Kette aktivieren. |
 | C | `PASSKEY_ENABLED`, `PASSKEY_RP_NAME` | Web-App, Anmeldung und Registrierung. Identität bleibt extern. |

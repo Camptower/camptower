@@ -3,9 +3,23 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from billing.models import BookingAuditLog, PaymentAuditLog
 from billing.permissions import EDITOR_GROUP
-from tests.factories import GroupFactory, ParticipantFactory, PriceRuleFactory, SuperUserFactory, UserFactory
+from billing.services import charge_audit_snapshot, payment_audit_snapshot
+from tests.factories import (
+    ActorFactory,
+    CampFactory,
+    ChargeFactory,
+    GroupFactory,
+    ParticipantFactory,
+    PaymentFactory,
+    PriceRuleFactory,
+    SuperUserActorFactory,
+    SuperUserFactory,
+    UserFactory,
+)
 
 
 @pytest.mark.django_db
@@ -123,8 +137,6 @@ def test_manual_booking_returns_to_its_selected_section_and_keeps_legacy_default
 
 @pytest.mark.django_db
 def test_section_actions_return_to_the_same_person_and_accept_only_allowed_sections(client):
-    from tests.factories import ChargeFactory
-
     participant = ParticipantFactory()
     client.force_login(SuperUserFactory())
     detail = reverse("participant-detail", args=[participant.pk])
@@ -234,3 +246,120 @@ def test_admin_profile_section_edits_only_profile_fields_inline_and_keeps_scope(
     assert denied.status_code == 404
     participant.refresh_from_db()
     assert participant.email == "ada.updated@example.test"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["booking-deleted", "payment-deleted", "payment-updated"])
+@pytest.mark.parametrize("actor_mode", ["missing", "removed", "email", "username"])
+def test_participant_audit_history_renders_optional_actor(client, settings, kind, actor_mode):
+    settings.DEBUG = False
+    client.raise_request_exception = False
+    participant = ParticipantFactory()
+    viewer = SuperUserActorFactory()
+    actor = None
+    if actor_mode != "missing":
+        actor = ActorFactory(
+            username="historical-actor",
+            email="" if actor_mode == "username" else "historical-actor@example.test",
+        )
+    expected_actor = {
+        "missing": "System",
+        "removed": "System",
+        "email": "historical-actor@example.test",
+        "username": "historical-actor",
+    }[actor_mode]
+
+    if kind == "booking-deleted":
+        charge = ChargeFactory(
+            participant=participant,
+            description="Historische Buchung",
+            deleted_at=timezone.now(),
+            deleted_by=actor,
+            occurred_on=date(2025, 7, 2),
+        )
+        before = charge_audit_snapshot(charge)
+        after = {}
+        log = BookingAuditLog.objects.create(
+            participant=participant,
+            charge=charge,
+            changed_by=actor,
+            action=BookingAuditLog.Action.DELETED,
+            before=before,
+            after=after,
+        )
+        section = "audit"
+        restore_url = reverse("booking-audit-restore", args=[log.pk])
+        reference = charge.booking_reference
+        original_text = "Historische Buchung"
+        other_history_model = BookingAuditLog
+        other_history_snapshot = {"description": "Unbeteiligtes Lager"}
+    else:
+        payment = PaymentFactory(participant=participant, note="Historische Zahlung")
+        before = payment_audit_snapshot(payment)
+        original_text = "Historische Zahlung"
+        if kind == "payment-deleted":
+            payment.deleted_at = timezone.now()
+            payment.deleted_by = actor
+            payment.save(update_fields=["deleted_at", "deleted_by"])
+            action = PaymentAuditLog.Action.DELETED
+            after = {}
+        else:
+            payment.note = "Korrigierte Zahlung"
+            payment.save(update_fields=["note"])
+            action = PaymentAuditLog.Action.UPDATED
+            after = payment_audit_snapshot(payment)
+        log = PaymentAuditLog.objects.create(
+            participant=participant,
+            payment=payment,
+            changed_by=actor,
+            action=action,
+            before=before,
+            after=after,
+        )
+        section = "payment-log"
+        restore_url = reverse("payment-audit-restore", args=[log.pk])
+        reference = payment.payment_reference
+        other_history_model = PaymentAuditLog
+        other_history_snapshot = {"note": "Unbeteiligtes Lager"}
+
+    other = ParticipantFactory(camp=CampFactory(name="Anderes Testlager", year=2026))
+    other_history_model.objects.create(participant=other, before=other_history_snapshot)
+
+    if actor_mode == "removed":
+        actor.delete()
+        log.refresh_from_db()
+        assert log.changed_by_id is None
+
+    client.force_login(viewer)
+    detail = reverse("participant-detail", args=[participant.pk])
+    response = client.get(detail, {"section": section})
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert f'<td data-label="Bearbeiter">{expected_actor}</td>' in content
+    assert reference in content
+    assert original_text in content
+    assert "Unbeteiligtes Lager" not in content
+    if kind == "payment-updated":
+        assert "Korrigierte Zahlung" in content
+        assert restore_url not in content
+    else:
+        assert "Gelöscht" in content
+        assert restore_url in content
+
+    log.refresh_from_db()
+    assert log.before == before
+    assert log.after == after
+    assert log.changed_by_id == (actor.pk if actor is not None else None)
+
+    editor = ActorFactory()
+    editor.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(editor)
+    response = client.get(detail, {"section": section})
+    assert response.status_code == 200
+    assert f'<td data-label="Bearbeiter">{expected_actor}</td>' in response.content.decode()
+    assert restore_url.encode() not in response.content
+
+    client.force_login(ActorFactory())
+    denied = client.get(detail, {"section": section})
+    assert denied.status_code == 302
+    assert original_text.encode() not in denied.content

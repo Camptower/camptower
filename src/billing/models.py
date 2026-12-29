@@ -29,6 +29,26 @@ class TimeStampedModel(models.Model):
         abstract = True
 
 
+def _age_on_birth_date(birth_date: date | None, reference_date: date) -> int | None:
+    """Return a completed age on a date, rejecting a birth date after that date."""
+    if birth_date is None:
+        return None
+    if birth_date > reference_date:
+        raise ValidationError("Das Geburtsdatum darf nicht in der Zukunft liegen.")
+    return (
+        reference_date.year
+        - birth_date.year
+        - ((reference_date.month, reference_date.day) < (birth_date.month, birth_date.day))
+    )
+
+
+def _clean_profile_fields(subject: "Participant | ParticipantFamilyMember") -> None:
+    """Normalize a profile postal code and reject a future birth date."""
+    subject.postal_code = (subject.postal_code or "").strip()
+    if subject.birth_date is not None and subject.birth_date > timezone.localdate():
+        raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
+
+
 class FirstAdminBootstrapLock(models.Model):
     """Provide a durable row that serializes first-admin creation."""
 
@@ -222,6 +242,17 @@ class EmailTestLog(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.get_status_display()}: {self.created_at}"
+
+
+class ManualDispatchPreview(models.Model):
+    """Single-use authorization per session and compose page, without draft contents or addresses."""
+
+    scope_digest = models.CharField(primary_key=True, max_length=64)
+    nonce = models.UUIDField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f"Versandvorschau bis {self.expires_at}"
 
 
 class EmailBatch(TimeStampedModel):
@@ -1205,9 +1236,7 @@ class Participant(TimeStampedModel):
     def clean(self) -> None:
         """Normalize optional profile fields and reject invalid birth dates."""
         super().clean()
-        self.postal_code = (self.postal_code or "").strip()
-        if self.birth_date is not None and self.birth_date > timezone.localdate():
-            raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
+        _clean_profile_fields(self)
 
     @property
     def applied_tariff_group(self) -> CustomTariffGroup | None:
@@ -1229,15 +1258,7 @@ class Participant(TimeStampedModel):
 
     def age_on(self, reference_date: date) -> int | None:
         """Return the completed age on reference_date, rejecting future birth dates."""
-        if self.birth_date is None:
-            return None
-        if self.birth_date > reference_date:
-            raise ValidationError("Das Geburtsdatum darf nicht in der Zukunft liegen.")
-        return (
-            reference_date.year
-            - self.birth_date.year
-            - ((reference_date.month, reference_date.day) < (self.birth_date.month, self.birth_date.day))
-        )
+        return _age_on_birth_date(self.birth_date, reference_date)
 
     @property
     def effective_attendance_nights(self) -> int:
@@ -1375,9 +1396,7 @@ class ParticipantFamilyMember(TimeStampedModel):
     def clean(self) -> None:
         """Normalize optional profile fields and reject invalid birth dates."""
         super().clean()
-        self.postal_code = (self.postal_code or "").strip()
-        if self.birth_date is not None and self.birth_date > timezone.localdate():
-            raise ValidationError({"birth_date": "Das Geburtsdatum darf nicht in der Zukunft liegen."})
+        _clean_profile_fields(self)
 
     @property
     def is_child(self) -> bool:
@@ -1409,15 +1428,7 @@ class ParticipantFamilyMember(TimeStampedModel):
 
     def age_on(self, reference_date: date) -> int | None:
         """Return the completed age on reference_date, rejecting future birth dates."""
-        if self.birth_date is None:
-            return None
-        if self.birth_date > reference_date:
-            raise ValidationError("Das Geburtsdatum darf nicht in der Zukunft liegen.")
-        return (
-            reference_date.year
-            - self.birth_date.year
-            - ((reference_date.month, reference_date.day) < (self.birth_date.month, self.birth_date.day))
-        )
+        return _age_on_birth_date(self.birth_date, reference_date)
 
     @property
     def effective_attendance_nights(self) -> int:
@@ -1696,6 +1707,7 @@ class Charge(TimeStampedModel):
         DONATION = "donation", "Spende"
 
     participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name="charges")
+    entry_nonce = models.UUIDField(null=True, unique=True, editable=False)
     family_member = models.ForeignKey(
         ParticipantFamilyMember,
         on_delete=models.PROTECT,
@@ -2000,6 +2012,7 @@ class KioskActionAuditLog(models.Model):
 
 class Payment(TimeStampedModel):
     participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name="payments")
+    entry_nonce = models.UUIDField(null=True, unique=True, editable=False)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     paid_on = models.DateField()
     method = models.CharField(max_length=80, blank=True)
@@ -2045,11 +2058,12 @@ class _AppendOnlyPaymentAuditQuerySet(models.QuerySet):
 
 
 class PaymentAuditLog(models.Model):
-    """Record administrative deletions and restorations of recorded payments."""
+    """Record immutable administrative edits, deletions and restorations of payments."""
 
     class Action(models.TextChoices):
         DELETED = "deleted", "Gelöscht"
         RESTORED = "restored", "Wiederhergestellt"
+        UPDATED = "updated", "Geändert"
 
     participant = models.ForeignKey(
         Participant,
