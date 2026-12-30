@@ -8,12 +8,12 @@
   {% else %}
   <header class="topbar legal-layout__header">
     {% if kiosk_mode %}
-      <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}" aria-label="CampTower · Kiosk-Anmeldung">
-        <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower"><span>CampTower</span>
+      <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}" aria-label="{{ brand.name }} · Kiosk-Anmeldung">
+        <img src="{{ brand.logo }}" alt="{{ brand.name }}"><span>{{ brand.name }}</span>
       </a>
     {% else %}
       <a class="brand" href="{% url 'camp-list' %}">
-        <img src="{% static 'billing/camptower-logo.svg' %}" alt=""><span>CampTower</span>
+        <img src="{{ brand.logo }}" alt=""><span>{{ brand.name }}</span>
       </a>
     {% endif %}
     <nav class="actions" aria-label="Rechtstext-Navigation">
