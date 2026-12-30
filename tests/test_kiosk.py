@@ -228,7 +228,8 @@ def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
 
 
 @pytest.mark.django_db
-def test_stale_central_denial_cannot_log_out_a_new_kiosk_identity(kiosk_client):
+@pytest.mark.parametrize(("mode", "prefix"), [("private", "kiosk"), ("central", "central-kiosk")])
+def test_stale_central_denial_cannot_log_out_a_new_kiosk_identity(kiosk_client, mode, prefix):
     browser = type(kiosk_client)(enforce_csrf_checks=True)
     first = ParticipantFactory()
     second = ParticipantFactory(camp=first.camp)
@@ -242,19 +243,36 @@ def test_stale_central_denial_cannot_log_out_a_new_kiosk_identity(kiosk_client):
 
     denial = browser.get(reverse("central-kiosk-shifts"))
     assert denial.status_code == 403
+    assert denial.context["kiosk_autologout"] is True
     token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', denial.content)
     assert token is not None
-    login = browser.get(reverse("kiosk-login"))
+    logout = reverse("central-kiosk-logout")
+    old_form = {"csrfmiddlewaretoken": token.group(1).decode()}
+    if mode == "central":
+        signed_out = browser.post(logout, old_form)
+        assert signed_out.status_code == 302 and signed_out.url == reverse("central-kiosk-login")
+    login = browser.get(reverse(f"{prefix}-login"))
     result = browser.post(
-        reverse("kiosk-login"),
+        reverse(f"{prefix}-login"),
         {"csrfmiddlewaretoken": login.context["csrf_token"], "participant": f"participant-{second.pk}", "pin": "9753"},
     )
-    assert result.status_code == 302 and result.url == reverse("kiosk-home")
-    expired = browser.post(reverse("central-kiosk-logout"), {"csrfmiddlewaretoken": token.group(1).decode()})
+    home = reverse(f"{prefix}-home")
+    assert result.status_code == 302 and result.url == home
+    expired = browser.post(logout, old_form)
     assert expired.status_code == 403
-    assert browser.session[KIOSK_MODE_SESSION_KEY] == "private"
+    assert expired.context["kiosk_autologout"] is False
+    assert b"kiosk-header-actions" not in expired.content
+    assert b"data-kiosk-countdown-root" not in expired.content
+    assert b"kiosk-logout-form" not in expired.content
+    assert b"csrfmiddlewaretoken" not in expired.content
+    assert b"hideSignedInContent" not in expired.content
+    assert "no-store" in expired["Cache-Control"]
+    assert expired["Referrer-Policy"] == "strict-origin"
+    back = home if mode == "central" else reverse("central-kiosk-login")
+    assert f'href="{back}"'.encode() in expired.content
+    assert browser.session[KIOSK_MODE_SESSION_KEY] == mode
     assert browser.session[KIOSK_PARTICIPANT_SESSION_KEY] == second.pk
-    assert browser.get(reverse("kiosk-home")).status_code == 200
+    assert browser.get(home).status_code == 200
 
 
 def _csp_nonce_scripts(response) -> list[str]:

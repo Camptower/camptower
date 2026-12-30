@@ -62,6 +62,7 @@ Die beiden Zustände eines Paares stammen aus getrennten Testdatenbanken. Bei A9
 | Dienstplan und Auslagen gesperrt | [Desktop vorher](k6-dienste-desktop-vorher.png) | [Desktop nachher](k6-dienste-desktop-nachher.png) | [Mobil vorher](k6-dienste-mobil-vorher.png) | [Mobil nachher](k6-dienste-mobil-nachher.png) |
 | Begleitprofil gesperrt | [Desktop vorher](k6-profil-desktop-vorher.png) | [Desktop nachher](k6-profil-desktop-nachher.png) | [Mobil vorher](k6-profil-mobil-vorher.png) | [Mobil nachher](k6-profil-mobil-nachher.png) |
 | Essenskalender deaktiviert | [Desktop vorher](k6-kalender-desktop-vorher.png) | [Desktop nachher](k6-kalender-desktop-nachher.png) | [Mobil vorher](k6-kalender-mobil-vorher.png) | [Mobil nachher](k6-kalender-mobil-nachher.png) |
+| Zentralgerät · [alter Tab nach 120 Sekunden](pruefung.md#k6--sitzungswechsel-in-zwei-tabs) | [Desktop vorher](k6-sitzungswechsel-desktop-vorher.png) | [Desktop nachher](k6-sitzungswechsel-desktop-nachher.png) | [Mobil vorher](k6-sitzungswechsel-mobil-vorher.png) | [Mobil nachher](k6-sitzungswechsel-mobil-nachher.png) |
 
 ## N7 · Wiederherstellung
 

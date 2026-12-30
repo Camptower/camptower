@@ -36,17 +36,19 @@
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
-      <div class="kiosk-header-actions">
-        {% block kiosk_install %}
-        {% if kiosk_mode == "private" and not kiosk_access_prompt %}
-          <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
-        {% endif %}
-        {% endblock %}
-        {% include "includes/kiosk_countdown.html" %}
-        <nav class="kiosk-nav">
-          {% block kiosk_nav %}{% endblock %}
-        </nav>
-      </div>
+      {% if not stale_form %}
+        <div class="kiosk-header-actions">
+          {% block kiosk_install %}
+          {% if kiosk_mode == "private" and not kiosk_access_prompt %}
+            <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+          {% endif %}
+          {% endblock %}
+          {% include "includes/kiosk_countdown.html" %}
+          <nav class="kiosk-nav">
+            {% block kiosk_nav %}{% endblock %}
+          </nav>
+        </div>
+      {% endif %}
     </header>{% endblock %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
       {% include "includes/messages.html" %}
@@ -91,9 +93,11 @@
         </a>
       </nav>
     {% endif %}
-    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
-      {% csrf_token %}
-    </form>
+    {% if not stale_form %}
+      <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+        {% csrf_token %}
+      </form>
+    {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -168,7 +172,7 @@
         })();
       </script>
     {% endif %}
-    {% if participant or kiosk_signed_in %}
+    {% if participant or kiosk_signed_in and not stale_form %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
           const hideSignedInContent = () => {

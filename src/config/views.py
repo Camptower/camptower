@@ -58,7 +58,7 @@ def access_denied(
     if mode in {"private", "central"}:
         from billing.views import kiosk_denial_context
 
-        context.update(kiosk_denial_context(request, mode))
+        context.update(kiosk_denial_context(request, mode, stale_form=stale_form))
     return render(request, "403.html", context, status=403)
 
 

@@ -40,17 +40,17 @@ Beim Wechsel von der Lagerliste ins Lager und von dort zur Versandseite lief noc
 
 ## Testbestand und Zusicherungen
 
-[Die Test-Landkarte](../../../../tests/TEST_MAP.md) beschreibt die Auswahl. Der Bestandsvergleich nutzt die tatsächlichen Listen beider Stände, einschließlich der sieben Browserfälle pro Engine, die seit dem Zwischenstand im N9-Bericht hinzukamen.
+[Die Test-Landkarte](../../../../tests/TEST_MAP.md) beschreibt die Auswahl. Der Bestandsvergleich nutzt die damaligen Listen beider Stände, einschließlich der sieben Browserfälle pro Engine, die seit dem Zwischenstand im N9-Bericht hinzukamen. Die [K6-Nachprüfung](#k6--sitzungswechsel-in-zwei-tabs) ergänzt eine Python-Variante und einen Fall pro Browser. Die früheren Lauf- und Abdeckungszahlen weiter unten beziehen sich jeweils auf den angegebenen Stand.
 
-| Bestand | Main nach #843 | Entwurf | Differenz |
+| Bestand | Main nach #843 | PR mit K6-Nachprüfung | Differenz |
 | --- | ---: | ---: | --- |
 | Python-Module und Testfunktionen | 177 und 2.652 | 177 und 2.684 | 32 neue Funktionen in bestehenden Modulen |
-| Gesammelte Python-Fälle | 4.010 | 4.085 | 34 Import, 11 Fehlerseiten, 10 Formular- und Kioskphasen, 20 weitere Fälle für Rollen, Sitzung und Speicherung |
-| Python-`assert` und Aufrufe von `raises` | 11.744 und 459 | 12.023 und 460 | 279 zusätzliche Zusicherungen und eine zusätzliche Ausnahmeprüfung |
-| Browserdateien und Testdeklarationen | 40 und 194 | 41 und 206 | Neue Datei für die Validierungswege. Die Kioskfälle laufen für beide Modi. |
-| Playwright-Fälle | 720 | 759 | 13 neue Fälle je Browser, davon zehn für die Validierungswege und je einer für Enddatum, Wiederherstellung und Kontrast |
-| `@cross-browser` je Engine | 112 | 125 | Alle neuen Fälle tragen die Kennzeichnung |
-| `expect` einschließlich `soft` und `poll` | 2.476 | 2.591 | 115 zusätzliche Prüfaussagen |
+| Python-Fälle | 4.010 | 4.086 | 34 Import, 11 Fehlerseiten, 10 Formular- und Kioskphasen, 21 weitere Fälle für Rollen, Sitzung und Speicherung |
+| Python-`assert` und Aufrufe von `raises` | 11.744 und 459 | 12.034 und 460 | 290 zusätzliche Zusicherungen und eine zusätzliche Ausnahmeprüfung |
+| Browserdateien und Testdeklarationen | 40 und 194 | 41 und 207 | Neue Datei für die Validierungswege. Die Kioskfälle laufen für beide Modi, der Wechsel zwischen zwei zentralen Anmeldungen zusätzlich in zwei Tabs. |
+| Playwright-Fälle | 720 | 762 | 14 neue Fälle je Browser, davon zehn für die Validierungswege und je einer für Enddatum, Wiederherstellung, Kontrast und Sitzungswechsel |
+| `@cross-browser` je Engine | 112 | 126 | Alle neuen Fälle tragen die Kennzeichnung |
+| `expect` einschließlich `soft` und `poll` | 2.476 | 2.605 | 129 zusätzliche Prüfaussagen |
 
 Verglichen wurden die Namen aus `pytest --collect-only -q` einschließlich der Parameter sowie die Browserprojekte, Pfade und Titel aus `npx playwright test --list` mit und ohne `--grep @cross-browser`. Drei geänderte Test-IDs sind die [exakten Cacheversionen](../../../../tests/test_pwa.py#L212) in der Verwaltung von 99 auf 100, privat von 97 auf 98 und zentral von 96 auf 97. Die gemeinsame Basis steigt von 95 auf 96. Mit dieser Zuordnung und ohne die Positionsangaben in der Browserliste blieben sämtliche vorhandenen Fälle erhalten.
 
@@ -203,10 +203,26 @@ Unter derselben Verzögerung öffnete der korrigierte Test den Dialog per Enter.
 
 Ohne künstliche Verzögerung bestanden alle zwölf gezielten Fälle in 2,0 min. Chromium, Firefox und WebKit prüften jeweils den Positionsdialog, die Vollseite ohne JavaScript, die Wiederholung bei verlorener Serverantwort und die Freigabe per Enter. Der Dateivergleich mit `65d7ad6` bestätigt, dass alle bisherigen Prüfaussagen unverändert sind.
 
+## K6 · Sitzungswechsel in zwei Tabs
+
+Der [Review-Hinweis](https://github.com/Camptower/camptower/pull/845#discussion_r5096514337) ließ sich auf [`ee5b146`](https://github.com/Camptower/camptower/commit/ee5b146d68473a4de2f99102b0af6524bde971a7) nachstellen. Tab A öffnet nach der Anmeldung am Zentralgerät die gesperrten Dienste. In Tab B meldet sich die erste Person ab und eine andere an. Eine Tastatureingabe pro Minute hält den Countdown in B aktiv. Der [Browsertest](../../../../tests/e2e/kiosk_mobile_balance_session.spec.js#L62) steuert die gemeinsame Browseruhr. Die Serveruhr läuft unverändert.
+
+| Zeitpunkt ab der ersten Sperrseite | Vorher | Nachher |
+| --- | --- | --- |
+| 120 Sekunden | Der alte POST an `/central/kiosk/logout/` scheitert korrekt mit 403. Die Antwort übernimmt den Timer der neuen Sitzung und enthält ein frisches Abmeldeformular. | Der POST scheitert mit 403. [„Formular erneut öffnen“](bilder.md#k6--gesperrte-kioskwege) enthält den Rückweg, aber weder Abmeldeformular noch Timer oder automatische Navigation beim Wiederherstellen der Seite. |
+| 240 Sekunden | Chromium protokollierte einen zweiten POST aus A mit 302. B landete beim Neuladen auf der Anmeldung. | Es bleibt bei einem POST. B zeigt nach dem Neuladen weiterhin die zweite Person mit ihrem eigenen Saldo. Der Link in A öffnet denselben Kiosk. |
+| Erneuter Aufruf der gesperrten Dienste | Reguläre Abmeldung nach Inaktivität | Nach 119 Sekunden steht der Countdown auf 00:01. Nach einer weiteren Sekunde meldet der gültige POST mit 302 ab. |
+
+Die [Django-Prüfung](../../../../tests/test_kiosk.py#L231) erzwingt die CSRF-Prüfung. Vor der Korrektur scheiterten beide Varianten. Bei einer neuen zentralen Anmeldung war der Timer aktiv, bei einem Wechsel in den privaten Kiosk enthielt die Antwort noch ein Abmeldeformular. Der Test prüft zusätzlich Modus, Identität, den jeweils zulässigen Rückweg, `no-store` und `strict-origin`. Der [Fehlerpfad](../../../../src/config/views.py#L64) gibt den bereits erkannten Formularfehler an den [Kiosk](../../../../src/billing/views.py#L760) weiter. Die Prüfung der Sitzung, des Lagerzugangs und der Berechtigung bleibt erhalten.
+
+Nur der neue Browserfall liest den ursprünglichen POST direkt ohne Service Worker. Mit Worker erreichte Firefox die Anmeldung, lieferte dem Test beim regulären Logout aber nur das Weiterleitungsziel. Das Serverprotokoll bestätigte 302. Der direkte Test prüft beide HTTP-Statuscodes in allen drei Browsern. Die bisherigen Kioskfälle behalten ihre Worker-Konfiguration.
+
+**Gezielte lokale Prüfung.** 32 Django-Fälle und 27 Browserfälle bestanden. Die Bildkontrolle zeigte danach eine leere Zeile im Kopf. Beide Django-Varianten erkannten den leeren Aktionsbereich. Nach seiner Entfernung bestanden die 13 betroffenen Django-Fälle sowie die neun Fälle für den Sitzungswechsel und die beiden Kioskwege in Chromium, Firefox und WebKit. Die Teilmengen sind in den ersten Zahlen enthalten. Django warnte lokal über das fehlende Sammelverzeichnis `src/staticfiles/`. Die Testserver lieferten die benötigten Dateien aus. Die vollständige Prüfung dieser Korrektur läuft ausschließlich auf GitHub.
+
 ## Geltungsbereich
 
 Die Kontrolle der offenen Änderungen auf GitHub ergab am 28.12.2026 um 23:29 UTC keine weitere Überschneidung. [#844](https://github.com/Camptower/camptower/pull/844) betrifft `docs/README.md` und die Offline-Architektur. Die offenen PRs #821 bis #826 ändern nur Abhängigkeitslisten. Die Übernahme von #842 und #843 sowie der Vergleich der betroffenen Dateien sind oben dokumentiert.
 
 Die Ergebnisse gelten für die aufgeführten lokalen Routen, Rollen, Beispieldaten, virtuellen Fenster und Browser. Die [gemeinsamen Prüfgrenzen](../../ui-audit.md#gemeinsame-abnahme) gelten weiter. Ein emulierter Browser belegt weder das Öffnen auf einem bestimmten iPhone noch das Verhalten einer echten Bildschirmtastatur, Vorlesen, Systemdialoge, Android-Zurück-Geste, Hardware-Schlüssel, Installation oder Zustellung per System-Push. Geprüft wurden berechnete Stile, DOM-Zustand, Fokus, Bedienung und gespeicherter Stand. Es gab keine echten Registrierungen, produktiven Konten, externen E-Mails oder Push-Nachrichten, Zahlungen oder Änderungen an einem laufenden Lager. Die mitgelieferten Bilder und die Messwerte verwenden ausschließlich synthetische Beispiele.
 
-Der Abschluss der GitHub-Prüfungen steht mit dem genauen Commit und den Links zu den einzelnen Läufen in der Beschreibung des Draft-PR. Die sechs Befunde behalten bis zur geprüften Übernahme auf Main den Status „In Arbeit“.
+Der Abschluss der GitHub-Prüfungen steht mit dem genauen Commit und den Links zu den einzelnen Läufen in der [Beschreibung von PR #845](https://github.com/Camptower/camptower/pull/845). Die sechs Befunde behalten bis zur geprüften Übernahme auf Main den Status „In Arbeit“.

@@ -44,7 +44,9 @@ Die [gemeinsame Ausgabe](../../../../src/templates/includes/messages.html) gibt 
 
 ## K6 · Im richtigen Kiosk bleiben
 
-Über den privaten Kiosk `/kiosk/` und das Zentralgerät `/central/kiosk/` wurden [Dienste](k6-dienste-desktop-nachher.png), Gemeinschaftsauslagen und [Begleitprofil](k6-profil-mobil-nachher.png) jeweils direkt aufgerufen. Die Ziele `shifts/`, `shared-expenses/request/` und `family-members/1/profile/` behalten 403. Die frühere Textantwort erhält einen Rückweg im selben Kiosk. Bei gültiger Sitzung kann man sich abmelden. Auf dem Zentralgerät bleibt der Timer aktiv. Nach einem Identitätswechsel kann ein altes Formular die neue Sitzung nicht abmelden. Ein Gast durchläuft weiter den vorgesehenen Zugang.
+Über den privaten Kiosk `/kiosk/` und das Zentralgerät `/central/kiosk/` wurden [Dienste](k6-dienste-desktop-nachher.png), Gemeinschaftsauslagen und [Begleitprofil](k6-profil-mobil-nachher.png) jeweils direkt aufgerufen. Die Ziele `shifts/`, `shared-expenses/request/` und `family-members/1/profile/` behalten 403. Die frühere Textantwort erhält einen Rückweg im selben Kiosk. Bei gültiger Sitzung kann man sich abmelden. Auf dem Zentralgerät bleibt der Timer aktiv. Ein Gast durchläuft weiter den vorgesehenen Zugang.
+
+**[Sitzungswechsel in zwei Tabs](pruefung.md#k6--sitzungswechsel-in-zwei-tabs).** Nach einer neuen Anmeldung weist der Kiosk das alte Abmeldeformular mit 403 ab. Die [Antwort im alten Tab](k6-sitzungswechsel-mobil-nachher.png) bietet einen festen Rückweg. Sie enthält kein neues Abmeldeformular und startet keinen weiteren Countdown.
 
 Bei ausgeschalteten Mahlzeiten erklären `?dialog=meal-calendar`, `#essen` und `#meal-calendar` die [Sperre](k6-kalender-mobil-nachher.png) auf der Startseite mit HTTP 200. Der normale Start bleibt ohne Hinweis. Fragmente erreichen nur den Browser und erfordern JavaScript. Mit aktivem Modul öffnet sich der Kalender als Dialog und lässt sich mit Escape schließen.
 

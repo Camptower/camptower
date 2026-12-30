@@ -757,8 +757,8 @@ def _kiosk_context(kiosk_mode: str, *, camp: Camp | None = None) -> dict[str, An
     }
 
 
-def kiosk_denial_context(request: HttpRequest, mode: str) -> dict[str, Any]:
-    """Keep the original kiosk and its logout timer only for an active session."""
+def kiosk_denial_context(request: HttpRequest, mode: str, *, stale_form: bool) -> dict[str, Any]:
+    """Keep the kiosk return path without rearming a stale tab for a new identity."""
     context = _kiosk_context(mode)
     access = getattr(request, "kiosk_access", None) or kiosk_access_from_request(request)
     participant = (
@@ -768,7 +768,7 @@ def kiosk_denial_context(request: HttpRequest, mode: str) -> dict[str, Any]:
     context.update(
         error_base="billing/kiosk_base.html",
         kiosk_signed_in=signed_in,
-        kiosk_autologout=signed_in and mode == "central",
+        kiosk_autologout=signed_in and mode == "central" and not stale_form,
     )
     return context
 
