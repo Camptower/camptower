@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import signal
+import socket
 import ssl
 import sys
 import tempfile
@@ -19,8 +20,16 @@ from typing import Any
 
 import psycopg
 
-IDENTITY = Path("/identity.json")
+BOOTSTRAP = "/bootstrap.sock"
 LANES = ("mail", "push", "recovery", "consent", "timer")
+
+
+def identity():
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(15)
+        sock.connect(BOOTSTRAP)
+        with sock.makefile("rb") as stream:
+            return json.load(stream)
 
 
 def configure(c: dict) -> None:
@@ -73,6 +82,7 @@ def seed(c: dict) -> None:
 def tls(c: dict, server: bool = False) -> ssl.SSLContext:
     purpose = ssl.Purpose.CLIENT_AUTH if server else ssl.Purpose.SERVER_AUTH
     ctx = ssl.create_default_context(purpose, cadata=c["ca"])
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.verify_mode = ssl.CERT_REQUIRED
     with tempfile.NamedTemporaryFile() as bundle:
         bundle.write(c["pem"].encode())
@@ -179,7 +189,7 @@ def permit(ctx: Registry, c: dict, cur: Any) -> float | None:
 
 def web():
     """Gunicorn WSGI factory. Only the test runner can reach the private Unix socket."""
-    c = json.loads(IDENTITY.read_text())
+    c = identity()
     if Path("/app/media/1.bin").read_bytes() != uuid.UUID(c["tenant"]).bytes:
         raise RuntimeError("wrong storage")
     configure(c)
@@ -238,7 +248,7 @@ def web():
 
 
 if __name__ == "__main__":
-    cfg = json.loads(IDENTITY.read_text())
+    cfg = identity() if sys.argv[1] == "serve" else json.load(sys.stdin)
     if sys.argv[1] == "seed":
         seed(cfg)
     elif sys.argv[1] == "operator-test":

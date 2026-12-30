@@ -4,16 +4,16 @@ import contextlib
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
 import time
 from io import StringIO
-from pathlib import Path
 from unittest.mock import patch
 
 import psycopg
-from runtime import IDENTITY, Registry, configure, permit, tls
+from runtime import BOOTSTRAP, Registry, configure, identity, permit, tls
 
 STOP = threading.Event()
 CLAIM = """
@@ -198,14 +198,13 @@ def supervise(configs: list[dict]) -> None:
 
 
 if __name__ == "__main__":
-    bootstrap = Path("/bootstrap/once")
     signal.signal(signal.SIGTERM, lambda *_: STOP.set())
     if sys.argv[1] == "child":
-        assert not bootstrap.exists() and not IDENTITY.exists() and os.getuid() != 0
+        assert os.getuid() != 0
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            assert probe.connect_ex(BOOTSTRAP) != 0, "child can reconnect to the supervisor's credential channel"
         work([json.load(sys.stdin)])
     elif sys.argv[1] == "supervised":
-        config = json.loads(bootstrap.read_text())
-        bootstrap.unlink()
-        supervise(config)
+        supervise(identity())
     else:
-        work(json.loads(IDENTITY.read_text()))
+        work(identity())

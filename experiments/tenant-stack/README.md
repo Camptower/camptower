@@ -21,7 +21,9 @@ Ohne `--measure` entfallen die neun Lastfenster. Erwartet wird am Ende `PASS, di
 
 - [run.py](run.py) provisioniert und prüft. Allein der Testtreiber ist privilegiert. Die [Labor-Tabellen](schema.sql) entstehen nach den unveränderten Django-Migrationen. [Rechte](grants.sql) decken nur die geübten Originalpfade ab.
 - [runtime.py](runtime.py) bindet die WSGI-Anwendung pro Verein an DB, Host, Generation und eine markierte Testdatei. Die beiden internen HTTPS-Dienste verwenden gegenseitiges TLS. Der Testoperator braucht Zertifikat und Passwort. Die Freigabe ist ein Online-Abgleich über `/self`. Der interne Testpfad `POST /probe/` erzeugt einen fiktiven Auftrag mit fünf Outbox-Einträgen. Es gibt keine Teilnehmerbuchung und keine Zahlung. Das schreibgeschützte Webimage benötigt keinen administrativen Gunicorn-Socket.
-- [worker.py](worker.py) nutzt je Familie eine DB-Rolle, eine Clientidentität und einen separaten Fortschrittsnachweis. Der Supervisor liest die einmalige Konfiguration, entfernt sie vor dem Start der Kinder und gibt jedem Kind nur seinen Anteil per Pipe. Jedes Kind läuft unter eigener UID ohne zusätzliche Gruppen. Der Einprozessvergleich hält dagegen alle fünf Konfigurationen im selben Adressraum. Er führt ausschließlich die synthetische Last aus.
+- [worker.py](worker.py) nutzt je Familie eine DB-Rolle, eine Clientidentität und einen separaten Fortschrittsnachweis. Der Supervisor gibt jedem Kind nur seinen Anteil per Pipe. Jedes Kind läuft unter eigener UID ohne zusätzliche Gruppen und prüft, dass es den Startkanal des Supervisors nicht mehr öffnen kann. Der Einprozessvergleich hält dagegen alle fünf Konfigurationen im selben Adressraum. Er führt ausschließlich die synthetische Last aus.
+
+**Übergabe der Testzugänge.** Einmalige Befehle lesen von der Standardeingabe. Für Dauerläufer bindet der Treiber pro Container einen eigenen Unix-Socket in einem privaten Verzeichnis ein. Er schließt ihn vor der Übergabe an den letzten Leser. Für Gunicorn sind genau zwei Leser vorgesehen, für den Supervisor einer. Bei Ersatz eines Webprozesses muss der Treiber den Webcontainer neu starten und die Zugänge neu übergeben. Die Startkonfiguration liegt in keiner Hostdatei. Portal und Register verlangen mindestens TLS 1.3 und ein gültiges Clientzertifikat.
 
 ## Was die Einzelinstallation heute tut
 
@@ -80,7 +82,7 @@ Kurze Messfenster, feste Reihenfolge, Datenbank- und Systemcaches sowie Docker-S
 
 ## Ergebnisse
 
-**9.000 von 9.000 Jobs** endeten im ersten Versuch mit genau einem Beleg. 5.486 waren im jeweiligen Acht-Sekunden-Fenster quittiert. Der Rückstand wurde in allen neun Durchläufen abgearbeitet. Die letzten Quittungen lagen durchgehend außerhalb des Sollfensters.
+In der ersten vollständigen Messreihe auf `23917e5` endeten **9.000 von 9.000 Jobs** im ersten Versuch mit genau einem Beleg. 5.486 waren im jeweiligen Acht-Sekunden-Fenster quittiert. Der Rückstand wurde in allen neun Durchläufen abgearbeitet. Die letzten Quittungen lagen durchgehend außerhalb des Sollfensters.
 
 Je Zelle der Median aus drei Durchläufen. In der ersten Tabelle steht jeweils **Leerlauf / Last**. Die zweite Tabelle zählt während der geplanten acht Sekunden höchstens 100 POST-Antworten und 500 Belege pro Verein. Latenzen umfassen auch verspätete Anfragen und Jobs. Gesamtwerte sind separat ermittelte Mediane, daher können sie von der Summe der Vereinswerte abweichen.
 
@@ -132,6 +134,8 @@ Das belegt den logischen Abgleich in einem gesperrten Ziel. Offen bleiben ein un
 
 ## Geprüfter Stand
 
+Die Mess- und Restorezahlen oben stammen aus der ersten vollständigen Reihe vor der Umstellung des Startkanals. Die Korrektur betrifft ausschließlich das Labor. Der erneute Funktionstest mit dem Image `sha256:6222e14fde8603a56f552cd48876594e41ac2755fa90421c115b9276669b750f` bestätigte beide Ausfälle, die Rechteprüfung, die Wiederholungen und den Austausch des Workercontainers. Ein separater lokaler TLS-Test akzeptierte 1.3 mit gegenseitiger Authentisierung und lehnte TLS 1.2, falschen Hostnamen, fremde CA und fehlendes Clientzertifikat ab.
+
 - Main `24ebcba74fb72ae09b79511344e86f2c8b2b9b45`, Prototyp `23917e520fb1aff8b38232bc4b02f115fc5aeae3`. `run.py --measure` endete erfolgreich. Anschließend blieben keine Versuchscontainer, Volumes, Netze oder Datenverzeichnisse zurück.
 - Lokales App-Image `sha256:c65cd26e881f528b496b7d21bbce5e2501b082ff37204b01345ae9b84a47204b`. PostgreSQL `postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93`. Die Basis-Tags und Paketbereiche können sich bei einem späteren Build verändern.
-- Ergänzend 57 gezielte Tests zu Konfiguration, Rechten, DATEV und Versandgrenzen sowie 43 zu Worker-, Backup- und Releasepfaden bestanden. Ruff und mypy für die drei Labordateien bestanden. Eine zusätzliche Prüfung mit `--check-untyped-defs` einschließlich importierter Altmodule meldete 132 Typfehler in sieben unveränderten Dateien unter `src/billing`. Keine vollständige Testsuite, keine CI oder Staging-Änderungen.
+- Ergänzend 57 gezielte Tests zu Konfiguration, Rechten, DATEV und Versandgrenzen sowie 43 zu Worker-, Backup- und Releasepfaden bestanden. Ruff und mypy für die drei Labordateien bestanden. Eine zusätzliche Prüfung mit `--check-untyped-defs` einschließlich importierter Altmodule meldete 132 Typfehler in sieben unveränderten Dateien unter `src/billing`. Die vollständige Projektsuite läuft ausschließlich in GitHub Actions.

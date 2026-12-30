@@ -36,6 +36,7 @@ APP = "localhost/camptower-stack-lab:local"
 PG = "postgres:16-alpine"
 NAME = "ctlab-" + secrets.token_hex(6)
 CLUBS = ("a", "b")
+WEB_WORKERS = 2
 DOCKER = ["docker", "--host=unix:///var/run/docker.sock"]
 ENV = {
     k: v
@@ -253,19 +254,13 @@ class Lab:
         self.sql(name, f"GRANT CONNECT ON DATABASE {name} TO {role}; GRANT USAGE ON SCHEMA public TO {role}")
         self.cfg[role] = dict(db=name, role=role, url=f"postgresql://{role}:{password}@db/{name}?connect_timeout=3")
 
-    def launch(self, name, cfg, cmd, flags=(), once=False, supervisor=False):
-        # A private one-use directory lets PID 1 unlink the input *before* starting any children.
-        # No dependence on host-to-rootless UID mappings. No per-worker credentials in docker inspect.
-        prefix = name + "-" + secrets.token_hex(4)
-        path = self.directory(prefix) / "once" if supervisor else self.root / (prefix + ".json")
-        path.write_text(json.dumps(cfg))
-        path.chmod(0o444)
+    def launch(self, name, cfg, cmd, flags=(), once=False, supervisor=False, readers=1):
+        # Never persist a DSN, key or PIN in the host filesystem, container arguments or Docker environment.
+        payload = json.dumps(cfg).encode()
         caps = (
             ("--user", "0:0", "--cap-add", "SETGID", "--cap-add", "SETUID", "--cap-add", "KILL") if supervisor else ()
         )
-        output = docker(
-            "run",
-            "--rm" if once else "-d",
+        options = (
             "--pull=never",
             "--label",
             "ctlab.run=" + NAME,
@@ -283,15 +278,28 @@ class Lab:
             "--cap-drop",
             "ALL",
             *caps,
-            "-v",
-            f"{path.parent}:/bootstrap" if supervisor else f"{path}:/identity.json:ro",
             *flags,
-            APP,
-            *cmd,
-            timeout=600,
         )
-        if not once:
+        if once:
+            docker("run", "--rm", "-i", *options, APP, *cmd, stdin=payload, timeout=600)
+            return
+        # Only this container sees this socket. Its host parent is private (0700).
+        # Close the listener before releasing the last reader, particularly the supervisor.
+        path = self.root / (name + ".sock")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(path))
+            path.chmod(0o666)  # Allow the remapped, unprivileged container UID to connect.
+            listener.listen(readers)
+            listener.settimeout(45)
+            output = docker("run", "-d", *options, "-v", f"{path}:/bootstrap.sock:ro", APP, *cmd, timeout=600)
             self.ids[name] = output.decode().strip()
+            for i in range(readers):
+                conn, _ = listener.accept()
+                with conn:
+                    if i + 1 == readers:
+                        listener.close()
+                        path.unlink()
+                    conn.sendall(payload)
 
     def cleanup(self):
         try:
@@ -391,13 +399,14 @@ class Lab:
                 "--bind",
                 "unix:/socket/web",
                 "--workers",
-                "2",
+                str(WEB_WORKERS),
                 "--threads",
                 "2",
                 "--timeout",
                 "60",
             ],
             ["-v", f"{self.directory(name)}:/socket", "-v", f"{media}:/app/media:ro"],
+            readers=WEB_WORKERS,
         )
         wait(lambda: (self.root / name / "web").exists())
 
@@ -526,7 +535,7 @@ class Lab:
         )
 
     def verify(self):
-        docker("stop", self.ids["portal"])
+        self.stop(["portal"])
         both(self.enter)
         both(lambda t: self.enqueue(t, "same-key"))
         self.enqueue("a", "same-key", expected=200)
@@ -593,7 +602,7 @@ class Lab:
             FROM outbox CROSS JOIN (VALUES ('deferred',0),('check-limit',7)) fixture(label,checked)
             WHERE op='same-key'""",
         )
-        docker("stop", self.ids["registry"])
+        self.stop(["registry"])
         for n in CLUBS:
             self.enqueue(n, "must-not-exist", expected=503)
             self.http(n, "/login/", expected=503)
@@ -604,12 +613,12 @@ class Lab:
         wait(lambda: self.count("a", "SELECT count(*) FROM outbox WHERE op='deferred' AND checks>0") == 5)
         assert not self.count("a", "SELECT count(*) FROM receipt WHERE op='deferred'")
         self.expect_jobs("a", "check-limit", "unknown", 0)
-        docker("start", self.ids["registry"])
+        self.launch("registry", self.cfg["registry"], ["python", "runtime.py", "serve"])
         wait(lambda: self.count("postgres", "SELECT count(*) FROM pg_stat_activity WHERE usename='registry'") == 1)
         self.expect_jobs("a", "deferred")
         self.expect_jobs("a", "check-limit", "unknown", 0)
         self.http("a", "/login/")
-        docker("start", self.ids["portal"])
+        self.launch("portal", self.cfg["portal"], ["python", "runtime.py", "serve"])
         print(
             "Authority down: probes and kiosk denied, health available, five jobs resumed after fresh grants",
             flush=True,
