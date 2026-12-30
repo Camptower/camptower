@@ -395,6 +395,47 @@ def test_camp_create_post_invalid_year_preserves_state_and_shows_errors(client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("editing", [False, True])
+def test_camp_period_error_links_to_the_field_without_changing_activation_or_features(
+    client, editing, django_capture_on_commit_callbacks
+):
+    client.force_login(_user_in_group(ADMIN_GROUP))
+    active = CampFactory(is_active=True)
+    if editing:
+        target = CampFactory(name="Juni", is_active=False, starts_on=date(2026, 6, 1), ends_on=date(2026, 6, 30))
+        CampFeatureOverride.objects.create(camp=target, feature_id="meals", enabled=True)
+    url = reverse("camp-edit", args=[target.pk]) if editing else reverse("camp-create")
+    before = list(Camp.objects.order_by("pk").values())
+    features = list(CampFeatureOverride.objects.order_by("pk").values())
+    payload = _valid_camp_payload(starts_on="2026-07-12", ends_on="2026-07-01", feature_meals="")
+
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = client.post(url, payload)
+    assert list(Camp.objects.order_by("pk").values()) == before
+    assert list(CampFeatureOverride.objects.order_by("pk").values()) == features
+    assert not callbacks
+    assert response.status_code == 200
+    html = response.content.decode()
+    summary = next(element for element in _parse_html(html) if "camp-settings__errors" in element.classes)
+    message = "Das Enddatum darf nicht vor dem Startdatum liegen."
+    assert message in summary.normalized_text()
+    assert any(element.attrs.get("href") == "#id_ends_on" for element in summary.iter_all())
+    assert html.count(message) == 2
+    assert 'aria-describedby="id_ends_on_error"' in html
+    assert 'value="2026-07-12"' in html and 'value="2026-07-01"' in html
+
+    response = client.post(url, {**payload, "ends_on": "2026-07-12"})
+    assert response.status_code == 302
+    saved = Camp.objects.get(name=payload["name"])
+    assert response.url == reverse("camp-detail", args=[saved.pk])
+    assert saved.starts_on == saved.ends_on == date(2026, 7, 12)
+    assert saved.is_active == (not editing)
+    assert Camp.objects.get(pk=active.pk).is_active == editing
+    assert CampFeatureOverride.objects.get(camp=saved, feature_id="meals").enabled == editing
+    assert Camp.objects.count() == 2
+
+
+@pytest.mark.django_db
 def test_camp_create_post_success_creates_camp_and_feature_overrides(client):
     client.force_login(_user_in_group(ADMIN_GROUP))
 

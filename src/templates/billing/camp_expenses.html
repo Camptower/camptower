@@ -38,7 +38,7 @@
             <td role="cell" data-label="Aktionen" class="responsive-record-table__actions"><span class="responsive-record-table__label" aria-hidden="true">Aktionen</span>
               <div class="row-actions">
                 <a href="{% url 'shared-expense-approve' expense.pk %}" class="button button-small">Genehmigen &amp; Umlegen</a>
-                <button type="button" class="button button-small button-danger" data-open-reject-dialog data-expense-id="{{ expense.pk }}" data-expense-desc="{{ expense.description }}" data-reject-url="{% url 'shared-expense-reject' expense.pk %}">Ablehnen</button>
+                <button type="button" class="button button-small button-danger" id="reject-{{ expense.pk }}" aria-haspopup="dialog" data-open-reject-dialog data-expense-id="{{ expense.pk }}" data-expense-desc="{{ expense.description }}" data-reject-url="{% url 'shared-expense-reject' expense.pk %}">Ablehnen</button>
               </div>
             </td>
           </tr>
@@ -91,18 +91,20 @@
   </section>
 
     </div>
-  <dialog id="reject-dialog" closedby="any" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="reject-dialog-title">
+  <dialog id="reject-dialog" closedby="any" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="reject-dialog-title"
+          {% if rejection %}open data-invalid-trigger="reject-{{ rejection.pk }}" data-shared-form{% endif %}>
     <form method="dialog" class="dialog-heading">
       <h2 id="reject-dialog-title">Antrag ablehnen</h2>
       <button class="button button-secondary">Abbrechen</button>
     </form>
-    <form method="post" id="reject-form" class="form-grid">
+    <form method="post" id="reject-form" class="form-grid"{% if rejection %} action="{% url 'shared-expense-reject' rejection.pk %}"{% endif %}>
       {% csrf_token %}
-      <p class="hint" id="reject-expense-desc"></p>
-      <p class="dialog-field">
+      <p class="hint" id="reject-expense-desc">{% if rejection %}Ausgabe: {{ rejection.description }}{% endif %}</p>
+      <div class="dialog-field">
         <label for="rejection-reason">Begründung (Pflichtfeld)</label>
-        <textarea id="rejection-reason" name="rejection_reason" required rows="3" placeholder="Warum wird dieser Antrag abgelehnt?"></textarea>
-      </p>
+        <textarea id="rejection-reason" name="rejection_reason" required rows="3" placeholder="Warum wird dieser Antrag abgelehnt?"{% if reason_error %} autofocus aria-invalid="true" aria-describedby="reason-error"{% endif %}>{{ request.POST.rejection_reason }}</textarea>
+        {% if reason_error %}<ul class="errorlist" id="reason-error"><li>{{ reason_error }}</li></ul>{% endif %}
+      </div>
       <div class="form-actions">
         <button type="submit" class="button-danger">Antrag endgültig ablehnen</button>
       </div>

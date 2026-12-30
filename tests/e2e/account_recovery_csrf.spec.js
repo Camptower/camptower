@@ -50,3 +50,19 @@ test("Recovery-Seite behält Origin für CSRF-POST ohne Token im Referer", { tag
   expect(postRequest.headers()["referer"]).not.toContain(recoveryToken);
   expect(postResponse.status()).toBe(400);
 });
+
+test("Ungültiger Link bietet einen neuen Antrag ohne automatischen Versand", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 884 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const posts = [];
+  page.on("request", r => { if (r.method() === "POST") posts.push(new URL(r.url()).pathname); });
+  expect((await page.goto("/account/recovery/confirm/synthetic-invalid/")).status()).toBe(400);
+  const replacement = page.getByRole("link", { name: "Neuen Link anfordern" });
+  await expect(replacement).toHaveAttribute("href", "/account/recovery/");
+  await expect(page.getByRole("link", { name: "Zum Admin-Login" })).toHaveAttribute("href", "/login/");
+  await replacement.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/account\/recovery\/$/);
+  await expect(page.getByRole("button", { name: "Link anfordern" })).toBeVisible();
+  expect(posts).toEqual([]);
+});

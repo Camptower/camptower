@@ -32,10 +32,16 @@ MAX_XLSX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
 MAX_XLSX_EXPANSION_RATIO = 100
 MAX_XLSX_ARCHIVE_ENTRIES = 1000
 XLSX_ARCHIVE_READ_CHUNK = 64 * 1024
-REQUIRED_PARTICIPANT_COLUMNS = ["first_name", "last_name"]
+REQUIRED_PARTICIPANT_COLUMNS = {
+    "first_name": "Vorname",
+    "last_name": "Nachname",
+    "arrival_date": "Anreise",
+    "departure_date": "Abreise",
+    "hilfssatz": "Hilfssatz",
+    "berufssatz": "Berufssatz",
+}
 PARTICIPANT_COLUMNS = [
-    "first_name",
-    "last_name",
+    *REQUIRED_PARTICIPANT_COLUMNS,
     "email",
     "phone",
     "birth_date",
@@ -46,14 +52,33 @@ PARTICIPANT_COLUMNS = [
     "is_child",
     "is_youth_group",
     "is_companion",
-    "hilfssatz",
-    "berufssatz",
-    "arrival_date",
-    "departure_date",
     "booked_nights",
     "actual_nights",
     "notes",
 ]
+_TEXT_COLUMNS = {
+    "first_name": REQUIRED_PARTICIPANT_COLUMNS["first_name"],
+    "last_name": REQUIRED_PARTICIPANT_COLUMNS["last_name"],
+    "email": "E-Mail",
+    "phone": "Telefon",
+    "postal_code": "PLZ",
+    "notes": "Notizen",
+}
+_COLUMN_ALIASES = {
+    **{column: column for column in PARTICIPANT_COLUMNS},
+    **{label.lower(): column for column, label in REQUIRED_PARTICIPANT_COLUMNS.items()},
+    **{label.lower(): column for column, label in _TEXT_COLUMNS.items()},
+    "geburtsdatum": "birth_date",
+    "postleitzahl": "postal_code",
+    "geschlecht": "gender",
+    "kjfp_rolle": "kjfp_role",
+    "kjfp-rolle": "kjfp_role",
+    "kind": "is_child",
+    "jugendgruppe": "is_youth_group",
+    "begleitperson": "is_companion",
+    "gebuchte_nächte": "booked_nights",
+    "ist_nächte": "actual_nights",
+}
 
 
 def parse_date(value, field_name, errors):
@@ -61,7 +86,7 @@ def parse_date(value, field_name, errors):
         return value.date()
     if isinstance(value, datetime.date):
         return value
-    if not value or not str(value).strip():
+    if value is None or not str(value).strip():
         return None
     val_str = str(value).strip()
 
@@ -99,10 +124,14 @@ def parse_int(value, field_name, errors):
     if value in (None, ""):
         return 0
     try:
-        return int(Decimal(str(value).replace(",", ".")))
+        number = Decimal(str(value).replace(",", "."))
+        # Both night counts must fit a PositiveIntegerField on PostgreSQL as well as SQLite.
+        if number.is_finite() and 0 <= number < 2**31:
+            return int(number)
     except (InvalidOperation, ValueError):
-        errors.append(f"{field_name}: keine gültige Zahl")
-        return 0
+        pass
+    errors.append(f"{field_name}: keine gültige Zahl")
+    return 0
 
 
 def parse_decimal(value, field_name, errors, default="1"):
@@ -119,46 +148,6 @@ def normalize_row(raw, row_number):
     """Normalize and validate one raw CSV or XLSX participant import row."""
     errors = []
 
-    mapping = {
-        "vorname": "first_name",
-        "first_name": "first_name",
-        "nachname": "last_name",
-        "last_name": "last_name",
-        "anreise": "arrival_date",
-        "arrival_date": "arrival_date",
-        "abreise": "departure_date",
-        "departure_date": "departure_date",
-        "hilfssatz": "hilfssatz",
-        "berufssatz": "berufssatz",
-        "email": "email",
-        "e-mail": "email",
-        "telefon": "phone",
-        "phone": "phone",
-        "geburtsdatum": "birth_date",
-        "birth_date": "birth_date",
-        "plz": "postal_code",
-        "postleitzahl": "postal_code",
-        "postal_code": "postal_code",
-        "geschlecht": "gender",
-        "gender": "gender",
-        "kjfp_rolle": "kjfp_role",
-        "kjfp-rolle": "kjfp_role",
-        "kjfp_role": "kjfp_role",
-        "status": "status",
-        "kind": "is_child",
-        "is_child": "is_child",
-        "jugendgruppe": "is_youth_group",
-        "is_youth_group": "is_youth_group",
-        "begleitperson": "is_companion",
-        "is_companion": "is_companion",
-        "notizen": "notes",
-        "notes": "notes",
-        "gebuchte_nächte": "booked_nights",
-        "booked_nights": "booked_nights",
-        "ist_nächte": "actual_nights",
-        "actual_nights": "actual_nights",
-    }
-
     data = {}
     extra_notes = []
     provided_fields: set[str] = set()
@@ -170,8 +159,8 @@ def normalize_row(raw, row_number):
         # Convert None to empty string for string/text fields
         if v is None:
             v = ""
-        if k_lower in mapping:
-            mapped_field = mapping[k_lower]
+        if k_lower in _COLUMN_ALIASES:
+            mapped_field = _COLUMN_ALIASES[k_lower]
             provided_fields.add(mapped_field)
             data[mapped_field] = v
         else:
@@ -181,20 +170,12 @@ def normalize_row(raw, row_number):
     for column in PARTICIPANT_COLUMNS:
         data.setdefault(column, "")
 
-    for column in ["first_name", "last_name", "arrival_date", "departure_date", "hilfssatz", "berufssatz"]:
-        if not str(data.get(column, "")).strip():
-            label_map = {
-                "first_name": "Vorname",
-                "last_name": "Nachname",
-                "arrival_date": "Anreise",
-                "departure_date": "Abreise",
-                "hilfssatz": "Hilfssatz",
-                "berufssatz": "Berufssatz",
-            }
-            errors.append(f"{label_map.get(column, column)}: Pflichtfeld fehlt")
+    for column, label in REQUIRED_PARTICIPANT_COLUMNS.items():
+        if not str(data[column]).strip():
+            errors.append(f"{label}: Pflichtfeld fehlt")
 
-    data["arrival_date"] = parse_date(data.get("arrival_date"), "Anreise", errors)
-    data["departure_date"] = parse_date(data.get("departure_date"), "Abreise", errors)
+    for column in ("arrival_date", "departure_date"):
+        data[column] = parse_date(data[column], REQUIRED_PARTICIPANT_COLUMNS[column], errors)
 
     birth_date = parse_date(data.get("birth_date"), "Geburtsdatum", errors)
     if birth_date is not None and birth_date > timezone.localdate():
@@ -208,9 +189,20 @@ def normalize_row(raw, row_number):
         postal_code = str(raw_postal)
     else:
         postal_code = str(raw_postal).strip()
-    if len(postal_code) > 20:
-        errors.append("PLZ: darf höchstens 20 Zeichen lang sein")
     data["postal_code"] = postal_code
+
+    if extra_notes:
+        data["notes"] = "\n".join(filter(None, [str(data["notes"]), *extra_notes]))
+
+    # One invalid text value would roll back the whole batch on PostgreSQL.
+    for column, label in _TEXT_COLUMNS.items():
+        value = str(data[column])
+        limit = Participant._meta.get_field(column).max_length
+        if limit and len(value) > limit:
+            errors.append(f"{label}: darf höchstens {limit} Zeichen lang sein")
+        if "\x00" in value:
+            errors.append(f"{label}: enthält ein unzulässiges Nullzeichen")
+        data[column] = value
 
     gender_map = {
         "": "",
@@ -259,9 +251,10 @@ def normalize_row(raw, row_number):
         data[column] = parse_int(data.get(column), column, errors)
 
     for column in ["hilfssatz", "berufssatz"]:
-        val = parse_decimal(data.get(column), column, errors)
-        if val is not None and (val < 0 or val > 1):
-            errors.append(f"{column.capitalize()}: Wert muss zwischen 0 und 1 liegen")
+        label = REQUIRED_PARTICIPANT_COLUMNS[column]
+        val = parse_decimal(data[column], label, errors)
+        if not val.is_finite() or not 0 <= val <= 1:
+            errors.append(f"{label}: Wert muss zwischen 0 und 1 liegen")
         data[column] = val
 
     for column in ["is_child", "is_youth_group", "is_companion"]:
@@ -278,12 +271,6 @@ def normalize_row(raw, row_number):
             errors.append(f"Status: Ungültiger Status '{raw_status}'")
         else:
             data["status"] = matched_status
-
-    if extra_notes:
-        if data["notes"]:
-            data["notes"] += "\n" + "\n".join(extra_notes)
-        else:
-            data["notes"] = "\n".join(extra_notes)
 
     return ImportRow(
         row_number=row_number,

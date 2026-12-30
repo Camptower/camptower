@@ -565,6 +565,24 @@ def test_approve_shared_expense_locks_current_expense_row():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("reason", ["", "   ", "\t\n\u00a0"])
+def test_reject_shared_expense_requires_a_reason_before_status_or_notification(reason):
+    from billing.services import reject_shared_expense
+
+    expense = ExpenseFactory(status=Expense.Status.PENDING)
+    actor = ActorFactory()
+    before = Expense.objects.values().get(pk=expense.pk)
+    with (
+        patch("billing.services.transaction.on_commit") as queue_notification,
+        pytest.raises(ValidationError, match="Begründung"),
+    ):
+        reject_shared_expense(expense, rejected_by=actor, rejection_reason=reason)
+    assert Expense.objects.values().get(pk=expense.pk) == before
+    assert expense.status == Expense.Status.PENDING
+    queue_notification.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_reject_shared_expense_locks_pending_expense_and_updates_caller():
     from billing.services import reject_shared_expense
 
@@ -575,7 +593,7 @@ def test_reject_shared_expense_locks_pending_expense_and_updates_caller():
         patch("billing.services.Expense.objects.select_for_update", wraps=Expense.objects.select_for_update) as locked,
         patch("billing.services.transaction.on_commit") as queue_notification,
     ):
-        reject_shared_expense(expense, rejected_by=rejected_by, rejection_reason="Beleg unleserlich")
+        reject_shared_expense(expense, rejected_by=rejected_by, rejection_reason="  Beleg unleserlich\n")
 
     locked.assert_called_once_with()
     queue_notification.assert_called_once()

@@ -7,7 +7,45 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from billing.models import Expense
-from tests.factories import CampFactory, ParticipantFactory, UserFactory
+from tests.factories import CampFactory, ExpenseFactory, ParticipantFactory, UserFactory
+
+
+@pytest.mark.django_db
+def test_reject_expense_only_notifies_once_after_correcting_the_reason(client, django_capture_on_commit_callbacks):
+    user = UserFactory()
+    user.groups.add(Group.objects.get_or_create(name="Bearbeiter")[0])
+    client.force_login(user)
+    first = ExpenseFactory(status=Expense.Status.PENDING, description="Erster Antrag")
+    expense = ExpenseFactory(participant=first.participant, status=Expense.Status.PENDING, description="Zweiter Antrag")
+    url = reverse("shared-expense-reject", args=[expense.pk])
+    before = list(Expense.objects.order_by("pk").values())
+
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = client.post(url, {"rejection_reason": "   "})
+    assert list(Expense.objects.order_by("pk").values()) == before
+    assert not callbacks
+    assert response.status_code == 422
+    html = response.content.decode().split('id="reject-dialog"', 1)[1]
+    assert "Zweiter Antrag" in html and "Erster Antrag" not in html
+    assert f'action="{url}"' in html
+    assert 'aria-invalid="true"' in html and "Bitte gib eine Begründung an." in html
+    assert "autofocus" in html.split('<textarea id="rejection-reason"', 1)[1].split(">", 1)[0]
+
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = client.post(url, {"rejection_reason": "  Doppelter Beleg  "})
+    assert response.status_code == 302
+    assert response.url == reverse("camp-expenses", args=[expense.camp_id])
+    assert len(callbacks) == 1
+    assert Expense.objects.values().get(pk=first.pk) == before[0]
+    expense.refresh_from_db()
+    assert expense.status == Expense.Status.REJECTED
+    assert expense.rejection_reason == "Doppelter Beleg"
+    assert expense.approved_by == user
+    with django_capture_on_commit_callbacks() as callbacks:
+        assert client.post(url, {"rejection_reason": "   "}).status_code == 404
+    assert not callbacks
+    expense.refresh_from_db()
+    assert expense.rejection_reason == "Doppelter Beleg"
 
 
 @pytest.mark.django_db

@@ -1516,3 +1516,57 @@ def test_participant_entry_nonce_preserves_historical_entries_and_the_kiosk_key(
     rolled_back = MigrationExecutor(connection).migrate(previous).apps
     assert rolled_back.get_model("billing", "Charge").objects.get(kiosk_confirmation_nonce=kiosk_key).unit_price == 5
     assert rolled_back.get_model("billing", "Payment").objects.filter(participant_id=person.pk, amount=5).count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_private_catalog_upgrade_preserves_shift_journal_and_blocks_destructive_rollback():
+    from django.db.migrations.exceptions import IrreversibleError
+
+    previous = [("billing", "0117_offline_shift_operation")]
+    target = [("billing", "0118_private_offline_catalog")]
+    moment = timezone.now()
+    old = MigrationExecutor(connection).migrate(previous).apps
+    receipt = old.get_model("billing", "OfflineShiftOperation").objects.create(
+        owner="a" * 64,
+        authorization="b" * 64,
+        state="committed",
+        choice="c" * 32,
+        assignment_id=17,
+        resolved_at=moment,
+        expires_at=moment + timedelta(minutes=10),
+    )
+    current = MigrationExecutor(connection).migrate(target).apps
+    journal = current.get_model("billing", "OfflineShiftOperation")
+    upgraded = journal.objects.get(pk=receipt.pk)
+    assert upgraded.kind == "shift" and upgraded.assignment_id == 17
+    assert upgraded.choice == receipt.choice and upgraded.resolved_at == moment
+    assert upgraded.charge_id is None and upgraded.catalog_id is None
+
+    # Empty catalog permits reversing just 0118 without losing a historical shift.
+    restored = MigrationExecutor(connection).migrate(previous).apps
+    assert restored.get_model("billing", "OfflineShiftOperation").objects.get(pk=receipt.pk).assignment_id == 17
+    current = MigrationExecutor(connection).migrate(target).apps
+    catalog = current.get_model("billing", "OfflineCatalog").objects.create(
+        camp_id=1,
+        issued_at=moment,
+        expires_at=moment + timedelta(hours=1),
+        logout_tag="d" * 64,
+    )
+    journal = current.get_model("billing", "OfflineShiftOperation")
+    paid = journal.objects.create(
+        catalog=catalog,
+        owner="a" * 64,
+        authorization="b" * 64,
+        state="committed",
+        kind="drink",
+        choice="e" * 32,
+        charge_id=23,
+        resolved_at=moment,
+        expires_at=catalog.expires_at,
+    )
+    with pytest.raises(IrreversibleError, match="Buchungsbelege"):
+        MigrationExecutor(connection).migrate(previous)
+    assert journal.objects.get(pk=paid.pk).charge_id == 23
+    assert journal.objects.get(pk=receipt.pk).assignment_id == 17
+    assert not MigrationExecutor(connection).migration_plan(target)

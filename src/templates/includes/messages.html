@@ -1,0 +1,10 @@
+{% for message in messages %}
+  <section class="message {{ message.tags }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">
+    {% if message.extra_tags == "kiosk-checkin-error" %}
+      <strong>Check-in konnte nicht gespeichert werden</strong>
+      <p>{{ message }}</p>
+    {% else %}
+      {{ message }}
+    {% endif %}
+  </section>
+{% endfor %}
