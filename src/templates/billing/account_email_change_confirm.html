@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 {% block site_header %}{% endblock %}
-{% block title %}E-Mail-Änderung bestätigen | CampTower{% endblock %}
+{% block title %}E-Mail-Änderung bestätigen | {{ brand.name }}{% endblock %}
 {% block extra_styles %}{% if not user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}{% endblock %}
 {% block content %}
   <section class="login-card system-form-card email-change-confirm-card">
-    {% include "includes/system_form_heading.html" with heading="Anmelde-E-Mail bestätigen" only %}
+    {% include "includes/system_form_heading.html" with brand=brand heading="Anmelde-E-Mail bestätigen" only %}
     <dl class="own-profile-account-email">
       <dt>Bisherige E-Mail-Adresse</dt>
       <dd>{{ change_request.previous_email|default:"Nicht hinterlegt" }}</dd>

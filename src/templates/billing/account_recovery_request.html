@@ -3,7 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <section class="login-card system-form-card">
-    {% include "includes/system_form_heading.html" with heading=title intro="Wir senden einen zeitlich begrenzten Einmal-Link an die hinterlegte E-Mail-Adresse und an aktive Push-Geräte." only %}
+    {% include "includes/system_form_heading.html" with brand=brand heading=title intro="Wir senden einen zeitlich begrenzten Einmal-Link an die hinterlegte E-Mail-Adresse und an aktive Push-Geräte." only %}
     <form method="post" class="login-card__form">
       {% csrf_token %}
       {{ form.as_p }}

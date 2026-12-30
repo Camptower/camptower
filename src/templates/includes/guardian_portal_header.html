@@ -1,7 +1,7 @@
 {% load static %}
 <header class="topbar guardian-code__header">
   <a class="brand" href="{% url 'camp-list' %}">
-    <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
+    <img src="{{ brand.logo }}" alt="{{ brand.name }}">
     <span>Elternportal<small>Einladung ohne Konto</small></span>
   </a>
   {% include "includes/theme_toggle.html" %}

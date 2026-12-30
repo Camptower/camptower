@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format dashboard_charts static %}
-{% block title %}Übersicht · {{ camp.name }} · CampTower{% endblock %}
+{% block title %}Übersicht · {{ camp.name }} · {{ brand.name }}{% endblock %}
 {% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/dashboard.css' %}">{% endblock %}
 {% block content %}
 {% with phase=dashboard.phase.key people=dashboard.participants shifts=dashboard.shifts meals=dashboard.meals consent=dashboard.consent sales=dashboard.kiosk_sales expenses=dashboard.expenses %}
