@@ -1,4 +1,4 @@
-const { runDjangoShell, expect, test } = require("./fixtures");
+const { openAdmin, expect, test } = require("./fixtures");
 const { openAppearanceSwitch } = require("./kioskAccess");
 
 function expectContrast(foreground, background, minimum) {
@@ -41,22 +41,8 @@ async function openContrastByKeyboard(page) {
   return toggle;
 }
 
-async function signInApplicationAdmin(page, workerIndex) {
-  runDjangoShell(workerIndex, `
-from django.contrib.auth import get_user_model
-get_user_model().objects.create_superuser(
-    username="contrast-demo", email="contrast-demo@example.test", password="synthetic-demo-42",
-)
-`);
-  await page.goto("/login/");
-  await page.getByLabel("Benutzername oder E-Mail:").fill("contrast-demo@example.test");
-  await page.getByLabel("Passwort:").fill("synthetic-demo-42");
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/\/camps\/?$/);
-}
-
 test("high contrast is independent from the persisted light and dark theme", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
-  await signInApplicationAdmin(page, testInfo.workerIndex);
+  await openAdmin(page);
   const contrastToggle = await openAppearanceSwitch(page, "Hoher Kontrast");
   await expect(contrastToggle).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -105,11 +91,18 @@ test("high contrast is independent from the persisted light and dark theme", { t
   const indicator = await registration.evaluate(input => {
     const thumb = getComputedStyle(input, "::before");
     const style = getComputedStyle(input);
-    return { appearance: style.appearance, track: style.backgroundColor, thumb: thumb.backgroundColor, display: thumb.display };
+    return {
+      appearance: style.appearance,
+      track: style.backgroundColor,
+      thumb: thumb.backgroundColor,
+      display: thumb.display,
+      durations: [style.transitionDuration, thumb.transitionDuration],
+    };
   });
   if (indicator.display === "none") {
     expect(indicator.appearance).toBe("auto");
   } else {
+    expect(indicator.durations).toEqual(["0s", "0s"]);
     expectContrast(indicator.thumb, indicator.track, 3);
   }
 });

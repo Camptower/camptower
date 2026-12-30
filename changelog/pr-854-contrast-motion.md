@@ -2,7 +2,7 @@
 
 ## Verhalten
 
-„Hoher Kontrast“ folgt zunächst der Systemeinstellung. Der bestehende Schalter speichert „An“ und „Aus“ unabhängig vom Farbschema. Auf schmalen Bildschirmen bleiben bei Anmeldung, Kontowiederherstellung und gesperrtem Impressum beide Schalter vollständig sichtbar. Bei erzwungenen Farben nutzen die Schalter die Systempalette.
+„Hoher Kontrast“ folgt zunächst der Systemeinstellung. Der bestehende Schalter speichert „An“ und „Aus“ unabhängig vom Farbschema. Auf schmalen Bildschirmen bleiben bei Anmeldung, Kontowiederherstellung und gesperrtem Impressum beide Schalter vollständig sichtbar. Bei erzwungenen Farben nutzen die Schalter die Systempalette. In der Lageranlage wechseln Knopf und Schalterfläche dabei ohne Zwischenfarben.
 
 Bei reduzierter Bewegung wechseln Schalter und Registrierungsfortschritt direkt. Ein Haken markiert erledigte Schritte, die Unterstreichung den aktuellen Schritt. Die Kioskhilfe behält ihre Textanleitungen und blendet animierte Beispiele aus.
 

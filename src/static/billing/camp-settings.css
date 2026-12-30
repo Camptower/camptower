@@ -269,8 +269,12 @@
     border-color: CanvasText;
     background-color: Canvas;
     forced-color-adjust: none;
+    transition: none;
   }
-  .camp-toggle-row input.camp-toggle-input[type="checkbox"]::before { background-color: CanvasText; }
+  .camp-toggle-row input.camp-toggle-input[type="checkbox"]::before {
+    background-color: CanvasText;
+    transition: none;
+  }
   .camp-toggle-row input.camp-toggle-input[type="checkbox"]:checked {
     border-color: CanvasText;
     background-color: CanvasText;
