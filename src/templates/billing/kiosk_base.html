@@ -6,9 +6,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
-    <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
+    <link rel="icon" type="{% if brand.custom_logo %}image/png{% else %}image/svg+xml{% endif %}" href="{{ brand.logo }}">
+    <link rel="apple-touch-icon" sizes="192x192" href="{% if brand.custom_logo %}{{ brand.logo }}{% else %}{{ pwa_icon_url }}{% endif %}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
+    {% if brand.custom_name %}<meta name="apple-mobile-web-app-title" content="{{ brand.name }}{% if pwa_surface == 'admin' %} Verwaltung{% elif pwa_surface == 'central' %} Zentralkiosk{% endif %}">{% endif %}
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
@@ -27,10 +28,10 @@
     {% block site_header %}<header class="topbar kiosk-topbar">
       <div class="kiosk-topbar__brand">
         <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}">
-          <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
+          <img src="{{ brand.logo }}" alt="{{ brand.name }}">
           <span class="kiosk-brand__copy">
             {% if kiosk_access_prompt %}
-              <span class="kiosk-brand__label">CampTower</span>
+              <span class="kiosk-brand__label"{% if brand.custom_name %} style="overflow-wrap:anywhere"{% endif %}>{{ brand.name }}</span>
               <span class="kiosk-brand__context">Lagerzugang</span>
             {% else %}
               <span class="kiosk-brand__label">Kiosk</span>

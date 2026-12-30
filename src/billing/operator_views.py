@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 
+from . import branding
 from .models import FirstAdminBootstrapLock, OperatorPolicy, PasskeyCredential
 from .operator_policy import (
     fingerprint,
@@ -41,13 +42,28 @@ class PolicyForm(forms.Form):
     )
 
     def __init__(self, request: HttpRequest | None, section: str, initial: dict[str, Any]):
-        super().__init__(request.POST if request else None, initial=initial, auto_id=f"id_{section}_%s")
+        super().__init__(
+            request.POST if request else None,
+            files=request.FILES if request else None,
+            initial=initial,
+            auto_id=f"id_{section}_%s",
+        )
         self.order_fields([name for name in self.fields if name != "current_password"])
         allowed = {*self.fields, "csrfmiddlewaretoken"}
         self.invalid = bool(
             request
             and (
-                request.FILES or any(key not in allowed or len(request.POST.getlist(key)) != 1 for key in request.POST)
+                any(
+                    key != "logo" or "logo" not in self.fields or len(request.FILES.getlist(key)) != 1
+                    for key in request.FILES
+                )
+                or any(
+                    key not in allowed
+                    or len(request.POST.getlist(key)) != 1
+                    # Browsers submit an empty multipart part for an unselected file.
+                    or (key == "logo" and (request.POST[key] != "" or key in request.FILES))
+                    for key in request.POST
+                )
             )
         )
 
@@ -59,6 +75,31 @@ class PolicyForm(forms.Form):
 
 
 SWITCH_CHOICES = [("off", "Aus"), ("on", "Aktiv")]
+
+
+class BrandingForm(PolicyForm):
+    display_name = forms.CharField(
+        label="Anzeigename der Installation",
+        max_length=40,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "CampTower"}),
+    )
+    logo = forms.FileField(
+        label="Logo", required=False, widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"})
+    )
+    reset_brand = forms.ChoiceField(
+        choices=[("yes", "Standard wiederherstellen")], required=False, widget=forms.HiddenInput
+    )
+
+    def clean_display_name(self) -> str:
+        name = self.cleaned_data["display_name"]
+        if not name.isprintable():
+            raise forms.ValidationError("Gib einen einzeiligen Namen ein.")
+        return name
+
+    def clean_logo(self) -> tuple[bytes, bytes, bytes] | None:
+        upload = self.cleaned_data["logo"]
+        return branding.prepare_logo(upload) if upload else None
 
 
 class PasskeyForm(PolicyForm):
@@ -222,6 +263,12 @@ def _overview(
         "push_active": push_policy().enabled,
         "history": OperatorPolicy.objects.all()[:10],
     }
+    brand = branding.current()
+    context["branding_form"] = (
+        bound
+        if section == "branding"
+        else BrandingForm(None, "branding", {"display_name": brand.display_name, "revision": brand.revision})
+    )
     for name, cls in FORMS.items():
         row = latest(name)
         context[name + "_form"] = bound if name == section else cls(None, name, _initial(name, row))
@@ -331,6 +378,14 @@ def _apply(request: HttpRequest, section: str, form: PolicyForm) -> tuple[int, s
         return 200, ""
     FirstAdminBootstrapLock.objects.get_or_create(pk=1)
     FirstAdminBootstrapLock.objects.select_for_update().get(pk=1)
+    if section == "branding":
+        brand = branding.current()
+        data = form.cleaned_data
+        if brand.revision != data["revision"]:
+            form.add_error(None, "Zwischenzeitlich geändert. Bitte lade die Seite neu.")
+            return 409, ""
+        branding.save_branding(brand, data["display_name"], data["logo"], bool(data["reset_brand"]))
+        return 200, ""
     previous = latest(section)
     initial = _initial(section, previous)
     if initial["revision"] != form.cleaned_data["revision"]:
@@ -355,9 +410,9 @@ def _apply(request: HttpRequest, section: str, form: PolicyForm) -> tuple[int, s
 @sensitive_post_parameters()
 def update_policy(request: HttpRequest, section: str) -> HttpResponse:
     """Apply one known form only. GET and unrelated settings cannot mutate policy."""
-    if section not in FORMS:
+    if section != "branding" and section not in FORMS:
         raise Http404
-    form = FORMS[section](request, section, {})
+    form = (BrandingForm if section == "branding" else FORMS[section])(request, section, {})
     status, token = 200, ""
     if form.is_valid():
         status, token = _apply(request, section, form)
