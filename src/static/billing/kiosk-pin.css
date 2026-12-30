@@ -126,6 +126,15 @@
 .kiosk-pin-registration > p { margin: 0; }
 
 .kiosk-page-layout__form-error { margin-bottom: 1rem; }
+.wizard-dialog .form-group .errorlist {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  list-style: none;
+}
+.wizard-dialog .form-group :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
 .kiosk-page-layout__notes-group { margin-top: 0.75rem; }
 
 @media (min-width: 700px) and (orientation: landscape) {

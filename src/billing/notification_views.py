@@ -298,7 +298,7 @@ def kiosk_notification_subscribe(request: HttpRequest) -> JsonResponse:
     if participant is None:
         return JsonResponse({"error": "Private Kiosk-Anmeldung erforderlich."}, status=403)
     if denied := _feature_denied(participant.camp, "notifications"):
-        return JsonResponse({"error": denied.content.decode(denied.charset)}, status=denied.status_code)
+        return JsonResponse({"error": denied}, status=403)
     return _subscribe(request, _kiosk_family_member(request, participant) or participant, participant_owner=True)
 
 
@@ -465,7 +465,7 @@ def kiosk_notification_test(request: HttpRequest, subscription_id: int) -> JsonR
     if participant is None:
         return JsonResponse({"error": "Private Kiosk-Anmeldung erforderlich."}, status=403)
     if denied := _feature_denied(participant.camp, "notifications"):
-        return JsonResponse({"error": denied.content.decode(denied.charset)}, status=denied.status_code)
+        return JsonResponse({"error": denied}, status=403)
     queue_test_notification(
         _kiosk_family_member(request, participant) or participant,
         participant_owner=True,

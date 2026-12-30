@@ -1,0 +1,19 @@
+{{ form.non_field_errors }}
+{% for field in form.visible_fields %}
+  {% if field.errors %}
+    <p><a href="#{{ field.id_for_label }}">{{ field.label }} · {{ field.errors|join:" " }}</a></p>
+  {% endif %}
+{% endfor %}
+<script nonce="{{ request.csp_nonce }}">
+  const errorSummary = document.currentScript.parentElement;
+  errorSummary.focus();
+  errorSummary.addEventListener("click", event => {
+    const link = event.target.closest("a[href^='#']");
+    if (!link) return;
+    const field = document.getElementById(link.hash.slice(1));
+    if (!field) return;
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center" });
+  });
+</script>

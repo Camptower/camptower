@@ -11,6 +11,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
+from .importers import REQUIRED_PARTICIPANT_COLUMNS
 from .models import Camp, Charge, DrinkEntry, Participant, Settlement, SettlementRun
 from .services import calculate_camp_settlements, calculate_participant_settlement, get_cost_center_evaluation, money
 from .spreadsheet_security import SPREADSHEET_FORMULA_PREFIXES, safe_spreadsheet_cell
@@ -220,12 +221,7 @@ def participant_import_template_response():
     sheet.title = "Teilnehmer"
 
     headers = [
-        "Vorname*",
-        "Nachname*",
-        "Anreise*",
-        "Abreise*",
-        "Hilfssatz*",
-        "Berufssatz*",
+        *(f"{label}*" for label in REQUIRED_PARTICIPANT_COLUMNS.values()),
         "Email",
         "Telefon",
         "Status",

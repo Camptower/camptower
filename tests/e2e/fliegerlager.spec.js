@@ -2760,7 +2760,7 @@ test("Import flow: upload CSV and confirm", async ({ page }) => {
   await expect(page.getByText("Import Test")).toBeVisible();
   await page.getByRole("button", { name: "Gültige Zeilen importieren" }).click();
 
-  await expect(page.getByText("1 Teilnehmer wurden importiert.")).toBeVisible();
+  await expect(page.getByText("1 Teilnehmer wurde importiert.")).toBeVisible();
   await expect(page.locator(".status-badge").first()).toContainText("Sommerlager Import");
 });
 

@@ -39,17 +39,19 @@
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
-      <div class="kiosk-header-actions">
-        {% block kiosk_install %}
-        {% if kiosk_mode == "private" and not kiosk_access_prompt %}
-          <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
-        {% endif %}
-        {% endblock %}
-        {% include "includes/kiosk_countdown.html" %}
-        <nav class="kiosk-nav">
-          {% block kiosk_nav %}{% endblock %}
-        </nav>
-      </div>
+      {% if not stale_form %}
+        <div class="kiosk-header-actions">
+          {% block kiosk_install %}
+          {% if kiosk_mode == "private" and not kiosk_access_prompt %}
+            <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+          {% endif %}
+          {% endblock %}
+          {% include "includes/kiosk_countdown.html" %}
+          <nav class="kiosk-nav">
+            {% block kiosk_nav %}{% endblock %}
+          </nav>
+        </div>
+      {% endif %}
     </header>{% endblock %}
     {% if offline_shifts and participant and not active_family_member and participant|offline_adult %}
       <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
@@ -57,16 +59,7 @@
       </div>
     {% endif %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
-      {% for message in messages %}
-        {% if message.extra_tags == "kiosk-checkin-error" %}
-          <section class="message {{ message.tags }}" role="alert">
-            <strong>Check-in konnte nicht gespeichert werden</strong>
-            <p>{{ message }}</p>
-          </section>
-        {% else %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endif %}
-      {% endfor %}
+      {% include "includes/messages.html" %}
       {% block content %}{% endblock %}
     </main>
     <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
@@ -108,9 +101,11 @@
         </a>
       </nav>
     {% endif %}
-    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
-      {% csrf_token %}
-    </form>
+    {% if not stale_form %}
+      <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+        {% csrf_token %}
+      </form>
+    {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -185,7 +180,7 @@
         })();
       </script>
     {% endif %}
-    {% if participant %}
+    {% if participant or kiosk_signed_in and not stale_form %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
           const hideSignedInContent = () => {
@@ -201,7 +196,11 @@
           window.addEventListener("pageshow", (event) => {
             if (event.persisted) {
               hideSignedInContent();
-              window.location.reload();
+              {% if kiosk_signed_in %}
+                window.location.replace("{{ kiosk_urls.home }}");
+              {% else %}
+                window.location.reload();
+              {% endif %}
             }
           });
         })();

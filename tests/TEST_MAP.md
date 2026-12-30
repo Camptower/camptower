@@ -1,6 +1,6 @@
 # Test-Landkarte
 
-Im Stand von [Paket 1 des UI-Audits](../docs/design/ui-audit.md#paket-1-versand) enthält `tests/` **177 pytest-Module, 40 Playwright-Spezifikationen und 1 direkten Node-Test**. Gesammelt wurden 4.010 Python-Fälle und 233 Fälle je Browser, davon jeweils 109 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
+Im Stand von [Paket 2 des UI-Audits](../docs/design/ui-audit.md#paket-2-validierung-und-fehlerwege) enthält `tests/` **177 pytest-Module, 41 Playwright-Spezifikationen und 1 direkten Node-Test**. Einschließlich der [Nachprüfung mit zwei Tabs](../docs/design/stitch-review/validierung/pruefung.md#k6--sitzungswechsel-in-zwei-tabs) sind es 4.086 Python-Fälle und 254 Fälle je Browser, davon jeweils 126 mit `@cross-browser`. Auf Main nach #843 waren es 4.010 und 240, davon 112 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
 
 ## Testebenen und Auswahl
 
@@ -301,6 +301,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/contrast_mode.spec.js`](e2e/contrast_mode.spec.js)
 - [`e2e/mobile_overlay_scroll.spec.js`](e2e/mobile_overlay_scroll.spec.js)
 - [`e2e/mobile_touch_form_metadata.spec.js`](e2e/mobile_touch_form_metadata.spec.js)
+- [`e2e/validation_paths.spec.js`](e2e/validation_paths.spec.js) prüft ungültige Dienstvorlagen, Ablehnung, Freigabe und Buchung, die gültige Teilmenge eines Imports, veraltete Formulare sowie Rückwege im privaten und zentralen Kiosk. Die Tests vergleichen Feldfokus, gesendete Anfragen und Datenbankzustand.
 
 ### Einwilligungen, Rechtsseiten, Konto und Wartung
 
@@ -315,7 +316,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/guardian_correction.spec.js`](e2e/guardian_correction.spec.js)
 - [`e2e/kiosk_login_layout.spec.js`](e2e/kiosk_login_layout.spec.js)
 - [`e2e/kiosk_maintenance.spec.js`](e2e/kiosk_maintenance.spec.js)
-- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js)
+- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js) prüft den Kontowechsel, die Zurück-Navigation und die Abmeldung nach Inaktivität. Zwei Tabs teilen eine Uhr, damit auch ein zweiter Abmeldeversuch nach einer abgewiesenen Anfrage auffällt.
 - [`e2e/kiosk_pin_pad.spec.js`](e2e/kiosk_pin_pad.spec.js)
 - [`e2e/legal_pages.spec.js`](e2e/legal_pages.spec.js)
 - [`e2e/login_email_change.spec.js`](e2e/login_email_change.spec.js)

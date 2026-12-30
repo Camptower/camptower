@@ -120,9 +120,7 @@
         {% endwith %}
       {% endif %}
       <div class="admin-content">
-        {% for message in messages %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endfor %}
+        {% include "includes/messages.html" %}
         {% block content %}{% endblock %}
       </div>
     </main>

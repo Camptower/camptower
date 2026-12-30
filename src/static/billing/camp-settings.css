@@ -65,19 +65,7 @@
 .camp-settings__feature-help { padding: 0 .1rem .5rem; }
 .camp-settings__status { padding: 1.25rem; background: var(--panel-soft) !important; }
 .camp-settings__status-line { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
-.camp-settings .camp-settings__errors,
-.camp-settings .message.error.camp-settings__errors {
-  margin: 0;
-  border: 1px solid var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-:root[data-theme="dark"] .camp-settings .camp-settings__errors,
-:root[data-theme="dark"] .camp-settings .message.error.camp-settings__errors {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
+.camp-settings .camp-settings__errors { margin: 0; }
 .camp-settings__errors h2 { margin: 0 0 .4rem; font-size: 1rem; color: inherit; }
 .camp-settings__errors p { margin: .35rem 0 0; color: inherit; }
 .camp-settings .camp-settings__errors .errorlist { color: inherit; }
@@ -143,6 +131,12 @@
   color: var(--muted);
   font-size: .875rem;
   line-height: 1.35;
+}
+.camp-settings:has(.camp-settings__errors) .camp-settings__switch-status:empty {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .camp-settings__switch-status[data-state="pending"] { border-color: var(--line); background: var(--panel-soft); }
 .camp-settings__switch-status[data-state="success"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
