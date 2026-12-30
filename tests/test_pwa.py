@@ -107,6 +107,7 @@ def test_invalid_central_kiosk_login_does_not_start_autologout_timer(kiosk_clien
 
 
 @pytest.mark.parametrize("path", ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"])
+@pytest.mark.django_db
 def test_platform_icon_fallbacks_redirect_to_app_icon(client, path):
     response = client.get(path)
 
@@ -183,6 +184,7 @@ def test_switching_kiosk_modes_clears_participant_session(kiosk_client):
         ("pwa-manifest-central", "/central/kiosk/", "/central/kiosk/", "camptower-icon"),
     ],
 )
+@pytest.mark.django_db
 def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, expected_start, expected_icon):
     response = client.get(reverse(route_name))
 

@@ -15,4 +15,4 @@ Bei reduzierter Bewegung wechseln Schalter und Registrierungsfortschritt direkt.
 
 - `tests/test_motion_audit.py`, `tests/test_pwa.py` und `tests/test_offline_shifts.py` prüfen CSS und Cache-Stände.
 - `tests/e2e/contrast_mode.spec.js`, `accessibility_navigation_focus.spec.js`, `camp_list_and_create.spec.js` und `consent_checkbox_visual.spec.js` prüfen Farben, Tastatur und Zustände. Der Einwilligungstest stellt das zuvor aktive Lager wieder her.
-- Vor der Freigabe die Cache-Stände mit parallelen PWA- und Branding-Änderungen abgleichen und alle Tests in GitHub CI ausführen. Erzwungene Farben wurden im Browser emuliert.
+- `tests/e2e/offline_shifts.spec.js` prüft den Wechsel zum privaten Cache 99 mit dem Branding aus #848 und den einmaligen Abgleich einer offenen Anfrage. Vor der Freigabe den Cache-Stand erneut mit #851 abgleichen. Erzwungene Farben wurden im Browser emuliert.
