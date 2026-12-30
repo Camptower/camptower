@@ -9,7 +9,8 @@
 | Reproduktion und Ausgangsrevision | [`c3e517eaf0c9a73567189d8bbf6c457f33717907`](https://github.com/Camptower/camptower/commit/c3e517eaf0c9a73567189d8bbf6c457f33717907) |
 | Lokaler Branch | `fix/paket-3-konto-sitzung` |
 | Git-Baum `src/` | `b258850758b8081870d6d8eccd964b4a4f8b9be5` |
-| Git-Baum `tests/` | `a0714a38195a28a0160582ec360c474b6ebef5d5` |
+| Git-Baum `tests/` zum ersten lokalen Nachweis | `a0714a38195a28a0160582ec360c474b6ebef5d5` |
+| Git-Baum `tests/` nach Korrektur des Cache-Tests | `f899dd29b7a4fcdfbd8b93b3713f24bfcb49ec00` |
 | Späterer Main-Abgleich | `4937a7211b4329adaabe3d2aa31c43143958f0ff` aktualisiert ausschließlich die Ruff-Mindestversion in `requirements-dev.txt`. Lokal läuft Ruff 0.17.8. |
 
 Der [Branding-Entwurf #848](https://github.com/Camptower/camptower/pull/848) auf `cf55494d3caf7e52d5d4e5ce6e19148512d4ed65` berührt ebenfalls `kiosk_home.html`, `kiosk_base.html`, `pwa_views.py` und `test_pwa.py`. [#849](https://github.com/Camptower/camptower/pull/849) auf `8b6f408a1e5f0b577495298a70d4707b65eb7c0e` berührt `tests/TEST_MAP.md`. Eine isolierte Dreiwegeprüfung der fünf Dateien mit `git merge-file --stdout` ergab keine Textkonflikte. Die beiden fremden Arbeitsstände wurden dabei weder verändert noch gemeinsam ausgeführt. Vor einer späteren Integration den tatsächlich freien Cache-Stand prüfen. Die globalen Kontrast- und Bewegungsregeln, der Teilnehmerimport und die Screenshot-Lösung aus #842 bleiben unverändert.
@@ -26,6 +27,8 @@ Nur lokale Testdaten, isolierte Testdatenbanken, lokaler Mailadapter und lokale 
 - N8 begann mit neun fehlgeschlagenen PDF-Prüfungen. Allein die Formatkorrektur ließ drei Fälle mit zu geringem Spaltenabstand offen. Mit der angepassten Mengenspalte bestanden alle neun. Der anschließende PDF-Schwerpunkt mit Berechtigungen, Laufdaten, Auszahlung, Anhang im Testpostfach und Datei-Exporten bestand mit 43 Fällen.
 
 ## Serverseite
+
+In [Lauf 52792220167](https://github.com/Camptower/camptower/actions/runs/52792220167/job/163408797775) erwartete der Test der anonymen Offline-Schichtseite noch `fliegerlager-kiosk-v98-private-v2`. Die Schichtseite verwendet dieselbe Kioskversion 99 wie der Service Worker und ergänzt `-private-v2`. Die Abweichung war lokal reproduzierbar. Nach Anpassung des exakten Vergleichswerts in `test_offline_shifts.py` bestanden zusätzlich je 13 gezielte Prüfungen mit SQLite und PostgreSQL 17.12. Die Tests zu CSRF, fehlender Freigabe, ausgeschalteter Funktion, Anonymität und Trennung der drei Bereiche blieben erhalten. Der Anwendungscode änderte sich dabei nicht.
 
 | Prüfung | Ergebnis |
 | --- | --- |
