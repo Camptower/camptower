@@ -5,7 +5,7 @@
 {% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/limits.css' %}">{% endblock %}
 {% block content %}
   <section class="login-card system-form-card limits-setup">
-    {% include "includes/system_form_heading.html" with heading="Ersteinrichtung" intro="Lege den ersten Admin-Benutzer für diese Installation an." only %}
+    {% include "includes/system_form_heading.html" with brand=brand heading="Ersteinrichtung" intro="Lege den ersten Admin-Benutzer für diese Installation an." only %}
     <form method="post" class="login-card__form">
       {% csrf_token %}
       {{ form.non_field_errors }}

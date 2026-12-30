@@ -1570,3 +1570,31 @@ def test_private_catalog_upgrade_preserves_shift_journal_and_blocks_destructive_
     assert journal.objects.get(pk=paid.pk).charge_id == 23
     assert journal.objects.get(pk=receipt.pk).assignment_id == 17
     assert not MigrationExecutor(connection).migration_plan(target)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_branding_upgrade_keeps_offline_catalog_and_protects_existing_branding():
+    from django.db.migrations.exceptions import IrreversibleError
+
+    previous = [("billing", "0118_private_offline_catalog")]
+    target = [("billing", "0119_instance_branding")]
+    old = MigrationExecutor(connection).migrate(previous).apps
+    moment = timezone.now()
+    catalog = old.get_model("billing", "OfflineCatalog").objects.create(
+        camp_id=1,
+        issued_at=moment,
+        expires_at=moment + timedelta(hours=1),
+        logout_tag="a" * 64,
+    )
+    current = MigrationExecutor(connection).migrate(target).apps
+    assert not current.get_model("billing", "InstanceBranding").objects.exists()
+    restored = MigrationExecutor(connection).migrate(previous).apps
+    assert restored.get_model("billing", "OfflineCatalog").objects.get(pk=catalog.pk).logout_tag == catalog.logout_tag
+    current = MigrationExecutor(connection).migrate(target).apps
+    branding = current.get_model("billing", "InstanceBranding")
+    branding.objects.create(pk=1, display_name="Bungalowfahrt")
+    with pytest.raises(IrreversibleError, match="Erscheinungsbild"):
+        MigrationExecutor(connection).migrate(previous)
+    assert branding.objects.get(pk=1).display_name == "Bungalowfahrt"
+    assert current.get_model("billing", "OfflineCatalog").objects.filter(pk=catalog.pk).exists()
