@@ -327,6 +327,34 @@ body:has(.admin-shell) {
 }
 .admin-shell .comparison-table-viewport > .comparison-table { width: max-content; min-width: max-content; }
 .admin-shell .participant-settlements .comparison-table { min-width: 54rem; }
+
+/* The template opts in only when its first column is a meaningful row identity.
+   The scroll padding also leaves room for non-sticky controls focused by keyboard. */
+.admin-shell .admin-table-scroll:has(> table[data-row-identity]) {
+  --identity-width: min(12rem, 34vw);
+  scroll-padding-inline-start: var(--identity-width);
+  container-type: inline-size;
+}
+.admin-shell table[data-row-identity] > :is(thead, tbody) > tr > :first-child:not([colspan]) {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: min(8rem, var(--identity-width));
+  max-width: var(--identity-width);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-inline-end: 1px solid var(--admin-line);
+  background: var(--admin-surface);
+}
+.admin-shell table[data-row-identity] > thead > tr > th:first-child,
+.admin-shell table[data-row-identity] > tbody > tr:hover > td:first-child:not([colspan]) {
+  background: var(--admin-surface-muted);
+}
+.admin-shell .row-identity-context { display: none; }
+@container (max-width: 54rem) {
+  .admin-shell .row-identity-context { display: block; color: var(--admin-muted); }
+}
+
 .admin-shell .admin-table-scroll > .pending-registration-table {
   min-width: 62rem;
   table-layout: fixed;

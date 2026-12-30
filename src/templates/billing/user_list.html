@@ -11,7 +11,7 @@
     <a class="button" href="{% url 'user-create' %}">Nutzer anlegen</a>
   </div>
   <div class="admin-table-scroll user-directory-table" role="region" tabindex="0" aria-label="Nutzerkonten">
-  <table data-sortable data-filterable data-filter-placeholder="Name oder E-Mail …">
+  <table class="responsive-record-table" data-sortable data-filterable data-filter-placeholder="Name oder E-Mail …">
     <thead>
       <tr>
         <th>Benutzer</th>
@@ -23,14 +23,14 @@
     <tbody>
       {% for row in user_rows %}
         <tr>
-          <td>
+          <td data-label="Benutzer"><div>
             <strong>{{ row.user.get_full_name|default:row.user.username }}</strong>
             <span class="user-directory-identity">{{ row.user.email|default:row.user.username }}</span>
             {% if row.user.get_full_name and row.user.email %}<span class="user-directory-secondary">{{ row.user.username }}</span>{% endif %}
             {% if row.phone %}<span class="user-directory-secondary">{{ row.phone }}</span>{% endif %}
             {% if row.user.is_superuser %}<span class="status-badge">Superuser</span>{% endif %}
-          </td>
-          <td><span class="status-badge">
+          </div></td>
+          <td data-label="Rolle"><span class="status-badge">
             {% if row.role == "admin" %}
               Admin
             {% elif row.role == "huebers" %}
@@ -39,7 +39,7 @@
               Bearbeiter
             {% endif %}
           </span></td>
-          <td>
+          <td data-label="Status"><div>
             {% if row.user.is_active %}
               <span class="status-badge status-badge--ok">Aktiv</span>
             {% else %}
@@ -48,8 +48,8 @@
             {% if row.is_locked_out %}
               <span class="status-badge status-badge--warning">Gesperrt</span>
             {% endif %}
-          </td>
-          <td>
+          </div></td>
+          <td data-label="Aktionen">
             <div class="actions">
               {% if row.is_locked_out %}
                 <form method="post" action="{% url 'user-unlock' row.user.pk %}">

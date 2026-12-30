@@ -30,17 +30,19 @@
       </div>
     </div>
     <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-articles" tabindex="0">
-      <table class="finance-table" data-sortable data-filterable>
+      <table class="finance-table" data-row-identity data-sortable data-filterable>
         <thead>
           <tr>
-            <th scope="col">Art</th><th scope="col">Beschreibung</th><th scope="col" class="finance-amount" data-sort-type="number">Buchungen</th><th scope="col" class="finance-amount" data-sort-type="number">Menge</th><th scope="col" class="finance-amount" data-sort-type="number">Summe</th>
+            <th scope="col">Beschreibung</th><th scope="col">Art</th><th scope="col" class="finance-amount" data-sort-type="number">Buchungen</th><th scope="col" class="finance-amount" data-sort-type="number">Menge</th><th scope="col" class="finance-amount" data-sort-type="number">Summe</th>
           </tr>
         </thead>
         <tbody>
           {% for article in report.articles %}
             <tr>
+              <td data-label="Beschreibung" data-sort-value="{{ article.description }}">
+                {{ article.description }}<small class="row-identity-context" aria-hidden="true">{{ article.kind_label }}</small>
+              </td>
               <td data-label="Art">{{ article.kind_label }}</td>
-              <td data-label="Beschreibung">{{ article.description }}</td>
               <td class="finance-amount" data-label="Buchungen">{{ article.booking_count }}</td>
               <td class="finance-amount" data-label="Menge">{{ article.quantity_total }}</td>
               <td class="finance-amount" data-label="Summe">{{ article.gross_total|money_eur }}</td>
@@ -61,7 +63,7 @@
       </div>
     </div>
     <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-meals" tabindex="0">
-      <table class="finance-table" data-sortable>
+      <table class="finance-table" data-row-identity data-sortable>
         <thead>
           <tr>
             <th scope="col">Mahlzeit</th>
@@ -94,7 +96,7 @@
       </div>
     </div>
     <div class="admin-table-scroll position-report__table" role="region" aria-labelledby="position-attendance" tabindex="0">
-      <table class="finance-table" data-sortable>
+      <table class="finance-table" data-row-identity data-sortable>
         <thead>
           <tr>
             <th scope="col" data-sort-type="date">Tag</th><th scope="col" class="finance-amount" data-sort-type="number">Zahlungskonten</th><th scope="col" class="finance-amount" data-sort-type="number">Familienmitglieder</th><th scope="col" class="finance-amount" data-sort-type="number">Personen gesamt</th>

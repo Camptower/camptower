@@ -309,11 +309,11 @@
         <p>Positionen, die durch automatische Preisregeln oder Förderungen entstanden sind.</p>
       </div>
     </div>
-    <div class="admin-table-scroll person-table" role="region" aria-label="Automatische Abrechnungspositionen" tabindex="0"><table data-sortable>
+    <div class="admin-table-scroll person-table" role="region" aria-label="Automatische Abrechnungspositionen" tabindex="0"><table data-row-identity data-sortable>
       <thead><tr><th>Position</th><th>Ziel</th><th data-sort-type="number">Menge</th><th data-sort-type="number">Einzelpreis</th><th data-sort-type="number">Förderung</th><th data-sort-type="number">Summe</th></tr></thead>
       <tbody>
         {% for line in settlement.automatic_lines %}
-          <tr><td>{{ line.label }}</td><td>{{ line.target_name|default:"Zahlungskonto" }}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price|money_eur }}</td><td>{{ line.subsidy_amount|money_eur }}</td><td>{{ line.total|money_eur }}</td></tr>
+          <tr><td data-sort-value="{{ line.label }}">{{ line.label }}<small class="row-identity-context" aria-hidden="true">{{ line.target_name|default:"Zahlungskonto" }}</small></td><td>{{ line.target_name|default:"Zahlungskonto" }}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price|money_eur }}</td><td>{{ line.subsidy_amount|money_eur }}</td><td>{{ line.total|money_eur }}</td></tr>
         {% empty %}
           <tr><td colspan="6">Keine automatischen Positionen vorhanden.</td></tr>
         {% endfor %}

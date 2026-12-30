@@ -1291,7 +1291,7 @@ test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrag
     const keys = await page.evaluate(() => caches.keys());
     expect(keys).not.toContain("fliegerlager-kiosk-v97");
     expect(keys).toContain("fliegerlager-central-v97");
-    expect(keys).toContain("fliegerlager-kiosk-v98-private-v2");
+    expect(keys).toContain("fliegerlager-kiosk-v99-private-v2");
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");

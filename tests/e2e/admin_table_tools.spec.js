@@ -1,4 +1,5 @@
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { writeFile } = require("node:fs/promises");
+const { fillSetupToken, expect, test, runDjangoShell, openAdmin } = require("./fixtures");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
 
 test.use({ serviceWorkers: "block" });
@@ -236,3 +237,242 @@ test("enhanced admin page keeps ARIA references intact and uses real buttons", a
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
+
+async function captureComparisonEvidence(page, testInfo, name) {
+  if (!process.env.CAMPTOWER_UI_EVIDENCE) return;
+  if (testInfo.project.name !== "webkit") {
+    await page.screenshot({ path: testInfo.outputPath(`${name}.png`), caret: "initial" });
+    return;
+  }
+  // WebKit's screenshot API injects an inline style to sync animations. A native
+  // screencast frame preserves the real surface and the strict style-src policy.
+  const frame = Promise.withResolvers();
+  await page.screencast.start({
+    size: page.viewportSize(),
+    quality: 100,
+    onFrame: ({ data }) => frame.resolve(data),
+  });
+  try {
+    await writeFile(testInfo.outputPath(`${name}.jpeg`), await frame.promise);
+  } finally {
+    await page.screencast.stop();
+  }
+}
+
+// A3: keep the identity visible while comparing the final amount of a row.
+test("participant settlement identity stays visible during horizontal scrolling", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+  const { browserErrors, failedRequests } = trackPageIssues(page);
+  const { campUrl } = await setupAdminWithCamp(page);
+  await createParticipant(page, campUrl, "Anna", "Alphabeispiel");
+  await createParticipant(page, campUrl, "Alexandria-Maria", "Sehrlanger-Testfamilienname");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(new URL("participant-settlements/", campUrl).href);
+  await waitForPageFonts(page);
+  const region = page.getByRole("region", { name: "Teilnehmerabrechnungen" });
+  const table = settlementTable(page);
+  await expect(region).toHaveAttribute("tabindex", "0");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await region.scrollIntoViewIfNeeded();
+  for (const fraction of [1, 0.5, 0]) {
+    await region.evaluate((el, f) => { el.scrollLeft = f * (el.scrollWidth - el.clientWidth); }, fraction);
+    const geometry = await region.evaluate(el => {
+      const viewport = el.getBoundingClientRect();
+      const cells = [...el.querySelectorAll("thead th:first-child, tbody tr td:first-child:not([colspan])")];
+      const last = el.querySelector("tbody tr td:last-child").getBoundingClientRect();
+      return {
+        maxScroll: el.scrollWidth - el.clientWidth,
+        scroll: el.scrollLeft,
+        viewportLeft: viewport.left,
+        viewportRight: viewport.right,
+        identity: cells.map(cell => {
+          const { left, right } = cell.getBoundingClientRect();
+          return { left, right, text: cell.textContent.trim() };
+        }),
+        lastLeft: last.left,
+        lastRight: last.right,
+      };
+    });
+    if (fraction === 1) await captureComparisonEvidence(page, testInfo, "a3-settlements-mobile-end");
+    expect(geometry.maxScroll).toBeGreaterThan(0);
+    expect(Math.abs(geometry.scroll - fraction * geometry.maxScroll)).toBeLessThanOrEqual(1);
+    for (const identity of geometry.identity) {
+      expect(identity.left, `${fraction}: ${identity.text} left`).toBeGreaterThanOrEqual(geometry.viewportLeft - 1);
+      expect(identity.right, `${fraction}: ${identity.text} right`).toBeLessThanOrEqual(geometry.viewportRight + 1);
+    }
+    if (fraction === 1) {
+      expect(geometry.lastLeft).toBeGreaterThanOrEqual(Math.max(...geometry.identity.map(cell => cell.right)) - 1);
+      expect(geometry.lastRight).toBeLessThanOrEqual(geometry.viewportRight + 1);
+    }
+  }
+  // Check real keyboard scrolling last. Its native animation must not race the
+  // deliberate endpoint/midpoint measurements above.
+  await region.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  expect(browserErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+// Each group uses its own synthetic camp and never changes the active camp.
+const comparisonGroups = {
+  "finance": ids => [
+    [`/camps/${ids.camp}/finance-details/`, "Gespeicherte Abrechnungsläufe", "Version"],
+    [`/camps/${ids.camp}/finance-details/`, "Kostenstellenauswertung", "Kostenstelle"],
+    [`/settlements/runs/${ids.run}/`, "Teilnehmerabrechnungen", "Teilnehmer"],
+    [`/participants/${ids.person}/?section=automatic`, "Automatische Abrechnungspositionen", "Position"],
+  ],
+  "meals and reports": ids => [
+    [`/camps/${ids.camp}/meals/`, "Caterer-Abendessen", "Datum"],
+    [`/camps/${ids.camp}/meals/`, "Frühstücksvorbestellungen", "Datum"],
+    [`/camps/${ids.camp}/auswertung/`, "Buchungen je Artikel", "Beschreibung"],
+    [`/camps/${ids.camp}/auswertung/`, "Mahlzeiten gesamt", "Mahlzeit"],
+    [`/camps/${ids.camp}/auswertung/`, "Anwesenheit pro Tag", "Tag"],
+  ],
+  "accounts, dispatch and shifts": ids => [
+    ["/users/", "Nutzerkonten", "Benutzer"],
+    [`/emails/batches/${ids.batch}/`, "Empfänger", "Adresse"],
+    [`/camps/${ids.camp}/shifts/`, "Alle Dienste", "Name"],
+  ],
+};
+
+async function checkCostCenterAmount(region) {
+  const view = await region.evaluate(viewport => {
+    const row = viewport.querySelector("tbody tr");
+    const amount = row.querySelector(".cost-center-result");
+    const right = viewport.getBoundingClientRect().left + viewport.clientLeft + viewport.clientWidth;
+    // Bring the result column into view, as when comparing balances before scrolling on to Details.
+    viewport.scrollLeft += amount.closest("td").getBoundingClientRect().right - right;
+    const value = amount.getBoundingClientRect();
+    const identity = row.cells[0].getBoundingClientRect();
+    return { left: viewport.getBoundingClientRect().left, right, id: identity.left,
+      idRight: identity.right, amountLeft: value.left, amountRight: value.right };
+  });
+  expect(view.id).toBeGreaterThanOrEqual(view.left - 1);
+  expect(view.amountLeft).toBeGreaterThanOrEqual(view.idRight - 1);
+  expect(view.amountRight).toBeLessThanOrEqual(view.right + 1);
+}
+
+async function checkComparisonViewport(region, heading, { card = false } = {}) {
+  const table = region.locator("table").first();
+  const header = table.locator("thead th").filter({ hasText: new RegExp(`^${heading}$`) });
+  await expect(header, heading).toHaveCount(1);
+  const col = await header.evaluate(cell => cell.cellIndex);
+  const rows = table.locator("tbody tr:visible").filter({ has: table.page().locator("td:not([colspan])") });
+  expect(await rows.count()).toBeGreaterThan(0);
+  await rows.first().scrollIntoViewIfNeeded();
+  const m = await region.evaluate((viewport, index) => {
+    viewport.scrollLeft = viewport.scrollWidth;
+    const rect = viewport.getBoundingClientRect();
+    const rowGeometry = [...viewport.querySelectorAll("tbody > tr")].filter(
+      row => row.getClientRects().length && !row.cells[0].hasAttribute("colspan"),
+    ).map(row => {
+      const id = row.cells[index].getBoundingClientRect();
+      const last = row.cells[row.cells.length - 1].getBoundingClientRect();
+      return { idLeft: id.left, idRight: id.right, lastLeft: last.left, lastRight: last.right };
+    });
+    return {
+      left: rect.left + viewport.clientLeft,
+      right: rect.left + viewport.clientLeft + viewport.clientWidth,
+      viewportWidth: document.documentElement.clientWidth,
+      max: viewport.scrollWidth - viewport.clientWidth,
+      scroll: viewport.scrollLeft,
+      rows: rowGeometry,
+    };
+  }, col);
+  expect(m.left, heading).toBeGreaterThanOrEqual(-1);
+  expect(m.right, heading).toBeLessThanOrEqual(m.viewportWidth + 1);
+  expect(m.scroll, heading).toBeCloseTo(m.max, 0);
+  if (card) expect(m.max, "Each record fits without horizontal scrolling").toBeLessThanOrEqual(1);
+  for (const cell of m.rows) {
+    expect(cell.idLeft, heading).toBeGreaterThanOrEqual(m.left - 1);
+    expect(cell.idRight, heading).toBeLessThanOrEqual(m.right + 1);
+    expect(cell.lastRight, heading).toBeLessThanOrEqual(m.right + 1);
+    if (!card) expect(cell.lastLeft, heading).toBeGreaterThanOrEqual(cell.idRight - 1);
+  }
+  if (m.max > 1) await expect(region).toHaveAttribute("tabindex", "0");
+}
+
+for (const [group, makeRoutes] of Object.entries(comparisonGroups)) {
+  test(`A3 comparison row identities: ${group}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+    await openAdmin(page);
+    await waitForPageFonts(page);
+    const { browserErrors, failedRequests } = trackPageIssues(page);
+    const ids = JSON.parse(runDjangoShell(testInfo.workerIndex, [
+      "import json",
+      "from tests.e2e.row_identity_data import row_identity_cases",
+      "print(json.dumps(row_identity_cases()))",
+    ].join("\n")).trim());
+    let lastPath;
+    for (const [url, label, heading] of makeRoutes(ids)) {
+      if (url !== lastPath) {
+        await page.goto(url);
+        await waitForPageFonts(page);
+        lastPath = url;
+      }
+      const region = page.getByRole("region", { name: label, exact: true });
+      const cards = heading === "Benutzer" || heading === "Adresse";
+      if (heading === "Benutzer") {
+        await page.getByRole("searchbox").fill(ids.locked);
+        await expect(region.getByRole("button", { name: "Timeout zurücksetzen" })).toBeVisible();
+      }
+      for (const [width, scheme] of [[390, "light"], [320, "dark"], [1440, "light"]]) {
+        await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+        await checkComparisonViewport(region, heading, { card: cards && width < 781 });
+        if (width < 781 && (heading === "Name" || heading === "Beschreibung")) {
+          // A repeated shift name or article description is not a unique identity by itself.
+          const context = region.locator("tbody tr:visible .row-identity-context");
+          expect(new Set(await context.allInnerTexts()).size).toBeGreaterThanOrEqual(2);
+          await expect(context.first()).toBeVisible();
+        }
+        if (heading === "Name" && width === 320) {
+          const action = region.getByRole("link", { name: "Bearbeiten" }).first();
+          await action.focus();
+          await expect(action).toBeFocused();
+          const focusVisible = await action.evaluate(link => {
+            const rect = link.getBoundingClientRect();
+            const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return top === link || link.contains(top);
+          });
+          expect(focusVisible, "Focused edit action is not covered by the fixed name").toBe(true);
+        }
+        if (process.env.CAMPTOWER_UI_EVIDENCE) {
+          const slug = (label || heading).replace(/[^a-z0-9]/gi, "-");
+          await region.locator("tbody tr:visible").first().evaluate(row => {
+            const rect = row.getBoundingClientRect();
+            window.scrollBy(0, rect.top - Math.max(75, (innerHeight - rect.height) / 2));
+          });
+          await captureComparisonEvidence(page, testInfo, `a3-${slug}-${width}-${scheme}`);
+        }
+        if (heading === "Kostenstelle" && width < 781) {
+          await checkCostCenterAmount(region);
+          if (process.env.CAMPTOWER_UI_EVIDENCE) {
+            await captureComparisonEvidence(page, testInfo, `a3-Kostenstelle-und-Ergebnis-${width}-${scheme}`);
+          }
+        }
+      }
+      if (heading === "Name") {
+        await region.getByRole("checkbox", { name: "Alle Dienste auswählen" }).check();
+        expect(await region.locator("tbody input:checked").count()).toBe(2);
+        await region.getByRole("button", { name: /^Name/ }).click();
+        await expect(region.getByRole("columnheader", { name: /^Name/ })).toHaveAttribute("aria-sort", "ascending");
+        await expect(region.getByRole("link", { name: "Bearbeiten" })).toHaveCount(2);
+      }
+    }
+    if (group === "accounts, dispatch and shifts") {
+      // Technical price input tables keep their controls; do not make every first cell sticky.
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.goto(`/camps/${ids.camp}/prices/`);
+      await waitForPageFonts(page);
+      const prices = page.getByRole("region", { name: "Lagerpauschalen" });
+      await expect(prices.locator("tbody tr").first().locator("td").first()).not.toHaveCSS("position", "sticky");
+      const price = prices.getByRole("spinbutton").first();
+      await price.focus();
+      await expect(price).toBeFocused();
+    }
+    expect(browserErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
+}

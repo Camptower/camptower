@@ -39,7 +39,7 @@
     <div class="info-callout info-callout--compact">
       <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
     </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-sortable>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-row-identity data-sortable>
       <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th class="finance-amount" data-sort-type="number">Offen</th></tr></thead>
       <tbody>
         {% for run in settlement_runs %}
@@ -121,7 +121,7 @@
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-sortable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-row-identity data-sortable>
         <thead>
           <tr>
             <th>Kostenstelle</th>

@@ -1,0 +1,5 @@
+In breiten Verwaltungstabellen bleibt beim seitlichen Scrollen sichtbar, zu welcher Person, Position, Mahlzeit oder welchem Dienst Werte und Aktionen gehören. Bei Diensten unterscheiden Datum und Uhrzeit gleichnamige Einträge, bei Artikeln die Buchungsart. Nutzerkonten und Versandempfänger zeigen ihre Aktionen auf schmalen Bildschirmen direkt in der jeweiligen Karte. Preislisten und die bestehende Anwesenheitsmatrix bleiben unverändert.
+
+- **Dateien:** Tabellen-Vorlagen in `src/templates/billing/`, gemeinsame Dienstzeit-Ausgabe, `admin-redesign.css` und `camp-list.css`. Cacheversion in `pwa_views.py` und die zugehörigen Sollwerte aktualisiert.
+- **Prüfung:** Fokussierte Playwright-Fälle für Zeilenkennung und letzte Spalte, Tastatur, Sortierung, Filter, lange Beschriftungen, gesperrte Nutzer, unveränderte Preisfelder und leere Listen. Die neuen Fälle verwenden ausschließlich synthetische Daten. Cache-Lebenszyklus und betroffene Django-Ansichten separat geprüft.
+- **Offen:** Vollständige GitHub-Pipeline, unabhängiges Review und Staging nach den jeweils erforderlichen Freigaben.

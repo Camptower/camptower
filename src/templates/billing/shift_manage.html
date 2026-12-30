@@ -29,15 +29,15 @@
           <button type="submit" class="button button-danger" id="bulk-delete-btn" disabled>Markierte Dienste löschen</button>
         </div>
       </div>
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Alle Dienste"><table data-sortable data-filterable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Alle Dienste"><table data-row-identity data-sortable data-filterable>
         <thead>
           <tr>
+            <th>Name</th>
             <th style="width: 40px; text-align: center;">
               <input type="checkbox" id="select-all-shifts" class="mobile-touch-target" aria-label="Alle Dienste auswählen">
             </th>
             <th data-sort-type="date">Datum</th>
             <th>Zeit</th>
-            <th>Name</th>
             <th data-sort-type="number">Benötigt</th>
             <th>Eingetragen</th>
             <th>Status</th>
@@ -47,16 +47,15 @@
         <tbody>
           {% for shift in shifts %}
             <tr>
+              <td data-sort-value="{{ shift.name }}">
+                {{ shift.name }}
+                <small class="row-identity-context" aria-hidden="true">{{ shift.date|date:"d.m.Y" }}{% if shift.start_time or shift.end_time %} · {% include "includes/shift_time_range.html" %}{% endif %}</small>
+              </td>
               <td style="text-align: center;">
                 <input type="checkbox" name="shift_ids" value="{{ shift.pk }}" class="shift-checkbox mobile-touch-target" aria-label="Dienst {{ shift.name }} auswählen">
               </td>
               <td>{{ shift.date|date:"d.m.Y" }}</td>
-              <td>
-                {% if shift.start_time %}{{ shift.start_time|time:"H:i" }}{% endif %}
-                {% if shift.start_time and shift.end_time %} - {% endif %}
-                {% if shift.end_time %}{{ shift.end_time|time:"H:i" }}{% endif %}
-              </td>
-              <td>{{ shift.name }}</td>
+              <td>{% include "includes/shift_time_range.html" %}</td>
               <td>{{ shift.required_slots }}</td>
               <td>
                 {% if shift.assignments.all %}

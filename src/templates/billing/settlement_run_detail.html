@@ -35,7 +35,7 @@
   <section class="panel stack">
     <h2 id="snapshot-title">Teilnehmerabrechnungen</h2>
     <div class="admin-table-scroll" role="region" aria-labelledby="snapshot-title" tabindex="0">
-      <table class="finance-table" data-sortable data-filterable data-filter-placeholder="Name suchen …">
+      <table class="finance-table" data-row-identity data-sortable data-filterable data-filter-placeholder="Name suchen …">
     <thead><tr><th>Teilnehmer</th><th>Status</th><th class="finance-amount" data-sort-type="number">Soll</th><th class="finance-amount" data-sort-type="number">Gezahlt</th><th class="finance-amount" data-sort-type="number">Vorgestreckt</th><th class="finance-amount" data-sort-type="number">Offen</th><th data-sort="none">Dokument</th></tr></thead>
     <tbody>
       {% for snapshot in snapshots %}
