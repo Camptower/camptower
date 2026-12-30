@@ -18,6 +18,18 @@ The [browser checks](../../../tests/e2e/contrast_mode.spec.js) compare rendered 
 
 With `prefers-reduced-motion: reduce`, CSS transitions and animations stop, including switch thumbs. The kiosk guide keeps written instructions visible and hides animated examples. The [registration wizard](../../../tests/e2e/accessibility_navigation_focus.spec.js) underlines the current step and marks completed steps with a check. Keyboard focus, `aria-current="step"` and the live step announcement remain available without movement.
 
+## Keyboard and contrast examples
+
+These Chromium captures use synthetic data from `c3e517e` (before) and `d2b1596` (after).
+
+| Screen | What to check |
+| --- | --- |
+| Administration, 1280 × 900 | The active switch thumb stands out against its track. Compare [before](high-contrast/vorher-admin-light-1280.png) and [after](high-contrast/nachher-admin-light-1280.png). |
+| Sign-in, 320 × 640 | Both switches fit on screen. Compare [before](high-contrast/vorher-login-dark-320.png) and [after](high-contrast/nachher-login-dark-320.png). |
+| New camp, 390 × 844 | [System colors distinguish the two switch positions](high-contrast/nachher-admin-forced-dark-off-390.png). |
+| Kiosk access, 1280 × 900 | [The empty input has a visible focus ring](high-contrast/nachher-kiosk-focus-1280.png). |
+| Registration, step two | The check and underline remain visible in [dark mode at 390 × 844](high-contrast/nachher-wizard-dark-390.png) and [forced colors at 320 × 720](high-contrast/nachher-wizard-forced-320.png). |
+
 ## Original synthetic captures of the light and dark palettes
 
 ![Desktop administration in high contrast light mode](high-contrast/desktop-light.png)
