@@ -3215,6 +3215,7 @@ def export_drinks_csv(request, camp_id):
 def export_workbook(request, camp_id):
     return camp_workbook_response(
         get_object_or_404(Camp, pk=camp_id),
+        use_product_filename=request.GET.get("filename") == "camptower",
         include_contact_pii=is_admin(request.user),
     )
 

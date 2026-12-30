@@ -98,7 +98,7 @@ test("global admin edits escaped legal pages and gets an explicit template actio
   await expect(legalText.locator("script")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/legal/datenschutz/");
-  await expect(page.locator(".legal-page-text")).toContainText("Fliegerlager-App");
+  await expect(page.locator(".legal-page-text")).toContainText("dieser Installation von CampTower ist:");
   await page.screenshot({ path: testInfo.outputPath("legal-page-mobile.png"), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });

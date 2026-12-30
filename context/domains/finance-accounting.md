@@ -26,6 +26,10 @@ Unter „Finanzen → Abrechnungsläufe & Kostenstellen“ können Admins [Koste
 
 [Rollengrenzen, Zuordnung und Export](../../tests/test_cost_center_management.py) und [Validierung und Statuswechsel](../../tests/test_custom_cost_centers.py) prüfen diese Regeln.
 
+## Arbeitsmappe unter Downloads
+
+Der [Downloadlink](../../src/templates/billing/camp_downloads.html) wählt mit `?filename=camptower` den festen Dateinamen `camptower-<Jahr>.xlsx`. Der Dokumenttitel enthält Instanzname, Lager und Jahr. Direkte Aufrufe ohne diese Auswahl behalten `fliegerlager-<Jahr>.xlsx` und die bisherigen Metadaten. Beide Varianten verwenden dieselben Tabellen und Rollenprüfungen. [Dateivergleich](../../tests/test_visible_branding.py) und [Kontaktdaten je Rolle](../../tests/test_view_permissions.py).
+
 ## Finanzexport eines Lagers
 
 [Finanzdaten exportieren](../../src/billing/finance_export_views.py) öffnet unter „Abrechnungsläufe und Kostenstellen“ den Zeitraumdialog für den aktuellen Stand. Die [gemeinsamen Daten](../../src/billing/finance_export.py) versorgen Excel für Admins und Bearbeiter sowie den [DATEV-Stapel](../../src/billing/datev_export.py) für Admins. Gespeicherte Abrechnungsläufe und KJFP bleiben getrennt. [Kontierung und Grenzen](../../docs/finance-export.md), [Rollen und Perioden](../../tests/test_finance_export_views.py), [Beträge](../../tests/test_finance_export.py) und [EXTF-Felder](../../tests/test_datev_export.py) gemeinsam prüfen.

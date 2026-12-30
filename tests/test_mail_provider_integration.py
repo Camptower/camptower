@@ -16,7 +16,7 @@ from billing.email_delivery import (
     send_configuration_test_email,
     send_due_email_deliveries,
 )
-from billing.models import EmailConfiguration, EmailDelivery, EmailTestLog
+from billing.models import EmailConfiguration, EmailDelivery, EmailTestLog, InstanceBranding
 from tests.factories import ParticipantFactory, SuperUserFactory
 
 pytestmark = pytest.mark.django_db
@@ -47,6 +47,7 @@ def test_admin_settings_switch_and_direct_test(client, api, caplog):
     config, connection = api
     config.provider = "smtp"
     config.save()
+    InstanceBranding.objects.create(pk=1, display_name="Sommerfahrt")
     client.force_login(SuperUserFactory())
     url = reverse("email-settings")
     page = client.get(url)
@@ -83,6 +84,10 @@ def test_admin_settings_switch_and_direct_test(client, api, caplog):
     assert EmailTestLog.objects.get().recipient_email == ""
     assert connection.request.call_count == 1
     assert json.loads(connection.request.call_args.kwargs["body"])["to"] == "owner@example.test"
+    assert (
+        json.loads(connection.request.call_args.kwargs["body"])["subject"]
+        == "Test der E-Mail-Einstellungen für Sommerfahrt"
+    )
     response(connection, 403, {"success": False, "errors": [{"code": 10208, "message": "private response"}]})
     result = client.post(url, data)
     assert result.status_code == 200
@@ -120,11 +125,23 @@ def test_staging_blocks_outbox_and_test_even_with_injected_connection(api, setti
     connection.request.assert_not_called()
 
 
-def test_local_instance_never_contacts_provider(api, settings):
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("", "CampTower"),
+        ("Fliegerlager Nord", "Fliegerlager Nord"),
+        ("Test\r\nBcc: invalid", "CampTower"),
+    ],
+)
+def test_local_instance_never_contacts_provider(api, settings, name, expected):
+    InstanceBranding.objects.create(pk=1, display_name=name)
     config, connection = api
     settings.LOCAL_TEST_INSTANCE = True
     settings.EMAIL_STAGING_ALLOWLIST = ("owner@example.test",)
     send_configuration_test_email(config, "OWNER@example.test")
+    assert mail.outbox[0].subject == f"Test der E-Mail-Einstellungen für {expected}"
+    assert mail.outbox[0].to == ["OWNER@example.test"]
+    assert config.from_email in mail.outbox[0].from_email
     assert len(mail.outbox) == 1
     connection.request.assert_not_called()
 
