@@ -3441,7 +3441,15 @@ def kiosk_self_register(request, kiosk_mode="private"):
 def kiosk_logout(request, kiosk_mode="private"):
     """Clear the active kiosk identity while preserving the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)
-    _clear_kiosk_session(request)
+    from .offline_shifts import revoke_catalogs
+
+    if kiosk_mode == "private" and request.session.get(KIOSK_PARTICIPANT_SESSION_KEY):
+        with transaction.atomic():
+            revoke_catalogs(request)
+            _clear_kiosk_session(request)
+            request.session.save()
+    else:
+        _clear_kiosk_session(request)
     messages.success(request, "Du wurdest vom Kiosk abgemeldet.")
     return redirect(_kiosk_route(kiosk_mode, "login"))
 
@@ -4541,6 +4549,41 @@ def _lock_meal_signups_for_bookings(
     return signups_by_key, created_keys
 
 
+def _save_kiosk_quick_charge(
+    locked_actor: Participant,
+    charge_participant: Participant,
+    target_family_member: ParticipantFamilyMember | None,
+    effective_rule: PriceRule,
+    quantity: int,
+    occurred_on: date,
+    booking_nonce: uuid.UUID | None,
+    *,
+    target: Participant | ParticipantFamilyMember | None = None,
+) -> Charge:
+    """Save an already authorized and locked kiosk item in the caller's transaction."""
+    target = target or locked_actor
+    position_report_description = f"{effective_rule.name} (Kiosk)"
+    charge_desc = position_report_description
+    if target != locked_actor:
+        charge_desc = f"{position_report_description} für {target.full_name}"
+
+    charge = Charge(
+        participant=charge_participant,
+        kind=(Charge.Kind.DRINK if effective_rule.kind == PriceRule.Kind.DRINK else Charge.Kind.FOOD),
+        description=charge_desc,
+        position_report_description=position_report_description,
+        quantity=quantity,
+        unit_price=effective_rule.unit_price,
+        foerdersatz=effective_rule.foerdersatz,
+        occurred_on=occurred_on,
+        family_member=target_family_member,
+        kiosk_booked_by=locked_actor,
+        kiosk_confirmation_nonce=booking_nonce,
+    )
+    charge.save()
+    return charge
+
+
 def _notify_linked_booking_by_id(
     charge_id: int,
     actor_id: int,
@@ -5593,29 +5636,16 @@ def kiosk_home(request, kiosk_mode="private"):
                                     booking_link = locked_booking_links.get(charge_participant.pk)
                                     if booking_link is None:
                                         raise PermissionDenied("Die Partner-Vollmacht ist nicht mehr aktiv.")
-                                position_report_description = f"{effective_rule.name} (Kiosk)"
-                                charge_desc = position_report_description
-                                if target != locked_actor:
-                                    charge_desc = f"{position_report_description} für {target.full_name}"
-
-                                charge = Charge(
-                                    participant=charge_participant,
-                                    kind=(
-                                        Charge.Kind.DRINK
-                                        if effective_rule.kind == PriceRule.Kind.DRINK
-                                        else Charge.Kind.FOOD
-                                    ),
-                                    description=charge_desc,
-                                    position_report_description=position_report_description,
-                                    quantity=quick_form.cleaned_data["quantity"],
-                                    unit_price=effective_rule.unit_price,
-                                    foerdersatz=effective_rule.foerdersatz,
-                                    occurred_on=occurred_on,
-                                    family_member=target_family_member,
-                                    kiosk_booked_by=locked_actor,
-                                    kiosk_confirmation_nonce=(booking_nonce if booking_index == 0 else None),
+                                charge = _save_kiosk_quick_charge(
+                                    locked_actor,
+                                    charge_participant,
+                                    target_family_member,
+                                    effective_rule,
+                                    quick_form.cleaned_data["quantity"],
+                                    occurred_on,
+                                    booking_nonce if booking_index == 0 else None,
+                                    target=target,
                                 )
-                                charge.save()
                                 if booking_link is not None or target_family_member is not None:
                                     create_kiosk_action_audit_log(
                                         camp=locked_camp,
