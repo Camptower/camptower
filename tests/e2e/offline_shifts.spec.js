@@ -1279,3 +1279,47 @@ test("Laufende Zugangsprüfung verschiebt die Auswahl im Dienstplan nicht",
     await expect(page.locator("#deadline")).toContainText("Abgleich bis");
     expect(network.claims).toBe(0);
   });
+
+test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrage genau einmal ab",
+  { tag: "@cross-browser" }, async ({ page, network }, info) => {
+    await page.goto("/healthz/");
+    await page.evaluate(async () => {
+      await caches.open("fliegerlager-kiosk-v97");
+      await caches.open("fliegerlager-kiosk-v98-private-v2");
+      await caches.open("fliegerlager-admin-v100");
+      await caches.open("fliegerlager-central-v97");
+    });
+    await openOffers(page, info);
+    const keys = await page.evaluate(() => caches.keys());
+    expect(keys).not.toContain("fliegerlager-kiosk-v97");
+    expect(keys).not.toContain("fliegerlager-kiosk-v98-private-v2");
+    expect(keys).toContain("fliegerlager-admin-v100");
+    expect(keys).toContain("fliegerlager-central-v97");
+    expect(keys).toContain("fliegerlager-kiosk-v99-private-v2");
+    network.disconnected = true;
+    await requestSlot(page);
+    await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+    const [pending] = await localRows(page);
+    runDjangoShell(info.workerIndex, `
+from billing.models import InstanceBranding
+InstanceBranding.objects.create(pk=1, display_name="Bungalowfahrt", revision=1)
+`);
+    try {
+      await page.goto("/kiosk/");
+      await expect(page.locator("#result")).toHaveText("Ergebnis offen");
+      expect(await localRows(page)).toEqual([pending]);
+      network.disconnected = false;
+      await page.getByRole("button", { name: "Jetzt abgleichen" }).click();
+      await expect(page.locator("#result")).toHaveText("Dienst übernommen", { timeout: 15000 });
+      await checkSettled(page);
+      const manifest = await page.evaluate(async () => (await fetch("/kiosk/manifest.webmanifest")).json());
+      expect(manifest).toMatchObject({ name: "Bungalowfahrt", id: "/kiosk/", scope: "/kiosk/", start_url: "/kiosk/" });
+      expect(network.accepted).toBe(1);
+      expect(counts(info)[0]).toBe(1);
+    } finally {
+      runDjangoShell(info.workerIndex, `
+from billing.models import InstanceBranding
+InstanceBranding.objects.filter(pk=1, display_name="Bungalowfahrt").delete()
+`);
+    }
+  });

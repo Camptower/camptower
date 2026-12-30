@@ -6,7 +6,7 @@
 {% block site_header %}
   <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% else %} kiosk-live-header--active{% endif %}">
     <div class="kiosk-live-header__brand">
-      <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+      <img class="kiosk-live-header__logo" src="{{ brand.logo }}" width="32" height="32" alt="{{ brand.name }}">
       <div class="kiosk-live-header__identity">
         {% if is_post_camp or is_pre_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
         <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>

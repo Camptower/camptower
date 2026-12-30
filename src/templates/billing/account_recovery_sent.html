@@ -3,7 +3,7 @@
 {% block title %}Anfrage erhalten{% endblock %}
 {% block content %}
   <section class="login-card system-form-card">
-    {% include "includes/system_form_heading.html" with heading="Anfrage erhalten" only %}
+    {% include "includes/system_form_heading.html" with brand=brand heading="Anfrage erhalten" only %}
     <p role="status">{{ message }}</p>
     <div class="form-actions">
       <a class="button button-secondary" href="{{ kiosk_login_url }}">Zum Kiosk</a>

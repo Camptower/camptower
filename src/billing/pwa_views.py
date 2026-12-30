@@ -4,6 +4,9 @@ from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
+from django.views.decorators.cache import never_cache
+
+from . import branding
 
 PWA_CACHE_VERSION = 97
 PWA_SURFACE_CACHE_VERSIONS = {
@@ -37,6 +40,7 @@ PWA_SURFACES: dict[str, dict[str, str]] = {
 }
 
 
+@never_cache
 def manifest(_request: HttpRequest, surface: str) -> JsonResponse:
     """Return a surface-specific web app manifest."""
     config = PWA_SURFACES[surface]
@@ -62,6 +66,15 @@ def manifest(_request: HttpRequest, surface: str) -> JsonResponse:
             "purpose": "maskable",
         },
     ]
+    brand = branding.current()
+    if brand.display_name:
+        suffix = {"admin": " Verwaltung", "kiosk": "", "central": " Zentralkiosk"}[surface]
+        short_suffix = {"admin": " Admin", "kiosk": "", "central": " ZK"}[surface]
+        manifest_config["name"] = brand.display_name + suffix
+        manifest_config["short_name"] = brand.display_name[: 16 - len(short_suffix)].rstrip() + short_suffix
+    if brand.digest:
+        for entry, variant in zip(icons, branding.VARIANTS, strict=True):
+            entry["src"] = branding.icon_url(brand, variant)
     return JsonResponse(
         {
             **manifest_config,
