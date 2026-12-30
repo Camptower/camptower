@@ -2,8 +2,9 @@
 
 ## Gerätemodi
 
-- `/kiosk/` ist für private Geräte. Die persönliche PIN-Anmeldung endet beim Schließen von Browser oder PWA; Push kann
-  nach einer ausdrücklichen Browserfreigabe aktiviert werden.
+- `/kiosk/` ist für private Geräte. Die persönliche PIN-Anmeldung kann nach dem Schließen von Browser oder PWA
+  fortbestehen. Vor der Weitergabe ausdrücklich abmelden und den Erfolg prüfen. Push lässt sich nach einer
+  ausdrücklichen Browserfreigabe aktivieren.
 - `/central/kiosk/` ist für gemeinsam verwendete Tablets. Dieser Modus meldet nach 120 Sekunden Inaktivität ab und
   stellt keine Push-Endpunkte bereit.
 - Verwaltungsseiten, privater Kiosk und zentraler Kiosk besitzen getrennte Manifeste, Service-Worker-Scopes und Caches.
@@ -19,9 +20,22 @@ Lager-PIN, persönlicher PIN und die kurze zentrale Teilnehmer-Session bilden ge
 
 ## Offline-Grenzen
 
-Der Service Worker speichert ausschließlich statische CSS-/JavaScript-Dateien, Icons, Logo und die generische
-Offline-Seite. Serverseitig gerenderte Geschäftsdaten, Formulare, Uploads, Exporte und Nicht-GET-Anfragen werden nicht
-gecached oder offline eingereiht. Eine Navigation ohne Netzwerk zeigt deshalb nur den Offline-Hinweis.
+Der Service Worker speichert statische Dateien und ausdrücklich gekennzeichnete anonyme Seiten.
+Beim Installieren prüft er Antworten und Dateitypen. Er speichert keine persönlichen Seiten, API-Antworten,
+Formulare, Uploads oder Exporte und wiederholt keine POST-Anfragen. Auf der Notfallkarte in
+Verwaltung, privatem und zentralem Kiosk bleibt **Offline · Eingaben gesperrt** auch beim
+Scrollen sichtbar. Eine Netzmeldung des Browsers hebt den Stopp nicht auf. Nach Prüfung des
+letzten Vorgangs die jeweilige Oberfläche über den angebotenen Link frisch öffnen.
+
+Im isolierten [Test der persönlichen PWA](architecture/offline-betrieb.md) lädt die installierte App
+nach der Anmeldung automatisch Angebote. **Buchungen · Offline bereit** zeigt den erfolgreichen ersten
+Abgleich an. Volljährige Hauptpersonen können für sich Getränke, Mahlzeiten und Dienste auswählen.
+Jede ausdrückliche Bestätigung speichert eine eigene Anfrage verschlüsselt in IndexedDB. Kosten und
+Dienstvergabe entstehen erst bei erfolgreicher Serverprüfung. **Offline · 2 Anfragen offen** bleibt
+beim Scrollen sichtbar. Bei unklarem Ausgang dieselbe Anfrage nicht neu stellen. Die geöffnete App
+versucht den Abgleich bei Netzrückkehr und nach einer Wartezeit auch bei weiterhin aktivem WLAN.
+Bei **Zugang prüfen** erneut mit demselben Konto anmelden oder die Leitung kontaktieren.
+Die Standardkonfiguration bleibt gesperrt. Das folgende Papierverfahren gilt unabhängig davon weiter.
 
 Manifest, Service Worker und statische Assets bleiben als technische PWA-Ressourcen erreichbar. Ohne gültigen
 Lagerzugang liefern Geschäftsrouten keine Daten und nehmen keine schreibenden Requests an.

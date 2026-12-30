@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+
+from config.views import access_denied
 
 from .feature_controls import feature_enabled
 from .kiosk_access import KIOSK_FAMILY_MEMBER_SESSION_KEY, clear_kiosk_identity_session
@@ -90,13 +92,13 @@ def kiosk_profile(request: HttpRequest, participant_id: int, kiosk_mode: str = "
         return redirect(_kiosk_route(kiosk_mode, "login"))
     actor, actor_family_member = identity
     if actor_family_member is not None or actor.pk != participant_id:
-        return HttpResponseForbidden("Dieses Profil darf nicht bearbeitet werden.")
+        return access_denied(request, detail="Dieses Profil darf nicht bearbeitet werden.")
 
     with transaction.atomic():
         locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=actor.camp_id)
         profile_editable = feature_enabled(locked_camp, "profile")
         if request.method == "POST" and not profile_editable:
-            return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+            return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
         participant = (
             Participant.objects.select_for_update()
             .select_related("camp")
@@ -163,14 +165,14 @@ def kiosk_family_member_profile(
     profile_editable = feature_enabled(actor.camp, "profile")
     family_editable = feature_enabled(actor.camp, "family")
     if request.method == "POST" and not (profile_editable and family_editable):
-        return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+        return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
 
     with transaction.atomic():
         locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=actor.camp_id)
         profile_editable = feature_enabled(locked_camp, "profile")
         family_editable = feature_enabled(locked_camp, "family")
         if request.method == "POST" and not (profile_editable and family_editable):
-            return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+            return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
         locked_actor = (
             Participant.objects.select_for_update()
             .select_related("camp")
@@ -186,11 +188,11 @@ def kiosk_family_member_profile(
             .first()
         )
         if target is None or (actor_family_member is not None and target.pk != actor_family_member.pk):
-            return HttpResponseForbidden("Dieses Familienprofil darf nicht bearbeitet werden.")
+            return access_denied(request, detail="Dieses Familienprofil darf nicht bearbeitet werden.")
         if actor_family_member is None and target.role != ParticipantFamilyMember.Role.CHILD:
-            return HttpResponseForbidden("Dieses Familienprofil darf nicht bearbeitet werden.")
+            return access_denied(request, detail="Dieses Familienprofil darf nicht bearbeitet werden.")
         if actor_family_member is not None and target.role != ParticipantFamilyMember.Role.COMPANION:
-            return HttpResponseForbidden("Dieses Familienprofil darf nicht bearbeitet werden.")
+            return access_denied(request, detail="Dieses Familienprofil darf nicht bearbeitet werden.")
 
         form = ParticipantFamilyMemberProfileForm(request.POST or None, instance=target)
         if not profile_editable or not family_editable:

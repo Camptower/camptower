@@ -17,6 +17,7 @@ from django.db.models import F
 from django.db.models.functions import Round
 from django.utils import timezone
 
+from .offline_versions import OfferQuerySet
 from .push_endpoints import PUSH_ENDPOINT_ERROR, is_allowed_push_endpoint
 from .receipt_storage import get_receipt_storage, receipt_upload_to
 
@@ -1689,6 +1690,8 @@ class PriceRule(TimeStampedModel):
     is_default = models.BooleanField(default=False)
     is_archived = models.BooleanField(default=False)
 
+    objects = OfferQuerySet.as_manager()
+
     class Meta:
         verbose_name = "Preisregel"
         verbose_name_plural = "Preisregeln"
@@ -2498,6 +2501,8 @@ class MealOrder(TimeStampedModel):
         related_name="unmarked_meal_orders",
     )
 
+    objects = OfferQuerySet.as_manager()
+
     class Meta:
         verbose_name = "Essensbestellung"
         verbose_name_plural = "Essensbestellungen"
@@ -2530,6 +2535,8 @@ class MealBookingOverride(TimeStampedModel):
         related_name="meal_booking_overrides",
     )
 
+    objects = OfferQuerySet.as_manager()
+
     class Meta:
         ordering = ["meal_date", "meal"]
         constraints = [
@@ -2550,6 +2557,8 @@ class MealPlanEntry(TimeStampedModel):
     meal_date = models.DateField()
     meal = models.CharField(max_length=20, choices=MealSignup.Meal.choices)
     description = models.TextField(blank=True)
+
+    objects = OfferQuerySet.as_manager()
 
     class Meta:
         verbose_name = "Speiseplan"
@@ -3721,6 +3730,23 @@ class ConsentReminderDelivery(TimeStampedModel):
         return f"Consent reminder {self.pk} ({self.status})"
 
 
+class InstanceBranding(models.Model):
+    """One public identity for this installation. Never retain the original upload."""
+
+    revision = models.PositiveBigIntegerField(default=0)
+    display_name = models.CharField(max_length=40, blank=True)
+    digest = models.CharField(max_length=64, blank=True)
+    small = models.BinaryField(default=bytes)
+    large = models.BinaryField(default=bytes)
+    maskable = models.BinaryField(default=bytes)
+
+    class Meta:
+        default_permissions = ()
+
+    def __str__(self) -> str:
+        return self.display_name or "CampTower"
+
+
 class OperatorPolicy(models.Model):
     """Immutable, per-section history. External keys and passwords never belong here."""
 
@@ -3748,3 +3774,99 @@ class OperatorPolicy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_section_display()} · #{self.pk}"
+
+
+class OfflineCatalog(models.Model):
+    """One bounded, server-issued offer set shared by its single-use journal slots."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    camp_id = models.PositiveBigIntegerField(db_index=True)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField(db_index=True)
+    offers = models.JSONField(default=dict)
+    drinks_changed_at = models.DateTimeField(null=True)
+    meals_changed_at = models.DateTimeField(null=True)
+    logout_tag = models.CharField(max_length=64, db_index=True)
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        default_permissions = ()
+
+    def __str__(self) -> str:
+        return str(self.pk)
+
+
+class OfflineShiftOperation(models.Model):
+    """Private operation journal. Retain the 0117 table, its shift receipts and single-use IDs."""
+
+    class State(models.TextChoices):
+        PREPARED = "prepared", "Vorbereitet"
+        COMMITTED = "committed", "Übernommen"
+        CONFLICT = "conflict", "Konflikt"
+        ABORTED = "aborted", "Abgebrochen"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.CharField(max_length=64, db_index=True)
+    authorization = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    offers = models.JSONField(default=dict)
+    catalog = models.ForeignKey(OfflineCatalog, on_delete=models.PROTECT, null=True, related_name="operations")
+    challenge = models.CharField(max_length=32, blank=True)
+    challenge_until = models.DateTimeField(null=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PREPARED)
+    choice = models.CharField(max_length=32, blank=True)
+    assignment_id = models.PositiveBigIntegerField(null=True)
+    charge_id = models.PositiveBigIntegerField(null=True)
+    kind = models.CharField(max_length=8, default="shift")
+    reason = models.CharField(max_length=24, blank=True)
+    resolved_at = models.DateTimeField(null=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        state="prepared",
+                        resolved_at__isnull=True,
+                        assignment_id__isnull=True,
+                        charge_id__isnull=True,
+                        choice="",
+                    )
+                    | models.Q(
+                        state="aborted",
+                        resolved_at__isnull=False,
+                        assignment_id__isnull=True,
+                        charge_id__isnull=True,
+                        choice="",
+                    )
+                    | (
+                        models.Q(state="committed", resolved_at__isnull=False)
+                        & (
+                            models.Q(kind="shift", assignment_id__isnull=False, charge_id__isnull=True)
+                            | models.Q(
+                                kind__in=["drink", "meal"],
+                                assignment_id__isnull=True,
+                                charge_id__isnull=False,
+                                catalog__isnull=False,
+                            )
+                        )
+                        & ~models.Q(choice="")
+                    )
+                    | (
+                        models.Q(
+                            state="conflict",
+                            resolved_at__isnull=False,
+                            assignment_id__isnull=True,
+                            charge_id__isnull=True,
+                        )
+                        & ~models.Q(choice="")
+                    )
+                ),
+                name="offline_private_valid_outcome",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.pk} · {self.get_state_display()}"

@@ -135,3 +135,25 @@ def test_e2e_settings_keep_uploads_and_backups_in_separate_worker_directories(sc
     with pytest.raises(ValueError):
         runpy.run_module("tests.e2e.server_settings")
     assert 'process.env.DJANGO_SETTINGS_MODULE = "tests.e2e.server_settings"' in GLOBAL_SETUP.read_text()
+
+
+def test_only_playwright_uses_low_cost_salted_pbkdf2(schema_dir, monkeypatch):
+    from django.contrib.auth.hashers import PBKDF2PasswordHasher, check_password, get_hasher, make_password
+    from django.test import override_settings
+
+    from config import settings
+
+    target = schema_dir / "e2e_3101_0.sqlite3"
+    clone_snapshot(schema_dir, target)
+    monkeypatch.setenv("E2E_DB_SNAPSHOT_DIR", str(schema_dir))
+    monkeypatch.setitem(settings.DATABASES, "default", {"ENGINE": "django.db.backends.sqlite3", "NAME": str(target)})
+    worker = runpy.run_module("tests.e2e.server_settings")
+    with override_settings(PASSWORD_HASHERS=worker["PASSWORD_HASHERS"]):
+        hasher = get_hasher()
+        assert isinstance(hasher, PBKDF2PasswordHasher)
+        assert 0 < hasher.iterations < PBKDF2PasswordHasher.iterations
+        encoded = make_password("synthetic")
+        assert encoded != make_password("synthetic")
+        assert check_password("synthetic", encoded)
+        assert not check_password("wrong", encoded)
+    assert type(get_hasher()) is PBKDF2PasswordHasher

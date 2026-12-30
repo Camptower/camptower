@@ -1,4 +1,4 @@
-{% load static %}
+{% load static offline %}
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
@@ -6,13 +6,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Kiosk{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
-    <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
+    <link rel="icon" type="{% if brand.custom_logo %}image/png{% else %}image/svg+xml{% endif %}" href="{{ brand.logo }}">
+    <link rel="apple-touch-icon" sizes="192x192" href="{% if brand.custom_logo %}{{ brand.logo }}{% else %}{{ pwa_icon_url }}{% endif %}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
+    {% if brand.custom_name %}<meta name="apple-mobile-web-app-title" content="{{ brand.name }}{% if pwa_surface == 'admin' %} Verwaltung{% elif pwa_surface == 'central' %} Zentralkiosk{% endif %}">{% endif %}
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
+    {% if offline_shifts %}
+      <script src="{% static 'billing/offline-shifts.js' %}" defer></script>
+    {% endif %}
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/kiosk-shell-layout.css' %}">
@@ -24,10 +28,10 @@
     {% block site_header %}<header class="topbar kiosk-topbar">
       <div class="kiosk-topbar__brand">
         <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}">
-          <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
+          <img src="{{ brand.logo }}" alt="{{ brand.name }}">
           <span class="kiosk-brand__copy">
             {% if kiosk_access_prompt %}
-              <span class="kiosk-brand__label">CampTower</span>
+              <span class="kiosk-brand__label"{% if brand.custom_name %} style="overflow-wrap:anywhere"{% endif %}>{{ brand.name }}</span>
               <span class="kiosk-brand__context">Lagerzugang</span>
             {% else %}
               <span class="kiosk-brand__label">Kiosk</span>
@@ -36,29 +40,27 @@
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
-      <div class="kiosk-header-actions">
-        {% block kiosk_install %}
-        {% if kiosk_mode == "private" and not kiosk_access_prompt %}
-          <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
-        {% endif %}
-        {% endblock %}
-        {% include "includes/kiosk_countdown.html" %}
-        <nav class="kiosk-nav">
-          {% block kiosk_nav %}{% endblock %}
-        </nav>
-      </div>
+      {% if not stale_form %}
+        <div class="kiosk-header-actions">
+          {% block kiosk_install %}
+          {% if kiosk_mode == "private" and not kiosk_access_prompt %}
+            <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+          {% endif %}
+          {% endblock %}
+          {% include "includes/kiosk_countdown.html" %}
+          <nav class="kiosk-nav">
+            {% block kiosk_nav %}{% endblock %}
+          </nav>
+        </div>
+      {% endif %}
     </header>{% endblock %}
+    {% if offline_shifts and participant and not active_family_member and participant|offline_adult %}
+      <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
+        <a href="{% url 'pwa-offline-shifts' %}" class="offline-page__status" id="shift-sync-link" data-cache="{{ offline_cache }}" data-logout-tag="{% logout_tag request %}"></a>
+      </div>
+    {% endif %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
-      {% for message in messages %}
-        {% if message.extra_tags == "kiosk-checkin-error" %}
-          <section class="message {{ message.tags }}" role="alert">
-            <strong>Check-in konnte nicht gespeichert werden</strong>
-            <p>{{ message }}</p>
-          </section>
-        {% else %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endif %}
-      {% endfor %}
+      {% include "includes/messages.html" %}
       {% block content %}{% endblock %}
     </main>
     <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
@@ -100,9 +102,11 @@
         </a>
       </nav>
     {% endif %}
-    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
-      {% csrf_token %}
-    </form>
+    {% if not stale_form %}
+      <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+        {% csrf_token %}
+      </form>
+    {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -177,7 +181,7 @@
         })();
       </script>
     {% endif %}
-    {% if participant %}
+    {% if participant or kiosk_signed_in and not stale_form %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
           const hideSignedInContent = () => {
@@ -193,7 +197,11 @@
           window.addEventListener("pageshow", (event) => {
             if (event.persisted) {
               hideSignedInContent();
-              window.location.reload();
+              {% if kiosk_signed_in %}
+                window.location.replace("{{ kiosk_urls.home }}");
+              {% else %}
+                window.location.reload();
+              {% endif %}
             }
           });
         })();

@@ -544,6 +544,9 @@ class CampForm(forms.ModelForm):
     def clean(self):
         """Preserve defaults for older clients that do not submit feature fields."""
         cleaned_data = super().clean()
+        start, end = cleaned_data.get("starts_on"), cleaned_data.get("ends_on")
+        if start and end and end < start:
+            self.add_error("ends_on", "Das Enddatum darf nicht vor dem Startdatum liegen.")
         current_states = feature_states(self.instance if self.instance.pk else None)
         for feature_id in self.feature_ids:
             if cleaned_data.get(f"feature_present_{feature_id}") != "1":
@@ -983,6 +986,12 @@ class ChargeForm(forms.ModelForm):
         if not self.is_bound and self.instance.pk:
             self.initial["foerdersatz"] = subsidy_percentage(self.instance.foerdersatz)
 
+    def clean_quantity(self) -> Decimal:
+        quantity: Decimal = self.cleaned_data["quantity"]
+        if quantity <= 0:
+            raise forms.ValidationError("Die Menge muss größer als 0 sein.")
+        return quantity
+
     class Meta:
         model = Charge
         fields = ["kind", "description", "family_member", "quantity", "unit_price", "foerdersatz", "occurred_on"]
@@ -995,7 +1004,10 @@ class ChargeForm(forms.ModelForm):
             "foerdersatz": "Fördersatz (%)",
             "occurred_on": "Datum",
         }
-        widgets = {"occurred_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
+        widgets = {
+            "quantity": forms.NumberInput(attrs={"min": "0.01"}),
+            "occurred_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
 
 
 class _ManualPriceRuleChoiceField(forms.ModelChoiceField):
@@ -1274,7 +1286,7 @@ class CustomCostCenterForm(forms.Form):
 class ParticipantImportForm(forms.Form):
     file = forms.FileField(
         label="Importdatei",
-        help_text="CSV oder XLSX mit den Spalten first_name, last_name, hilfssatz und berufssatz",
+        help_text="CSV oder XLSX, höchstens 5 MB.",
         validators=[FileExtensionValidator(allowed_extensions=["csv", "xlsx"])],
     )
 
@@ -1740,11 +1752,13 @@ class ParticipantRegistrationApprovalForm(forms.ModelForm):
         label="Preisrelevante Angaben geprüft",
         help_text="Kind, Jugendgruppe und Begleitperson wurden vor der Freigabe kontrolliert.",
         required=True,
+        error_messages={"required": "Bitte bestätige die Prüfung der Preismerkmale."},
     )
 
     class Meta:
         model = Participant
         fields = ["is_child", "is_youth_group", "is_companion", "hilfssatz", "berufssatz"]
+        help_texts = {"hilfssatz": "", "berufssatz": ""}
         labels = {
             "is_child": "Kind",
             "is_youth_group": "Jugendgruppe",
@@ -1771,7 +1785,7 @@ class ParticipantRegistrationApprovalForm(forms.ModelForm):
                 "berufssatz": "Berufssatz",
             }
             for field_name in self.RATE_FIELDS:
-                if cleaned_data.get(field_name) is None:
+                if field_name in cleaned_data and cleaned_data[field_name] is None:
                     self.add_error(
                         field_name,
                         f"Bitte gib den {rate_labels[field_name]} für die Jugendgruppe ein.",
@@ -2230,13 +2244,14 @@ class ShiftAssignmentRemoveForm(forms.Form):
 
 
 class DailyShiftTemplateForm(forms.ModelForm):
+    required_slots = forms.IntegerField(label="Benötigte Personen", min_value=1, initial=1)
+
     class Meta:
         model = DailyShiftTemplate
         fields = ["name", "description", "required_slots", "start_time", "end_time"]
         labels = {
-            "name": "Bezeichnung",
+            "name": "Name / Bezeichnung",
             "description": "Beschreibung / Aufgaben",
-            "required_slots": "Benötigte Personen",
             "start_time": "Startzeit",
             "end_time": "Endzeit",
         }

@@ -40,6 +40,11 @@ bleiben unverändert. [Tests](../../tests/test_operator_policy.py) prüfen
 den Direktzugriff, Identitätsbindung, Löschvorschau, Wiederherstellung und
 Parallelität.
 
+Unter **Erscheinungsbild** verwalten Betreiber [Name und Logo der Installation](../../docs/design/instance-branding/README.md).
+Die [Bildverarbeitung](../../src/billing/branding.py) speichert nur abgeleitete
+PNGs. Einstellungen gelten für alle Lager dieser Datenbank. [Tests](../../tests/test_branding.py)
+prüfen öffentliche Assets, Revisionsschutz und Rücksetzen.
+
 Unter **Updates und Sicherungen → Erweitert** führt
 [`updater-advanced`](../../src/billing/urls.py) zur dienstspezifischen
 Konfiguration. Die [Zugriffstests](../../tests/test_updater_settings.py)

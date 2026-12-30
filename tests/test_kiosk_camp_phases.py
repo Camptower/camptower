@@ -12,6 +12,104 @@ from tests.kiosk_helpers import authenticate_kiosk_session
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("mode,prefix", [("private", "kiosk"), ("central", "central-kiosk")])
+def test_kiosk_direct_denials_keep_mode_and_session_without_exposing_profile_or_writing(
+    kiosk_client, mode, prefix, django_capture_on_commit_callbacks
+):
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp)
+    companion = ParticipantFamilyMember.objects.create(
+        guardian=participant,
+        role=ParticipantFamilyMember.Role.COMPANION,
+        first_name="Vertraulich",
+        last_name="Begleitung",
+        email="begleitung@example.test",
+    )
+    for feature in ("shifts", "expenses", "self_registration"):
+        CampFeatureOverride.objects.create(camp=camp, feature_id=feature, enabled=False)
+    home = reverse(f"{prefix}-home")
+    logout = reverse(f"{prefix}-logout")
+    login = reverse(f"{prefix}-login")
+    shifts = reverse(f"{prefix}-shifts")
+    expenses = reverse(f"{prefix}-shared-expense-request")
+    profile = reverse(f"{prefix}-family-member-profile", args=[companion.pk])
+
+    assert kiosk_client.get(shifts).url == login
+    blocked = kiosk_client.post(reverse(f"{prefix}-self-register"))
+    assert blocked.status_code == 403
+    assert f'href="{login}"' in blocked.content.decode()
+    assert b">Abmelden<" not in blocked.content
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+    before = ParticipantFamilyMember.objects.values().get(pk=companion.pk)
+    for url in (shifts, expenses, profile):
+        for method in (kiosk_client.get, kiosk_client.post):
+            with django_capture_on_commit_callbacks() as callbacks:
+                response = method(url, {"next": "https://untrusted.invalid", "first_name": "Geändert"})
+            assert response.status_code == 403
+            assert not callbacks
+            html = response.content.decode()
+            assert "Zurück zum Kiosk" in html and f'href="{home}"' in html
+            assert f'action="{logout}"' in html and 'form="kiosk-logout-form"' in html
+            assert "Abmelden" in html and "csrfmiddlewaretoken" in html
+            assert "untrusted.invalid" not in html and companion.email not in html and companion.first_name not in html
+            assert "no-store" in response["Cache-Control"]
+            assert "hideSignedInContent()" in html
+            assert f'window.location.replace("{home}")' in html
+            assert "window.location.reload()" not in html
+    assert ParticipantFamilyMember.objects.values().get(pk=companion.pk) == before
+    assert not Expense.objects.exists()
+    assert kiosk_client.get(home).status_code == 200
+    assert kiosk_client.post(logout).status_code == 302
+    assert kiosk_client.get(shifts).url == login
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mode,prefix", [("private", "kiosk"), ("central", "central-kiosk")])
+def test_disabled_meal_calendar_only_explains_explicit_requests(kiosk_client, mode, prefix):
+    today = timezone.localdate()
+    camp = CampFactory(is_active=True, starts_on=today, ends_on=today + timedelta(days=4))
+    participant = ParticipantFactory(camp=camp)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = mode
+    session.save()
+    toggle = CampFeatureOverride.objects.create(camp=camp, feature_id="meals", enabled=False)
+    home = reverse(f"{prefix}-home")
+    for dialog in ("", "menu", "meal-calendar"):
+        response = kiosk_client.get(home, {"dialog": dialog} if dialog else {})
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert 'id="meal-calendar-dialog"' not in html
+        assert 'data-kiosk-card="food"' not in html
+        assert "Der Essenskalender ist für dieses Lager deaktiviert." in html
+        attrs = html.split("data-meal-calendar-unavailable", 1)[1].split(">", 1)[0]
+        assert ("hidden" in attrs) == (dialog != "meal-calendar")
+    toggle.enabled = True
+    toggle.save()
+    html = kiosk_client.get(home, {"dialog": "meal-calendar"}).content.decode()
+    assert 'id="meal-calendar-dialog"' in html
+    assert "Der Essenskalender ist für dieses Lager deaktiviert." not in html
+
+
+@pytest.mark.django_db
+def test_disabled_notifications_keep_json_denial_for_subscribe_and_test(kiosk_client):
+    camp = CampFactory(is_active=True)
+    participant = ParticipantFactory(camp=camp)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session[KIOSK_MODE_SESSION_KEY] = "private"
+    session.save()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="notifications", enabled=False)
+    for url in (reverse("kiosk-notification-subscribe"), reverse("kiosk-notification-test", args=[1])):
+        response = kiosk_client.post(url, {}, content_type="application/json")
+        assert response.status_code == 403
+        assert response.json() == {"error": "Diese Funktion ist für dieses Lager nicht freigegeben."}
+
+
+@pytest.mark.django_db
 def test_camp_phase_model_methods():
     today = timezone.localdate()
     pre_camp = CampFactory(year=2024, starts_on=today + timedelta(days=10), ends_on=today + timedelta(days=20))
