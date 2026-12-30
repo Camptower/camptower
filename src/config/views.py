@@ -61,6 +61,9 @@ def access_denied(
         "messages": (),
         "error_base": "base.html",
     }
+    if stale_form:
+        # CSRF failures can precede any database-backed view or authentication.
+        context["brand"] = branding.template_branding()
     if mode in {"private", "central"}:
         from billing.views import kiosk_denial_context
 

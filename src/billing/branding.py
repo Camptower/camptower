@@ -69,9 +69,9 @@ def icon_url(brand: InstanceBranding, variant: str = "192") -> str:
     return reverse("branding-icon", args=[brand.digest, variant])
 
 
-def template_branding(request: HttpRequest) -> dict[str, str]:
-    # Unrouted templates and the generic 404 must render without a database.
-    route = request.resolver_match
+def template_branding(request: HttpRequest | None = None) -> dict[str, str]:
+    # Generic errors and unrouted templates must render without a branding query.
+    route = request.resolver_match if request else None
     brand = current() if route and route.url_name != "page-not-found" else InstanceBranding()
     return {
         "name": str(brand),
