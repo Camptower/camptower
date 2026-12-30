@@ -10,7 +10,7 @@ Im Stand von [Paket 2 des UI-Audits](../docs/design/ui-audit.md#paket-2-validier
 | Pull Request | Qualitätschecks, Python-Tests und Browserprüfung nach CI-Konfiguration. Voller Chromium-Lauf als Browserbasis; Firefox und WebKit führen die als `@cross-browser` markierten Regressionen aus. | Nicht durch leichtere Tests ersetzen: separate PostgreSQL-Parallelität, Berechtigungsgrenzen, Release-/Sicherheitschecks. |
 | Integration auf `main` | Vollständige Browsermatrix ohne Auswahlfilter und Python; separate PostgreSQL-, Migrations-, Performance- und Sicherheitsprüfungen gemäß CI. | Ein grüner Teillauf ist kein Nachweis für die volle Matrix. |
 
-[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) bestimmen die Auswahl. Die Tabelle gilt für Codeänderungen. Reine Dokumentationsänderungen durchlaufen die Pfadprüfung, die Testmatrix entfällt. Zwei xdist-Worker teilen reguläre Python-Tests dateiweise auf (`--dist=loadfile`). `test_migrations.py` läuft getrennt und seriell. Der PostgreSQL-16-Job prüft parallele Zugriffe, die Staging-Hilfen und ausgewählte Einwilligungsabläufe. Für Auszahlungen, Betreiberregeln, Belegquoten und Laufzeitlimits prüft `test_actions_workflows.py` die explizite Auswahl der vier zusätzlichen PostgreSQL-Fälle. Unter SQLite übersprungene Sperrtests benötigen diesen Nachweis oder einen gezielten Lauf mit PostgreSQL.
+[CI-Konfiguration](../.github/workflows/ci.yml) und [Playwright-Konfiguration](../playwright.config.js) bestimmen die Auswahl. Die Tabelle gilt für Codeänderungen. Reine Dokumentationsänderungen durchlaufen die Pfadprüfung, die Testmatrix entfällt. Zwei xdist-Worker teilen reguläre Python-Tests dateiweise auf (`--dist=loadfile`). `test_migrations.py` läuft getrennt und seriell. Der PostgreSQL-16-Job prüft parallele Zugriffe, die Staging-Hilfen und ausgewählte Einwilligungsabläufe. Für Auszahlungen, Betreiberregeln, Belegquoten, Laufzeitlimits und DATEV-Profile prüft `test_actions_workflows.py` die explizite Auswahl der fünf zusätzlichen PostgreSQL-Fälle. Unter SQLite übersprungene Sperrtests benötigen diesen Nachweis oder einen gezielten Lauf mit PostgreSQL.
 
 ## Messbasis und bisherige Konsolidierung
 
@@ -195,6 +195,9 @@ node --test tests/requestFailureFilter.test.js
 - [`test_custom_tariffs.py`](test_custom_tariffs.py)
 - [`test_daily_settlement_backups.py`](test_daily_settlement_backups.py)
 - [`test_datev_export.py`](test_datev_export.py)
+- [`test_datev_profile_model.py`](test_datev_profile_model.py)
+- [`test_datev_profiles.py`](test_datev_profiles.py)
+- [`test_datev_validation.py`](test_datev_validation.py)
 - [`test_exporters.py`](test_exporters.py)
 - [`test_family_billing.py`](test_family_billing.py)
 - [`test_finance_export.py`](test_finance_export.py)
@@ -330,6 +333,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/camp_setting_switches.spec.js`](e2e/camp_setting_switches.spec.js)
 - [`e2e/cost_centers.spec.js`](e2e/cost_centers.spec.js)
 - [`e2e/dashboard.spec.js`](e2e/dashboard.spec.js)
+- [`e2e/datev_profile.spec.js`](e2e/datev_profile.spec.js)
 - [`e2e/finance_export.spec.js`](e2e/finance_export.spec.js)
 - [`e2e/fliegerlager.spec.js`](e2e/fliegerlager.spec.js)
 - [`e2e/kiosk_profile_stammdaten.spec.js`](e2e/kiosk_profile_stammdaten.spec.js)

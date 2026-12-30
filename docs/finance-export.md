@@ -22,7 +22,26 @@ Der Export zeigt den aktuellen Abrechnungsstand. Bei automatischen Preisregeln o
 
 ## DATEV einrichten
 
-Eine fachkundige Person muss Konten, Gegenkonten, Steuerschlüssel und Kostenrechnung mit dem Mandat abstimmen. Hinterlege im Webprozess die Umgebungsvariable `DATEV_EXPORT_CONFIG` als JSON-Objekt mit der dezimalen Lager-ID als Schlüssel. Für jedes Lager gelten genau ein Kopf und eine Liste von Regeln. Die folgenden Platzhalter sind absichtlich keine verwendbare Kontierung.
+Eine fachkundige Person muss Konten, Gegenkonten, Steuerschlüssel und Kostenrechnung mit dem Mandat abstimmen. Ohne gespeichertes Lagerprofil gilt weiter der Eintrag für genau dieses Lager in `DATEV_EXPORT_CONFIG`. Fehlt die Kontierung, bleibt Excel verfügbar. Bei der Installation wird nichts übernommen.
+
+### Lagerprofil prüfen und aktivieren
+
+1. Öffne im gewünschten Lager **Finanzdaten exportieren → DATEV-Profil verwalten**. Nur aktive Superuser können Profile und deren Verlauf einsehen oder ändern. Das Downloadrecht der Gruppe Admin reicht dafür nicht aus.
+2. Wähle **Übernahme prüfen** für eine Kopie des externen Profils oder erfasse Buchungskopf und Regeln im Formular und wähle **Vorschau prüfen**. Der Editor fasst bis zu 89 Regeln innerhalb des Django-Feldlimits. Größere Profile lassen sich vollständig aus der Umgebung übernehmen und dort zur erneuten Übernahme vorbereiten.
+3. Prüfe Lager-ID, Mandant, Wirtschaftsjahr und jede Zuordnung. Vergleiche sie mit der bisherigen Kontierung, soweit diese gültig ist. Jede Aktivierung ersetzt das gesamte Profil. Die Vorschau prüft auch unbenutzte Regeln und Überschneidungen. Ob alle Buchungen des gewählten Zeitraums abgedeckt sind, prüft der Download.
+4. Bestätige die Prüfung und gib innerhalb von fünf Minuten dein aktuelles lokales Passwort ein. Erst **Profil aktivieren** speichert die Revision. Bei zwischenzeitlichen Änderungen den aktuellen Stand laden und neu prüfen. Auch ein veraltetes Downloadformular muss neu geladen werden.
+
+Die jüngste Revision gilt sofort für neue DATEV-Downloads des Lagers, auch wenn der gewählte Zeitraum in der Vergangenheit liegt. Ein aktives Lagerprofil hat Vorrang vor der Umgebung. Bei beschädigtem Profil bricht der Export ab. Früher heruntergeladene Dateien und gespeicherte Abrechnungen bleiben unverändert. Der Verlauf zeigt Zeitpunkt, Benutzer-ID, Aktion und die jeweils gespeicherte Kontierung. Er ist kein Archiv heruntergeladener Dateien.
+
+### Zur externen Konfiguration zurückkehren
+
+Wähle **Rückkehr zur Umgebung prüfen**. Kontrolliere die angezeigte externe Kontierung und bestätige **Zur Umgebung zurückkehren** mit dem lokalen Passwort. Eine fehlende, ungültige oder inzwischen geänderte Quelle kann nicht bestätigt werden. Die Revision protokolliert die Rückkehr. Sie enthält keine Kopie der externen Werte. Spätere Änderungen an der Umgebung wirken nach einem Neustart aller Webprozesse. Halte die Konfiguration aller Instanzen identisch.
+
+Die Migration `0120_datev_profile_revision` legt nur die leere Verlaufstabelle an. Vor der ersten Aktivierung müssen alle Webprozesse das neue Verfahren unterstützen. Ältere Versionen lesen ausschließlich die Umgebung. Die Anwendung schützt auch inaktive Lager mit Verlauf vor Löschung. Die Rückkehr zur Umgebung bewahrt die Historie. Ein Datenbankrückbau auf `0119` ist nur bei leerer Verlaufstabelle möglich.
+
+### Format der externen Konfiguration
+
+Hinterlege im Webprozess die Umgebungsvariable `DATEV_EXPORT_CONFIG` als JSON-Objekt mit der dezimalen Lager-ID als Schlüssel. Für jedes Lager gelten genau ein Kopf und eine Liste von Regeln. Die folgenden Platzhalter sind absichtlich keine verwendbare Kontierung.
 
 ```json
 {
@@ -48,7 +67,7 @@ Eine fachkundige Person muss Konten, Gegenkonten, Steuerschlüssel und Kostenrec
 }
 ```
 
-Die Regel muss zu Art und Kategorie der Excel-Zeile passen. Optional begrenzt `cost_center_selector` die Auswahl auf eine konkrete CampTower-Kennung. Genau eine Regel muss passen. Eine allgemeine Regel und eine passende spezifische Regel sind mehrdeutig. `side` bezeichnet Soll (S) oder Haben (H) des Kontos für einen positiven Betrag. Negative Zeilen drehen die Seite um. `tax_key` setzt bei Bedarf explizit den vierstelligen BU-Schlüssel. Ohne Vorgabe bleibt er leer. Automatikfunktionen der Konten mit der Kanzlei klären.
+Die Regel muss zu Art und Kategorie der Excel-Zeile passen. Eine leere Kategorie trifft nur auf Buchungen ohne Kategorie zu. Fehlt `cost_center_selector`, gilt die Regel für alle Kostenstellen. Der leere String steht für Buchungen ohne Kostenstelle. Jeder andere Wert bezeichnet eine konkrete CampTower-Kennung. Genau eine Regel muss passen. Eine allgemeine Regel und eine passende spezifische Regel sind mehrdeutig. `side` bezeichnet Soll (S) oder Haben (H) des Kontos für einen positiven Betrag. Negative Zeilen drehen die Seite um. `tax_key` setzt bei Bedarf explizit den vierstelligen BU-Schlüssel. Ohne Vorgabe bleibt er leer. Automatikfunktionen der Konten mit der Kanzlei klären.
 
 Bei [SKR42](https://www.datev.de/web/de/unternehmen/loesungen/loesungen-fuer-branchen/vereine-stiftungen-ggmbhs) muss `kost1_sphere` die abgestimmte Sphäre berücksichtigen. [DATEV beschreibt die erste Stelle der Kostenstelle](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/vereine%2C-stiftungen%2C-ggmbhs/19513_Musterauswertung%20aus%20der%20Kostenrechnung%20f%C3%BCr%20die%20Branche%20Vereine.pdf) mit den Kennzeichen 1 bis 4 und 9. `kost2_cost_center` setzt KOST2 separat. Eine CampTower-Kostenstelle wird nie automatisch als Sphäre übernommen.
 

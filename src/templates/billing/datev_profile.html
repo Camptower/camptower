@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}DATEV-Profil · {{ camp }}{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/finance-export.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/limits.css' %}">
+{% endblock %}
+{% block content %}
+<div class="finance-export stack">
+  <header class="stack">
+    <a href="{% url 'camp-finance-export' camp.pk %}">← Zurück zum Finanzexport</a>
+    <div>
+      <h1>DATEV-Profil</h1>
+      <p>{{ camp }} · Lager #{{ camp.pk }} · {% if state.managed %}Lagerprofil{% else %}Umgebung{% endif %}{% if state.revision %} · Revision {{ state.revision }}{% endif %}</p>
+    </div>
+  </header>
+  {% if error %}
+    <div class="errorlist" role="alert">{{ error }} <a href="{% url 'camp-datev-profile' camp.pk %}">Aktuellen Stand laden</a></div>
+  {% endif %}
+  {% if source_error %}<p>Aktuelle Quelle · {{ source_error }}</p>{% endif %}
+  {% if proposal %}
+    <section class="panel stack">
+      <h2>Vorschau</h2>
+      {% if operation == 'fallback' %}
+        <p><strong>Zur Umgebung zurückkehren.</strong> Künftige Exporte verwenden wieder die externe Konfiguration. Spätere Änderungen dort wirken nach einem Neustart des Webprozesses.</p>
+      {% elif operation == 'import' %}
+        <p><strong>Aus der Umgebung übernehmen.</strong> Das Lager erhält eine eigene Kopie. Spätere Änderungen der Umgebung haben darauf keinen Einfluss.</p>
+      {% else %}
+        <p><strong>Lagerprofil aktivieren.</strong> Die folgenden Regeln ersetzen die bisherige Kontierung vollständig.</p>
+      {% endif %}
+      {% include "includes/datev_snapshot.html" with snapshot=proposal only %}
+      <p>Die Prüfung umfasst Kopf und Regeln. Ob für jede Buchung genau eine Regel passt, wird beim Download geprüft. Gespeicherte Abrechnungen bleiben unverändert.</p>
+      {% if current %}
+        <details class="limits-options"><summary>Bisherige Kontierung vergleichen</summary>
+          {% include "includes/datev_snapshot.html" with snapshot=current only %}
+        </details>
+      {% endif %}
+    </section>
+    <section class="panel stack">
+      <h2>Bestätigung für {{ camp }}</h2>
+      <form method="post" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="ticket" value="{{ ticket }}">
+        <p>Die Vorschau gilt fünf Minuten. Die Änderung wirkt sofort für neue Downloads dieses Lagers.</p>
+        <div>{{ confirmation.current_password.as_field_group }}</div>
+        <div>{{ confirmation.confirm.errors }}<label>{{ confirmation.confirm }} {{ confirmation.confirm.label }}</label></div>
+        <div class="finance-export__actions">
+          <button type="submit" name="action" value="confirm">{% if operation == 'fallback' %}Zur Umgebung zurückkehren{% else %}Profil aktivieren{% endif %}</button>
+          {% if operation == 'edit' %}<button type="submit" name="action" value="revise" class="button-secondary" formnovalidate>Eingaben bearbeiten</button>{% endif %}
+          <a href="{% url 'camp-datev-profile' camp.pk %}">Abbrechen</a>
+        </div>
+      </form>
+    </section>
+  {% else %}
+    <section class="panel stack">
+      <h2>Externe Kontierung</h2>
+      <p>Prüfe das Profil dieses Lagers aus der Umgebung vor der Übernahme. Erst die Bestätigung ändert die Quelle.</p>
+      <form method="post" class="finance-export__actions">
+        {% csrf_token %}<input type="hidden" name="baseline" value="{{ baseline }}">
+        <button type="submit" name="action" value="import" class="button-secondary">Übernahme prüfen</button>
+        {% if state.managed %}<button type="submit" name="action" value="fallback" class="button-secondary">Rückkehr zur Umgebung prüfen</button>{% endif %}
+      </form>
+    </section>
+    {% if too_large %}
+      <p>Mehr als {{ too_large }} Regeln. Nutze für Änderungen die geprüfte Übernahme aus der Umgebung.</p>
+    {% else %}
+      <form method="post" class="stack" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="baseline" value="{{ baseline }}">
+        <input type="hidden" name="rules-TOTAL_FORMS" value="{{ editor.rules|length }}">
+        <section class="panel stack">
+          <h2>{% if state.managed %}Buchungskopf bearbeiten{% else %}Eigenes Profil anlegen{% endif %}</h2>
+          <p>Verwende nur mit der Buchhaltung abgestimmte Werte. Die Eingaben gelten für das gesamte Lager.</p>
+          <div class="limits-grid">
+            {% for field in editor.header %}<div>{{ field.as_field_group }}</div>{% endfor %}
+          </div>
+        </section>
+        <section class="panel stack">
+          <h2>Kontierungsregeln</h2>
+          <p>Gib Art, Kategorie und gegebenenfalls die interne Kostenstellenkennung exakt ein. Ein Schutzapostroph aus Excel gehört nicht zur Kennung. Eine leere Kategorie trifft nur auf Buchungen ohne Kategorie zu.</p>
+          <p>Bei negativen Beträgen wechseln Soll und Haben. SKR42 erfordert die abgestimmte Sphäre in KOST1.</p>
+          {% for rule in editor.rules %}
+            <details class="limits-options stack"{% if forloop.first or forloop.last or rule.errors %} open{% endif %}>
+              <summary>Regel {{ forloop.counter }}{% if rule.account.value %} · {{ rule.category.value }} · Konto {{ rule.account.value }}{% endif %}</summary>
+              <div class="limits-grid">
+                {% for field in rule %}{% if field.name != "remove" %}<div>{{ field.as_field_group }}</div>{% endif %}{% endfor %}
+              </div>
+              <label>{{ rule.remove }} {{ rule.remove.label }}</label>
+            </details>
+          {% endfor %}
+          <div class="finance-export__actions">
+            <button type="submit" name="action" value="edit">Vorschau prüfen</button>
+            {% if editor.can_add %}<button type="submit" name="action" value="add" class="button-secondary">Regel hinzufügen</button>{% else %}<p>Maximale Regelanzahl im Formular erreicht.</p>{% endif %}
+          </div>
+        </section>
+      </form>
+    {% endif %}
+    <section class="panel stack">
+      <h2>Revisionsverlauf</h2>
+      {% for entry in history %}
+        <details class="limits-options">
+          <summary>Revision {{ entry.revision }} · {{ entry.get_action_display }} · {{ entry.created_at|date:"d.m.Y H:i" }} · Konto #{{ entry.actor_id }}</summary>
+          {% if entry.action == "fallback" %}<p>Ab hier galt die externe Konfiguration. Sie kann sich seitdem geändert haben.</p>
+          {% else %}{% include "includes/datev_snapshot.html" with snapshot=entry.profile only %}{% endif %}
+        </details>
+      {% empty %}<p>Für dieses Lager wurde noch keine Revision gespeichert.</p>{% endfor %}
+      {% if history.has_previous %}<a href="?page={{ history.previous_page_number }}">Neuere Revisionen</a>{% endif %}
+      {% if history.has_next %}<a href="?page={{ history.next_page_number }}">Ältere Revisionen</a>{% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

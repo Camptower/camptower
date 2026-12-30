@@ -28,8 +28,9 @@
         <div class="finance-export__actions">
           <button type="submit" name="format" value="xlsx">Excel herunterladen</button>
           {% if admin %}
+            <input type="hidden" name="datev_stamp" value="{{ datev_stamp }}">
             <button type="submit" class="button-secondary" name="format" value="datev" aria-describedby="datev-hint">DATEV herunterladen</button>
-            <small id="datev-hint">Erfordert hinterlegte Kontierung</small>
+            <small id="datev-hint">{% if datev_state.managed %}Lagerprofil · Revision {{ datev_state.revision }}{% else %}Erfordert hinterlegte Kontierung in der Umgebung{% endif %}</small>
           {% endif %}
         </div>
       </form>
@@ -40,6 +41,9 @@
       <p>Beide Grenztage zählen mit. Es gilt der aktuelle Stand. Berechnete Pauschalen fallen auf das Lagerende. Gespeicherte Abrechnungsläufe bleiben unverändert.</p>
       {% if admin %}
         <p><strong>DATEV (.csv)</strong> erzeugt einen Buchungsstapel zum manuellen Import. Prüfe vor dem Import, ob du den Zeitraum schon übernommen hast.</p>
+        {% if user.is_active and user.is_superuser %}
+          <a href="{% url 'camp-datev-profile' camp.pk %}">DATEV-Profil verwalten</a>
+        {% endif %}
       {% endif %}
     </section>
   </div>
