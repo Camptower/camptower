@@ -112,9 +112,10 @@
         </ol>
       </header>
 
-      {% if enrollment_form.non_field_errors %}
+      {% if enrollment_form.errors %}
         <div class="message error kiosk-page-layout__form-error" role="alert">
-          {% for err in enrollment_form.non_field_errors %}<p>{{ err }}</p>{% endfor %}
+          {% for err in enrollment_form.non_field_errors %}<p>{{ err }}</p>
+          {% empty %}Fehler bei der Registrierung. Bitte überprüfe deine Eingaben.{% endfor %}
         </div>
       {% endif %}
 
@@ -127,22 +128,22 @@
           <div class="form-group{% if enrollment_form.first_name.errors %} has-error{% endif %}">
             {{ enrollment_form.first_name.label_tag }}
             {{ enrollment_form.first_name }}
-            {% if enrollment_form.first_name.errors %}<span class="form-error">{{ enrollment_form.first_name.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.first_name.errors }}
           </div>
           <div class="form-group{% if enrollment_form.last_name.errors %} has-error{% endif %}">
             {{ enrollment_form.last_name.label_tag }}
             {{ enrollment_form.last_name }}
-            {% if enrollment_form.last_name.errors %}<span class="form-error">{{ enrollment_form.last_name.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.last_name.errors }}
           </div>
           <div class="form-group wizard-form-group--wide{% if enrollment_form.email.errors %} has-error{% endif %}">
             {{ enrollment_form.email.label_tag }}
             {{ enrollment_form.email }}
-            {% if enrollment_form.email.errors %}<span class="form-error">{{ enrollment_form.email.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.email.errors }}
           </div>
           <div class="form-group wizard-form-group--wide{% if enrollment_form.phone.errors %} has-error{% endif %}">
             {{ enrollment_form.phone.label_tag }}
             {{ enrollment_form.phone }}
-            {% if enrollment_form.phone.errors %}<span class="form-error">{{ enrollment_form.phone.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.phone.errors }}
           </div>
         </section>
 
@@ -159,13 +160,13 @@
           <div class="form-group{% if enrollment_form.arrival_date.errors %} has-error{% endif %}">
             {{ enrollment_form.arrival_date.label_tag }}
             {{ enrollment_form.arrival_date }}
-            {% if enrollment_form.arrival_date.errors %}<span class="form-error">{{ enrollment_form.arrival_date.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.arrival_date.errors }}
           </div>
 
           <div class="form-group{% if enrollment_form.departure_date.errors %} has-error{% endif %}">
             {{ enrollment_form.departure_date.label_tag }}
             {{ enrollment_form.departure_date }}
-            {% if enrollment_form.departure_date.errors %}<span class="form-error">{{ enrollment_form.departure_date.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.departure_date.errors }}
           </div>
 
           <!-- Hinweis für Frühanreise / Aufbau -->
@@ -181,7 +182,7 @@
             <div class="form-group kiosk-page-layout__notes-group{% if enrollment_form.notes.errors %} has-error{% endif %}">
             {{ enrollment_form.notes.label_tag }}
             {{ enrollment_form.notes }}
-            {% if enrollment_form.notes.errors %}<span class="form-error">{{ enrollment_form.notes.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.notes.errors }}
           </div>
         </section>
 
@@ -214,12 +215,12 @@
           <div class="form-group{% if enrollment_form.pin.errors %} has-error{% endif %}">
             {{ enrollment_form.pin.label_tag }}
             {{ enrollment_form.pin }}
-            {% if enrollment_form.pin.errors %}<span class="form-error">{{ enrollment_form.pin.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.pin.errors }}
           </div>
           <div class="form-group{% if enrollment_form.pin_repeat.errors %} has-error{% endif %}">
             {{ enrollment_form.pin_repeat.label_tag }}
             {{ enrollment_form.pin_repeat }}
-            {% if enrollment_form.pin_repeat.errors %}<span class="form-error">{{ enrollment_form.pin_repeat.errors.0 }}</span>{% endif %}
+            {{ enrollment_form.pin_repeat.errors }}
           </div>
         </section>
 

@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import re
 from ipaddress import ip_address
@@ -111,6 +112,7 @@ SESSION_COOKIE_SECURE = HTTPS_ENABLED
 CSRF_COOKIE_SECURE = HTTPS_ENABLED
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
+CSRF_FAILURE_VIEW = "config.views.csrf_failure"
 MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 KIOSK_ACCESS_COOKIE_AGE = 30 * 24 * 60 * 60
 KIOSK_ACCESS_MAX_ATTEMPTS = 5
@@ -345,6 +347,8 @@ DATE_INPUT_FORMATS = [
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
+# Match WhiteNoise when Django serves the offline fonts without an OS MIME database.
+mimetypes.add_type("font/woff2", ".woff2")
 # Static assets are served from the application origin. WhiteNoise defaults to a
 # wildcard CORS header for CDN use, which is unnecessary here and weakens the
 # same-origin policy enforced by SecurityHeadersMiddleware.

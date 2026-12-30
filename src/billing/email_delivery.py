@@ -15,6 +15,7 @@ from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import escape
 
@@ -657,7 +658,15 @@ def _send_delivery(
         reply_to=[configuration.reply_to] if configuration.reply_to else None,
         connection=connection,
     )
-    message.attach_alternative(_html_body(body_text), "text/html")
+    html: str
+    if delivery.batch.kind == EmailBatch.Kind.INFORMATION:
+        html = render_to_string(
+            "billing/information_email.html",
+            {"subject": delivery.subject, "body": body_text},
+        )
+    else:
+        html = _html_body(body_text)
+    message.attach_alternative(html, "text/html")
     attachment_sha256 = delivery.attachment_sha256
     if delivery.settlement_id is not None:
         attachment = bytes(delivery.attachment_content or b"")
@@ -718,6 +727,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
             if not claimed:
                 continue
             delivery = EmailDelivery.objects.select_related(
+                "batch",
                 "account_recovery",
                 "login_email_change",
                 "settlement",

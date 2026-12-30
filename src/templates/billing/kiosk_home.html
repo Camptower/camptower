@@ -26,6 +26,9 @@
   </header>
 {% endblock %}
 {% block content %}
+  {% if not kiosk_features.meals %}
+    <p class="message warning" role="status" data-meal-calendar-unavailable{% if request.GET.dialog != "meal-calendar" %} hidden{% endif %}>Der Essenskalender ist für dieses Lager deaktiviert.</p>
+  {% endif %}
   {% if is_pre_camp %}
     <section class="panel kiosk-pre-camp-overview" data-pre-camp-overview>
       <div class="kiosk-pre-camp-overview__status">
@@ -1847,13 +1850,16 @@
       const openRequestedMealCalendar = () => {
         const requestedDialog = new URLSearchParams(window.location.search).get("dialog");
         const hash = window.location.hash;
-        const targetDialog = requestedDialog === "meal-calendar" || hash === "#meal-calendar"
-          ? mealCalendarDialog
-          : hash === "#menu"
-            ? kioskMenuDialog
-            : hash === "#essen"
-              ? mealCalendarDialog
-              : null;
+        const calendarRequested = requestedDialog === "meal-calendar" || hash === "#meal-calendar" || hash === "#essen";
+        const unavailable = document.querySelector("[data-meal-calendar-unavailable]");
+        if (unavailable) {
+          unavailable.hidden = !calendarRequested;
+          if (calendarRequested) {
+            unavailable.scrollIntoView({ block: "center" });
+            return;
+          }
+        }
+        const targetDialog = calendarRequested ? mealCalendarDialog : hash === "#menu" ? kioskMenuDialog : null;
         if (!targetDialog || targetDialog.open) return;
         openDialog(targetDialog);
         if (requestedDialog === "meal-calendar" || hash === "#meal-calendar") {

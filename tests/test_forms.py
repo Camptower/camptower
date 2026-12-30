@@ -139,6 +139,33 @@ def test_camp_form_saves_meal_booking_cutoff_time():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("start", "end", "valid"),
+    [
+        ("2026-07-12", "2026-07-11", False),
+        ("2026-07-12", "2026-07-12", True),
+        ("2026-07-12", "", True),
+        ("", "2026-07-12", True),
+        ("", "", True),
+    ],
+)
+def test_camp_period_only_rejects_an_end_before_the_start(start, end, valid):
+    form = CampForm(
+        data={
+            "name": "Tageslager",
+            "year": 2026,
+            "starts_on": start,
+            "ends_on": end,
+            "shift_ratio_per_night": "0.0",
+        },
+    )
+    assert form.is_valid() == valid, form.errors
+    if not valid:
+        assert set(form.errors) == {"ends_on"}
+        assert form.errors["ends_on"] == ["Das Enddatum darf nicht vor dem Startdatum liegen."]
+
+
+@pytest.mark.django_db
 def test_camp_form_renders_dates_in_native_format():
     camp = CampFactory(starts_on=date(2026, 8, 1), ends_on=date(2026, 8, 15))
     form = CampForm(instance=camp)

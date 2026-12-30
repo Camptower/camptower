@@ -6,9 +6,10 @@ beide Kioske übernehmen das Erscheinungsbild auch für Favicon, Apple-Touch-Ico
 und PWA-Manifest.
 
 - Geändert wurden Betreiberformular, Kopfzeilen, Anmeldeseiten, PWA- und
-  Icon-Ansichten. Migration 0117 ergänzt die Tabelle für die Installation.
+  Icon-Ansichten. Migration 0119 ergänzt die Tabelle für die Installation.
 - Tests in `tests/test_branding.py`, `tests/test_pwa.py` und
   `tests/e2e/branding.spec.js` prüfen Zugriffsrechte, Bildverarbeitung,
   Rücksetzen und die drei Oberflächen.
 - Bereits installierte Symbole können eine Neuinstallation erfordern.
+  Zuerst in der bisherigen App alle offenen Anfragen abgleichen.
   Die Aktualisierung auf physischen iOS-Geräten bleibt ungeprüft.

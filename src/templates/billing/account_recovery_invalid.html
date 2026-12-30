@@ -4,7 +4,8 @@
 {% block content %}
   <section class="login-card system-form-card">
     {% include "includes/system_form_heading.html" with brand=brand heading="Link ungültig oder abgelaufen" only %}
-    <p role="alert">Fordere einen neuen Link an. Jeder Link kann nur einmal verwendet werden.</p>
+    <p class="message error" role="alert">Fordere einen neuen Link an. Jeder Link kann nur einmal verwendet werden.</p>
+    <a class="button" href="{% url 'account-recovery-request' %}">Neuen Link anfordern</a>
     <footer class="login-card__footer"><nav aria-label="Weitere Optionen"><a href="{% url 'login' %}">Zum Admin-Login</a></nav></footer>
     <div class="login-card__preferences">{% include "includes/theme_toggle.html" %}</div>
   </section>

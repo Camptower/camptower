@@ -26,7 +26,9 @@ def operator(client):
 
 def test_branding(client, operator):
     assert client.post(URL, {**operator, "logo": logo()}).status_code == 302
-    assert b"Bungalowfahrt" in client.get("/settings/operator/").content
+    html = client.get("/settings/operator/").content.decode()
+    assert "Bungalowfahrt" in html
+    assert html.index("Jetzt abgleichen") < html.index("Symbol entfernen")
 
 
 def test_manifest_and_icon_lifecycle(client, operator):

@@ -22,7 +22,7 @@ Zuschnitt des Symbols je nach Plattform unterscheiden.
 | Privater Kiosk | Bungalowfahrt | Bungalowfahrt | /kiosk/ | /kiosk/ |
 | Zentralkiosk | Bungalowfahrt Zentralkiosk | Bungalowfahrt ZK | /central/kiosk/ | /central/kiosk/ |
 
-Die Installation verwendet dieselbe Datenbank für alle Lager. Migration 0117
+Die Installation verwendet dieselbe Datenbank für alle Lager. Migration 0119 nach 0118
 legt eine leere Tabelle an. Nur die aktuelle Einstellung und die neu erzeugten
 PNG-Dateien (192, 512 und 512 mit Sicherheitsrand) werden darin gespeichert.
 Die Bild-URL enthält den Hash der erzeugten Dateien. Veraltete oder fehlende
@@ -31,12 +31,25 @@ Bilder werden nicht im Service Worker abgelegt. Offline-Hinweise,
 Notbetrieb, Push-Symbol, Zugangsdaten, Rechtstexte und Absender bleiben
 unverändert.
 
-Nach dem Speichern die Seite neu laden und für eine Neuinstallation die
-gewünschte Oberfläche öffnen. Bereits installierte Apps oder Verknüpfungen
-können den bisherigen Namen und das alte Symbol behalten. Browser und
-Betriebssystem bestimmen die Aktualisierung. Bei Bedarf die Verknüpfung
-entfernen und neu hinzufügen. Vor einer Deinstallation die Zugangsdaten
-prüfen und alle laufenden Vorgänge abschließen.
+Für einen Rückbau auf 0118 zuerst die Installation sichern. Ein konfiguriertes
+Erscheinungsbild blockiert den Rückbau. Erst nach bewusstem Zurücksetzen auf
+den Standard lässt sich die leere Konfiguration entfernen. Die Offline-Kataloge
+und Belege von 0118 bleiben erhalten.
+
+## Bereits installierte Apps und iPhone
+
+Nach dem Speichern die Seite neu laden. Browser und Betriebssystem bestimmen,
+ob und wann Name und Symbol einer bereits installierten App wechseln.
+
+1. Die **bisherige Installation** online öffnen. In der persönlichen App mit
+   demselben Konto anmelden und bei offenen Anfragen **Jetzt abgleichen** wählen.
+2. Alle Ergebnisse prüfen. Unklare Vorgänge mit der Lagerleitung klären.
+   Bis dahin die App behalten, keine Websitedaten löschen und nichts doppelt
+   buchen. Eine neue Installation hat möglicherweise keinen Zugriff auf den
+   [bisherigen Ausgangskorb](../../architecture/offline-betrieb.md).
+3. Erst wenn alle Anfragen geklärt sind, bei Bedarf das alte Symbol entfernen.
+   Auf dem iPhone die gewünschte Oberfläche in Safari öffnen und über
+   **Teilen → Zum Home-Bildschirm** neu hinzufügen.
 
 ## Gestaltung und Prüfung
 
