@@ -1,7 +1,7 @@
 # Betreiberbereich und Deployment
 
 Diese Anleitung gilt für die bestehende Einzelinstallation. Der dortige
-Betreiberbereich verleiht keine Rechte im getrennten
+Betreiberbereich verleiht keine Rechte im geplanten, getrennten
 [SaaS-Betreiberportal](architecture/adr-tenant-isolation.md#rechte-und-identitäten).
 
 ## Was vor dem ersten Start vorliegen muss
@@ -262,7 +262,8 @@ Das Inventar der **Einzelinstallation auf [Main `24ebcba`](https://github.com/Ca
 umfasst beide ENV-Vorlagen, beide Compose-Dateien, die Django-Konfiguration,
 die Python-Dienste und deren Startdateien. Die beiden lokalen Django-Schalter
 in D sind mitgezählt. Zusätzliche Parameter der Testläufer, der CI und der
-Demodatenbefehle sind ausgenommen. Für den SaaS-Prototyp gelten diese Zahlen nicht.
+Demodatenbefehle sind ausgenommen. Für den
+[SaaS-Prototyp](architecture/tenant-stack.md) gelten diese Zahlen nicht.
 A umfasst externe Startparameter, Geheimnisse und Vertrauensgrenzen,
 B die ableitbaren Werte, C fachlich relevante Einstellungen und
 Integrationen, D Standardwerte und optionale Betriebsparameter.
