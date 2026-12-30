@@ -2,46 +2,69 @@
 {% block content %}
   <div class="page-heading">
     <h1>Teilnehmerimport</h1>
-    <a class="button" href="{% url 'camp-detail' camp.pk %}">Zurück</a>
+    <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zurück</a>
   </div>
 
-  <section class="panel">
-    <p>
-      Lade hier eine Excel-Datei (.xlsx) oder eine CSV-Datei (.csv) mit den Teilnehmerdaten hoch.
-      <br>
-      <a href="{% url 'participant-import-template' camp.pk %}">Hier kannst du eine Beispiel-Excel-Vorlage mit Anleitungen und allen Fällen herunterladen.</a>
-    </p>
+  <section class="panel participant-import">
+    <p><a href="{% url 'participant-import-template' camp.pk %}">Excel-Vorlage mit Beispielen herunterladen</a></p>
     <div class="info-callout info-callout--compact">
-      <strong>Kurzhilfe:</strong> Pflichtfelder sind <em>Vorname</em> und <em>Nachname</em>. Alle weiteren Spalten (wie E-Mail, Anreise, Abreise, Förderstatus) sind optional. Unbekannte Spalten werden nicht verworfen, sondern automatisch in das <em>Notizfeld</em> des Teilnehmers übernommen.
+      <strong>Pflichtfelder</strong>
+      <p>{{ required_columns|join:", " }}</p>
+      Weitere Spalten sind optional. Inhalte unbekannter Spalten werden als Notizen übernommen.
     </div>
     <form method="post" enctype="multipart/form-data" class="stack">
       {% csrf_token %}
       {{ form.as_p }}
-      <button type="submit">Vorschau</button>
+      <button type="submit"{% if signed_rows %} class="button button-secondary"{% endif %}>Vorschau</button>
     </form>
   </section>
 
-  {% if rows %}
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Teilnehmerimport-Vorschau">
-    <table data-sortable data-filterable>
-      <thead><tr><th data-sort-type="number">Zeile</th><th>Name</th><th>E-Mail</th><th data-sort-type="number">Nächte</th><th>Validierung</th></tr></thead>
-      <tbody>
-        {% for row in rows %}
-          <tr>
-            <td>{{ row.row_number }}</td>
-            <td>{{ row.data.first_name }} {{ row.data.last_name }}</td>
-            <td>{{ row.data.email }}</td>
-            <td>{{ row.data.actual_nights }}</td>
-            <td>{% if row.valid %}In Ordnung{% else %}{{ row.errors|join:", " }}{% endif %}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="rows" value="{{ signed_rows }}">
-      <button type="submit" name="confirm" value="1">Gültige Zeilen importieren</button>
-    </form>
+  {% if rows is not None %}
+    <section class="panel stack participant-import">
+      <h2 tabindex="-1" autofocus>Importvorschau</h2>
+      <div class="message {% if not valid_count %}error{% elif invalid_count %}warning{% else %}info{% endif %}"
+           role="{% if not valid_count %}alert{% else %}status{% endif %}">
+        {{ valid_count }} gültige Zeile{{ valid_count|pluralize:"n" }} · {{ invalid_count }} fehlerhafte Zeile{{ invalid_count|pluralize:"n" }}.
+        {% if not valid_count %}
+          {% if not rows %}Die Datei enthält keine Datenzeilen.{% endif %}
+          Korrigiere die Datei und lade sie erneut hoch.
+        {% elif invalid_count %}
+          Nur die gültigen Zeilen werden importiert.
+        {% endif %}
+      </div>
+      {% if rows %}
+        <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Teilnehmerimport-Vorschau">
+          <table class="responsive-record-table" data-sortable data-filterable>
+            <thead>
+              <tr>
+                <th scope="col" data-sort-type="number">Zeile</th>
+                <th scope="col">Name</th>
+                <th scope="col">E-Mail</th>
+                <th scope="col" data-sort-type="number">Nächte</th>
+                <th scope="col">Validierung</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td data-label="Zeile">{{ row.row_number }}</td>
+                  <td data-label="Name">{{ row.data.first_name }} {{ row.data.last_name }}</td>
+                  <td data-label="E-Mail">{{ row.data.email }}</td>
+                  <td data-label="Nächte">{{ row.data.actual_nights }}</td>
+                  <td data-label="Validierung">{% if row.valid %}In Ordnung{% else %}{{ row.errors|join:", " }}{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if signed_rows %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="rows" value="{{ signed_rows }}">
+          <button type="submit" name="confirm" value="1">Gültige Zeilen importieren</button>
+        </form>
+      {% endif %}
+    </section>
   {% endif %}
 {% endblock %}

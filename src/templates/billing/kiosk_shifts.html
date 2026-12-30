@@ -1,11 +1,14 @@
 {% extends "billing/kiosk_subpage.html" %}
-{% load billing_format %}
+{% load billing_format offline %}
 {% block title %}Dienstplan{% endblock %}
 {% block kiosk_secondary_action %}<a href="{% url 'user-guide' %}">Hilfe</a>{% endblock %}
 {% block content %}
   <section class="shift-layout kiosk-stitch-shifts">
     <div class="kiosk-shifts-heading">
       <h1>Dienstplan</h1>
+      {% if offline_shifts and not active_family_member and participant|offline_adult %}
+        <div class="actions" id="private-offline-entry" hidden><a class="button button-secondary" href="{% url 'pwa-offline-shifts' %}">Offline-Angebote öffnen</a></div>
+      {% endif %}
     </div>
 
     <section class="panel shift-progress" aria-label="Dein Fortschritt">

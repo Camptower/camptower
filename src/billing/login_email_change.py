@@ -21,7 +21,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -32,6 +32,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from webauthn.helpers.exceptions import WebAuthnException
 
 from config.sso import validate_authelia_account_url
+from config.views import access_denied
 
 from .email_delivery import (
     has_valid_recipient_email,
@@ -583,6 +584,12 @@ def _is_externally_blocked_for_management(request: HttpRequest, user: User) -> b
     return _is_external_profile_managed(user)
 
 
+def _email_change_denied(request: HttpRequest) -> HttpResponse:
+    return access_denied(
+        request, detail="Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.", profile=True
+    )
+
+
 @never_cache
 @login_required
 @sensitive_post_parameters("current_password")
@@ -592,7 +599,7 @@ def account_email_change(request: HttpRequest) -> HttpResponse:
     user = cast(User, request.user)
     eligibility = login_email_change_eligibility(user, request=request)
     if not eligibility.allowed:
-        return HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
+        return _email_change_denied(request)
 
     pending_request = active_login_email_change_request(user)
     form = LoginEmailChangeForm(request.POST if request.method == "POST" else None)
@@ -718,7 +725,7 @@ def account_email_change(request: HttpRequest) -> HttpResponse:
             request=request,
         )
     except PermissionError:
-        return HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
+        return _email_change_denied(request)
     except ValidationError as error:
         form.add_error("new_email", error.messages[0])
         return render(
@@ -746,7 +753,7 @@ def account_email_change_cancel(request: HttpRequest) -> HttpResponse:
     """Cancel the authenticated user's active login email change request."""
     user = cast(User, request.user)
     if not user.is_active or _is_externally_blocked_for_management(request, user):
-        return HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
+        return _email_change_denied(request)
 
     with transaction.atomic():
         _acquire_global_lock()
@@ -899,13 +906,9 @@ def _confirm_locked_request(
 def account_email_change_confirm(request: HttpRequest, token: str) -> HttpResponse:
     """Confirm a pending login email change token via explicit CSRF-protected POST."""
     if bool(getattr(settings, "AUTHELIA_SSO_ENABLED", False)):
-        return _apply_confirm_headers(
-            HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
-        )
+        return _apply_confirm_headers(_email_change_denied(request))
     if request.user.is_authenticated and _is_externally_blocked_for_management(request, request.user):
-        return _apply_confirm_headers(
-            HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
-        )
+        return _apply_confirm_headers(_email_change_denied(request))
 
     if request.method == "GET":
         change_request = _find_valid_request(token)
@@ -924,9 +927,7 @@ def account_email_change_confirm(request: HttpRequest, token: str) -> HttpRespon
     session_user_id = request.user.pk if request.user.is_authenticated else None
     status, target_user = _confirm_locked_request(raw_token=token, session_user_id=session_user_id)
     if status == "forbidden":
-        return _apply_confirm_headers(
-            HttpResponseForbidden("Die Änderung der Anmelde-E-Mail-Adresse ist für dieses Konto nicht verfügbar.")
-        )
+        return _apply_confirm_headers(_email_change_denied(request))
     if status != "confirmed" or target_user is None:
         return _apply_confirm_headers(render(request, "billing/account_email_change_invalid.html", status=400))
 
