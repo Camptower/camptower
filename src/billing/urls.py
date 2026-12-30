@@ -16,6 +16,7 @@ from . import (
     limit_settings,
     login_email_change,
     notification_views,
+    offline_shifts,
     operator_views,
     own_profile_views,
     passkey_views,
@@ -419,6 +420,7 @@ urlpatterns = [
     path(
         "kiosk/pin/recovery/",
         account_recovery.kiosk_pin_recovery_request,
+        {"kiosk_mode": "private"},
         name="kiosk-pin-recovery-request",
     ),
     path(
@@ -531,6 +533,8 @@ urlpatterns = [
     ),
     path("kiosk/login/", views.kiosk_login, {"kiosk_mode": "private"}, name="kiosk-login"),
     path("kiosk/register/", views.kiosk_self_register, {"kiosk_mode": "private"}, name="kiosk-self-register"),
+    path("kiosk/offline/", offline_shifts.shell, name="pwa-offline-shifts"),
+    path("kiosk/offline/v1/<slug:action>/", offline_shifts.api, name="kiosk-offline-api"),
     path("kiosk/shifts/", views.kiosk_shifts, {"kiosk_mode": "private"}, name="kiosk-shifts"),
     path(
         "kiosk/shared-expenses/request/",

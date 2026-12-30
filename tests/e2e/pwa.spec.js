@@ -68,6 +68,10 @@ test("Private kiosk installs its scoped PWA and serves the offline fallback", { 
   await openKiosk(page, "/kiosk/login/");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/kiosk/manifest.webmanifest");
   await expectStandardKioskBrand(page, manifest);
+  // The worker must also install on a host without a distribution MIME database.
+  const font = await request.get("/static/billing/fonts/lato-400-latin.woff2");
+  expect(font.status()).toBe(200);
+  expect(font.headers()["content-type"].split(";")[0]).toBe("font/woff2");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();

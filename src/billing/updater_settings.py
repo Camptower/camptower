@@ -21,6 +21,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from config.updater_policy import BOUNDS, DEFAULTS, ENVIRONMENTS, validate_overrides
+from config.views import access_denied
 
 from .deployment_updates import UpdateAgentError
 from .permissions import superuser_required
@@ -340,7 +341,9 @@ def restart(request: HttpRequest) -> HttpResponse:
 def advanced(request: HttpRequest) -> HttpResponse:
     """Display a restart-only snapshot. The updater persists the actor and revision atomically."""
     template = "billing/updater_settings.html"
-    if not request.is_secure() or request.FILES:
+    if not request.is_secure():
+        return access_denied(request, detail="Öffne die erweiterten Einstellungen über eine sichere Verbindung.")
+    if request.FILES:
         raise PermissionDenied
     if request.method == "GET" and request.session.pop("updater_restart_requested", None) == request.user.pk:
         return render(request, template, {"restart_requested": True})

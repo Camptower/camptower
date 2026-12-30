@@ -567,3 +567,49 @@ test("/camps/<id>/edit/ shares localized date/time fields and keeps instant swit
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
+
+test("Lagerzeitraum bleibt bis zur Korrektur unverändert", { tag: "@cross-browser" }, async ({ page, isolatedApp }) => {
+  const { browserErrors, failedRequests } = trackPageIssues(page);
+  await openIsolatedAdmin(page, isolatedApp.setupToken);
+  await page.getByRole("link", { name: "Lager anlegen" }).click();
+  await page.locator("#id_name").fill("Tageslager");
+  await page.locator("#id_year").fill("2026");
+  await page.locator("#id_starts_on").fill("2026-07-12");
+  await page.locator("#id_ends_on").fill("2026-07-11");
+  const checkError = async () => {
+    const summary = page.locator(".camp-settings__errors");
+    const error = "Das Enddatum darf nicht vor dem Startdatum liegen.";
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText(error);
+    await expect(page.locator("#id_ends_on_error")).toHaveText(error);
+    await expect(page.locator("#id_starts_on")).toHaveValue("2026-07-12");
+    await summary.locator('a[href="#id_ends_on"]').press("Enter");
+    await expect(page.locator("#id_ends_on")).toBeFocused();
+    await assertNoHorizontalOverflow(page);
+  };
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await checkError();
+  const dates = () => isolatedApp.runShell(`
+from billing.models import Camp
+print([str(d) for d in Camp.objects.filter(name="Tageslager").values_list("ends_on", flat=True)])
+`).trim();
+  expect(dates()).toBe("[]");
+  await page.locator("#id_ends_on").fill("2026-07-12");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+  const edit = new URL("edit/", page.url()).pathname;
+  await page.locator(`#admin-sidebar-items a[href="${edit}"]`).click();
+  await page.setViewportSize({ width: 390, height: 884 });
+  await setTheme(page, "dark");
+  await page.locator("#id_ends_on").fill("2026-07-10");
+  const save = page.getByRole("button", { name: "Änderungen speichern", exact: true });
+  await save.press("Enter");
+  await checkError();
+  expect(dates()).toBe("['2026-07-12']");
+  await page.locator("#id_ends_on").fill("2026-07-14");
+  await save.press("Enter");
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+  expect(dates()).toBe("['2026-07-14']");
+  expect(browserErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});

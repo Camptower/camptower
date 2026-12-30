@@ -8,7 +8,9 @@
     button.addEventListener("click", () => {
       description.textContent = `Ausgabe: ${button.dataset.expenseDesc}`;
       form.action = button.dataset.rejectUrl;
+      form.elements.rejection_reason.value = "";
       dialog.showModal();
+      form.elements.rejection_reason.focus();
     });
   });
 })();

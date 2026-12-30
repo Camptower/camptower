@@ -59,7 +59,7 @@ def _sample_spdx(
         base_packages = [
             ("Django", "6.1.4", "pkg:pypi/Django@6.1.4"),
             ("cryptography", "51.0.1", "pkg:pypi/cryptography@51.0.1"),
-            ("dj-database-url", "3.1.2", "pkg:pypi/dj-database-url@3.1.2"),
+            ("dj-database-url", "3.2.0", "pkg:pypi/dj-database-url@3.2.0"),
             ("gunicorn", "27.0.1", "pkg:pypi/gunicorn@27.0.1"),
             ("openpyxl", "3.1.5", "pkg:pypi/openpyxl@3.1.5"),
             ("Pillow", "13.0.0", "pkg:pypi/Pillow@13.0.0"),

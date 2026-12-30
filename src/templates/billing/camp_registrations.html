@@ -38,7 +38,7 @@
               <td role="cell" data-label="Eingereicht am"><span class="responsive-record-table__label" aria-hidden="true">Eingereicht am</span>{{ p.created_at|date:"d.m.Y H:i" }}</td>
               <td role="cell" data-label="Aktionen" class="responsive-record-table__actions">
                 <span class="responsive-record-table__label" aria-hidden="true">Aktionen</span>
-                <a class="button button-secondary" href="?review={{ p.pk }}#review-{{ p.pk }}" data-open-modal="review-{{ p.pk }}" aria-haspopup="dialog" aria-label="Prüfen · {{ p.full_name }}">Prüfen</a>
+                <a class="button button-secondary" id="open-review-{{ p.pk }}" href="{% url 'camp-registrations' camp.pk %}?review={{ p.pk }}#review-{{ p.pk }}" data-open-modal="review-{{ p.pk }}" aria-haspopup="dialog" aria-label="Prüfen · {{ p.full_name }}">Prüfen</a>
               </td>
             </tr>
             {% endwith %}
@@ -54,7 +54,8 @@
     {% if request.GET.review == p.pk|stringformat:"s" %}
     <section id="review-{{ p.pk }}" class="panel registration-review">
     {% else %}
-    <dialog class="contextual-dialog registration-review" data-review-dialog id="review-{{ p.pk }}" aria-labelledby="review-title-{{ p.pk }}">
+    <dialog class="contextual-dialog registration-review" data-review-dialog id="review-{{ p.pk }}" aria-labelledby="review-title-{{ p.pk }}"
+            {% if approval_form.errors %}open data-invalid-trigger="open-review-{{ p.pk }}"{% endif %}>
     {% endif %}
       <div class="dialog-heading">
         <h2 id="review-title-{{ p.pk }}">Anfrage prüfen <span>{{ p.full_name }}</span></h2>
@@ -69,15 +70,9 @@
             {% endif %}
             <a href="{% url 'participant-detail' p.pk %}">Profil und PIN öffnen</a>
           </p>
-        <form id="approve-{{ p.pk }}" method="post" action="{% url 'participant-approve-registration' camp.pk p.pk %}">
+        <form id="approve-{{ p.pk }}" method="post" action="{% url 'participant-approve-registration' camp.pk p.pk %}{% if request.GET.review == p.pk|stringformat:'s' %}?review={{ p.pk }}{% endif %}">
           {% csrf_token %}
-          {% if approval_form.errors %}
-            <div class="form-errors" role="alert">
-              <strong>Bitte korrigiere die Angaben zur Freigabe.</strong>
-              {{ approval_form.non_field_errors }}
-              {% for field in approval_form %}{% if field.errors %}<p>{{ field.label }}: {{ field.errors|striptags }}</p>{% endif %}{% endfor %}
-            </div>
-          {% endif %}
+          {{ approval_form.non_field_errors }}
           <fieldset class="registration-choices">
             <legend>Preismerkmale</legend>
             <label for="approval-{{ p.pk }}-is-child">
@@ -110,16 +105,22 @@
               {{ approval_form.hilfssatz.label }}
               {{ approval_form.hilfssatz }}
             </label>
+            {{ approval_form.hilfssatz.errors }}
             <label for="{{ approval_form.berufssatz.id_for_label }}">
               {{ approval_form.berufssatz.label }}
               {{ approval_form.berufssatz }}
             </label>
+            {{ approval_form.berufssatz.errors }}
             <p class="hint">Werte von 0 bis 1. Nur bei Jugendgruppe erforderlich.</p>
           </fieldset>
           <label for="approval-{{ p.pk }}-confirmed">
-            <input id="approval-{{ p.pk }}-confirmed" type="checkbox" name="price_attributes_confirmed" class="review-check" required>
+            <input id="approval-{{ p.pk }}-confirmed" type="checkbox" name="price_attributes_confirmed" class="review-check" required
+                   {% if approval_form.price_attributes_confirmed.value %}checked{% endif %}
+                   {% if approval_form.price_attributes_confirmed.field.widget.attrs.autofocus %}autofocus{% endif %}
+                   {% if approval_form.price_attributes_confirmed.errors %}aria-invalid="true" aria-describedby="{{ approval_form.price_attributes_confirmed.auto_id }}_error"{% endif %}>
             Preisrelevante Angaben geprüft
           </label>
+          {{ approval_form.price_attributes_confirmed.errors }}
         </form>
       </div>
       <div class="dialog-actions">
@@ -144,15 +145,16 @@
       const rates = document.getElementById(checkbox.dataset.youthGroupToggle);
       if (!rates) return;
       const inputs = rates.querySelectorAll("input");
-      const syncYouthGroupRates = () => {
-        rates.hidden = !checkbox.checked;
-        checkbox.setAttribute("aria-expanded", String(checkbox.checked));
+      const syncYouthGroupRates = (showErrors = false) => {
+        rates.hidden = !checkbox.checked && !showErrors;
+        checkbox.setAttribute("aria-expanded", String(!rates.hidden));
         inputs.forEach((input) => {
+          input.disabled = rates.hidden;
           input.required = checkbox.checked;
         });
       };
-      checkbox.addEventListener("change", syncYouthGroupRates);
-      syncYouthGroupRates();
+      checkbox.addEventListener("change", () => syncYouthGroupRates());
+      syncYouthGroupRates(Boolean(rates.querySelector("[aria-invalid=true]")));
     });
 
   </script>
