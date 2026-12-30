@@ -112,9 +112,11 @@ from .forms import (
     UserPasswordResetForm,
 )
 from .importers import (
+    ADMIN_ONLY_IMPORT_FIELDS,
     REQUIRED_PARTICIPANT_COLUMNS,
     ImportPreviewTokenError,
     decode_import_preview_token,
+    describe_import,
     encode_import_preview_token,
     preview_participants,
     save_participants,
@@ -3164,18 +3166,20 @@ def participant_import(request, camp_id):
     valid_rows = [row for row in rows or [] if row.valid]
     if confirm and valid_rows:
         try:
-            save_participants(camp, valid_rows, allow_admin_fields=is_admin(request.user))
+            saved = save_participants(camp, valid_rows, allow_admin_fields=is_admin(request.user))
         except ValidationError as error:
             messages.error(request, "; ".join(error.messages))
             return redirect("participant-import", camp_id=camp.pk)
-        count = len(valid_rows)
+        count = len({participant.pk for participant in saved})
         messages.success(
             request, "1 Teilnehmer wurde importiert." if count == 1 else f"{count} Teilnehmer wurden importiert."
         )
         return redirect("camp-detail", camp_id=camp.pk)
 
+    preview = describe_import(camp, rows or [])
+    has_admin_fields = any(not ADMIN_ONLY_IMPORT_FIELDS.isdisjoint(row.provided_fields) for row in valid_rows)
     signed_rows = None
-    if valid_rows:
+    if valid_rows and not preview.has_archived:
         signed_rows = encode_import_preview_token(valid_rows, camp_id=camp.pk, user_id=request.user.pk)
     return render(
         request,
@@ -3185,6 +3189,9 @@ def participant_import(request, camp_id):
             "form": form,
             "required_columns": REQUIRED_PARTICIPANT_COLUMNS.values(),
             "rows": rows,
+            "preview": preview,
+            "has_duplicates": preview.person_count < len(valid_rows),
+            "skips_admin_fields": has_admin_fields and not is_admin(request.user),
             "valid_count": len(valid_rows),
             "invalid_count": len(rows or []) - len(valid_rows),
             "signed_rows": signed_rows,
