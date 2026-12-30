@@ -2,6 +2,7 @@
   const storageKey = "fliegerlager-theme";
   const contrastStorageKey = "fliegerlager-contrast";
   const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const contrastQuery = window.matchMedia("(prefers-contrast: more)");
 
   const storedTheme = () => {
     try {
@@ -14,10 +15,12 @@
 
   const highContrastEnabled = () => {
     try {
-      return window.localStorage.getItem(contrastStorageKey) === "high";
+      const value = window.localStorage.getItem(contrastStorageKey);
+      if (value === "high" || value === "normal") return value === "high";
     } catch {
-      return false;
+      // The system preference still works when browser storage is unavailable.
     }
+    return contrastQuery.matches;
   };
 
   const preferredTheme = () => storedTheme() || (colorSchemeQuery.matches ? "dark" : "light");
@@ -57,11 +60,7 @@
 
   const storeContrast = (enabled) => {
     try {
-      if (enabled) {
-        window.localStorage.setItem(contrastStorageKey, "high");
-      } else {
-        window.localStorage.removeItem(contrastStorageKey);
-      }
+      window.localStorage.setItem(contrastStorageKey, enabled ? "high" : "normal");
       return true;
     } catch {
       return false;
@@ -137,6 +136,7 @@
     }
   });
 
+  contrastQuery.addEventListener("change", () => applyContrast(highContrastEnabled()));
   colorSchemeQuery.addEventListener("change", () => {
     if (!storedTheme()) {
       applyTheme(preferredTheme());

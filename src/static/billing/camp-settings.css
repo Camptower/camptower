@@ -95,9 +95,6 @@
   .camp-settings__actions { display: block; }
   .camp-settings__actions button { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .camp-settings * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-}
 .camp-settings__switch-forms { display: none; }
 .camp-settings__switch-row { display: grid; gap: .35rem; min-width: 0; padding: .5rem 0; border-top: 1px solid var(--line); }
 .camp-settings__switch-row:first-child { border-top: 0; }
@@ -224,7 +221,7 @@
   border-radius: 9999px;
   background-color: var(--panel-soft);
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
   --camp-switch-track-on: #004480;
   --camp-switch-thumb-off: #414751;
   --camp-switch-thumb-on: #ffffff;
@@ -238,7 +235,7 @@
   height: 14px;
   border-radius: 9999px;
   background-color: var(--camp-switch-thumb-off);
-  transition: transform 140ms ease, background-color 140ms ease;
+  transition: transform 100ms ease-out, background-color 100ms ease-out;
 }
 .camp-toggle-row input.camp-toggle-input[type="checkbox"]:checked {
   border-color: var(--camp-switch-track-on);
@@ -269,16 +266,16 @@
 }
 @media (forced-colors: active) {
   .camp-toggle-row input.camp-toggle-input[type="checkbox"] {
-    border-color: ButtonText;
+    border-color: CanvasText;
     background-color: Canvas;
     forced-color-adjust: none;
   }
-  .camp-toggle-row input.camp-toggle-input[type="checkbox"]::before { background-color: ButtonText; }
+  .camp-toggle-row input.camp-toggle-input[type="checkbox"]::before { background-color: CanvasText; }
   .camp-toggle-row input.camp-toggle-input[type="checkbox"]:checked {
-    border-color: Highlight;
-    background-color: Highlight;
+    border-color: CanvasText;
+    background-color: CanvasText;
   }
-  .camp-toggle-row input.camp-toggle-input[type="checkbox"]:checked::before { background-color: HighlightText; }
+  .camp-toggle-row input.camp-toggle-input[type="checkbox"]:checked::before { background-color: Canvas; }
   .camp-toggle-row input.camp-toggle-input[type="checkbox"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
 }
 @supports not (forced-color-adjust: none) {

@@ -212,9 +212,9 @@ def test_camptower_install_assets_have_expected_dimensions():
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v100"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v98"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v97"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v101"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v99"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v98"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
@@ -229,6 +229,7 @@ def test_service_workers_have_explicit_scopes(client, route_name, expected_scope
     assert f'icon: "{static("billing/icons/camptower-icon-192.png")}"' in javascript
     assert "kiosk-icon" not in javascript
     assert "/static/billing/app-v8.css" in javascript
+    assert "/static/billing/theme.js" in javascript
     assert "/static/billing/admin-redesign.css" in javascript
     assert "/static/billing/dialog-scroll-lock.js" in javascript
     assert "/static/billing/table_tools.js" in javascript

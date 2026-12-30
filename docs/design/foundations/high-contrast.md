@@ -1,6 +1,8 @@
 # High contrast
 
-The existing Stitch palette provides light and dark themes but no separate high contrast screen. This mode keeps that design language and adds a persistent contrast preference layered independently over either theme. It uses the existing LSF cobalt (`#004480` light, `#B9D8FF` dark) and strengthens neutral text and outlines; it does not replace the operating system's forced-colors palette.
+The shared administration and kiosk controls use the existing Stitch light and dark themes. “Hoher Kontrast” strengthens text, outlines and focus while keeping the existing cobalt accent. On the login card, open “Darstellung”. In the administration menu, open “Einstellungen”.
+
+Without a saved choice, the page follows `prefers-contrast: more`, including changes while the page is open. A successful switch action stores `high` or `normal` in `fliegerlager-contrast`, independently of `fliegerlager-theme`. If storage fails, the switch keeps its last confirmed state and announces the error. In `forced-colors: active`, the browser's system colors take precedence.
 
 | Token | Light high contrast | Dark high contrast |
 | --- | --- | --- |
@@ -10,11 +12,13 @@ The existing Stitch palette provides light and dark themes but no separate high 
 | Accent | `#004480` | `#B9D8FF` |
 | Focus | `#000000` | `#FFFFFF` |
 
-The text and outline choices exceed WCAG 2.2 AA contrast for normal text and component boundaries against their corresponding surfaces. Semantic colors remain separate and are strengthened with dark text or light containers as appropriate. Browser `forced-colors: active` remains controlled by the user agent, including system focus colors.
+The [browser checks](../../../tests/e2e/contrast_mode.spec.js) compare rendered switch labels and “An” / “Aus” text to the button fill (at least 4.5:1). They also check the thumb against its track, the button border against its fill, the appearance icon and the kiosk input focus ring against their surfaces (at least 3:1). These checks cover the sampled controls and palettes.
 
-The persistent “Hoher Kontrast” switch stores `high` separately from `fliegerlager-theme`, so changing contrast does not change light or dark mode. The palette applies to the shared admin and kiosk token system.
+## Motion and progress
 
-## Synthetic application captures
+With `prefers-reduced-motion: reduce`, CSS transitions and animations stop, including switch thumbs. The kiosk guide keeps written instructions visible and hides animated examples. The [registration wizard](../../../tests/e2e/accessibility_navigation_focus.spec.js) underlines the current step and marks completed steps with a check. Keyboard focus, `aria-current="step"` and the live step announcement remain available without movement.
+
+## Original synthetic captures of the light and dark palettes
 
 ![Desktop administration in high contrast light mode](high-contrast/desktop-light.png)
 
