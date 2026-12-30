@@ -362,6 +362,8 @@ async function checkComparisonViewport(region, heading, { card = false } = {}) {
   expect(await rows.count()).toBeGreaterThan(0);
   await rows.first().scrollIntoViewIfNeeded();
   const m = await region.evaluate((viewport, index) => {
+    viewport.scrollLeft = 0;
+    const start = viewport.scrollLeft;
     viewport.scrollLeft = viewport.scrollWidth;
     const rect = viewport.getBoundingClientRect();
     const rowGeometry = [...viewport.querySelectorAll("tbody > tr")].filter(
@@ -371,27 +373,66 @@ async function checkComparisonViewport(region, heading, { card = false } = {}) {
       const last = row.cells[row.cells.length - 1].getBoundingClientRect();
       return { idLeft: id.left, idRight: id.right, lastLeft: last.left, lastRight: last.right };
     });
+    const scroll = viewport.scrollLeft;
+    // scrollWidth and clientWidth are rounded to integers, but scrollLeft
+    // can retain subpixels. Prove that the measured position is already at
+    // the browser's actual right scroll limit by requesting further movement.
+    viewport.scrollLeft = scroll + viewport.scrollWidth;
     return {
       left: rect.left + viewport.clientLeft,
       right: rect.left + viewport.clientLeft + viewport.clientWidth,
       viewportWidth: document.documentElement.clientWidth,
-      max: viewport.scrollWidth - viewport.clientWidth,
-      scroll: viewport.scrollLeft,
+      overflowWidth: viewport.scrollWidth - viewport.clientWidth,
+      overflowX: getComputedStyle(viewport).overflowX,
+      start,
+      scroll,
+      endpoint: viewport.scrollLeft,
       rows: rowGeometry,
     };
   }, col);
   expect(m.left, heading).toBeGreaterThanOrEqual(-1);
   expect(m.right, heading).toBeLessThanOrEqual(m.viewportWidth + 1);
-  expect(m.scroll, heading).toBeCloseTo(m.max, 0);
-  if (card) expect(m.max, "Each record fits without horizontal scrolling").toBeLessThanOrEqual(1);
+  expect(m.start, `${heading}: scroll starts at the left edge`).toBe(0);
+  expect(m.scroll, `${heading}: geometry measured at the right scroll limit`).toBe(m.endpoint);
+  if (card) expect(m.overflowWidth, "Each record fits without horizontal scrolling").toBeLessThanOrEqual(1);
   for (const cell of m.rows) {
     expect(cell.idLeft, heading).toBeGreaterThanOrEqual(m.left - 1);
     expect(cell.idRight, heading).toBeLessThanOrEqual(m.right + 1);
     expect(cell.lastRight, heading).toBeLessThanOrEqual(m.right + 1);
     if (!card) expect(cell.lastLeft, heading).toBeGreaterThanOrEqual(cell.idRight - 1);
   }
-  if (m.max > 1) await expect(region).toHaveAttribute("tabindex", "0");
+  if (m.overflowWidth > 1) {
+    expect(["auto", "scroll"], `${heading}: horizontal scrolling is enabled`).toContain(m.overflowX);
+    expect(m.scroll, `${heading}: full horizontal movement`).toBeGreaterThan(m.start);
+    await expect(region).toHaveAttribute("tabindex", "0");
+  }
 }
+
+// The viewport and its content can have fractional CSS-pixel widths. At an
+// actual scroll endpoint Gecko can report 333.5 while the integer DOM widths
+// subtract to 334. Exercise the same geometry helper on that minimal layout.
+test("A3 comparison viewport reaches a fractional scroll endpoint", { tag: "@cross-browser" }, async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 300 }, deviceScaleFactor: 2 });
+  try {
+    await page.setContent(`
+      <style>
+        section { width: 102px; overflow-x: auto; }
+        table { width: 435.5px; table-layout: fixed; border-spacing: 0; }
+        th, td { padding: 0; }
+        th:first-child, td:first-child { position: sticky; left: 0; background: white; }
+      </style>
+      <section role="region" aria-label="Comparison" tabindex="0">
+        <table>
+          <colgroup><col style="width: 40px"><col style="width: 355.5px"><col style="width: 40px"></colgroup>
+          <thead><tr><th>Who</th><th>Middle</th><th>Sum</th></tr></thead>
+          <tbody><tr><td>Ada</td><td>Middle</td><td>20 €</td></tr></tbody>
+        </table>
+      </section>`);
+    await checkComparisonViewport(page.getByRole("region", { name: "Comparison" }), "Who");
+  } finally {
+    await page.close();
+  }
+});
 
 for (const [group, makeRoutes] of Object.entries(comparisonGroups)) {
   test(`A3 comparison row identities: ${group}`, { tag: "@cross-browser" }, async ({ page }, testInfo) => {
