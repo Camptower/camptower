@@ -6,13 +6,16 @@ from io import BytesIO, StringIO
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from openpyxl import load_workbook
+from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
 
 from billing.exporters import camp_workbook_response, participant_pdf_response, settlement_snapshot_pdf_bytes
 from billing.models import Charge, Expense, MealSignup, PriceRule
 from billing.permissions import ADMIN_GROUP, EDITOR_GROUP
 from billing.services import create_settlement_run
+from billing.templatetags.billing_format import money_eur
 from tests.factories import (
     ActorFactory,
     CampFactory,
@@ -597,6 +600,44 @@ def test_participant_pdf_export_returns_pdf_preview(client, export_dataset):
     assert response["X-Frame-Options"] == "SAMEORIGIN"
     assert "frame-ancestors 'self'" in response["Content-Security-Policy"]
     assert response.content.startswith(b"%PDF-")
+    text = PdfReader(BytesIO(response.content)).pages[0].extract_text()
+    assert "Gezahlt: + 4,00 €" in text
+    assert "Vorgestreckt: + 3,00 €" in text
+
+
+@pytest.mark.django_db
+def test_archived_participant_pdf_shows_zero_like_the_web_preview(client):
+    participant = ParticipantFactory(archived_at=timezone.now())
+    client.force_login(SuperUserActorFactory())
+    response = client.get(reverse("export-participant-pdf", args=[participant.pk]))
+
+    assert response.status_code == 200
+    text = PdfReader(BytesIO(response.content)).pages[0].extract_text()
+    assert "Kontostand: 0,00 €" in text
+    assert text.count(money_eur(0)) == 7
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("payment", "balance_text"),
+    [("0", "- 12.345.678,90 €"), ("12345678.90", "0,00 €"), ("24691357.80", "+ 12.345.678,90 €")],
+)
+def test_invoice_pdf_formats_large_amounts_and_preserves_balance_signs(payment, balance_text):
+    participant = ParticipantFactory()
+    ChargeFactory(participant=participant, description="Lagerplatz", unit_price=Decimal("12345678.90"))
+    if Decimal(payment):
+        PaymentFactory(participant=participant, amount=Decimal(payment))
+    snapshot = create_settlement_run(participant.camp, SuperUserActorFactory()).settlements.get()
+
+    assert snapshot.balance == Decimal("12345678.90") - Decimal(payment)
+    line = snapshot.data["lines"][0]
+    for content in (participant_pdf_response(participant).content, settlement_snapshot_pdf_bytes(snapshot)):
+        text = PdfReader(BytesIO(content)).pages[0].extract_text()
+        assert f"Lagerplatz {line['quantity']} - {money_eur(line['total'])}" in text
+        assert f"Brutto: - {money_eur(snapshot.total_gross)}" in text
+        assert f"Soll: - {money_eur(snapshot.total_due)}" in text
+        assert f"Gezahlt: {'+ ' if snapshot.total_paid else ''}{money_eur(snapshot.total_paid)}" in text
+        assert f"Kontostand: {balance_text}" in text
 
 
 @pytest.mark.django_db
@@ -782,6 +823,9 @@ def test_long_invoice_pdf_uses_continuation_pages_for_closing_blocks(invoice_sou
         content = participant_pdf_response(participant).content
 
     assert pdf_page_count(content) >= 2
+    pages = PdfReader(BytesIO(content)).pages
+    assert sum(page.extract_text().count("- 10,00 €") for page in pages) == 28
+    assert "Kontostand: - 280,00 €" in pages[-1].extract_text()
 
 
 @pytest.mark.django_db
@@ -805,6 +849,16 @@ def test_long_invoice_moves_summary_above_footer(invoice_source, recording_pdf_c
     assert summary_pages == [final_page]
     assert footer_pages == list(range(1, final_page + 1))
     assert all(y == 30 or y >= 55 for y in recording_canvas.body_y_positions)
+    amounts = [text for _page, _y, text in recording_canvas.text_positions if text.endswith(" €")]
+    assert amounts == ["- 10,00 €"] * 28 + [
+        "- 280,00 €",
+        "0,00 €",
+        "- 280,00 €",
+        "0,00 €",
+        "0,00 €",
+        "0,00 €",
+        "- 280,00 €",
+    ]
 
 
 @pytest.mark.django_db
