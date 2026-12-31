@@ -57,6 +57,7 @@
   {% endif %}
 
   <h2>Registrierte Geräte</h2>
+  <template data-device-dialog-close>{% include "includes/dialog_close_button.html" only %}</template>
   <ul class="device-list" data-notification-device-list>
     {% for subscription in subscriptions %}
       <li data-notification-device="{{ subscription.id }}" data-endpoint-fingerprint="{{ subscription.endpoint_fingerprint }}" data-device-active="{{ subscription.is_active|yesno:'true,false' }}" data-device-verified="{{ subscription.identity_verified|yesno:'true,false' }}">
@@ -78,10 +79,13 @@
           {% if participant_notifications_enabled %}<button class="button button-secondary" type="button" data-test-subscription="{{ subscription.id }}">Testen</button>{% endif %}
           <button class="button button-danger" type="button" data-revoke-subscription="{{ subscription.id }}">Entfernen</button>
         </div>
-        <dialog class="notification-preferences-dialog" aria-labelledby="notification-preferences-title-{{ subscription.id }}">
-          <form class="form-grid" data-preferences-form="{{ subscription.id }}">
-            {% csrf_token %}
+        <dialog class="notification-preferences-dialog dialog-frame" aria-labelledby="notification-preferences-title-{{ subscription.id }}">
+          <div class="dialog-heading">
             <h3 id="notification-preferences-title-{{ subscription.id }}">Nachrichten auswählen</h3>
+            {% include "includes/dialog_close_button.html" only %}
+          </div>
+          <form class="dialog-body form-grid" data-preferences-form="{{ subscription.id }}">
+            {% csrf_token %}
             <fieldset>
               <legend>Kategorien für {{ subscription.device_name }}</legend>
               {% for value, label in notification_categories.items %}
@@ -98,10 +102,13 @@
             </div>
           </form>
         </dialog>
-        <dialog class="notification-rename-dialog" aria-labelledby="notification-rename-title-{{ subscription.id }}">
-          <form class="form-grid" data-rename-form="{{ subscription.id }}">
-            {% csrf_token %}
+        <dialog class="notification-rename-dialog dialog-frame" aria-labelledby="notification-rename-title-{{ subscription.id }}">
+          <div class="dialog-heading">
             <h3 id="notification-rename-title-{{ subscription.id }}">Gerät umbenennen</h3>
+            {% include "includes/dialog_close_button.html" only %}
+          </div>
+          <form class="dialog-body form-grid" data-rename-form="{{ subscription.id }}">
+            {% csrf_token %}
             <label for="notification-rename-name-{{ subscription.id }}">Gerätename</label>
             <input id="notification-rename-name-{{ subscription.id }}" name="device_name" maxlength="80" value="{{ subscription.device_name }}" required>
             <p class="message error" data-rename-error role="alert" hidden></p>
@@ -118,4 +125,4 @@
   </ul>
   <p class="message error" data-notification-error role="alert" hidden></p>
 </section>
-<script src="{% static 'billing/notifications.js' %}?v=4" defer></script>
+<script src="{% static 'billing/notifications.js' %}?v=5" defer></script>

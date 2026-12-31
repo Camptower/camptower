@@ -2006,7 +2006,16 @@ class KioskActionAuditLog(models.Model):
         if self.action in {self.Action.QUICK_BOOKED, self.Action.MEAL_BOOKED}:
             return f"Buchung: {self.after.get('booking_reference') or self.after.get('status', 'gespeichert')}"
         if "status" in self.before or "status" in self.after:
-            return f"Status: {self.before.get('status', '–')} → {self.after.get('status', '–')}"
+            before, after = self.before.get("status", "–"), self.after.get("status", "–")
+            if self.action in {
+                self.Action.LINK_INVITED,
+                self.Action.LINK_ACCEPTED,
+                self.Action.LINK_DECLINED,
+                self.Action.LINK_REVOKED,
+            }:
+                labels = dict(ParticipantBookingLink.Status.choices)
+                before, after = labels.get(str(before), before), labels.get(str(after), after)
+            return f"Status: {before} → {after}"
         return ""
 
     def __str__(self):

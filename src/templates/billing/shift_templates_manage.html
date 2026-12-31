@@ -23,7 +23,7 @@
           {% csrf_token %}
           <button type="submit" class="button button-secondary" onclick="return confirm('Dienste für alle Vorlagen über den gesamten Lagerzeitraum generieren? Bereits manuell generierte Dienste werden dabei nicht überschrieben, solange sich Start/Endzeit nicht geändert haben.');">Dienste generieren</button>
         </form>
-        <button type="button" class="button" id="create-template" data-template-url="{% url 'shift-template-create' camp.pk %}" aria-haspopup="dialog">Vorlage anlegen</button>
+        <button type="button" class="button" id="create-template" data-template-url="{% url 'shift-template-create' camp.pk %}" aria-haspopup="dialog" data-open-modal="template-dialog">Vorlage anlegen</button>
       </div>
     </div>
     <div class="table-responsive">
@@ -45,7 +45,7 @@
               <td>{{ t.start_time|time:"H:i"|default:"-" }}</td>
               <td>{{ t.end_time|time:"H:i"|default:"-" }}</td>
               <td class="text-right">
-                <button type="button" class="button button-secondary" id="edit-template-{{ t.pk }}" aria-haspopup="dialog"
+                <button type="button" class="button button-secondary" id="edit-template-{{ t.pk }}" aria-haspopup="dialog" data-open-modal="template-dialog"
                         data-template-url="{% url 'shift-template-edit' t.pk %}" data-name="{{ t.name }}"
                         data-slots="{{ t.required_slots }}" data-description="{{ t.description }}"
                         data-start="{{ t.start_time|time:'H:i' }}" data-end="{{ t.end_time|time:'H:i' }}">Bearbeiten</button>
@@ -61,15 +61,13 @@
     </div>
   </section>
 
-  <dialog id="template-dialog" closedby="any" class="panel" aria-labelledby="dialog-title"
+  <dialog id="template-dialog" class="dialog-frame admin-dialog" aria-labelledby="dialog-title"
           {% if form.errors %}open data-invalid-trigger="{% if form.instance.pk %}edit-template-{{ form.instance.pk }}{% else %}create-template{% endif %}" data-shared-form{% endif %}>
-    <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
+    <form method="dialog" id="close-template" class="dialog-heading">
       <h2 id="dialog-title">{% if form.instance.pk %}Vorlage bearbeiten{% else %}Vorlage anlegen{% endif %}</h2>
-      <form method="dialog">
-        <button class="button button-secondary">Schließen</button>
-      </form>
-    </div>
-    <form id="dialog-form" method="post" class="form-grid"{% if form.errors %} action="{{ request.path }}"{% endif %}>
+      {% include "includes/dialog_close_button.html" with native=True only %}
+    </form>
+    <form id="dialog-form" method="post" class="form-grid dialog-body"{% if form.errors %} action="{{ request.path }}"{% endif %}>
       {% csrf_token %}
       {{ form.non_field_errors }}
       <div>{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
@@ -85,25 +83,31 @@
           {{ form.end_time.errors }}
         </div>
       </div>
-      <div class="form-actions">
-        <button type="submit" class="button">Speichern</button>
-      </div>
     </form>
+    <div class="dialog-actions">
+      <button type="submit" form="close-template" class="button button-secondary">Abbrechen</button>
+      <button type="submit" form="dialog-form" class="button">Speichern</button>
+    </div>
   </dialog>
 
   <script nonce="{{ request.csp_nonce }}">
+    // Native focus scrolling can reveal just the caret behind the fixed actions.
+    const templateForm = document.getElementById("dialog-form");
+    templateForm.addEventListener("focusin", ({ target }) => {
+      if (!target.matches("input, textarea") || target.offsetHeight + 12 > templateForm.clientHeight) return;
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    });
+
     document.querySelectorAll("[data-template-url]").forEach(button => {
       button.addEventListener("click", () => {
         const data = button.dataset;
-        const form = document.getElementById("dialog-form");
-        form.action = data.templateUrl;
-        form.elements.namedItem("name").value = data.name ?? "";
-        form.elements.required_slots.value = data.slots ?? "1";
-        form.elements.start_time.value = data.start ?? "";
-        form.elements.end_time.value = data.end ?? "";
-        form.elements.description.value = data.description ?? "";
+        templateForm.action = data.templateUrl;
+        templateForm.elements.namedItem("name").value = data.name ?? "";
+        templateForm.elements.required_slots.value = data.slots ?? "1";
+        templateForm.elements.start_time.value = data.start ?? "";
+        templateForm.elements.end_time.value = data.end ?? "";
+        templateForm.elements.description.value = data.description ?? "";
         document.getElementById("dialog-title").textContent = data.name ? "Vorlage bearbeiten" : "Vorlage anlegen";
-        document.getElementById("template-dialog").showModal();
       });
     });
   </script>

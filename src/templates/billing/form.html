@@ -14,7 +14,7 @@
         <h1>{{ title }}</h1>
       </div>
     </header>
-    <form method="post" class="form-grid"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data"
+    <form method="post" class="form-grid{% if form.applies_to_children %} price-rule-form{% endif %}"{% if contextual_form %} data-contextual-form{% endif %} enctype="multipart/form-data"
           {% if entry_name %}data-entry-name="{{ entry_name }}" data-entry-check="{{ entry_check }}" data-entry-return="{{ participant_return }}"{% endif %}>
       {% csrf_token %}
       {% if form.feature_meals %}
@@ -40,6 +40,8 @@
             {% endif %}
           {% endfor %}
         </section>
+      {% elif form.applies_to_children %}
+        {{ form.as_div }}
       {% else %}
         {{ form.as_p }}
       {% endif %}

@@ -116,7 +116,7 @@
             </button>
             <dialog
               id="partner-revoke-dialog-{{ link.pk }}"
-              class="kiosk-dialog kiosk-dialog--compact"
+              class="kiosk-dialog dialog-frame kiosk-dialog--compact"
               aria-labelledby="partner-revoke-dialog-title-{{ link.pk }}"
             >
               <form method="dialog" class="dialog-heading">
@@ -124,19 +124,21 @@
                   <h2 id="partner-revoke-dialog-title-{{ link.pk }}">Vollmacht wirklich widerrufen?</h2>
                   <p class="dialog-heading__meta">Der gegenseitige Zugriff endet unmittelbar.</p>
                 </div>
-                <button class="button button-secondary">Schließen</button>
+                {% include "includes/dialog_close_button.html" with native=True only %}
               </form>
-              <p>
-                Danach sind Partnerabrechnungen, Buchungen und Anwesenheitsänderungen für dieses Konto nicht mehr
-                möglich.
-              </p>
-              <form method="post" class="dialog-actions">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="booking_link_revoke">
-                <input type="hidden" name="booking_link_id" value="{{ link.pk }}">
-                <button type="button" class="button button-secondary" data-close-dialog>Abbrechen</button>
-                <button type="submit" class="button button-danger">Jetzt widerrufen</button>
-              </form>
+              <div class="dialog-body">
+                <p>
+                  Danach sind Partnerabrechnungen, Buchungen und Anwesenheitsänderungen für dieses Konto nicht mehr
+                  möglich.
+                </p>
+                <form method="post" class="dialog-actions">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="booking_link_revoke">
+                  <input type="hidden" name="booking_link_id" value="{{ link.pk }}">
+                  <button type="button" class="button button-secondary" data-close-dialog>Abbrechen</button>
+                  <button type="submit" class="button button-danger">Jetzt widerrufen</button>
+                </form>
+              </div>
             </dialog>
           {% endif %}
         </div>

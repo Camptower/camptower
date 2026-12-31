@@ -108,9 +108,16 @@
   });
 
   document.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-pwa-install]")) return;
+    const trigger = event.target.closest("[data-pwa-install]");
+    if (!trigger || !installDialog || installDialog.open) return;
     selectPlatformInstructions();
-    installDialog?.showModal();
+    if (window.kioskDialogs) {
+      window.kioskDialogs.open(installDialog, trigger);
+      return;
+    }
+    installDialog.showModal();
+    installDialog.querySelector(".pwa-install-dialog__content").scrollTop = 0;
+    installDialog.addEventListener("close", () => trigger.focus({ preventScroll: true }), { once: true });
   });
 
   nativeInstallButton?.addEventListener("click", async () => {

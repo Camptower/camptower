@@ -1,4 +1,4 @@
-const { runDjangoShell, expect, test, waitForPageFonts } = require("./fixtures");
+const { runDjangoShell, expect, expectForcedDialogFocus, test, waitForPageFonts } = require("./fixtures");
 const { KIOSK_ACCESS_PIN, openKiosk } = require("./kioskAccess");
 
 const participantPin = "246810";
@@ -346,6 +346,137 @@ test.describe("linked accounts", () => {
       checkLinkedBalances(info, records, true);
     });
   }
+  test("Mehr returns to the visible navigation after changing pages and scrolling", { tag: "@cross-browser" }, async ({ page }, info) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await signInToLinkedKiosk(page, "/kiosk/", seedLinkedKiosk(info));
+    const nav = page.getByRole("navigation", { name: "Mobile Navigation" });
+    await nav.getByRole("link", { name: "Dienste" }).tap();
+    await waitForPageFonts(page, "**/kiosk/shifts/");
+    const more = nav.getByRole("link", { name: "Mehr" });
+    await more.press("Enter");
+    const menu = page.locator("#kiosk-menu-dialog:modal");
+    await expect(menu.getByRole("heading", { name: "Weitere Bereiche" })).toBeFocused();
+    const close = menu.getByRole("button", { name: "Schließen" });
+    await page.keyboard.press("Tab");
+    await expectForcedDialogFocus(close);
+    const start = await close.boundingBox();
+    const list = menu.locator(".kiosk-menu");
+    await list.locator(".kiosk-menu__item:visible").last().scrollIntoViewIfNeeded();
+    expect(await list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    expect(await close.boundingBox()).toEqual(start);
+    await close.tap();
+    await expect(more).toBeFocused();
+    await expect(page).not.toHaveURL(/#menu$/);
+    await more.tap();
+    await expect(menu).toBeVisible();
+    expect(await list.evaluate(element => element.scrollTop)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+  });
+
+  test("donation dialog keeps a compact width and accessible actions without booking", { tag: "@cross-browser" }, async ({ page }, info) => {
+    const records = seedLinkedKiosk(info);
+    await signInToLinkedKiosk(page, "/kiosk/", records);
+    const posts = [];
+    page.on("request", request => {
+      if (request.method() === "POST") posts.push(new URL(request.url()).pathname);
+    });
+    const trigger = page.getByRole("button", { name: "Spenden", exact: true });
+    const dialog = page.locator("#donate-dialog:modal");
+    for (const [width, height, reducedMotion, dismiss] of [
+      [1440, 960, "no-preference", "Schließen"],
+      [390, 844, "reduce", "Abbrechen"],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion });
+      await trigger.tap();
+      await expect(dialog.getByRole("heading", { name: "Spenden", exact: true })).toBeFocused();
+      expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(560);
+      for (const label of ["Schließen", "Abbrechen", "Spenden eintragen"]) {
+        const target = await dialog.getByRole("button", { name: label, exact: true }).boundingBox();
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+      }
+      await dialog.getByRole("button", { name: dismiss, exact: true }).tap();
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+    expect(posts).toEqual([]);
+    checkLinkedBalances(info, records, false);
+  });
+
+  for (const base of ["/kiosk/", "/central/kiosk/"]) {
+    test(`${base} dinner calendar and step headings stay in reach`, { tag: "@cross-browser" }, async ({ page }, info) => {
+      const records = seedLinkedKiosk(info, 14);
+      runDjangoShell(info.workerIndex, `
+from billing.forms import MealStandardPricesForm
+from billing.models import Camp, MealSignup, Participant
+from django.utils import timezone
+camp = Camp.objects.get(pk=${records.camp})
+prices = MealStandardPricesForm({"breakfast_adult_price": "5.00", "dinner_adult_price": "7.00"}, camp=camp)
+assert prices.is_valid()
+prices.save()
+MealSignup.objects.create(participant=Participant.objects.get(camp=camp, first_name="Ada"), meal=MealSignup.Meal.DINNER,
+                          variant=MealSignup.Variant.NORMAL, meal_date="${records.day}",
+                          status=MealSignup.Status.RETRACTED, retracted_at=timezone.now())
+`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signInToLinkedKiosk(page, base, records);
+      const calendar = page.locator("#meal-calendar-dialog:modal");
+      const nav = page.locator(".kiosk-mobile-bottom-nav");
+      if (base === "/kiosk/") {
+        // The same calendar can be opened from a card or the bottom bar.
+        const dinnerLink = nav.locator('a[href$="#essen"]');
+        await dinnerLink.tap();
+        await expect(calendar.locator("h2")).toBeFocused();
+        const box = await dinnerLink.boundingBox();
+        const bounds = await calendar.boundingBox();
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(box.y);
+        // The visible navigation is behind the native backdrop.
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await expect(calendar).toBeHidden();
+        await expect(dinnerLink).toBeFocused();
+        await expect(page).not.toHaveURL(/#essen$/);
+      }
+      await page.locator('[data-dialog-target="meal-calendar-dialog"]:visible').first().tap();
+      await expect(calendar.locator("h2")).toBeFocused();
+      const frame = await calendar.boundingBox();
+      expect(frame.y).toBeGreaterThanOrEqual(8);
+      const bottom = base === "/kiosk/" ? (await nav.boundingBox()).y : 844;
+      expect(frame.y + frame.height).toBeLessThanOrEqual(bottom);
+      const days = calendar.locator("[data-open-meal-day-detail]");
+      await expect(days).toHaveCount(15);
+      const status = days.nth(1).locator(".meal-status-day__state");
+      await expect(status).toContainText("Zurückgenommen");
+      expect(await status.evaluate(node => {
+        const range = document.createRange();
+        range.setStart(node.firstChild, node.firstChild.textContent.indexOf("Zurückgenommen"));
+        range.setEnd(node.firstChild, node.firstChild.length);
+        return range.getClientRects().length;
+      })).toBe(1);
+      const close = calendar.getByRole("button", { name: "Schließen" });
+      await page.keyboard.press("Tab");
+      await expectForcedDialogFocus(close);
+      const first = await close.boundingBox();
+      for (const item of [days.first(), days.last()]) {
+        await item.scrollIntoViewIfNeeded();
+        await expect(item).toBeInViewport({ ratio: 1 });
+        expect(await close.boundingBox()).toEqual(first);
+      }
+      await calendar.getByRole("button", { name: "Essen buchen" }).click();
+      const meal = page.locator("#meal-dialog:modal");
+      await meal.locator("[data-meal-date-checkbox]:enabled").last().check();
+      await meal.getByRole("button", { name: "Weiter" }).click();
+      const body = meal.locator(".kiosk-edit-dialog__body");
+      await expect(meal.locator("#meal-persons-title")).toBeFocused();
+      expect(await body.evaluate(panel => panel.scrollTop)).toBe(0);
+      await meal.getByRole("button", { name: "Zurück" }).click();
+      await expect(meal.locator("#meal-dialog-title")).toBeFocused();
+      expect(await body.evaluate(panel => panel.scrollTop)).toBe(0);
+      await expect(meal.locator("[data-meal-date-checkbox]:checked")).toHaveCount(1);
+    });
+  }
+
 });
 
 test.describe("central kiosk in a long dialog", () => {
@@ -401,7 +532,9 @@ test.describe("central kiosk in a long dialog", () => {
     await expect(warning).toContainText("Abmeldung in 00:30");
     await expect(checkin.getByRole("status")).toContainText("in 30 Sekunden");
     await page.mouse.wheel(0, 250);
-    await expect.poll(() => checkin.evaluate(dialog => dialog.scrollTop)).toBeGreaterThan(0);
+    const content = checkin.locator(".dialog-body");
+    await expect.poll(() => content.evaluate(body => body.scrollTop)).toBeGreaterThan(0);
+    expect(await checkin.evaluate(dialog => dialog.scrollTop)).toBe(0);
     await expect(clock).toHaveText("02:00");
     await expect(warning).toBeHidden();
     await expect(checkin.locator("[data-kiosk-countdown-root]")).toContainText("Abmeldung in 02:00");
@@ -417,15 +550,16 @@ test.describe("central kiosk in a long dialog", () => {
 
     await page.clock.fastForward(90_000);
     await expect(warning).toBeInViewport({ ratio: 1 });
-    await checkin.evaluate(dialog => {
-      dialog.querySelector('form[method="post"] button[type="submit"]').focus();
-      dialog.scrollTop = dialog.scrollHeight;
-      dialog.dispatchEvent(new WheelEvent("wheel", { deltaY: 2, bubbles: true }));
+    await content.evaluate(body => {
+      body.querySelector('form[method="post"] button[type="submit"]').focus();
+      body.scrollTop = body.scrollHeight;
+      body.dispatchEvent(new WheelEvent("wheel", { deltaY: 2, bubbles: true }));
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.fastForward(5_000);
     await expect(clock).toHaveText("00:25");
+    await expect(checkin.getByRole("button", { name: "Schließen" })).toBeInViewport({ ratio: 1 });
     await expect(warning).toBeInViewport({ ratio: 1 });
     // Move to a second native modal without user input between warning levels.
     await checkin.evaluate(dialog => new Promise(resolve => {

@@ -214,9 +214,9 @@ def test_camptower_install_assets_have_expected_dimensions():
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v103"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v101"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v100"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v104"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v102"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v101"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
