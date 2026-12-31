@@ -245,3 +245,40 @@ def test_expiring_ticket_invalidates_existing_parent_session():
     portal = client.get("/guardian/portal/")
     assert portal.status_code == 302
     assert "consent_guardian_grant" not in client.session
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("invalid", ["", "0123456", "012345678", "00xx3456", " 01234567 ", "000 0000"])
+def test_code_format_errors_are_actionable_without_echoing_code(client, invalid):
+    result = client.post("/guardian/access/code/", {"ticket_id": "keine-kennung", "code": invalid})
+    text = result.content.decode()
+    assert result.status_code == 200
+    assert "Einladungskennung" in text and "8-4-4-4-12" in text
+    assert "acht Ziffern" in text and "E-Mail" in text
+    assert 'autocomplete="one-time-code"' in text and 'inputmode="numeric"' in text
+    assert 'id="id_code_error"' in text and 'id="id_ticket_id_error"' in text
+    assert text.count('aria-invalid="true"') == 2
+    if invalid:
+        assert f'value="{invalid}"' not in text
+    assert "consent_guardian_grant" not in client.session
+    assert "no-store" in result["Cache-Control"]
+
+
+@pytest.mark.django_db
+def test_leading_zero_code_redeems_once_and_replay_keeps_the_denial_neutral(client):
+    from unittest.mock import patch
+
+    with patch("billing.consent_guardian_access.secrets.randbelow", return_value=123456):
+        issued = _issue_guardian_link()
+    assert issued.email_code == "00123456"
+    data = {"ticket_id": str(issued.ticket_id), "code": issued.email_code}
+    response = client.post("/guardian/access/code/", data)
+    assert response.status_code == 303 and response["Location"] == "/guardian/portal/"
+    assert "Private title synthetic" in client.get(response["Location"]).content.decode()
+    replay = Client()
+    denied = replay.post("/guardian/access/code/", data, follow=True)
+    assert denied.redirect_chain == [("/guardian/access/code/", 302)]
+    body = denied.content.decode()
+    assert body.count("Der Zugang ist ungültig oder nicht mehr verfügbar.") == 1
+    assert all(value not in body for value in (*data.values(), "Private title synthetic", "Mira Synthetic"))
+    assert "consent_guardian_grant" not in replay.session

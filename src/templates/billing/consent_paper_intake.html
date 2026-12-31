@@ -1,37 +1,73 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Papiernachweis erfassen · Leitung{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+{% endblock %}
 {% block content %}
-<main class="panel stack" aria-labelledby="paper-title">
-  <p>{{ camp.name }} · Leitung</p>
-  <h1 id="paper-title">Papiernachweis erfassen</h1>
+<section class="consent-review" aria-labelledby="paper-title">
+  <header class="consent-review-page-heading">
+    <h1 id="paper-title">Papiernachweis erfassen</h1>
+    <p>{{ camp.name }} · Leitung</p>
+  </header>
   <p>Nur tatsächlich erhaltene, unterschriebene Unterlagen erfassen. Der Scan wird privat gespeichert und der ausgewählten aktuellen Fassung zugeordnet.</p>
-  {% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
-  <form method="post" enctype="multipart/form-data" class="stack">
+  {% if invalid %}
+    <section class="message error" role="alert" id="paper-errors" tabindex="-1" autofocus>
+      <strong>Der Nachweis wurde nicht gespeichert.</strong>
+      <a href="#{{ invalid }}">{{ error }}</a>
+      <p>Bitte wähle den Scan erneut aus.</p>
+    </section>
+  {% endif %}
+  <form method="post" action="{% url 'consent-paper-intake' camp.pk %}" enctype="multipart/form-data" class="panel consent-paper">
     {% csrf_token %}
-    <label for="subject">Teilnehmende oder Familienmitglied</label>
-    <select id="subject" name="subject" required>
-      <option value="">Bitte auswählen</option>
-      {% for value, label in subjects %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select>
-    <label for="definition">Aktuelle Erklärung</label>
-    <select id="definition" name="definition" required>
-      <option value="">Bitte auswählen</option>
-      {% for item in definitions %}<option value="{{ item.pk }}">{{ item.title }} · Version {{ item.version }} · {% if item.declarant_role == 'guardian' %}Erziehungsberechtigte{% else %}Selbst{% endif %}</option>{% endfor %}
-    </select>
-    <label for="declarant_role">Erklärende Rolle auf dem Nachweis</label>
-    <select id="declarant_role" name="declarant_role" required>
-      <option value="self">Selbst</option><option value="guardian">Erziehungsberechtigte Vertretung</option>
-    </select>
-    <label for="guardian_contact">Geprüfter Vertretungskontakt (nur bei Vertretungserklärungen)</label>
-    <select id="guardian_contact" name="guardian_contact" aria-describedby="guardian-help">
-      <option value="">Keine Vertretung / keine Angabe</option>
-      {% for value, label in contacts %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select>
-    <p id="guardian-help">Nur eine bereits geprüfte und dieser Person zugeordnete Vertretung kann eingereicht werden. Bei einer eigenen Erklärung leer lassen.</p>
-    <label for="attachment">Unterschriebener Scan (PDF, JPEG oder PNG; bis 10 MiB)</label>
-    <input id="attachment" name="attachment" type="file" accept="application/pdf,image/jpeg,image/png" required>
+    <fieldset class="consent-group">
+      <legend>Person und Fassung</legend>
+      <div class="consent-field">
+        <label for="subject">Teilnehmende oder Familienmitglied</label>
+        <select id="subject" name="subject" required{% if invalid == "subject" %} aria-invalid="true" aria-describedby="subject-error"{% endif %}>
+          <option value="">Bitte auswählen</option>
+          {% for value, label in subjects %}<option value="{{ value }}"{% if value == request.POST.subject %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% if invalid == "subject" %}<p id="subject-error" class="errorlist">{{ error }}</p>{% endif %}
+      </div>
+      <div class="consent-field">
+        <label for="definition">Aktuelle Erklärung</label>
+        <select id="definition" name="definition" required{% if invalid == "definition" %} aria-invalid="true" aria-describedby="definition-error"{% endif %}>
+          <option value="">Bitte auswählen</option>
+          {% for item in definitions %}<option value="{{ item.pk }}"{% if item.pk|stringformat:"s" == request.POST.definition %} selected{% endif %}>{{ item.title }} · Version {{ item.version }} · {% if item.declarant_role == 'guardian' %}Erziehungsberechtigte{% else %}Selbst{% endif %}</option>{% endfor %}
+        </select>
+        {% if invalid == "definition" %}<p id="definition-error" class="errorlist">{{ error }}</p>{% endif %}
+      </div>
+    </fieldset>
+    <fieldset class="consent-group">
+      <legend>Unterschrift und Nachweis</legend>
+      <div class="consent-field">
+        <label for="declarant_role">Erklärende Rolle auf dem Nachweis</label>
+        <select id="declarant_role" name="declarant_role" required{% if invalid == "declarant_role" %} aria-invalid="true" aria-describedby="role-error"{% endif %}>
+          <option value="self"{% if request.POST.declarant_role == "self" %} selected{% endif %}>Selbst</option>
+          <option value="guardian"{% if request.POST.declarant_role == "guardian" %} selected{% endif %}>Erziehungsberechtigte Vertretung</option>
+        </select>
+        {% if invalid == "declarant_role" %}<p id="role-error" class="errorlist">{{ error }}</p>{% endif %}
+      </div>
+      <div class="consent-field">
+        <label for="guardian_contact">Geprüfter Vertretungskontakt</label>
+        <select id="guardian_contact" name="guardian_contact" aria-describedby="guardian-help{% if invalid == 'guardian_contact' %} contact-error{% endif %}"{% if invalid == "guardian_contact" %} aria-invalid="true"{% endif %}>
+          <option value="">Keine Vertretung / keine Angabe</option>
+          {% for value, label in contacts %}<option value="{{ value }}"{% if value|stringformat:"s" == request.POST.guardian_contact %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <p class="helptext" id="guardian-help">Nur bei Vertretungserklärungen den geprüften Kontakt dieser Person auswählen. Bei einer eigenen Erklärung leer lassen.</p>
+        {% if invalid == "guardian_contact" %}<p id="contact-error" class="errorlist">{{ error }}</p>{% endif %}
+      </div>
+      <div class="consent-field">
+        <label for="attachment">Unterschriebener Scan</label>
+        <input id="attachment" name="attachment" type="file" accept="application/pdf,image/jpeg,image/png" required aria-describedby="scan-help{% if invalid == 'attachment' %} scan-error{% endif %}"{% if invalid == "attachment" %} aria-invalid="true"{% endif %}>
+        <p class="helptext" id="scan-help">PDF, JPEG oder PNG bis 10 MiB.{% if invalid %} Bitte wähle den Scan erneut aus.{% endif %}</p>
+        {% if invalid == "attachment" %}<p id="scan-error" class="errorlist">{{ error }}</p>{% endif %}
+      </div>
+    </fieldset>
     <button class="button" type="submit">Papiernachweis zur Prüfung erfassen</button>
   </form>
-  <p><a href="{% url 'consent-overview' camp.pk %}">Zur Unterlagenübersicht</a></p>
-</main>
+  <a href="{% url 'consent-overview' camp.pk %}">Zur Unterlagenübersicht</a>
+</section>
 {% endblock %}

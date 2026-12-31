@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}">{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'billing/camp-list.css' %}?v={{ pwa_cache_version }}">{% endblock %}
 {% block title %}Nutzerverwaltung{% endblock %}
 {% block content %}
   <div class="toolbar user-directory-heading" data-admin-directory-heading>

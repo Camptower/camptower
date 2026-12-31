@@ -744,10 +744,10 @@ body:has(.admin-shell) .appearance-controls .appearance-switch {
   background: var(--admin-surface);
   color: var(--admin-text);
 }
-body:has(.admin-shell) .appearance-controls .appearance-switch__track { background: var(--admin-surface-muted); }
-body:has(.admin-shell) .appearance-controls .appearance-switch[aria-checked="true"] .appearance-switch__track {
-  border-color: var(--admin-accent);
-  background: var(--admin-accent);
+@media not (forced-colors: active) {
+  body:has(.admin-shell) .appearance-controls .appearance-switch[aria-checked="true"] .appearance-switch__track {
+    border-color: var(--admin-accent);
+  }
 }
 .admin-shell .camp-task-nav:not([open]) .camp-task-nav__groups,
 .admin-shell .participant-more-actions:not([open]) .participant-more-actions__menu,

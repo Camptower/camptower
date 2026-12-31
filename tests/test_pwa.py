@@ -8,8 +8,9 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from billing.models import CampFeatureOverride
+from billing.pwa_views import PWA_CACHE_VERSION
 from billing.views import KIOSK_PARTICIPANT_SESSION_KEY
-from tests.factories import CampFactory, ParticipantFactory, UserFactory
+from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory, UserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
 
 
@@ -203,6 +204,17 @@ def test_pwa_manifests_are_surface_specific(client, route_name, expected_scope, 
         }
 
 
+@pytest.mark.django_db
+def test_admin_table_assets_use_the_current_cache_version(client):
+    client.force_login(SuperUserFactory())
+    response = client.get(reverse("user-list"))
+    assert response.status_code == 200
+    html = response.content.decode()
+    for attribute, asset in (("href", "admin-redesign.css"), ("href", "camp-list.css"), ("src", "table_tools.js")):
+        url = static(f"billing/{asset}")
+        assert f'{attribute}="{url}?v={PWA_CACHE_VERSION}"' in html
+
+
 def test_camptower_install_assets_have_expected_dimensions():
     icons_dir = Path(__file__).resolve().parents[1] / "src/static/billing/icons"
     for size in (192, 512):
@@ -214,9 +226,9 @@ def test_camptower_install_assets_have_expected_dimensions():
 @pytest.mark.parametrize(
     ("route_name", "expected_scope", "expected_cache_name"),
     [
-        ("pwa-worker-admin", "/", "fliegerlager-admin-v101"),
-        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v99"),
-        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v98"),
+        ("pwa-worker-admin", "/", "fliegerlager-admin-v104"),
+        ("pwa-worker-kiosk", "/kiosk/", "fliegerlager-kiosk-v102"),
+        ("pwa-worker-central", "/central/kiosk/", "fliegerlager-central-v101"),
     ],
 )
 def test_service_workers_have_explicit_scopes(client, route_name, expected_scope, expected_cache_name):
@@ -227,10 +239,11 @@ def test_service_workers_have_explicit_scopes(client, route_name, expected_scope
     assert response["Service-Worker-Allowed"] == expected_scope
     assert response["Cache-Control"] == "no-cache"
     javascript = response.content.decode().replace("\\u002D", "-")
-    assert expected_cache_name in javascript
+    assert f'const CACHE_NAME = "{expected_cache_name}";' in javascript
     assert f'icon: "{static("billing/icons/camptower-icon-192.png")}"' in javascript
     assert "kiosk-icon" not in javascript
     assert "/static/billing/app-v8.css" in javascript
+    assert "/static/billing/theme.js" in javascript
     assert "/static/billing/admin-redesign.css" in javascript
     assert "/static/billing/dialog-scroll-lock.js" in javascript
     assert "/static/billing/table_tools.js" in javascript

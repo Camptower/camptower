@@ -15,12 +15,12 @@
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
     <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
-    <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
+    <script src="{% static 'billing/table_tools.js' %}?v={{ pwa_cache_version }}" defer></script>
     <script src="{% static 'billing/admin-mobile-menu.js' %}"></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
     {% block passkey_scripts %}{% if user.is_authenticated and passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}?v={{ pwa_cache_version }}">
     <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
     {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}
     {% block profile_styles %}{% endblock %}
@@ -121,7 +121,7 @@
         {% endwith %}
       {% endif %}
       <div class="admin-content">
-        {% include "includes/messages.html" %}
+        {% block page_messages %}{% include "includes/messages.html" %}{% endblock %}
         {% block content %}{% endblock %}
       </div>
     </main>

@@ -249,7 +249,10 @@ async function assertReadableContrast(locator, minimumRatio = 4.5) {
     const styles = window.getComputedStyle(element);
     return { background: styles.backgroundColor, foreground: styles.color };
   });
+  assertColorContrast(colors, minimumRatio);
+}
 
+function assertColorContrast(colors, minimumRatio) {
   const parseRgb = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
   const luminance = (value) => {
     const channels = parseRgb(value).map((channel) => {
@@ -363,6 +366,8 @@ async function logout(page) {
     await menu.locator(":scope > summary").click();
   }
   await menu.getByRole("button", { name: "Abmelden" }).click();
+  // WebKit can finish the click before the logout redirect starts.
+  await page.waitForURL("/login/");
 }
 
 async function loginAsAdmin(page) {
@@ -980,7 +985,7 @@ test("Admin creates and edits a manual booking and sees the change log", async (
   expect(failedRequests).toEqual([]);
 });
 
-test("PWA PDF preview opens in a closable wrapper without leaving the app", async ({ page }) => {
+test("PWA PDF preview opens in a closable wrapper without leaving the app", { tag: "@cross-browser" }, async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   await setupFirstAdmin(page);
   await createCamp(page, "PDF Vorschau");
@@ -994,6 +999,9 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   await previewLink.click();
 
   const pdfResponse = await pdfResponsePromise;
+  expect(pdfResponse.status()).toBe(200);
+  expect(pdfResponse.headers()["content-type"]).toBe("application/pdf");
+  expect(pdfResponse.headers()["content-disposition"]).toMatch(/^inline;/);
   expect(pdfResponse.headers()["x-frame-options"]).toBe("SAMEORIGIN");
   expect(pdfResponse.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
   const previewDialog = page.locator("#global-pdf-dialog");
@@ -1017,6 +1025,19 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   await expect(previewDialog.locator("iframe")).toHaveAttribute("src", /\/export\/settlement\.pdf$/);
   await expect(page).toHaveURL(participantUrl);
   expect(browserErrors).toEqual([]);
+
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    await expect(previewDialog.locator("iframe")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  }
+  const [download] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  const bytes = await require("node:fs/promises").readFile(await download.path());
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.subarray(-16).toString()).toContain("%%EOF");
+  await expect(previewDialog).toBeVisible();
+  await expect(page).toHaveURL(participantUrl);
 
   for (const [viewport, safeInsets] of [
     [{ width: 390, height: 560 }, { top: "24px", right: "20px", bottom: "34px", left: "20px" }],
@@ -1077,13 +1098,17 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", asyn
   ).toEqual([]);
 });
 
-test("expense image receipts open in an accessible internal preview", async ({ page }) => {
+test("expense image receipts open in an accessible internal preview", { tag: "@cross-browser" }, async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   await setupFirstAdmin(page);
   await createCamp(page, "Bildbeleg Vorschau");
   const campUrl = page.url();
   await createParticipant(page, "Ada", "Lovelace");
 
+  // Firefox can show the heading before the participant stylesheet finishes loading.
+  await page.waitForLoadState("load");
+  const participantLayout = page.locator('link[rel="stylesheet"][href$="/participant-layout.css"]');
+  expect(await participantLayout.evaluate(link => link.sheet?.cssRules.length ?? 0)).toBeGreaterThan(0);
   await page.goto(campUrl);
   await openCampExpenses(page);
   const createExpense = page.getByRole("link", { name: "Auslage erfassen" });
@@ -3324,7 +3349,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
-test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }, testInfo) => {
+test("Admin can unlock participant PIN timeout after kiosk lockout", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "PIN Unlock Camp");
   await createParticipant(page, "Lockout", "Test", "", "432187");
@@ -4059,3 +4084,94 @@ assert row.id == f"charge:{charge.pk}" and row.currency == "EUR" and row.amount 
 `);
   });
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? "modal family confirmation" : "family confirmation without scripts", () => {
+    test.use({ javaScriptEnabled, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test("a settlement change returns to the bound family form or saves once", { tag: "@cross-browser" }, async ({ page }, info) => {
+      const { browserErrors, failedRequests } = trackPageIssues(page);
+      await setupFirstAdmin(page);
+      const record = JSON.parse(runDjangoShell(info.workerIndex, `
+import json
+from billing.models import Camp
+from tests.factories import CampFactory, ParticipantFactory, ParticipantFamilyMemberFactory
+camp = CampFactory(name=f"Familienlager {Camp.objects.count()}", is_active=True)
+guardian = ParticipantFactory(camp=camp, first_name="Mira", last_name="Wiesental")
+member = ParticipantFamilyMemberFactory(guardian=guardian, first_name="Alex", last_name="Wiesental",
+                                        role="child", is_active=True)
+print(json.dumps(dict(person=guardian.pk, member=member.pk)))
+`));
+      const checkMember = active => runDjangoShell(info.workerIndex, `
+import os
+from billing.models import ParticipantFamilyMember
+member = ParticipantFamilyMember.objects.get(pk=os.environ["E2E_MEMBER"])
+assert member.is_active == (os.environ["E2E_ACTIVE"] == "yes")
+assert member.first_name == ("Alex" if member.is_active else "Alexandra")
+`, { E2E_MEMBER: String(record.member), E2E_ACTIVE: active ? "yes" : "no" });
+
+      await page.goto(`/participants/${record.person}/`);
+      await page.getByRole("link", { name: /Familie 1 verknüpfte Person/ }).click();
+      await page.locator(`a[href*="/family/${record.member}/edit/"]`).click();
+      const editor = page.locator("#family-member-edit-form");
+      await editor.locator("#id_first_name").fill("Alexandra");
+      await editor.locator("#id_is_active").uncheck();
+      const save = editor.getByRole("button", { name: "Speichern" });
+      const decision = page.getByRole(javaScriptEnabled ? "dialog" : "region", { name: "Änderung der Abrechnung bestätigen" });
+      const back = decision.getByRole("button", { name: "Zurück" });
+      const confirm = decision.getByRole("button", { name: "Änderung bestätigen" });
+      for (const cancel of javaScriptEnabled ? ["Escape", "Schließen", "Zurück"] : ["Zurück"]) {
+        await save.click();
+        await expect(decision).toBeVisible();
+        await expect(decision).toContainText("Mira Wiesental");
+        await expect(decision).toContainText("Alex Wiesental");
+        await expect(decision).toContainText(/Aktiv.*Bisher.*Ja.*Neu.*Nein/s);
+        if (javaScriptEnabled) {
+          await expectOnlyModal(page, "family-confirmation");
+          await expect(back).toBeFocused();
+          if (cancel === "Schließen") await page.emulateMedia({ forcedColors: "active" });
+          await page.keyboard.press("Tab");
+          await expect(confirm).toBeFocused();
+          await page.keyboard.press("Shift+Tab");
+          await expect(back).toBeFocused();
+          await expect(back).toHaveCSS("outline-style", "solid");
+          await expect(back).toHaveCSS("outline-width", "3px");
+          assertColorContrast(await back.evaluate(button => ({
+            foreground: getComputedStyle(button).outlineColor,
+            background: getComputedStyle(button.closest("dialog")).backgroundColor,
+          })), 3);
+          if (cancel === "Schließen") await page.emulateMedia({ forcedColors: "none" });
+          await page.keyboard.press("Shift+Tab");
+          const close = decision.getByRole("button", { name: "Schließen" });
+          await expect(close).toBeFocused();
+          await expectButtonHitTestable(close);
+          const heading = await decision.getByRole("heading").boundingBox();
+          expect((await close.boundingBox()).x - heading.x - heading.width).toBeGreaterThanOrEqual(8);
+        } else {
+          await expect(editor).toBeHidden();
+          await expect(page.locator("dialog[open]")).toHaveCount(0);
+        }
+        const a = await back.boundingBox();
+        const b = await confirm.boundingBox();
+        expect(Math.max(b.y - a.y - a.height, b.x - a.x - a.width)).toBeGreaterThanOrEqual(8);
+        expect(Math.min(a.height, b.height)).toBeGreaterThanOrEqual(44);
+        if (cancel === "Escape") await page.keyboard.press("Escape");
+        else await decision.getByRole("button", { name: cancel }).tap();
+        await expect(decision).toBeHidden();
+        await expect(editor.locator("#id_is_active")).not.toBeChecked();
+        await expect(editor.locator("#id_first_name")).toHaveValue("Alexandra");
+        if (javaScriptEnabled) await expect(save).toBeFocused();
+        checkMember(true);
+      }
+
+      await page.setViewportSize({ width: 1280, height: 1024 });
+      await save.click();
+      await expect(decision).toBeVisible();
+      await confirm.click();
+      await expect(page).toHaveURL(`/participants/${record.person}/?section=family`);
+      checkMember(false);
+      expect(browserErrors).toEqual([]);
+      expect(failedRequests).toEqual([]);
+    });
+  });
+}

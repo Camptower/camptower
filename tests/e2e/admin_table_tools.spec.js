@@ -1,6 +1,13 @@
 const { writeFile } = require("node:fs/promises");
-const { fillSetupToken, expect, test, runDjangoShell, openAdmin } = require("./fixtures");
+const { fillSetupToken, expect, test: base, runDjangoShell, openAdmin } = require("./fixtures");
 const { isBenignPageRequestFailure, requestFailureDetails } = require("./requestFailureFilter");
+
+// Creating camps for the tables changes the active camp. Give this spec its own worker database.
+const test = base.extend({
+  djangoServer: [async ({ djangoServer }, use) => {
+    await use(djangoServer);
+  }, { scope: "worker" }],
+});
 
 test.use({ serviceWorkers: "block" });
 

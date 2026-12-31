@@ -191,6 +191,22 @@ def test_minor_can_upload_offline_guardian_signed_current_template_for_own_ident
     assert signer.name not in form_response.content.decode()
     assert not signer.email or signer.email not in form_response.content.decode()
 
+    wrong_signer = kiosk_client.post(
+        reverse("kiosk-consent"),
+        {
+            "version": str(definition.pk),
+            "previous": "0",
+            "accept": "yes",
+            "guardian_signer_name": "Nicht zugeordnet",
+            "attachment": SimpleUploadedFile("falsch.pdf", valid_pdf(), "application/pdf"),
+        },
+    )
+    assert wrong_signer.status_code == 400
+    body = wrong_signer.content.decode()
+    assert f'href="#guardian-signer-{definition.pk}"' in body and "erneut" in body
+    assert signer.name not in body and "Online-Elternantwort" not in body
+    assert not ConsentSubmission.objects.exists()
+
     signature_attempt = kiosk_client.post(
         reverse("kiosk-consent"),
         {
@@ -288,6 +304,7 @@ def test_minor_guardian_upload_rejects_signer_contact_changed_during_decode(kios
 
     assert response.status_code == 409
     assert "Vertretungszuordnung hat sich geändert" in response.content.decode()
+    assert f'href="{reverse("kiosk-consent")}"' in response.content.decode()
     assert not ConsentSubmission.objects.exists()
 
 
@@ -729,3 +746,22 @@ def test_repeated_upload_post_does_not_create_or_replace_submission(kiosk_client
     submission = ConsentSubmission.objects.get(definition=definition)
     assert ConsentSubmission.objects.filter(definition=definition).count() == 1
     assert bytes(submission.attachment_data) == first_pdf
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_stale_kiosk_file_error_does_not_offer_correction_for_a_superseded_attempt(kiosk_client, prefix):
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = published_definition(participant)
+    saved = valid_pdf()
+    assert upload(kiosk_client, prefix, definition, saved).status_code == 302
+
+    # Another tab submits an invalid file from the old form. No correction of a different revision.
+    result = upload(kiosk_client, prefix, definition, b"invalid")
+    assert result.status_code == 409
+    body = result.content.decode()
+    assert f'href="{reverse(f"{prefix}-consent")}"' in body
+    assert 'name="attachment"' not in body
+    assert "Bitte wähle die Datei erneut aus" not in body
+    assert bytes(ConsentSubmission.objects.get(definition=definition).attachment_data) == saved

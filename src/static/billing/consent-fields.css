@@ -1,0 +1,75 @@
+/* A field stays together when the surrounding form wraps or changes density. */
+.consent-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.consent-field > :is(label, p, .helptext, .errorlist, input, textarea, select) {
+  margin: 0;
+}
+
+.consent-field > :is(input:not([type="checkbox"]), textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  border-color: var(--line-strong);
+  background-color: var(--panel);
+  color: var(--text);
+  scroll-margin-block: 6rem;
+}
+
+.consent-field > :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.consent-field > .errorlist {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.consent-field:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.consent-field > label:has(+ input[type="checkbox"]),
+.consent-accept {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.consent-field > input[type="checkbox"],
+.consent-accept input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+:is(.consent-review, .guardian-code, .kiosk-consent-page) .message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.consent-review, .guardian-code, .kiosk-consent-page) .message a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+:is(.consent-review, .guardian-code, .kiosk-consent-page) [tabindex="-1"]:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  scroll-margin-block: 6rem;
+}

@@ -10,7 +10,19 @@ test.use({ pushOrigins: pushOrigin });
 // redirect or hold a POST with page.route need a direct network connection.
 const directPostTest = test.extend({ serviceWorkers: "block" });
 
-async function openComposer(page, worker, { invoice = false, role = "Admin", size = 1, js = true, shared = false } = {}) {
+async function waitForCampFonts(page, url, js) {
+  if (js) return waitForPageFonts(page, url);
+  // With scripts disabled Firefox does not settle the in-page fonts.ready promise.
+  await page.waitForURL(url, { waitUntil: "load" });
+  await expect.poll(() => page.evaluate(() => {
+    document.body.getBoundingClientRect();
+    return document.fonts.status;
+  })).toBe("loaded");
+}
+
+async function openComposer(page, worker, {
+  invoice = false, role = "Admin", size = 1, js = true, shared = false, requireWorker = false,
+} = {}) {
   const name = "Versand " + randomUUID().slice(0, 8);
   const fixture = JSON.parse(runDjangoShell(worker, `
 import json
@@ -64,14 +76,17 @@ print(json.dumps({"camp": camp.pk, "run": run.pk if run else None}))
     }, true));
   }
   await page.goto("/login/");
+  if (requireWorker) {
+    // A navigation committed during clients.claim() can miss the first controller.
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
+  }
   await page.locator("#id_username").fill(name);
   await page.locator("#id_password").fill("synthetic-test-42");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  // WebKit cancels late font requests when leaving either camp page, even with page scripts disabled.
-  const isWebKit = page.context().browser().browserType().name() === "webkit";
-  if (isWebKit) await waitForPageFonts(page, "/camps/");
+  // Leaving either camp page early can cancel font requests, even with page scripts disabled.
+  await waitForCampFonts(page, "/camps/", js);
   await page.getByRole("link", { name, exact: true }).click();
-  if (isWebKit) await waitForPageFonts(page, page.url());
+  await waitForCampFonts(page, page.url(), js);
   if (invoice) {
     if (js) await openCampGroup(page, "finance");
     else await page.locator('[data-camp-nav-group="finance"] > summary').click();
@@ -259,7 +274,7 @@ for (const js of [true, false]) {
 
 for (const invoice of [false, true]) {
   test(`The service worker preserves ${invoice ? "invoice" : "information"} preview and a single confirmation`, { tag: "@cross-browser" }, async ({ page }, info) => {
-    const { stored, submitters, errors } = await openComposer(page, info.workerIndex, { invoice });
+    const { stored, submitters, errors } = await openComposer(page, info.workerIndex, { invoice, requireWorker: true });
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
     if (!invoice) {
       await page.getByRole("radio", { name: "Nur E-Mail" }).check();

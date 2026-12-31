@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Prüfentscheidung korrigieren · Leitung{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+{% endblock %}
+{% block content %}
+<section class="consent-review" aria-labelledby="decision-title">
+  <header class="consent-review-page-heading">
+    <h1 id="decision-title">Prüfentscheidung korrigieren</h1>
+    <p>{{ camp.name }} · Leitung</p>
+  </header>
+  <article class="consent-review-item consent-decision-correction">
+    <h2>{{ item.profile.participant|default:item.profile.family_member }}</h2>
+    <p>{{ item.definition.title }} · Version {{ item.definition.version }} · Einreichung {{ item.revision }}</p>
+    <div class="message error" role="alert"><strong>Die Entscheidung wurde nicht gespeichert.</strong><a href="#reason-{{ item.pk }}">Begründung prüfen</a></div>
+    {% include "billing/includes/consent_decision.html" %}
+  </article>
+  <a href="{{ return_url }}">Zurück zur Prüfliste</a>
+</section>
+{% endblock %}

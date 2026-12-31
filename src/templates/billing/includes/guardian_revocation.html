@@ -1,0 +1,51 @@
+{% url 'consent-guardian-contacts' camp.pk as contact_url %}
+<form method="post" action="{{ contact_url }}">
+  {% csrf_token %}
+  {% if revocation.definition %}
+    <input type="hidden" name="action" value="revoke_invitation">
+    <input type="hidden" name="ticket_id" value="{{ revocation.target }}">
+  {% else %}
+    <input type="hidden" name="action" value="revoke">
+    <input type="hidden" name="contact_id" value="{{ revocation.target }}">
+  {% endif %}
+  {% if standalone %}
+    <section class="guardian-decision panel stack" aria-labelledby="{{ revocation.id }}-title">
+  {% else %}
+    {# Distinguish the preview URL so cancellation returns to a fresh GET even without JavaScript. #}
+    <button class="button guardian-revoke" type="submit" formaction="{{ contact_url }}?review"
+            id="review-{{ revocation.id }}" data-open-modal="{{ revocation.id }}" aria-haspopup="dialog">
+      {% if revocation.definition %}Zugang{% else %}Zuordnung{% endif %} widerrufen
+    </button>
+    <dialog class="contextual-dialog guardian-decision" id="{{ revocation.id }}"
+            aria-labelledby="{{ revocation.id }}-title" aria-describedby="{{ revocation.id }}-scope">
+  {% endif %}
+    <div class="dialog-heading">
+      <h2 id="{{ revocation.id }}-title">
+        {% if revocation.definition %}Diesen Zugang widerrufen?{% else %}Gesamte Zuordnung widerrufen?{% endif %}
+      </h2>
+      {% if not standalone %}
+        <button type="button" class="button button-secondary dialog-close" data-dismiss-modal aria-label="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+      {% endif %}
+    </div>
+    <div class="contextual-dialog__content" id="{{ revocation.id }}-scope">
+      <p><strong>{{ contact.name }}</strong>{% if contact.email %} · {{ contact.email }}{% endif %}</p>
+      <p>Für {{ contact.subject_label }} · {{ camp.name }} {{ camp.year }}</p>
+      {% if revocation.definition %}
+        <p><strong>{{ revocation.definition.title }} · Version {{ revocation.definition.version }}</strong></p>
+        <p>Nur dieser Einmalzugang und die damit geöffnete Portalsitzung werden ungültig. Die Zuordnung und eingereichte Unterlagen bleiben erhalten.</p>
+      {% else %}
+        <p>Alle Zugänge und offenen Portalsitzungen dieser Zuordnung werden ungültig. Die Vertretung endet dauerhaft. Die Nachweise bleiben erhalten. Erklärungen können erneut erforderlich sein.</p>
+      {% endif %}
+    </div>
+    <div class="dialog-actions">
+      {% if standalone %}
+        <a class="button button-secondary" href="{{ contact_url }}#review-{{ revocation.id }}" autofocus>Abbrechen</a>
+      {% else %}
+        <button type="button" class="button button-secondary" data-dismiss-modal autofocus>Abbrechen</button>
+      {% endif %}
+      <button type="submit" class="button-danger" name="confirmation" value="{{ revocation.token }}">
+        {% if revocation.definition %}Zugang{% else %}Zuordnung{% endif %} jetzt widerrufen
+      </button>
+    </div>
+  {% if standalone %}</section>{% else %}</dialog>{% endif %}
+</form>

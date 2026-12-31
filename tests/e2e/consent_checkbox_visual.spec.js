@@ -1,4 +1,4 @@
-const { fillSetupToken, expect, test } = require("./fixtures");
+const { fillSetupToken, runDjangoShell, expect, test } = require("./fixtures");
 const { openAppearanceSwitch } = require("./kioskAccess");
 
 test.use({ serviceWorkers: "block" });
@@ -31,6 +31,11 @@ test("camp consent switch follows compact design and keeps a large keyboard targ
   }
   await expect(page).toHaveURL(/\/camps\/?$/);
 
+  // Creating the camp activates it. Keep the worker's configured kiosk for later tests.
+  const active = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Aktiv", exact: true }) });
+  const previousUrl = await active.getByRole("link").getAttribute("href");
+  const previousCampId = previousUrl.match(/^\/camps\/(\d+)\/$/)?.[1];
+  expect(previousCampId).toBeTruthy();
   await page.getByRole("link", { name: "Lager anlegen" }).click();
   await page.locator("#id_name").fill("Synthetischer Switch-Test");
   await page.locator("#id_year").fill("2027");
@@ -154,4 +159,11 @@ test("camp consent switch follows compact design and keeps a large keyboard targ
   await expect.poll(() => control.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
   await page.screenshot({ path: `${screenshotDirectory}/desktop-forced-colors.png`, fullPage: true });
   expect(forcedColors.trackBorder).not.toBe("rgba(0, 0, 0, 0)");
+
+  runDjangoShell(testInfo.workerIndex, `
+from billing.models import Camp
+camp = Camp.objects.get(pk=${previousCampId})
+camp.is_active = True
+camp.save(update_fields=["is_active"])
+`);
 });
