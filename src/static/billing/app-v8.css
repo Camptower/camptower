@@ -146,8 +146,10 @@ body:has(> .admin-shell) > .site-footer {
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
-/* Explicit high contrast keeps the light/dark choice intact while strengthening every shared token. */
+/* Increased contrast keeps the light/dark choice intact. */
 @media not (forced-colors: active) {
+  :root[data-contrast="high"] .kiosk-shell { background: var(--bg); }
+
   :root[data-contrast="high"][data-theme="light"] {
     color-scheme: light;
     --bg: #ffffff;
@@ -199,6 +201,17 @@ body:has(> .admin-shell) > .site-footer {
 
 * {
   box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* The written instructions for each example stay visible. */
+  .guide-media:has(> img[src*=".gif"]) { display: none; }
 }
 
 [hidden] {
@@ -253,10 +266,11 @@ a:hover {
 
 a:focus-visible,
 button:focus-visible,
+summary:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid rgba(0, 92, 169, 0.36);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -466,7 +480,7 @@ button:hover,
   justify-content: flex-start;
   gap: .55rem;
   padding: .35rem .5rem;
-  border: 1px solid var(--line, #c8d1db);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--panel);
   color: var(--text, #1f2937);
@@ -501,7 +515,10 @@ button:hover,
   transition: transform 100ms ease-out;
 }
 .appearance-switch[aria-checked="true"] .appearance-switch__track { background: var(--accent, #174ea6); color: var(--button-text, #fff); }
-.appearance-switch[aria-checked="true"] .appearance-switch__track > span { transform: translateX(1rem); }
+.appearance-switch[aria-checked="true"] .appearance-switch__track > span {
+  color: inherit;
+  transform: translateX(1rem);
+}
 .appearance-switch__label { font-size: .9rem; font-weight: 600; }
 .appearance-switch__state { min-width: 2.2em; font-size: .78rem; font-weight: 700; }
 .appearance-popover { position: relative; }
@@ -511,7 +528,7 @@ button:hover,
   align-items: center;
   gap: .35rem;
   padding: .4rem .65rem;
-  border: 1px solid var(--line, #c8d1db);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--panel);
   color: var(--text, #1f2937);
@@ -547,9 +564,6 @@ button:hover,
 .appearance-popover__panel .appearance-switch__track { grid-area: 1 / 3; }
 .appearance-popover:not([open]) .appearance-popover__panel { display: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  .appearance-switch, .appearance-switch__track > span { transition: none; }
-}
 @media (max-width: 780px) {
   .appearance-popover[open] .appearance-popover__panel {
     position: absolute;
@@ -561,10 +575,18 @@ button:hover,
     box-shadow: none;
   }
   .appearance-popover__panel .appearance-switch { width: 100%; }
+  .admin-topbar > nav > .appearance-popover[open] .appearance-popover__panel {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 2rem);
+  }
 }
 @media (forced-colors: active) {
-  .appearance-switch__track { border-color: ButtonText; background: Canvas; }
-  .appearance-switch[aria-checked="true"] .appearance-switch__track { border-color: Highlight; background: Highlight; color: HighlightText; }
+  :root[data-theme] { --focus: Highlight; }
+  .appearance-switch__track { border-color: CanvasText; background: Canvas; }
+  .appearance-switch__track > span { background: CanvasText; }
+  .appearance-switch[aria-checked="true"] .appearance-switch__track { background: CanvasText; }
+  .appearance-switch[aria-checked="true"] .appearance-switch__track > span { background: Canvas; }
   .appearance-switch:focus-visible,
   .appearance-popover > summary:focus-visible { outline-color: Highlight; }
 }
@@ -3594,6 +3616,14 @@ body.kiosk-shell:has(.access-denied) > .kiosk-page {
   align-items: center;
 }
 
+.login-card__preferences .appearance-popover[open] .appearance-popover__panel {
+  top: auto;
+  bottom: calc(100% + .35rem);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .login-card__footer a {
   padding-block: 4px;
 }
@@ -4411,12 +4441,6 @@ dialog::backdrop {
   transition-timing-function: ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .wizard-progress__num {
-    transition: none;
-  }
-}
-
 .wizard-progress__label {
   font-size: 0.75rem;
   font-weight: 600;
@@ -4545,6 +4569,15 @@ dialog::backdrop {
 .wizard-progress__step.is-active .wizard-progress__label,
 .wizard-progress__step.is-completed .wizard-progress__label {
   color: var(--accent);
+}
+
+.wizard-progress__step[aria-current="step"] .wizard-progress__label {
+  text-decoration: underline 2px;
+  text-underline-offset: .2em;
+}
+
+.wizard-progress__step.is-completed .wizard-progress__label::before {
+  content: "✓ " / "";
 }
 
 .wizard-progress__label {
@@ -4708,14 +4741,10 @@ dialog::backdrop {
   transition: transform 100ms ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skip-link { transition: none; }
-}
-
 .skip-link:focus,
 .skip-link:focus-visible {
   transform: none;
-  outline: 3px solid var(--accent-light, #3d8c66);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -5091,6 +5120,9 @@ th[aria-sort="descending"] .table-sort-button::after {
   outline-offset: 0;
 }
 :is(#contextual-dialog, .guardian-decision) :is(button, a):focus-visible { outline-color: var(--focus); }
+@media (forced-colors: active) {
+  #contextual-dialog, .guardian-decision { --focus: CanvasText; }
+}
 /* The dialog and the kiosk signature pad are both outside .admin-shell. */
 #contextual-dialog .dialog-actions [data-save-contextual]:disabled,
 [data-consent-sign] button[type="submit"]:disabled {

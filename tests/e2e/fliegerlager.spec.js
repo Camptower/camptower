@@ -366,6 +366,8 @@ async function logout(page) {
     await menu.locator(":scope > summary").click();
   }
   await menu.getByRole("button", { name: "Abmelden" }).click();
+  // WebKit can finish the click before the logout redirect starts.
+  await page.waitForURL("/login/");
 }
 
 async function loginAsAdmin(page) {
@@ -1096,13 +1098,17 @@ test("PWA PDF preview opens in a closable wrapper without leaving the app", { ta
   ).toEqual([]);
 });
 
-test("expense image receipts open in an accessible internal preview", async ({ page }) => {
+test("expense image receipts open in an accessible internal preview", { tag: "@cross-browser" }, async ({ page }) => {
   const { browserErrors, failedRequests } = trackPageIssues(page);
   await setupFirstAdmin(page);
   await createCamp(page, "Bildbeleg Vorschau");
   const campUrl = page.url();
   await createParticipant(page, "Ada", "Lovelace");
 
+  // Firefox can show the heading before the participant stylesheet finishes loading.
+  await page.waitForLoadState("load");
+  const participantLayout = page.locator('link[rel="stylesheet"][href$="/participant-layout.css"]');
+  expect(await participantLayout.evaluate(link => link.sheet?.cssRules.length ?? 0)).toBeGreaterThan(0);
   await page.goto(campUrl);
   await openCampExpenses(page);
   const createExpense = page.getByRole("link", { name: "Auslage erfassen" });
@@ -3343,7 +3349,7 @@ test("Login rate limiting blocks user after repeated failed attempts", async ({ 
   runDjangoShell(testInfo.workerIndex, "from billing.models import LoginAttempt; LoginAttempt.objects.all().delete()");
 });
 
-test("Admin can unlock participant PIN timeout after kiosk lockout", async ({ page }, testInfo) => {
+test("Admin can unlock participant PIN timeout after kiosk lockout", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   await setupFirstAdmin(page);
   const campName = await createCamp(page, "PIN Unlock Camp");
   await createParticipant(page, "Lockout", "Test", "", "432187");

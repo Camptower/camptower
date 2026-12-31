@@ -43,11 +43,45 @@ Alle Aufrufe gingen an lokale Testserver. Die Konten, Namen, Lager, Dokumente un
 - **C2** — Das native Auswahlfeld sendet eine an Lager, Personentyp, Datensatz und Beschriftung gebundene Auswahl. Eine Änderung am Suchtext entwertet die letzte Auswahl. Kontakte sind nach der Anlage ungeprüft. E-Mail und Vertretungsnachweis bleiben getrennt. Bei gleichem Namen, gleicher Familie und gleichem Status hilft die Eintragsreihenfolge beim Unterscheiden. Sie beweist keine Identität. Es werden keine zusätzlichen Geburts- oder Adressdaten angezeigt.
 - **Widerruf** — Die erste POST-Anfrage ohne Bestätigung zeigt nur die Entscheidung. Mit Skript öffnet sich der native Dialog. Bestätigung und Ziel werden gemeinsam geprüft. Nach einer Stunde, Sitzungswechsel, anderer Leitung, geändertem Stand oder Wiederholung gilt die Entscheidung nicht mehr. Die Prüfung unter Sperre verhindert eine Ausweitung auf zwischenzeitlich hinzugekommene Zugänge. Freigabe eines Kontakts, Widerruf und Ticketversand behalten die vorhandenen Rechte.
 - **C3 und C5** — Vor einer Rückgabe werden Grund und gewählte Handlung getrennt geprüft. Die Dateiprüfung kann außerhalb einer Datenbanksperre arbeiten. Vor Speicherung oder erneuter Darstellung werden die jeweiligen Voraussetzungen erneut geprüft. Eine unzulässige Datei wird nie zurück in das Dateifeld geschrieben. Das Portal erhält die bewusst gesetzte Bestätigung bei einer korrigierbaren Eingabe desselben Zugangs. Die Kiosk-Fehlerrückgabe beginnt wie bisher ohne vorausgewählten Haken. Ein bereits vollzogener, identischer Kioskvorgang behält seinen bisherigen Rückweg. Konkurrierende Papier- und Portalabgaben ergeben eine Speicherung und eine 409.
-- **Cache** — Die Änderung an der gemeinsamen CSS-Datei erhöht die Basis in [pwa_views.py](../../../../src/billing/pwa_views.py) von 97 auf 98. Daraus folgen Verwaltung 102, Kiosk 100, zentraler Kiosk 99 und privater Kiosk `fliegerlager-kiosk-v100-private-v2`. Die Regression kontrolliert neben dem neuen Namen die Entfernung der veralteten privaten Caches und den Erhalt der anderen Oberflächen. Bei späteren parallelen Änderungen die Basis vor Zusammenführung vergleichen.
+- **Cache vor #854** — Die Änderung an der gemeinsamen CSS-Datei erhöhte die Basis in [pwa_views.py](../../../../src/billing/pwa_views.py) von 97 auf 98. Daraus folgen Verwaltung 102, Kiosk 100, zentraler Kiosk 99 und privater Kiosk `fliegerlager-kiosk-v100-private-v2`. Die Regression kontrolliert neben dem neuen Namen die Entfernung der veralteten privaten Caches und den Erhalt der anderen Oberflächen. Bei späteren parallelen Änderungen die Basis vor Zusammenführung vergleichen.
+
+## Integration von #859 und #854
+
+[Main `bb5fd7d`](https://github.com/Camptower/camptower/commit/bb5fd7dfa2e47f64c1b3606f700cd77eba4a490f) und [Paket 4 `faf20eb`](https://github.com/Camptower/camptower/commit/faf20eb2adaeac647ebf841dcd84352bb8726c9f) verwendeten beide Basis 98 bei unterschiedlichem Inhalt von `app-v8.css`. Die gemeinsame Fassung enthält beide CSS-Änderungen. Sie verwendet **Basis 99**. Die beiden Browserkorrekturen aus #859, Kontrastwahl, reduzierte Bewegung und die 81 Aufnahmen für die 27 Szenarien bleiben erhalten.
+
+| Oberfläche | Bisher | Nach Integration |
+| --- | --- | --- |
+| Verwaltung | 102 | `fliegerlager-admin-v103` |
+| Kiosk | 100 | `fliegerlager-kiosk-v101` |
+| Zentraler Kiosk | 99 | `fliegerlager-central-v100` |
+| Privater Kiosk mit Offline-Aufträgen | 100 | `fliegerlager-kiosk-v101-private-v2` |
+
+Mit Basis 98 schlugen die vier angepassten Cache-Prüfungen und der Chromium-Fall zur alten Installation fehl. Mit 99 bestanden die sechs Abrufe der drei Service Worker jeweils mit und ohne privaten Offline-Betrieb. Der [Browserfall zur alten Installation](../../../../tests/e2e/offline_shifts.spec.js) prüft nun auch die unmittelbar vorherigen Cache-Namen, den Cache-Namen der Offline-Seite, die Verschlüsselung, den nicht exportierbaren Schlüssel und die unveränderte Datenbank bis zum Abgleich. Nach dem Wiederanlauf muss eine Anfrage genau eine Diensteinteilung und einen abgeschlossenen Offline-Vorgang ergeben. Die Caches anderer Oberflächen bleiben erhalten.
+
+Eine zusätzliche lokale Gegenprobe verwendet zwei Django-Stände am selben Ursprung mit einer gemeinsamen synthetischen Testdatenbank. In Chromium wurde die PWA auf Main installiert und als eigenes Fenster gestartet. Firefox und WebKit nutzten einen echten Service Worker und ein simuliertes Standalone-Merkmal.
+
+1. Im privaten Kiosk offline ein Wasser für 1,50 € wählen und das Fenster schließen. Genau ein verschlüsselter Auftrag bleibt offen. Der Schlüssel ist nicht exportierbar. Der Server hat noch keine Buchung.
+2. Am selben Ursprung auf den kombinierten Stand wechseln, den registrierten Worker aktualisieren und die App erneut offline öffnen. Der gespeicherte Auftrag und seine verschlüsselten Bytes bleiben identisch. Die Prüfsumme von `app-v8.css` wechselt auf die neue Fassung, die von `theme.js` bleibt gleich. Verwaltung und zentraler Kiosk behalten ihre Caches.
+3. Wieder online „Jetzt abgleichen“ wählen und danach die App erneut starten. Eine Übertragung, eine Annahme, eine Buchung und ein zugehöriger Beleg. Die Warteschlange bleibt leer. Die erneute Öffnung verursacht keine zweite Buchung.
+
+Beim Aufbau dieser Zusatzprobe erfolgte der erste Abruf vor dem Start des alten Testservers. Zwei weitere Chromium-Läufe erreichten beim Aufräumen das Zeitlimit nach den Datenbankprüfungen. Mit der alten Installation als Testvoraussetzung und der Deinstallation beim Abbau bestand die Prüfung einschließlich aller bisherigen Assertions mit denselben Zeitgrenzen.
+
+### Fokus bei erzwungenen Farben
+
+In Firefox bei 320 × 700 CSS-Pixeln überschrieb die gemeinsame Dialogregel die für die Kontaktverwaltung vorgesehene Systemfarbe. Auf der Widerrufsaktion lag der drei Pixel breite Ring in der getesteten Palette bei **2,94 zu 1** (`#3399ff` auf Weiß). Die neuen Tastaturprüfungen zeigten dieselbe Farbe bei „Zugang jetzt widerrufen“ und bei „Abbrechen“ im wartenden Zahlungsdialog. Die beiden Dialogtypen verwenden nun bei erzwungenen Farben `CanvasText`. Im Firefox-Bild stieg der Kontrast am selben Ort auf **21 zu 1** (Zeile 528, Spalten 20 bis 24). Die Tests vergleichen den Ring mit der jeweiligen Systemfarbe. Die globale Farbauswahl bleibt unverändert.
+
+Die [Kontaktprüfung](../../../../tests/e2e/guardian_contacts.spec.js) wechselt mit Tab vom Abbruch zur Entscheidung und zurück. Die [Dialogprüfung](../../../../tests/e2e/participant_entries.spec.js) kontrolliert den Fokus nach einem fehlgeschlagenen Abruf. Die bisherigen Sperren gegen vorzeitiges Speichern sowie die Datenbankprüfungen bleiben erhalten.
+
+### Lokale Integrationsprüfung
+
+- 134 gezielte Python-Fälle bestanden unter SQLite mit 134 Warnungen. Vor der Fokuskorrektur bestanden 100 verschiedene Kombinationen aus Testfall und Browser (42 Chromium, 29 Firefox, 29 WebKit). Dazu gehören beide Korrekturen aus #859, Kontrast, reduzierte Bewegung, Branding, die N9-Vorschauen und die Offline-Wege.
+- Der Firefox-Schaltertest erreichte bei der ersten Ausführung das 30-Sekunden-Limit. Beim Abbau meldete Playwright die mobile Fokusabfrage in `consent_checkbox_visual.spec.js:87`. Ein gezielter Einzelaufruf bestand mit allen fünf Aufnahmen in 17,2 Sekunden. Die Laufzeitdifferenz ist nicht abschließend geklärt.
+- Die lokale Abstandsmessung in Firefox meldete zunächst 16,00003 Pixel zwischen zwei Feldern. Im sichtbaren Bereich ergaben sowohl die Rechtecke als auch die CSS-Werte exakt 4 und 16 Pixel. Einmal erreichte der Testserver vor der Navigation das Startlimit. Die einzelne Gegenprobe bei 390 Pixeln bestand anschließend in 15,7 Sekunden.
+- Auf der Fassung mit Fokuskorrektur bestanden je Browser fünf gezielte Repository-Fälle (Kioskfokus, mobile Kontakte, Zuordnung ohne JavaScript, Upgrade der alten Installation und Zahlungsdialog) sowie vier lokale Zusatzproben. Beim Upgrade blieb der verschlüsselte Auftrag erhalten. Die übrigen Proben prüften Suche, aktive Option, Widerruf und Abbruch bei 320, 390 und 1.280 CSS-Pixeln mit hohem Kontrast und reduzierter Bewegung. Die 27 Messungen ergaben mindestens 6,97 zu 1 für Text, 11,89 zu 1 für Fokus oder Auswahl und 44 × 44 Pixel für die Ziele. Escape schloss den Dialog ohne POST oder Datenänderung und gab den Fokus zurück.
 
 ## Umfang und Ergebnisse
 
-Python 3.13.5, Django 6.1.4, Node 24.22.1 und Playwright 1.66.1 unter Linux. Die Zahlen unten sind nach Testnamen abgeglichen. Überlappende Prüfläufe sind einzeln ausgewiesen und werden im Ergebnis nur einmal gezählt. Die vollständige Suite bleibt der GitHub-Pipeline vorbehalten.
+Ursprüngliche lokale Abnahme mit Python 3.13.5, Django 6.1.4, Node 24.22.1 und Playwright 1.66.1 unter Linux. Die Zahlen unten sind nach Testnamen abgeglichen. Überlappende Prüfläufe sind einzeln ausgewiesen und werden im Ergebnis nur einmal gezählt. Die vollständige Suite bleibt der GitHub-Pipeline vorbehalten.
 
 | Bereich | Ergebnis |
 | --- | --- |
@@ -85,4 +119,4 @@ Die gezielte Abdeckungsprobe über die 20 Module stieg von 7.284 ausgeführten A
 
 WebKit verwendete lokal bereitgestellte Linux-Bibliotheken. Alle 23 ELF-Dateien und die fehlgemeldeten Bibliotheken wurden direkt geprüft. Für diesen Browser war die automatische Host-Erkennung im lokalen Lauf deaktiviert. Die Browserfälle selbst liefen. Für isolierte HTTP-Beobachtungen wurden Service Worker in getrennten Testkontexten blockiert. Die ausgewählten PWA- und Offline-Regressionen liefen mit den vorgesehenen Workern.
 
-Die Ergebnisse gelten für Browser-Engines und emulierte Geräte. Ein physischer früher und später Tipp nach einer Zeichnung, echte Bildschirmtastaturen, Stift, native SMS- und Codevorschläge, VoiceOver oder TalkBack und ein installierter Offline-Client auf iOS bleiben Geräteprüfungen. Dateivalidierung und Zugriffsrechte wurden geprüft. Druck oder die Darstellung in sämtlichen nativen PDF-Betrachtern sind nicht abgedeckt. Die vollständige GitHub-CI und eine Abnahme auf Staging stehen für diesen lokalen Stand aus.
+Die Ergebnisse gelten für Browser-Engines und emulierte Geräte. Ein physischer früher und später Tipp nach einer Zeichnung, echte Bildschirmtastaturen, Stift, native SMS- und Codevorschläge, VoiceOver oder TalkBack und ein installierter Offline-Client auf iOS bleiben Geräteprüfungen. Dateivalidierung und Zugriffsrechte wurden geprüft. Druck oder die Darstellung in sämtlichen nativen PDF-Betrachtern sind nicht abgedeckt. Die vollständige CI läuft für jeden veröffentlichten Head auf GitHub. Eine Abnahme dieses Pakets auf Staging steht aus.

@@ -1,4 +1,4 @@
-const { expect, test: base, openAdmin, runDjangoShell } = require("./fixtures");
+const { expect, expectForcedDialogFocus, test: base, openAdmin, runDjangoShell } = require("./fixtures");
 
 // Creating a camp changes the active kiosk. Keep these accounts and camps in a separate worker DB.
 const test = base.extend({
@@ -259,6 +259,7 @@ test.describe("Loading a contextual payment", () => {
       await expect(fallback).toHaveAttribute("href", new URL(endpoint, page.url()).href);
       await page.keyboard.press("Tab");
       await expect(cancel).toBeFocused();
+      await expectForcedDialogFocus(cancel);
       expect(await expectLocked()).toBe(locked);
       await cancel.press("Enter");
       await expect(link).toBeFocused();

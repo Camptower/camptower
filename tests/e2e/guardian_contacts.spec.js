@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { expect, test: base, runDjangoShell, waitForPageFonts } = require("./fixtures");
+const { expect, expectForcedDialogFocus, test: base, runDjangoShell, waitForPageFonts } = require("./fixtures");
 const { openCampGroup } = require("./kioskAccess");
 
 // Each worker has its own disposable camp database and admin group.
@@ -183,10 +183,14 @@ test.describe("Mobile guardian contacts", () => {
     expect(stored(info, camp)).toEqual(initial);
     await ticket.press("Enter");
     await expect(cancel).toBeFocused();
+    const confirm = dialog.getByRole("button", { name: "Zugang jetzt widerrufen" });
+    await cancel.press("Tab");
+    await expectForcedDialogFocus(confirm);
+    await confirm.press("Shift+Tab");
+    await expect(cancel).toBeFocused();
     await cancel.press("Enter");
     await expect(ticket).toBeFocused();
     await ticket.tap();
-    const confirm = dialog.getByRole("button", { name: "Zugang jetzt widerrufen" });
     await target(confirm);
     await confirm.tap();
     await expect(ticket).toHaveCount(0);
