@@ -1,1 +1,1 @@
-{% if shift.start_time %}{{ shift.start_time|time:"H:i" }}{% endif %}{% if shift.start_time and shift.end_time %} – {% endif %}{% if shift.end_time %}{{ shift.end_time|time:"H:i" }}{% endif %}
+{% if shift.start_time and shift.end_time %}{{ shift.start_time|time:"H:i" }} – {{ shift.end_time|time:"H:i" }}{% elif shift.start_time %}ab {{ shift.start_time|time:"H:i" }}{% elif shift.end_time %}bis {{ shift.end_time|time:"H:i" }}{% endif %}

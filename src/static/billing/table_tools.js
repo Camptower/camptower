@@ -82,9 +82,11 @@
     document.querySelectorAll(".admin-table-scroll[role='region'], .table-responsive[role='region']").forEach((viewport) => {
       const table = viewport.querySelector("table");
       if (!table) return;
+      const comparison = table.hasAttribute("data-row-identity");
+      if (comparison) viewport.style.setProperty("--comparison-width", `${viewport.clientWidth}px`);
       const hasOverflow = table.scrollWidth > viewport.clientWidth + 1;
       viewport.tabIndex = hasOverflow ? 0 : -1;
-      if (table.hasAttribute("data-row-identity")) {
+      if (comparison) {
         viewport.dataset.hasHorizontalOverflow = String(hasOverflow);
       }
     });
@@ -300,10 +302,33 @@
     }
   }
 
+  // Native focus scrolling can leave a control behind the sticky first cell.
+  // Measure the actual column after the browser has moved the viewport.
+  function revealComparisonControl(event) {
+    const target = event.target;
+    const cell = target.closest("th, td");
+    if (!cell || !cell.cellIndex) return;
+    const viewport = event.currentTarget.parentElement;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== target || !viewport.offsetWidth) return;
+      const first = cell.parentElement.cells[0].getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      // Rects include CSS zoom, scrollLeft and the focus ring use layout pixels.
+      const scale = bounds.width / viewport.offsetWidth;
+      const start = (box.left - first.right) / scale;
+      const end = (bounds.right - box.right) / scale - viewport.clientLeft;
+      const gap = 5; // 3px outline plus its 2px offset
+      if (start < gap) viewport.scrollLeft += start - gap;
+      else if (end < gap) viewport.scrollLeft += gap - end;
+    });
+  }
+
   document.querySelectorAll("table[data-sortable], table[data-filterable]").forEach(setupTable);
   window.addEventListener("resize", scheduleResponsiveTableState, { passive: true });
   const comparisonTables = document.querySelectorAll(".admin-table-scroll > table[data-row-identity]");
   if (comparisonTables.length) {
+    comparisonTables.forEach(table => table.addEventListener("focusin", revealComparisonControl));
     // Table content and its container may resize independently of the window
     // (for example after loading a webfont or when a panel changes size).
     if (typeof ResizeObserver === "function") {

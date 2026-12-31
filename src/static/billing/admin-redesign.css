@@ -350,6 +350,45 @@ body:has(.admin-shell) {
 .admin-shell table[data-row-identity] > tbody > tr:hover > td:first-child:not([colspan]) {
   background: var(--admin-surface-muted);
 }
+/* Room for an entire value beside the pinned column, even with enlarged
+   text. A rem-based minimum on the table would stretch both columns. */
+@container (max-width: 32rem) {
+  .admin-shell .admin-table-scroll > table[data-row-identity] {
+    /* WebKit can apply CSS zoom twice to cqi. Use the measured scrollport
+       when available and a compact upper bound without JavaScript. */
+    --space: var(--comparison-width, min(100cqi, 240px));
+    --identity-width: calc(var(--space) * .35);
+    --value-width: calc(var(--space) - var(--identity-width) - 2px);
+    min-width: max-content;
+  }
+  .admin-shell .admin-table-scroll > table[data-row-identity] :is(th, td):not([colspan]) {
+    padding-inline: calc(var(--space) * .025);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-shell table[data-row-identity] tr > :not(:first-child, [colspan]) {
+    max-width: var(--value-width);
+  }
+  .admin-shell table[data-row-identity] .meal-plan-cell { min-width: 0; }
+  .admin-shell table[data-row-identity] :is(.cost-center-result, .status-badge) { white-space: normal; }
+}
+
+/* Avoid showing a misleading fragment of the previous balance at the end. */
+@container (max-width: 22rem) {
+  .admin-shell .participant-settlements table[data-row-identity] .finance-amount {
+    min-width: var(--value-width);
+  }
+}
+.admin-shell table[data-row-identity] th:has(> .table-sort-button) { padding-block: 5px; }
+
+/* Keep the address and retry action together above the card breakpoint. */
+.admin-shell .email-deliveries :is(th, td, .button) { overflow-wrap: anywhere; }
+.admin-shell .email-deliveries .button { white-space: normal; }
+@media (min-width: 781px) {
+  .admin-shell .email-deliveries :is(th, td) { padding-inline: min(.75rem, 1vw); }
+  .admin-shell .email-deliveries th:last-child { width: 21%; }
+}
+
 /* Keep the supplementary identity in the no-JS state. Make it width-neutral
    so showing it cannot create the overflow that controls its visibility. */
 .admin-shell .row-identity-context {

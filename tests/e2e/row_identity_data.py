@@ -1,6 +1,7 @@
 """Small, synthetic cases for the comparison-table browser regression."""
 
 from datetime import time, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -11,11 +12,12 @@ from tests.factories import (
     ChargeFactory,
     ExpenseFactory,
     ParticipantFactory,
+    PaymentFactory,
     PriceRuleFactory,
 )
 
 from billing.kiosk_security import login_user_key
-from billing.models import Charge, EmailBatch, EmailDelivery, Expense, LoginAttempt, PriceRule, Shift
+from billing.models import Camp, Charge, EmailBatch, EmailDelivery, Expense, LoginAttempt, PriceRule, Shift
 from billing.services import create_settlement_run
 
 
@@ -54,3 +56,26 @@ def row_identity_cases():
         client_key=f"user:{login_user_key(username)}", failure_timestamps=[timezone.now().timestamp()] * 5
     )
     return {"camp": camp.pk, "person": person.pk, "run": run.pk, "batch": batch.pk, "locked": username}
+
+
+def row_identity_edge_cases():
+    data = row_identity_cases()
+    camp = Camp.objects.get(pk=data["camp"])
+    for name, amount in (("Anna", "39.90"), ("Britta", "1234.56"), ("Clara", "1234567.89")):
+        person = ParticipantFactory(camp=camp, first_name=name, last_name="Beispiel" * 10, actual_nights=0)
+        PaymentFactory(participant=person, amount=Decimal(amount))
+    person = ParticipantFactory(camp=camp, first_name="Anton", last_name="Muster", actual_nights=0)
+    ChargeFactory(participant=person, unit_price=Decimal("39.90"))
+    batch = EmailBatch.objects.get(pk=data["batch"])
+    EmailDelivery.objects.create(
+        batch=batch,
+        recipient_email="organisation.teilnehmerabrechnungen.ferienlager.sommer@verwaltung.example.test",
+        recipient_names=["Alexandra Beispiel", "Maximilian Mustermann", "Hanna Beispiel"],
+        dedupe_key="a3-long",
+        subject=batch.subject,
+        body_text=batch.body,
+        status="failed",
+    )
+    for start, end in ((time(13, 30), None), (None, time(13, 30)), (time(0), time(14)), (None, None)):
+        Shift.objects.create(camp=camp, name="Abenddienst", date=timezone.localdate(), start_time=start, end_time=end)
+    return data

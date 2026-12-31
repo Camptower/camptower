@@ -321,7 +321,7 @@ test("participant settlement identity stays visible during horizontal scrolling"
   expect(failedRequests).toEqual([]);
 });
 
-// Each group uses its own synthetic camp and never changes the active camp.
+// Each group uses its own synthetic camp in the isolated worker database.
 const comparisonGroups = {
   "finance": ids => [
     [`/camps/${ids.camp}/finance-details/`, "Gespeicherte Abrechnungsläufe", "Version"],
@@ -644,4 +644,133 @@ print(json.dumps(ids))
   }
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
+});
+
+function edgeCases(info) {
+  return JSON.parse(runDjangoShell(info.workerIndex, [
+    "import json",
+    "from tests.e2e.row_identity_data import row_identity_edge_cases",
+    "print(json.dumps(row_identity_edge_cases()))",
+  ].join("\n")));
+}
+
+test("A3 signed balances fit beside long names at larger text sizes", { tag: "@cross-browser" }, async ({ page }, info) => {
+  await openAdmin(page);
+  const ids = edgeCases(info);
+  await page.goto(`/camps/${ids.camp}/participant-settlements/`);
+  const region = page.getByRole("region", { name: "Teilnehmerabrechnungen" });
+  expect(await region.locator("tbody td:last-child").allTextContents()).toEqual(expect.arrayContaining([
+    "-39,90 €", "39,90 €", "-1.234,56 €", "-1.234.567,89 €",
+  ]));
+  for (const [width, zoom] of [[320, 1], [390, 1], [640, 2], [780, 2]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(scale => { document.documentElement.style.zoom = scale; }, zoom);
+    for (const size of [24, 20, 16]) {
+      await page.evaluate(px => { document.documentElement.style.fontSize = px + "px"; }, size);
+      await waitForPageFonts(page);
+      // Let the resize observer and its scheduled table refresh run.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const clipped = await region.evaluate((viewport, scale) => {
+        viewport.scrollLeft = viewport.scrollWidth;
+        const left = viewport.getBoundingClientRect().left + viewport.clientLeft * scale;
+        const right = left + viewport.clientWidth * scale;
+        return [...viewport.querySelectorAll("tbody tr")].flatMap(row => {
+          const name = row.cells[0].getBoundingClientRect();
+          const balance = row.lastElementChild;
+          const text = document.createRange();
+          text.selectNodeContents(balance);
+          const rect = text.getBoundingClientRect();
+          const previous = balance.previousElementSibling.getBoundingClientRect();
+          if (name.left >= left - scale && rect.left >= name.right && rect.right <= right + scale
+              && previous.right <= name.right + 3 * scale) return [];
+          return [{
+            value: balance.textContent, start: rect.left - name.right,
+            end: right - rect.right, bleed: previous.right - name.right,
+          }];
+        });
+      }, zoom);
+      expect.soft(clipped, `${width}px at ${zoom}× zoom with ${size}px text`).toEqual([]);
+    }
+  }
+});
+
+test("A3 keyboard sorting keeps the full focused control beside the name", { tag: "@cross-browser" }, async ({ page }, info) => {
+  await openAdmin(page);
+  const ids = edgeCases(info);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`/camps/${ids.camp}/participant-settlements/`);
+  await waitForPageFonts(page);
+  const region = page.getByRole("region", { name: "Teilnehmerabrechnungen" });
+  const buttons = region.locator("thead button");
+  await region.focus();
+  for (let i = 0; i <= 7; i++) await page.keyboard.press("Tab");
+  await expect(region.locator("tbody a").first()).toBeFocused();
+  for (const key of ["Shift+Tab", "Tab"]) {
+    const indices = key === "Tab" ? [1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1, 0];
+    for (const i of indices) {
+      await page.keyboard.press(key);
+      const button = buttons.nth(i);
+      await expect(button).toBeFocused();
+      const box = await button.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        const viewport = el.closest("[role=region]");
+        const first = el.closest("tr").cells[0].getBoundingClientRect();
+        const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          label: el.textContent, width: rect.width, hit: el.contains(hit),
+          start: rect.left - (el.closest("th").cellIndex ? first.right : left),
+          end: left + viewport.clientWidth - rect.right,
+        };
+      });
+      expect.soft(box.hit && box.start >= -1 && box.end >= -1, JSON.stringify(box)).toBe(true);
+    }
+  }
+});
+
+test("A3 retry actions and recipients fit together above the card breakpoint", { tag: "@cross-browser" }, async ({ page }, info) => {
+  await openAdmin(page);
+  const ids = edgeCases(info);
+  await page.goto(`/emails/batches/${ids.batch}/`);
+  await waitForPageFonts(page);
+  const region = page.getByRole("region", { name: "Empfänger" });
+  const actions = region.getByRole("button", { name: "Erneut versuchen" });
+  await expect(actions).toHaveCount(2);
+  for (const width of [800, 781, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await actions.last().focus();
+    const overflow = await region.evaluate(viewport => {
+      viewport.scrollLeft = viewport.scrollWidth;
+      const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+      return [...viewport.querySelectorAll("tbody tr")].map(row => {
+        const address = document.createRange();
+        address.selectNodeContents(row.cells[0]);
+        return Math.max(0, left - address.getBoundingClientRect().left,
+          row.querySelector("button").getBoundingClientRect().right - left - viewport.clientWidth,
+          document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      });
+    });
+    expect.soft(Math.max(...overflow), `address and retry at ${width}px`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("A3 shift identity distinguishes a start from an end at the same time", { tag: "@cross-browser" }, async ({ page }, info) => {
+  await openAdmin(page);
+  const ids = edgeCases(info);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`/camps/${ids.camp}/shifts/`);
+  const region = page.getByRole("region", { name: "Alle Dienste" });
+  const rows = region.locator("tbody tr").filter({ hasText: "Abenddienst" });
+  await expect(rows).toHaveCount(4);
+  const identity = rows.locator(".row-identity-context");
+  await expect(identity.first()).toBeVisible();
+  expect.soft(new Set(await identity.allInnerTexts()).size).toBe(4);
+  expect.soft(await rows.locator("td:nth-child(4)").allInnerTexts()).toEqual(
+    expect.arrayContaining(["ab 13:30", "bis 13:30", "00:00 – 14:00", ""]),
+  );
+  for (const label of ["ab 13:30", "bis 13:30"]) {
+    expect.soft(await identity.filter({ hasText: label }).count()).toBe(1);
+    expect.soft(await region.getByRole("row", { name: new RegExp("Abenddienst.*" + label) }).count()).toBe(1);
+  }
 });
