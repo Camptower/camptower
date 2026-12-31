@@ -17,7 +17,12 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
 
-from .email_delivery import has_valid_recipient_email, is_email_configuration_usable, queue_account_recovery_email
+from .email_delivery import (
+    email_brand_name,
+    has_valid_recipient_email,
+    is_email_configuration_usable,
+    queue_account_recovery_email,
+)
 from .forms import KioskLoginForm, _is_trivial_personal_pin, validate_personal_kiosk_pin
 from .kiosk_access import KIOSK_MODE_SESSION_KEY, clear_kiosk_identity_session
 from .kiosk_maintenance import maintenance_response
@@ -338,6 +343,7 @@ def send_due_account_recovery_requests(*, batch_size: int = 25) -> int:
                 users: QuerySet[Any] = User.objects.filter(is_active=True).filter(
                     Q(username__iexact=job.identifier) | Q(email__iexact=job.identifier)
                 )
+                brand_name = email_brand_name()
                 for user in users.order_by("pk")[:10]:
                     _deliver_recovery(
                         recovery_url,
@@ -345,8 +351,8 @@ def send_due_account_recovery_requests(*, batch_size: int = 25) -> int:
                         kind=AccountRecoveryToken.Kind.USER_PASSWORD,
                         subject="Passwort zurücksetzen",
                         body_intro=(
-                            "Für das Fliegerlager-Administrationskonto "
-                            f"{user.get_username()} wurde ein neues Passwort angefordert."
+                            f"Für das Administrationskonto {user.get_username()} bei {brand_name} "
+                            "wurde ein neues Passwort angefordert."
                         ),
                     )
             elif job.kind in {

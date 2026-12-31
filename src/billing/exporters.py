@@ -11,6 +11,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
+from . import branding
 from .importers import REQUIRED_PARTICIPANT_COLUMNS
 from .models import Camp, Charge, DrinkEntry, Participant, Settlement, SettlementRun
 from .services import calculate_camp_settlements, calculate_participant_settlement, get_cost_center_evaluation, money
@@ -445,8 +446,12 @@ def _write_tariff_columns(sheet, tariffs: dict[int, tuple[str, Decimal]]) -> Non
         sheet.cell(row, column + 1, factor).number_format = "0.0000"
 
 
-def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> HttpResponse:
+def camp_workbook_response(
+    camp: Camp, *, include_contact_pii: bool = True, use_product_filename: bool = False
+) -> HttpResponse:
     workbook = Workbook()
+    if use_product_filename:
+        workbook.properties.title = safe_spreadsheet_cell(f"{branding.current()} · {camp.name} {camp.year}")
     summary = workbook.active
     summary.title = "Abrechnung"
     summary.append(
@@ -539,7 +544,9 @@ def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> H
         output.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = f'attachment; filename="fliegerlager-{camp.year}.xlsx"'
+    # Direct links and automated clients retain the original filename.
+    prefix = "camptower" if use_product_filename else "fliegerlager"
+    response["Content-Disposition"] = f'attachment; filename="{prefix}-{camp.year}.xlsx"'
     return response
 
 

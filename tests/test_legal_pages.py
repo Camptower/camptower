@@ -60,7 +60,7 @@ def test_only_global_admin_can_edit_and_templates_are_not_published_automaticall
     assert response.status_code == 200
     assert "Impressum-Beispiel übernehmen".encode() in response.content
     assert "Datenschutz-Beispiel übernehmen".encode() in response.content
-    assert b"Die Fliegerlager-App ist eine webbasierte Anwendung" in response.content
+    assert b"CampTower ist eine webbasierte Anwendung" in response.content
     assert b"Art. 6 Abs. 1 lit. b DSGVO" in response.content
     assert b"30 Tagen" in response.content
     assert "keine vorausgefüllten".encode() not in response.content

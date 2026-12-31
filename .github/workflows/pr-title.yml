@@ -11,7 +11,37 @@ permissions:
   pull-requests: read
 
 jobs:
+  wait-for-title:
+    if: >-
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      startsWith(github.head_ref, 'codex-security/arp_') &&
+      startsWith(github.event.pull_request.title, '[Codex Security] ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wait for the separate trusted workflow or a manual edit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import subprocess
+          import time
+          from pathlib import Path
+
+          pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+          endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{pr['number']}"
+          for _ in range(24):
+              current = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+              if current["title"] != pr["title"]:
+                  break
+              time.sleep(5)
+
   main:
+    # The pinned action fetches the current title via pulls.get, even for stale events.
+    needs: wait-for-title
+    if: ${{ !cancelled() }}
     name: Validate PR title
     runs-on: ubuntu-latest
     steps:

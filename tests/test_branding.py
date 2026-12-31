@@ -36,6 +36,11 @@ def test_manifest_and_icon_lifecycle(client, operator):
 
     paths = [f"{prefix}/manifest.webmanifest" for prefix in ("", "/kiosk", "/central/kiosk")]
     defaults = [client.get(path).json() for path in paths]
+    assert [(app["name"], app["short_name"]) for app in defaults] == [
+        ("CampTower Verwaltung", "Verwaltung"),
+        ("CampTower", "CampTower"),
+        ("CampTower Zentralkiosk", "Kiosk"),
+    ]
     assert client.post(URL, {**operator, "logo": logo()}).status_code == 302
     names, short_names = set(), set()
     for path, default in zip(paths, defaults, strict=True):
