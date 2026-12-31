@@ -2041,6 +2041,15 @@ def credit_payout_create(request, participant_id):
     )
 
 
+def _family_settlement_value(value: str | date | bool | None) -> str:
+    """Format the family role, stay dates and flags shown before saving."""
+    if isinstance(value, bool):
+        return "Ja" if value else "Nein"
+    if isinstance(value, date):
+        return value.strftime("%d.%m.%Y")
+    return ParticipantFamilyMember.Role(value).label if value else "Nicht angegeben"
+
+
 @admin_required
 def participant_family_member_edit(request, participant_id, family_member_id):
     """Edit a family member only through its guardian's administrative profile route."""
@@ -2052,34 +2061,31 @@ def participant_family_member_edit(request, participant_id, family_member_id):
     form = ParticipantFamilyMemberForm(request.POST or None, instance=member)
     if not feature_enabled(member.guardian.camp, "kjfp"):
         form.fields.pop("kjfp_role", None)
-    if request.method == "POST" and form.is_valid():
+    context = {
+        "form": form,
+        "participant_return": _participant_return_url(request, participant_id),
+        "title": "Familienmitglied bearbeiten",
+        "camp": member.guardian.camp,
+        "member_name": member.full_name,
+        "payment_account": member.guardian.full_name,
+    }
+    if request.method == "POST" and request.POST.get("back_to_edit") != "1" and form.is_valid():
         settlement_fields = {"arrival_date", "departure_date", "is_active", "role", "is_youth_group"}
-        changes_settlement = bool(settlement_fields.intersection(form.changed_data))
-        if changes_settlement and request.POST.get("confirm_settlement_change") != "1":
-            return render(
-                request,
-                "billing/participant_family_member_edit.html",
-                {
-                    "form": form,
-                    "participant_return": _participant_return_url(request, participant_id),
-                    "title": "Familienmitglied bearbeiten",
-                    "camp": member.guardian.camp,
-                    "confirmation_required": True,
-                },
+        changed = [name for name in form.changed_data if name in settlement_fields]
+        if not changed or request.POST.get("confirm_settlement_change") == "1":
+            form.save()
+            messages.success(request, "Familienmitglied wurde gespeichert.")
+            return redirect(context["participant_return"])
+        # ModelForm validation has already applied the submitted values to member.
+        context["settlement_changes"] = [
+            (
+                form.fields[name].label,
+                _family_settlement_value(form.initial[name]),
+                _family_settlement_value(form.cleaned_data[name]),
             )
-        form.save()
-        messages.success(request, "Familienmitglied wurde gespeichert.")
-        return redirect(_participant_return_url(request, participant_id))
-    return render(
-        request,
-        "billing/participant_family_member_edit.html",
-        {
-            "form": form,
-            "participant_return": _participant_return_url(request, participant_id),
-            "title": "Familienmitglied bearbeiten",
-            "camp": member.guardian.camp,
-        },
-    )
+            for name in changed
+        ]
+    return render(request, "billing/participant_family_member_edit.html", context)
 
 
 @admin_required
@@ -5141,6 +5147,10 @@ def _kiosk_meal_calendar(camp, participant, meal_signups, meal_targets, meal=Mea
                 "date": meal_date,
                 "status": slot["status"],
                 "status_label": slot["status_label"],
+                "linked_booking_count": sum(
+                    signup.participant_id != participant.pk and signup.status == MealSignup.Status.ACTIVE
+                    for signup in scoped
+                ),
                 "locked": slot["locked"],
                 "lock_message": slot["lock_message"],
                 "booking_state": slot["booking_state"],
@@ -6315,11 +6325,22 @@ def kiosk_home(request, kiosk_mode="private"):
                 messages.error(request, "Ungültiger Betrag eingegeben.")
             return redirect(_kiosk_route(kiosk_mode, "home"))
 
-    recent_quick_charges_qs = Charge.objects.annotate(
-        has_meal_signup=Exists(
-            MealSignup.objects.filter(charge_id=OuterRef("pk")),
+    # Legacy quick charges can have a family target only on the creation audit.
+    booked_family_name = (
+        KioskActionAuditLog.objects.filter(
+            camp=participant.camp,
+            charge_id=OuterRef("pk"),
+            action=KioskActionAuditLog.Action.QUICK_BOOKED,
+            target_participant_id=OuterRef("participant_id"),
+            target_family_member__guardian_id=OuterRef("participant_id"),
         )
-    ).select_related("participant", "kiosk_booked_by")
+        .order_by("created_at", "pk")
+        .values("target_display_name_snapshot")[:1]
+    )
+    recent_quick_charges_qs = Charge.objects.annotate(
+        has_meal_signup=Exists(MealSignup.objects.filter(charge_id=OuterRef("pk"))),
+        booked_family_name=booked_family_name,
+    ).select_related("participant", "family_member", "kiosk_booked_by")
     if active_family_member is not None:
         recent_quick_charges_qs = recent_quick_charges_qs.filter(
             participant=participant,
@@ -6341,6 +6362,10 @@ def kiosk_home(request, kiosk_mode="private"):
     )
     quick_cancel_now = timezone.now()
     for charge in recent_quick_charges:
+        # An inconsistent row must not expose another account's family in a cancellation prompt.
+        if charge.family_member_id and charge.family_member.guardian_id != charge.participant_id:
+            charge.is_kiosk_cancelable = False
+            continue
         charge.is_kiosk_cancelable = _is_kiosk_quick_charge_cancelable(
             charge,
             participant,
@@ -6425,13 +6450,16 @@ def kiosk_home(request, kiosk_mode="private"):
             .order_by("date", "start_time", "name", "pk")
             .first()
         )
+    summary = participant_kiosk_summary(participant)
+    balance = summary["balance"]
     context = {
         "participant": participant,
         "kiosk_actor": default_booking_target,
         "kiosk_actor_is_family_member": active_family_member is not None,
         "default_booking_target_token": default_booking_target_token,
         "announcements": announcements,
-        "summary": participant_kiosk_summary(participant),
+        "summary": summary,
+        "balance_label": "Offener Betrag" if balance > 0 else "Guthaben" if balance < 0 else "Ausgeglichen",
         "is_pre_camp": is_pre_camp,
         "is_post_camp": is_post_camp,
         "preorder_meals": preorder_meals,
