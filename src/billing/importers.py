@@ -5,9 +5,12 @@ import json
 import secrets
 import time
 import zlib
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from io import BytesIO, TextIOWrapper
+from itertools import chain
+from typing import BinaryIO
 from zipfile import BadZipFile, ZipFile
 
 from cryptography.exceptions import InvalidTag
@@ -22,7 +25,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from .models import Gender, KjfpRole, Participant
+from .models import Camp, Gender, KjfpRole, Participant
 from .secret_settings import get_configured_secret_keys
 
 XLSX_MAGIC = b"PK\x03\x04"
@@ -111,6 +114,50 @@ class ImportRow:
     def valid(self):
         return not self.errors
 
+    @property
+    def name_key(self) -> tuple[str, str]:
+        return self.data["first_name"], self.data["last_name"]
+
+
+@dataclass(frozen=True)
+class ImportPreview:
+    entries: list[tuple[ImportRow, str]]
+    person_count: int
+    has_updates: bool
+    has_archived: bool
+
+
+def describe_import(camp: Camp, rows: list[ImportRow]) -> ImportPreview:
+    """Describe the existing exact-name upsert without adding database state to the token."""
+    last_line = {row.name_key: row.row_number for row in rows if row.valid}
+    existing = set()
+    archived = set()
+    if last_line:
+        names = camp.participants.order_by().values_list("first_name", "last_name", "archived_at")
+        for first_name, last_name, archived_at in names.iterator():
+            key = (first_name, last_name)
+            if key not in last_line:
+                continue
+            if archived_at is not None:
+                archived.add(key)
+            else:
+                existing.add(key)
+
+    entries = []
+    for row in rows:
+        if not row.valid:
+            status = ", ".join(row.errors)
+        elif row.name_key in archived:
+            status = "Archiviert"
+        elif last_line[row.name_key] != row.row_number:
+            status = f"Gleicher Name in Zeile {last_line[row.name_key]}"
+        elif row.name_key in existing:
+            status = "Wird aktualisiert"
+        else:
+            status = "In Ordnung · Neu"
+        entries.append((row, status))
+    return ImportPreview(entries, len(last_line), has_updates=bool(existing), has_archived=bool(archived))
+
 
 def parse_bool(value):
     if value in (True, False):
@@ -144,6 +191,10 @@ def parse_decimal(value, field_name, errors, default="1"):
         return Decimal(default)
 
 
+def _column_field(header: str) -> str | None:
+    return _COLUMN_ALIASES.get(header.lower().replace("*", "").strip())
+
+
 def normalize_row(raw, row_number):
     """Normalize and validate one raw CSV or XLSX participant import row."""
     errors = []
@@ -155,12 +206,11 @@ def normalize_row(raw, row_number):
     for k, v in raw.items():
         if k is None:
             continue
-        k_lower = str(k).lower().replace("*", "").strip()
+        mapped_field = _column_field(str(k))
         # Convert None to empty string for string/text fields
         if v is None:
             v = ""
-        if k_lower in _COLUMN_ALIASES:
-            mapped_field = _COLUMN_ALIASES[k_lower]
+        if mapped_field:
             provided_fields.add(mapped_field)
             data[mapped_field] = v
         else:
@@ -280,18 +330,67 @@ def normalize_row(raw, row_number):
     )
 
 
-def read_csv(file_obj):
+def _validate_headers(headers: list[str]) -> None:
+    """Check before constructing a dict, where later columns would silently win."""
+    seen: dict[str, int] = {}
+    for position, header in enumerate(headers, 1):
+        key = _column_field(header) or header.strip()
+        if not key:
+            continue
+        if key in seen:
+            raise ValidationError(
+                f"Die Spalten {seen[key]} und {position} bezeichnen dasselbe Feld. "
+                "Verwende pro Feld nur eine Spalte und lade die Datei erneut hoch."
+            )
+        seen[key] = position
+
+
+def _participant_row(headers: list[str], values: Sequence[object], number: int) -> ImportRow:
+    # Short records still explicitly supply their trailing fields, as in csv.DictReader.
+    raw = {key: values[i] if i < len(values) else None for i, key in enumerate(headers) if key.strip()}
+    row = normalize_row(raw, number)
+    for i, value in enumerate(values):
+        if i >= len(headers) or (not headers[i].strip() and value not in (None, "")):
+            row.errors.append(f"Spalte {i + 1} hat keine Überschrift. Prüfe die Kopfzeile und die Trennzeichen.")
+            break
+    return row
+
+
+def _csv_delimiter(first_line: str) -> str:
+    """Match known headings rather than guessing from decimal commas in the data."""
+
+    def matches(delimiter: str) -> int:
+        headers = next(csv.reader([first_line], delimiter=delimiter))
+        return sum(_column_field(header) is not None for header in headers)
+
+    return max((",", ";"), key=matches)
+
+
+def read_csv(file_obj: BinaryIO) -> list[ImportRow]:
+    number = 1
     try:
         wrapper = TextIOWrapper(file_obj, encoding="utf-8-sig")
-        reader = csv.DictReader(wrapper)
-        rows = []
-        for index, row in enumerate(reader, start=2):
+        first_line = wrapper.readline()
+        reader = csv.reader(chain([first_line], wrapper), delimiter=_csv_delimiter(first_line), strict=True)
+        headers = next(reader)
+        _validate_headers(headers)
+        rows: list[ImportRow] = []
+        while True:
+            number = reader.line_num + 1
+            values = next(reader, None)
+            if values is None:
+                return rows
+            if not values:
+                continue
             if len(rows) >= MAX_IMPORT_ROWS:
                 raise ValidationError(f"Die Importdatei darf höchstens {MAX_IMPORT_ROWS} Datenzeilen enthalten.")
-            rows.append(normalize_row(row, index))
-        return rows
+            rows.append(_participant_row(headers, values, number))
     except UnicodeDecodeError as error:
         raise ValidationError("Die CSV-Datei muss UTF-8-kodiert sein.") from error
+    except csv.Error as error:
+        raise ValidationError(
+            f"Die CSV-Datei ist ab Zeile {number} nicht lesbar. Prüfe Anführungszeichen und Feldlängen."
+        ) from error
 
 
 def _validate_xlsx_archive(payload: bytes) -> None:
@@ -360,12 +459,12 @@ def read_xlsx(file_obj):
         except StopIteration:
             return []
         headers = [str(value).strip() if value is not None else "" for value in header_row]
+        _validate_headers(headers)
         parsed = []
         for index, values in enumerate(rows, start=2):
             if len(parsed) >= MAX_IMPORT_ROWS:
                 raise ValidationError(f"Die Importdatei darf höchstens {MAX_IMPORT_ROWS} Datenzeilen enthalten.")
-            raw = dict(zip(headers, values, strict=False))
-            parsed.append(normalize_row(raw, index))
+            parsed.append(_participant_row(headers, values, index))
         return parsed
     finally:
         workbook.close()
@@ -621,10 +720,15 @@ def save_participants(camp, rows, *, allow_admin_fields: bool = True):
                 first_name=row.data["first_name"],
                 last_name=row.data["last_name"],
             ).first()
+            # An empty status is not a model choice. Keep the default on creation
+            # and never change an existing registration without an explicit value.
+            columns = PARTICIPANT_COLUMNS
+            if not str(row.data["status"]).strip():
+                columns = [column for column in columns if column != "status"]
             if existing is None:
                 create_kwargs = {
                     field: row.data[field]
-                    for field in PARTICIPANT_COLUMNS
+                    for field in columns
                     if allow_admin_fields or field not in ADMIN_ONLY_IMPORT_FIELDS
                 }
                 participant = Participant.objects.create(
@@ -634,7 +738,7 @@ def save_participants(camp, rows, *, allow_admin_fields: bool = True):
             else:
                 provided = set(row.provided_fields)
                 update_fields: list[str] = []
-                for field_name in PARTICIPANT_COLUMNS:
+                for field_name in columns:
                     if field_name in {"first_name", "last_name"}:
                         continue
                     if not allow_admin_fields and field_name in ADMIN_ONLY_IMPORT_FIELDS:

@@ -491,10 +491,11 @@ def test_api_is_csrf_protected_and_shell_is_anonymous(client, offer):
     shell = strict.get("/kiosk/offline/")
     assert shell.status_code == 200 and not shell.cookies
     assert shell["X-CampTower-Shell"] == "private-v2" and "no-store" in shell["Cache-Control"]
-    assert b"fliegerlager-kiosk-v99-private-v2" in shell.content
-    assert b"private-v2" in strict.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
+    assert b"fliegerlager-kiosk-v100-private-v2" in shell.content
+    worker = strict.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
+    assert b'const CACHE_NAME = "fliegerlager-kiosk-v100-private-v2";' in worker
     assert not any(term in shell.content.decode() for term in ("Ada", "csrfmiddlewaretoken", "Testcamp", "Privattext"))
-    assert b"offline-shifts.js" in strict.get("/kiosk/service-worker.js").content.replace(b"\\u002D", b"-")
+    assert b"offline-shifts.js" in worker
     for path in ["/central/kiosk/service-worker.js", "/service-worker.js"]:
         assert b"offline-shifts" not in strict.get(path).content.replace(b"\\u002D", b"-")
 

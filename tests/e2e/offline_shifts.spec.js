@@ -1283,15 +1283,22 @@ test("Laufende Zugangsprüfung verschiebt die Auswahl im Dienstplan nicht",
 test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrage genau einmal ab",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
     await page.goto("/healthz/");
-    await page.evaluate(async () => {
-      await caches.open("fliegerlager-kiosk-v97");
-      await caches.open("fliegerlager-central-v97");
-    });
+    const oldKioskCaches = [
+      "fliegerlager-kiosk-v97", "fliegerlager-kiosk-v98-private-v2",
+      "fliegerlager-kiosk-v99", "fliegerlager-kiosk-v99-private-v2",
+    ];
+    const otherCaches = [
+      "fliegerlager-admin-v100", "fliegerlager-admin-v101",
+      "fliegerlager-central-v97", "fliegerlager-central-v98",
+    ];
+    await page.evaluate(async names => {
+      for (const name of names) await caches.open(name);
+    }, [...oldKioskCaches, ...otherCaches]);
     await openOffers(page, info);
     const keys = await page.evaluate(() => caches.keys());
-    expect(keys).not.toContain("fliegerlager-kiosk-v97");
-    expect(keys).toContain("fliegerlager-central-v97");
-    expect(keys).toContain("fliegerlager-kiosk-v99-private-v2");
+    for (const name of oldKioskCaches) expect(keys).not.toContain(name);
+    for (const name of otherCaches) expect(keys).toContain(name);
+    expect(keys).toContain("fliegerlager-kiosk-v100-private-v2");
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");

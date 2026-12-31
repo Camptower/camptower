@@ -72,9 +72,18 @@ Der typische Ablauf:
 
 ## Importformat
 
-Teilnehmer können per CSV oder XLSX importiert werden. Pflichtspalten sind `first_name` und `last_name`. Weitere unterstützte Spalten sind `email`, `phone`, `status`, `is_child`, `is_youth_group`, `is_companion`, `hilfssatz`, `berufssatz`, `booked_nights`, `actual_nights` und `notes`.
+Unter **Teilnehmende → Importieren** gibt es eine Excel-Vorlage mit Beispielen. Vor dem Hochladen die Beispielzeilen ersetzen. Der Import akzeptiert XLSX und CSV in UTF-8 mit Komma oder Semikolon als Trennzeichen (maximal 5 MB und 5.000 Datenzeilen). Die erste Zeile enthält die Spaltennamen. Dieses CSV-Beispiel zeigt alle sechs Pflichtfelder.
 
-Boolesche Werte akzeptieren unter anderem `1`, `true`, `ja`, `yes` und `x`. Dezimalwerte dürfen Komma oder Punkt verwenden. XLSX-Dateien werden anhand ihres Inhalts geprüft; eine Excel-Datei mit falscher Endung wird abgewiesen.
+```csv
+Vorname;Nachname;Anreise;Abreise;Hilfssatz;Berufssatz
+Ada;Beispiel;01.08.2026;04.08.2026;0,25;1
+```
+
+Die Spalten dürfen anders angeordnet sein. Auch `first_name`, `last_name`, `arrival_date`, `departure_date`, `hilfssatz` und `berufssatz` werden erkannt. Jedes Feld darf nur einmal vorkommen. Beide Sätze liegen zwischen 0 und 1. Bei Komma als Trennzeichen Dezimalwerte mit Punkt schreiben oder in Anführungszeichen setzen.
+
+Optional sind `status`, `is_child`, `is_youth_group`, `is_companion`, `booked_nights`, `actual_nights` und `notes`. Als Ja gelten unter anderem `1`, `true`, `ja`, `yes` und `x`. Nur Admins können `email`, `phone`, `birth_date`, `postal_code`, `gender` und `kjfp_role` übernehmen. Werte aus unbekannten Spalten landen in den Notizen.
+
+Die Vorschau speichert noch nichts. Sortieren und Filtern ändern nur die Ansicht. Die Bestätigung übernimmt gültige Zeilen in Dateireihenfolge. Stimmen Vor- und Nachname im selben Lager exakt überein, wird dieselbe Person aktualisiert. Dabei können auch leere oder fehlende Felder bisherige Angaben löschen. Ohne Status sind neue Personen „Angemeldet“, vorhandene behalten ihren Status. Bei archivierten Treffern muss vor dem Import die betroffene Zeile entfernt oder die Person wiederhergestellt werden.
 
 ## Exporte
 

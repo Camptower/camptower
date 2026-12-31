@@ -1895,6 +1895,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 
 ### Paket 3 Konto und Sitzung
 
+**K13, A4, K5, K4, K7, K12 und N8 sind in Arbeit.** Der [Vergleich von Konto und Sitzung](stitch-review/konto-sitzung/README.md) enthält die neuen Bildpaare, Messwerte und Gegenproben. Die Tabelle dokumentiert den Ausgangszustand. Als behoben gelten die Befunde erst nach geprüfter Übernahme auf Main.
+
 **Ziel und Reihenfolge.** Vor dem Storno, vor der Familienänderung und während der automatischen Abmeldung muss klar sein, wessen Konto betroffen ist. Zuerst K13, A4 und K5, dann Zuordnung und Betragsdarstellung. Der bestehende Frühstücksweg aus #835 ist Gegenprobe für Rollen, Sperrzeiten und Fokus. Die Bestätigung für die Familienabrechnung liefert das modale Muster für Paket 4 und 5.
 
 | ID · Schwere | Stand und Ursache auf Main | Änderung und Abnahme | Stitch |
