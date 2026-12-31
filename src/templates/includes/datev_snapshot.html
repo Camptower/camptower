@@ -1,0 +1,17 @@
+<div class="stack">
+  <div>
+    <strong>{{ snapshot.header.batch_name }}</strong> · {{ snapshot.header.currency }}
+    <p>Berater {{ snapshot.header.consultant_number }} · Mandant {{ snapshot.header.client_number }} · Wirtschaftsjahr ab {{ snapshot.header.fiscal_year_start }}</p>
+    <p>Kontenrahmen {{ snapshot.header.chart_of_accounts }} · Sachkontenlänge {{ snapshot.header.account_length }}</p>
+  </div>
+  <ol class="stack">
+    {% for rule in snapshot.rules %}
+      <li>
+        <pre><strong>{{ rule.kind }}</strong> · {% if rule.category %}Kategorie „{{ rule.category }}“{% else %}ohne Kategorie{% endif %}
+{% if rule.cost_center_selector == None %} · alle Kostenstellen{% elif rule.cost_center_selector == "" %} · nur ohne Kostenstelle{% else %} · Kennung „{{ rule.cost_center_selector }}“{% endif %}</pre>
+        <div>Konto {{ rule.account }} ({% if rule.side == 'S' %}Soll{% else %}Haben{% endif %}) · Gegenkonto {{ rule.counter_account }}</div>
+        <div>BU {{ rule.tax_key|default:"–" }} · KOST1 {{ rule.kost1_sphere|default:"–" }} · KOST2 {{ rule.kost2_cost_center|default:"–" }}</div>
+      </li>
+    {% endfor %}
+  </ol>
+</div>
