@@ -1,24 +1,58 @@
 {% extends "base.html" %}
+{% load static %}
+{% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/participant-layout.css' %}">{% endblock %}
 {% block content %}
-  <section class="panel">
+  <section class="panel" id="family-editor"{% if settlement_changes %} hidden{% endif %}>
     <h1>{{ title }}</h1>
     <form id="family-member-edit-form" method="post" class="form-grid">
       {% csrf_token %}
       {{ form.as_p }}
       <div class="form-actions">
         <a class="button button-secondary" href="{{ participant_return }}">Abbrechen</a>
-        <button type="submit">Speichern</button>
+        <button type="submit" id="family-save">Speichern</button>
       </div>
     </form>
   </section>
-  {% if confirmation_required %}
-    <dialog open aria-labelledby="settlement-change-confirmation-title">
-      <h2 id="settlement-change-confirmation-title">Änderung der Abrechnung bestätigen</h2>
-      <p>Diese Änderung kann die Abrechnung des Zahlungskontos verändern.</p>
-      <form method="dialog">
-        <button type="submit">Zurück</button>
-        <button form="family-member-edit-form" type="submit" name="confirm_settlement_change" value="1">Änderung bestätigen</button>
-      </form>
-    </dialog>
+  {% if settlement_changes %}
+    <section id="family-decision" class="panel family-decision" aria-labelledby="settlement-change-confirmation-title">
+      <div class="dialog-heading">
+        <h2 id="settlement-change-confirmation-title">Änderung der Abrechnung bestätigen</h2>
+        <button type="button" class="button button-secondary dialog-close" aria-label="Schließen" data-dismiss-modal hidden>{% include "includes/dialog_close_icon.html" %}</button>
+      </div>
+      <div class="contextual-dialog__content">
+        <p>Die Änderung für <strong>{{ member_name }}</strong> kann die Abrechnung von <strong>{{ payment_account }}</strong> verändern.</p>
+        <dl class="family-decision__changes">
+          {% for label, previous, proposed in settlement_changes %}
+            <div>
+              <dt>{{ label }}</dt>
+              <dd>Bisher <strong>{{ previous }}</strong></dd>
+              <dd>Neu <strong>{{ proposed }}</strong></dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </div>
+      <div class="dialog-actions">
+        <button form="family-member-edit-form" class="button button-secondary" type="submit" name="back_to_edit" value="1" formnovalidate autofocus>Zurück</button>
+        <button form="family-member-edit-form" class="button" type="submit" name="confirm_settlement_change" value="1">Änderung bestätigen</button>
+      </div>
+    </section>
+    <dialog id="family-confirmation" class="contextual-dialog family-decision" aria-labelledby="settlement-change-confirmation-title"></dialog>
+    <script nonce="{{ request.csp_nonce }}">
+      (() => {
+        const dialog = document.getElementById("family-confirmation");
+        if (!dialog.showModal) return;
+        const decision = document.getElementById("family-decision");
+        dialog.append(...decision.children);
+        decision.remove();
+        const back = dialog.querySelector("[name=back_to_edit]");
+        back.type = "button";
+        back.addEventListener("click", () => dialog.close());
+        dialog.querySelector("[data-dismiss-modal]").hidden = false;
+        document.getElementById("family-editor").hidden = false;
+        dialog.addEventListener("close", () => document.getElementById("family-save").focus());
+        dialog.showModal();
+        back.focus();
+      })();
+    </script>
   {% endif %}
 {% endblock %}

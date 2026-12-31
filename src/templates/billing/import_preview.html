@@ -10,6 +10,7 @@
     <div class="info-callout info-callout--compact">
       <strong>Pflichtfelder</strong>
       <p>{{ required_columns|join:", " }}</p>
+      CSV in UTF-8 mit Komma oder Semikolon. Die erste Zeile enthält die Spaltennamen.
       Weitere Spalten sind optional. Inhalte unbekannter Spalten werden als Notizen übernommen.
     </div>
     <form method="post" enctype="multipart/form-data" class="stack">
@@ -22,14 +23,26 @@
   {% if rows is not None %}
     <section class="panel stack participant-import">
       <h2 tabindex="-1" autofocus>Importvorschau</h2>
-      <div class="message {% if not valid_count %}error{% elif invalid_count %}warning{% else %}info{% endif %}"
-           role="{% if not valid_count %}alert{% else %}status{% endif %}">
+      <div class="message {% if not signed_rows %}error{% elif invalid_count or preview.has_updates or has_duplicates or skips_admin_fields %}warning{% else %}info{% endif %}"
+           role="{% if not signed_rows %}alert{% else %}status{% endif %}">
         {{ valid_count }} gültige Zeile{{ valid_count|pluralize:"n" }} · {{ invalid_count }} fehlerhafte Zeile{{ invalid_count|pluralize:"n" }}.
-        {% if not valid_count %}
+        {% if preview.has_archived %}
+          Eine archivierte Person verhindert den gesamten Import. Lass den Eintrag wiederherstellen oder entferne die betroffene Zeile aus der Datei.
+        {% elif not valid_count %}
           {% if not rows %}Die Datei enthält keine Datenzeilen.{% endif %}
           Korrigiere die Datei und lade sie erneut hoch.
-        {% elif invalid_count %}
-          Nur die gültigen Zeilen werden importiert.
+        {% else %}
+          {% if invalid_count %}Nur die gültigen Zeilen werden importiert.{% endif %}
+          {% if has_duplicates %}
+            Die gültigen Zeilen betreffen {{ preview.person_count }} Person{{ preview.person_count|pluralize:"en" }}.
+            Bei gleichem Vor- und Nachnamen können spätere Zeilen der Datei frühere Angaben überschreiben.
+          {% endif %}
+          {% if preview.has_updates %}
+            Vorhandene Personen werden aktualisiert. Leere oder fehlende Felder können bisherige Angaben löschen.
+          {% endif %}
+          {% if skips_admin_fields %}
+            Nur Admins können E-Mail, Telefon, Geburtsdatum, PLZ, Geschlecht und KJFP-Rolle importieren.
+          {% endif %}
         {% endif %}
       </div>
       {% if rows %}
@@ -40,18 +53,22 @@
                 <th scope="col" data-sort-type="number">Zeile</th>
                 <th scope="col">Name</th>
                 <th scope="col">E-Mail</th>
-                <th scope="col" data-sort-type="number">Nächte</th>
+                <th scope="col" data-sort-type="date">Zeitraum</th>
+                <th scope="col" data-sort-type="number">Ist-Nächte</th>
                 <th scope="col">Validierung</th>
               </tr>
             </thead>
             <tbody>
-              {% for row in rows %}
+              {% for row, status in preview.entries %}
                 <tr>
                   <td data-label="Zeile">{{ row.row_number }}</td>
                   <td data-label="Name">{{ row.data.first_name }} {{ row.data.last_name }}</td>
                   <td data-label="E-Mail">{{ row.data.email }}</td>
-                  <td data-label="Nächte">{{ row.data.actual_nights }}</td>
-                  <td data-label="Validierung">{% if row.valid %}In Ordnung{% else %}{{ row.errors|join:", " }}{% endif %}</td>
+                  <td data-label="Zeitraum" data-sort-value="{{ row.data.arrival_date|date:'Ymd' }}">
+                    {{ row.data.arrival_date|date:"d.m.Y"|default:"?" }} – {{ row.data.departure_date|date:"d.m.Y"|default:"?" }}
+                  </td>
+                  <td data-label="Ist-Nächte">{{ row.data.actual_nights }}</td>
+                  <td data-label="Validierung">{{ status }}</td>
                 </tr>
               {% endfor %}
             </tbody>
@@ -62,7 +79,9 @@
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="rows" value="{{ signed_rows }}">
-          <button type="submit" name="confirm" value="1">Gültige Zeilen importieren</button>
+          <button type="submit" name="confirm" value="1">
+            Gültige Zeilen importieren ({{ preview.person_count }} Person{{ preview.person_count|pluralize:"en" }})
+          </button>
         </form>
       {% endif %}
     </section>

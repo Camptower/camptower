@@ -177,3 +177,52 @@
   .participant-profile-actions .button { min-width: 0; padding-inline: 8px; }
   .participant-profile-fields { gap: 8px; margin-top: 8px; }
 }
+
+/* Folgenbestätigung · Stitch node_8313197843602980617 */
+.family-decision {
+  overflow-wrap: anywhere;
+}
+
+.family-decision.panel,
+.family-decision:modal {
+  width: min(36rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 16px;
+}
+
+.admin-shell .family-decision > .dialog-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  margin: 0;
+  padding-bottom: 16px;
+}
+
+.family-decision.panel > .dialog-heading { margin-bottom: 16px; }
+.family-decision .button { min-height: 44px; border-radius: 8px; }
+
+@media (forced-colors: active) {
+  .family-decision .button:focus-visible { outline-color: CanvasText; }
+}
+
+.family-decision__changes,
+.family-decision .contextual-dialog__content > p {
+  margin: 0;
+}
+
+.family-decision__changes > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin-block-start: 16px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--admin-line);
+}
+
+.family-decision__changes dt { grid-column: 1 / -1; font-weight: 700; }
+.family-decision__changes dd { margin: 0; color: var(--admin-muted); }
+.family-decision__changes strong { display: block; color: var(--admin-text); font-variant-numeric: tabular-nums; }
+.family-decision .dialog-actions { flex-wrap: wrap; gap: 8px; }
+.family-decision.panel .dialog-actions { margin-block: 16px 0; }

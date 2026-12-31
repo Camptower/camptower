@@ -77,7 +77,7 @@ def test_signature_is_bound_to_an_explicit_version_and_cannot_replace_an_existin
     item = definition(actor.camp)
     data = {"version": item.pk, "signature": "[[[4,5],[200,100]]]", "accept": "yes"}
     url = reverse("kiosk-consent-settings")
-    for invalid in ("[]", "not-json", "[[[1,2],[9999,3]]]"):
+    for invalid in ("[]", "not-json", "[[[1,2],[9999,3]]]", "[[[2,3],[2,3]]]"):
         assert kiosk_client.post(url, {**data, "signature": invalid}).status_code == 400
     assert kiosk_client.post(url, {**data, "accept": ""}).status_code == 400
     assert not ConsentSubmission.objects.exists()

@@ -10,12 +10,14 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import BooleanField, Count, Exists, ExpressionWrapper, Max, OuterRef, Q, QuerySet, Subquery
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
+
+from config.views import access_denied
 
 from .consent_requirements import (
     current_guardian_submission,
@@ -147,6 +149,13 @@ class RuleVersionForm(forms.Form):
 class ConsentDefinitionForm(RuleVersionForm):
     """Validate one declaration's audience, signer, mode, and bounded fields."""
 
+    FIELD_TYPES = (
+        ("text", "Text"),
+        ("textarea", "Mehrzeiliger Text"),
+        ("date", "Datum"),
+        ("checkbox", "Kontrollkästchen"),
+    )
+
     kind = forms.ChoiceField(
         label="Art der Fassung",
         choices=CampConsentDefinitionVersion.Kind.choices,
@@ -193,12 +202,7 @@ class ConsentDefinitionForm(RuleVersionForm):
             f"{prefix}_key": forms.CharField(label=f"Feld {number} · Schlüssel", max_length=40),
             f"{prefix}_type": forms.ChoiceField(
                 label=f"Feld {number} · Typ",
-                choices=(
-                    ("text", "Text"),
-                    ("textarea", "Mehrzeiliger Text"),
-                    ("date", "Datum"),
-                    ("checkbox", "Checkbox"),
-                ),
+                choices=ConsentDefinitionForm.FIELD_TYPES,
             ),
             f"{prefix}_label": forms.CharField(label=f"Feld {number} · Beschriftung", max_length=120),
             f"{prefix}_required": forms.BooleanField(label=f"Feld {number} · Pflichtfeld", required=False),
@@ -217,8 +221,12 @@ class ConsentDefinitionForm(RuleVersionForm):
             self.fields.update(self._row_fields(index, index + 1))
 
     @property
-    def general_fields(self):
-        return [self[name] for name in self.fields if not name.startswith("field_") or name == "field_count"]
+    def definition_fields(self):
+        return [self[name] for name in ("title", "text", "pdf", "kind", "key")]
+
+    @property
+    def scope_fields(self):
+        return [self[name] for name in ("target_group", "declarant_role", "required", "input_mode")]
 
     @property
     def online_rows(self):
@@ -437,7 +445,7 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
         Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
     ).count()
     if pending_filter in ("submitted", "approved", "rejected"):
-        submissions = submissions.filter(status=pending_filter)
+        submissions = submissions.filter(status=pending_filter, is_current=True)
     prior_attempts = ConsentSubmission.objects.filter(
         profile_id=OuterRef("profile_id"),
         definition_id=OuterRef("definition_id"),
@@ -449,8 +457,11 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
     resume_position = request.GET.get("position", "")
     resume_id = request.GET.get("reviewed", "")
     resume_submission_id = None
-    if rows and re.fullmatch(r"[0-9]{1,2}", resume_position):
-        fallback = rows[min(int(resume_position), len(rows) - 1)]
+    resume = bool(re.fullmatch(r"[0-9]{1,2}", resume_position))
+    if rows and resume:
+        # If the last card on a page disappeared, Django returns the preceding page.
+        position = int(resume_position) if request.GET.get("page", "1") == str(page_obj.number) else -1
+        fallback = rows[min(position, len(rows) - 1)]
         resume_submission_id = next((row.pk for row in rows if str(row.pk) == resume_id), fallback.pk)
     history_page = None
     history_for_id = None
@@ -489,6 +500,7 @@ def submissions_review(request: HttpRequest, camp_id: int) -> HttpResponse:
             "history_for_id": history_for_id,
             "status_filter": pending_filter,
             "resume_submission_id": resume_submission_id,
+            "resume": resume,
             "status_totals": status_totals,
         },
     )
@@ -507,11 +519,28 @@ def definition_preview(request: HttpRequest, camp_id: int, definition_id: int) -
         pk=definition_id,
     )
     impact = _draft_definition_impact(camp, definition)
+    superseded = not impact and _newer_publication_exists(definition)
+    type_labels = dict(ConsentDefinitionForm.FIELD_TYPES)
     return render(
         request,
         "billing/consent_definition_preview.html",
-        {"camp": camp, "definition": definition, "impact": impact},
+        {
+            "camp": camp,
+            "definition": definition,
+            "impact": impact,
+            "superseded": superseded,
+            "preview_fields": [{**field, "type_label": type_labels[field["type"]]} for field in definition.form_schema],
+        },
     )
+
+
+def _newer_publication_exists(definition: CampConsentDefinitionVersion) -> bool:
+    return CampConsentDefinitionVersion.objects.filter(
+        camp_id=definition.camp_id,
+        key=definition.key,
+        status=CampConsentDefinitionVersion.Status.PUBLISHED,
+        version__gt=definition.version,
+    ).exists()
 
 
 def _draft_definition_impact(camp: Camp, definition: CampConsentDefinitionVersion) -> dict[str, Any] | None:
@@ -525,13 +554,7 @@ def _draft_definition_impact(camp: Camp, definition: CampConsentDefinitionVersio
 
     consent_enabled = feature_enabled(camp, "consent")
 
-    newer_published = CampConsentDefinitionVersion.objects.filter(
-        camp=camp,
-        key=definition.key,
-        status=CampConsentDefinitionVersion.Status.PUBLISHED,
-        version__gt=definition.version,
-    ).exists()
-    if newer_published:
+    if _newer_publication_exists(definition):
         return {
             "superseded": True,
             "consent_enabled": consent_enabled,
@@ -649,12 +672,36 @@ def rules_pdf(request: HttpRequest, version_id: int, kiosk_mode: str | None = No
 @require_http_methods(["POST"])
 def review_submission(request: HttpRequest, camp_id: int, submission_id: int) -> HttpResponse:
     """Record a single decision with reviewer identity and a reason for rejection."""
-    decision = request.POST.get("decision")
-    reason = request.POST.get("reason", "").strip()
-    if decision not in ("approved", "rejected") or len(reason) > 2000 or (decision == "rejected" and not reason):
-        return HttpResponse("Bitte Entscheidung und bei Korrekturen eine Begründung angeben.", status=400)
+    decisions = request.POST.getlist("decision")
+    decision = decisions[0] if len(decisions) == 1 else ""
+    reasons = request.POST.getlist("reason")
+    invalid_reason = len(reasons) > 1 or any("\x00" in value for value in reasons)
+    reason = "" if invalid_reason else request.POST.get("reason", "").strip()
+    return_page = request.POST.get("return_page", "")
+    return_position = request.POST.get("return_position", "")
+    return_status = request.POST.get("return_status", "")
+    query = {}
+    if re.fullmatch(r"[1-9][0-9]{0,8}", return_page) and re.fullmatch(r"[0-9]{1,2}", return_position):
+        query = {"page": return_page, "position": return_position}
+        if return_status in {"submitted", "approved", "rejected"}:
+            query["status"] = return_status
+    return_url = reverse("consent-submissions", args=[camp_id], query=query)
+
+    def conflict(detail: str) -> HttpResponse:
+        return render(
+            request,
+            "billing/consent_problem.html",
+            {
+                "detail": detail,
+                "return_url": return_url,
+                "camp": camp,
+                "messages": (),
+            },
+            status=409,
+        )
+
     with transaction.atomic():
-        get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
+        camp = get_object_or_404(Camp.objects.select_for_update(), pk=camp_id)
         item = get_object_or_404(
             ConsentSubmission.objects.select_for_update(of=("self",))
             .select_related(
@@ -668,23 +715,45 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
             pk=submission_id,
             definition__camp_id=camp_id,
         )
-        newer = CampConsentDefinitionVersion.objects.filter(
-            camp_id=camp_id,
-            key=item.definition.key,
-            status="published",
-            version__gt=item.definition.version,
-        ).exists()
+        newer = _newer_publication_exists(item.definition)
         later_attempt = ConsentSubmission.objects.filter(
             profile_id=item.profile_id, definition_id=item.definition_id, revision__gt=item.revision
         ).exists()
         if item.status != "submitted" or newer or later_attempt:
-            return HttpResponse("Dieser Prüfstand ist veraltet. Bitte die Liste neu laden.", status=409)
+            return conflict("Dieser Prüfstand ist veraltet. Bitte die Liste neu laden.")
+        error = ""
+        if invalid_reason:
+            error = "Bitte gib eine gültige Begründung ein."
+        elif len(reason) > 2000:
+            error = "Bitte kürze die Begründung auf höchstens 2.000 Zeichen."
+        elif decision == "rejected" and not reason:
+            error = "Bitte gib einen Grund für die Rückgabe an."
+        elif decision not in ("approved", "rejected"):
+            error = "Bitte wähle Freigeben oder Mit Begründung zurückgeben."
+        if error:
+            return render(
+                request,
+                "billing/consent_decision_error.html",
+                {
+                    "camp": camp,
+                    "item": item,
+                    "reason": reason,
+                    "retry_decision": decision,
+                    "error": error,
+                    "return_url": return_url,
+                    "return_page": query.get("page", "1"),
+                    "return_position": query.get("position", "0"),
+                    "status_filter": query.get("status", ""),
+                    "messages": (),
+                },
+                status=400,
+            )
         if (
             decision == "approved"
             and item.definition.declarant_role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
             and not guardian_submission_is_effective(item)
         ):
-            return HttpResponse("Die Vertretungszuordnung muss erneut geprüft werden.", status=409)
+            return conflict("Die Vertretungszuordnung muss erneut geprüft werden.")
         if decision == "approved" and item.intake_source == ConsentSubmission.IntakeSource.KIOSK_UPLOAD:
             signer = item.guardian_signer_contact
             profile = item.profile
@@ -705,7 +774,7 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
                 or camp_id_for_profile != camp_id
                 or item.definition.declarant_role != CampConsentDefinitionVersion.DeclarantRole.GUARDIAN
             ):
-                return HttpResponse("Die Vertretungszuordnung muss erneut geprüft werden.", status=409)
+                return conflict("Die Vertretungszuordnung muss erneut geprüft werden.")
         item.status = decision
         item.reviewed_by_id = request.user.pk
         item.reviewed_at = timezone.now()
@@ -716,15 +785,9 @@ def review_submission(request: HttpRequest, camp_id: int, submission_id: int) ->
 
             schedule_return_notice(item)
     messages.success(request, "Prüfentscheidung gespeichert.")
-    return_page = request.POST.get("return_page", "")
-    return_position = request.POST.get("return_position", "")
-    if re.fullmatch(r"[1-9][0-9]{0,8}", return_page) and re.fullmatch(r"[0-9]{1,2}", return_position):
-        query = {"page": return_page, "reviewed": str(submission_id), "position": return_position}
-        return_status = request.POST.get("return_status", "")
-        if return_status in {"submitted", "approved", "rejected"}:
-            query["status"] = return_status
-        return redirect(reverse("consent-submissions", args=[camp_id], query=query))
-    return redirect("consent-submissions", camp_id=camp_id)
+    if query:
+        query["reviewed"] = str(submission_id)
+    return redirect(reverse("consent-submissions", args=[camp_id], query=query))
 
 
 @never_cache
@@ -795,37 +858,32 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
     """Record an actually received paper scan as an immutable versioned submission."""
     camp = get_object_or_404(Camp, pk=camp_id)
     if not feature_enabled(camp, "consent"):
-        return HttpResponse("Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.", status=403)
-    participants = list(
+        return access_denied(request, detail="Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+    active_participants = (
         Participant.objects.filter(camp=camp, archived_at__isnull=True)
         .exclude(status=Participant.Status.CANCELLED)
         .order_by("last_name", "first_name", "pk")
     )
-    family_members = list(
+    active_family = (
         ParticipantFamilyMember.objects.filter(guardian__camp=camp, guardian__archived_at__isnull=True, is_active=True)
         .exclude(guardian__status=Participant.Status.CANCELLED)
         .select_related("guardian")
         .order_by("last_name", "first_name", "pk")
     )
     choices = [
-        (f"participant:{item.pk}", f"{item.first_name} {item.last_name} · Teilnehmende") for item in participants
-    ] + [(f"family:{item.pk}", f"{item.first_name} {item.last_name} · Familienmitglied") for item in family_members]
+        (f"participant:{item.pk}", f"{item.first_name} {item.last_name} · Teilnehmende") for item in active_participants
+    ] + [(f"family:{item.pk}", f"{item.first_name} {item.last_name} · Familienmitglied") for item in active_family]
+    published = CampConsentDefinitionVersion.objects.filter(camp=camp, status="published")
+    current = published.filter(key=OuterRef("key")).order_by("-version").values("pk")[:1]
     definitions = list(
-        CampConsentDefinitionVersion.objects.filter(camp=camp, status=CampConsentDefinitionVersion.Status.PUBLISHED)
-        .defer("pdf_data")
-        .filter(kind=CampConsentDefinitionVersion.Kind.DECLARATION)
-        .filter(
-            input_mode__in=[
-                CampConsentDefinitionVersion.InputMode.UPLOAD,
-                CampConsentDefinitionVersion.InputMode.EITHER,
-            ]
+        published.filter(
+            pk=Subquery(current),
+            kind=CampConsentDefinitionVersion.Kind.DECLARATION,
+            input_mode__in=["upload", "either"],
         )
-        .order_by("key", "-version")
+        .defer("pdf_data")
+        .order_by("key")
     )
-    latest: dict[str, CampConsentDefinitionVersion] = {}
-    for item in definitions:
-        latest.setdefault(item.key, item)
-    definitions = list(latest.values())
     contact_query = Q(profile__participant__camp=camp) | Q(profile__family_member__guardian__camp=camp)
     contacts = list(
         ConsentGuardianContact.objects.filter(
@@ -836,145 +894,164 @@ def paper_intake(request: HttpRequest, camp_id: int) -> HttpResponse:
         ).select_related("profile__participant", "profile__family_member")
     )
     contact_choices = [
-        (item.pk, f"{item.name} · {item.profile.participant or item.profile.family_member}") for item in contacts
+        (item.pk, f"{item.name} · {item.profile.participant or item.profile.family_member}")
+        for item in contacts
+        if item.verification_basis.strip()
     ]
-    errors: list[str] = []
-    if request.method == "POST":
-        subject_key = request.POST.get("subject", "")
-        subject_type, separator, raw_id = subject_key.partition(":")
-        if (
-            not separator
-            or subject_type not in {"participant", "family"}
-            or not raw_id.isascii()
-            or not raw_id.isdigit()
-        ):
-            return HttpResponseBadRequest("Bitte eine Person aus diesem Lager auswählen.")
-        if subject_type == "participant":
-            subject: Participant | ParticipantFamilyMember = get_object_or_404(
-                Participant.objects.filter(camp=camp, archived_at__isnull=True).exclude(
-                    status=Participant.Status.CANCELLED
-                ),
-                pk=int(raw_id),
-            )
-        else:
-            subject = get_object_or_404(
-                ParticipantFamilyMember.objects.filter(
-                    guardian__camp=camp,
-                    guardian__archived_at__isnull=True,
-                    is_active=True,
-                ).exclude(guardian__status=Participant.Status.CANCELLED),
-                pk=int(raw_id),
-            )
-        profile_owner: dict[str, Any] = (
-            {"participant": subject} if isinstance(subject, Participant) else {"family_member": subject}
+
+    def paper_form(field: str = "", error: str = "", *, status: int = 400) -> HttpResponse:
+        return render(
+            request,
+            "billing/consent_paper_intake.html",
+            {
+                "camp": camp,
+                "subjects": choices,
+                "definitions": definitions,
+                "contacts": contact_choices,
+                "invalid": field,
+                "error": error,
+            },
+            status=status if field else 200,
         )
-        raw_definition = request.POST.get("definition", "")
-        if not raw_definition.isascii() or not raw_definition.isdigit():
-            return HttpResponseBadRequest("Bitte eine aktuelle Erklärung auswählen.")
-        definition = get_object_or_404(
-            CampConsentDefinitionVersion,
-            pk=int(raw_definition),
-            camp=camp,
-            status=CampConsentDefinitionVersion.Status.PUBLISHED,
-            input_mode__in=[
-                CampConsentDefinitionVersion.InputMode.UPLOAD,
-                CampConsentDefinitionVersion.InputMode.EITHER,
-            ],
+
+    def conflict(detail: str) -> HttpResponse:
+        return render(
+            request,
+            "billing/consent_problem.html",
+            {
+                "camp": camp,
+                "detail": detail,
+                "messages": (),
+                "return_url": reverse("consent-paper-intake", args=[camp_id]),
+            },
+            status=409,
         )
-        if latest.get(definition.key) != definition:
-            return HttpResponse("Diese Fassung ist nicht mehr aktuell. Bitte neu laden.", status=409)
-        role = request.POST.get("declarant_role", "")
-        if role != definition.declarant_role:
-            return HttpResponseBadRequest("Bitte die für diese Erklärung festgelegte erklärende Rolle bestätigen.")
-        requirements = get_consent_requirements(subject)
-        requirement = next((item for item in requirements if item.definition.pk == definition.pk), None)
-        if requirement is None or requirement.role != role or requirement.status in {"not_required", "unresolved"}:
-            return HttpResponseBadRequest("Diese Erklärung gehört nicht zu dieser Person und Rolle.")
-        contact = None
-        contact_id = request.POST.get("guardian_contact", "")
-        if role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
-            if not contact_id.isascii() or not contact_id.isdigit():
-                return HttpResponseBadRequest(
-                    "Für eine Vertretungserklärung muss ein geprüfter Kontakt ausgewählt werden."
-                )
-            contact = get_object_or_404(
-                ConsentGuardianContact,
-                pk=int(contact_id),
-                profile__in=ConsentProfile.objects.filter(**profile_owner),
-                status=ConsentGuardianContact.Status.VERIFIED,
-                verified_by__isnull=False,
-                verified_at__isnull=False,
-            )
-        elif contact_id:
-            return HttpResponseBadRequest("Ein Vertretungskontakt passt nicht zu einer eigenen Erklärung.")
-        try:
-            attachment_data, content_type = validate_consent_upload(request.FILES.get("attachment"))
-        except (ValidationError, AttributeError) as error:
-            errors.append(str(error) if isinstance(error, ValidationError) else "Bitte einen Scan auswählen.")
-        else:
-            try:
-                with transaction.atomic():
-                    locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
-                    lock_camp_attachment_quota(locked_camp.pk)
-                    current_id = (
-                        CampConsentDefinitionVersion.objects.filter(
-                            camp=locked_camp, key=definition.key, status=CampConsentDefinitionVersion.Status.PUBLISHED
-                        )
-                        .order_by("-version")
-                        .values_list("pk", flat=True)
-                        .first()
-                    )
-                    if current_id != definition.pk:
-                        return HttpResponse("Die Fassung wurde geändert. Bitte neu laden.", status=409)
-                    profile, _ = ConsentProfile.objects.get_or_create(**profile_owner)
-                    submissions = ConsentSubmission.objects.filter(profile=profile, definition=definition)
-                    last = submissions.defer("attachment_data").order_by("-revision").first()
-                    effective_submission = last
-                    if contact is not None:
-                        contact = (
-                            ConsentGuardianContact.objects.select_for_update()
-                            .filter(
-                                pk=contact.pk,
-                                profile=profile,
-                                status=ConsentGuardianContact.Status.VERIFIED,
-                                verified_by__isnull=False,
-                                verified_at__isnull=False,
-                            )
-                            .first()
-                        )
-                        if contact is None or not contact.verification_basis.strip():
-                            return HttpResponse("Die Vertretungszuordnung wurde geändert. Bitte neu laden.", status=409)
-                        effective_submission = current_guardian_submission(submissions)
-                    if (
-                        effective_submission is not None
-                        and effective_submission.status != ConsentSubmission.Status.REJECTED
-                    ):
-                        return HttpResponse("Für diese Fassung liegt bereits eine Einreichung vor.", status=409)
-                    enforce_camp_attachment_quota(camp.pk, len(attachment_data))
-                    ConsentSubmission.objects.create(
-                        profile=profile,
-                        definition=definition,
-                        guardian_contact=contact,
-                        revision=last.revision + 1 if last else 1,
-                        attachment_data=attachment_data,
-                        attachment_content_type=content_type,
-                        intake_source=ConsentSubmission.IntakeSource.PAPER,
-                        received_by=cast(User, request.user),
-                        paper_declarant_role=role,
-                    )
-            except ConsentCampAttachmentQuotaExceeded:
-                errors.append("Das Speicherbudget für Unterlagen dieses Lagers ist erreicht.")
-            else:
-                messages.success(request, "Papiernachweis mit Scan zur Prüfung eingereicht.")
-                return redirect("consent-submissions", camp_id=camp_id)
-    return render(
-        request,
-        "billing/consent_paper_intake.html",
-        {
-            "camp": camp,
-            "subjects": choices,
-            "definitions": definitions,
-            "contacts": contact_choices,
-            "errors": errors,
-        },
+
+    if request.method == "GET":
+        return paper_form()
+
+    subject_key = request.POST.get("subject", "")
+    subject_type, separator, raw_id = subject_key.partition(":")
+    if not separator or subject_type not in {"participant", "family"} or not re.fullmatch(r"[0-9]{1,18}", raw_id):
+        return paper_form("subject", "Bitte eine Person aus diesem Lager auswählen.")
+    subject_query: QuerySet[Participant | ParticipantFamilyMember] = (
+        active_participants if subject_type == "participant" else active_family
     )
+    subject = get_object_or_404(subject_query, pk=int(raw_id))
+    raw_definition = request.POST.get("definition", "")
+    if not re.fullmatch(r"[0-9]{1,18}", raw_definition):
+        return paper_form("definition", "Bitte eine aktuelle Erklärung auswählen.")
+    definition = get_object_or_404(
+        CampConsentDefinitionVersion.objects.defer("pdf_data"),
+        pk=int(raw_definition),
+        camp=camp,
+        status=CampConsentDefinitionVersion.Status.PUBLISHED,
+        input_mode__in=[
+            CampConsentDefinitionVersion.InputMode.UPLOAD,
+            CampConsentDefinitionVersion.InputMode.EITHER,
+        ],
+    )
+    if definition not in definitions:
+        return conflict("Diese Fassung ist nicht mehr aktuell. Bitte neu laden.")
+    role = request.POST.get("declarant_role", "")
+    if role != definition.declarant_role:
+        return paper_form(
+            "declarant_role",
+            f"Diese Fassung verlangt „{definition.get_declarant_role_display()}“. Bitte prüfe die Rolle.",
+        )
+
+    def applies_to(person: Participant | ParticipantFamilyMember) -> bool:
+        return any(
+            item.definition.pk == definition.pk
+            and item.role == role
+            and item.status not in {"not_required", "unresolved"}
+            for item in get_consent_requirements(person)
+        )
+
+    if not applies_to(subject):
+        return paper_form("definition", "Diese Erklärung gehört nicht zu dieser Person und Rolle.")
+    profile_owner: dict[str, Any] = (
+        {"participant": subject} if isinstance(subject, Participant) else {"family_member": subject}
+    )
+    contact = None
+    contact_id = request.POST.get("guardian_contact", "")
+    if role == CampConsentDefinitionVersion.DeclarantRole.GUARDIAN:
+        if not re.fullmatch(r"[0-9]{1,18}", contact_id):
+            return paper_form(
+                "guardian_contact", "Für eine Vertretungserklärung muss ein geprüfter Kontakt ausgewählt werden."
+            )
+        contact = get_object_or_404(
+            ConsentGuardianContact,
+            pk=int(contact_id),
+            profile__in=ConsentProfile.objects.filter(**profile_owner),
+            status=ConsentGuardianContact.Status.VERIFIED,
+            verified_by__isnull=False,
+            verified_at__isnull=False,
+        )
+    elif contact_id:
+        return paper_form("guardian_contact", "Ein Vertretungskontakt passt nicht zu einer eigenen Erklärung.")
+
+    upload = request.FILES.get("attachment")
+    if upload is None:
+        return paper_form("attachment", "Bitte einen Scan auswählen.", status=422)
+    try:
+        attachment_data, content_type = validate_consent_upload(upload)
+    except ValidationError as exc:
+        return paper_form("attachment", " ".join(exc.messages), status=422)
+    try:
+        with transaction.atomic():
+            locked_camp = Camp.objects.select_for_update().get(pk=camp.pk)
+            if not feature_enabled(locked_camp, "consent"):
+                return access_denied(request, detail="Lagerregeln und Unterlagen sind für dieses Lager ausgeschaltet.")
+            lock_camp_attachment_quota(locked_camp.pk)
+            locked_subject = subject_query.select_for_update().filter(pk=subject.pk).first()
+            if locked_subject is None or not applies_to(locked_subject):
+                return conflict("Die Personenauswahl oder Zuordnung dieser Fassung ist nicht mehr aktuell.")
+            current_id = (
+                CampConsentDefinitionVersion.objects.filter(
+                    camp=locked_camp, key=definition.key, status=CampConsentDefinitionVersion.Status.PUBLISHED
+                )
+                .order_by("-version")
+                .values_list("pk", flat=True)
+                .first()
+            )
+            if current_id != definition.pk:
+                return conflict("Die Fassung wurde geändert. Bitte neu laden.")
+            profile, _ = ConsentProfile.objects.get_or_create(**profile_owner)
+            submissions = ConsentSubmission.objects.filter(profile=profile, definition=definition)
+            last = submissions.defer("attachment_data").order_by("-revision").first()
+            effective_submission = last
+            if contact is not None:
+                contact = (
+                    ConsentGuardianContact.objects.select_for_update()
+                    .filter(
+                        pk=contact.pk,
+                        profile=profile,
+                        status=ConsentGuardianContact.Status.VERIFIED,
+                        verified_by__isnull=False,
+                        verified_at__isnull=False,
+                    )
+                    .first()
+                )
+                if contact is None or not contact.verification_basis.strip():
+                    return conflict("Die Vertretungszuordnung wurde geändert. Bitte neu laden.")
+                effective_submission = current_guardian_submission(submissions)
+            if effective_submission is not None and effective_submission.status != ConsentSubmission.Status.REJECTED:
+                return conflict("Für diese Fassung liegt bereits eine Einreichung vor.")
+            enforce_camp_attachment_quota(camp.pk, len(attachment_data))
+            ConsentSubmission.objects.create(
+                profile=profile,
+                definition=definition,
+                guardian_contact=contact,
+                revision=last.revision + 1 if last else 1,
+                attachment_data=attachment_data,
+                attachment_content_type=content_type,
+                intake_source=ConsentSubmission.IntakeSource.PAPER,
+                received_by=cast(User, request.user),
+                paper_declarant_role=role,
+            )
+    except ConsentCampAttachmentQuotaExceeded:
+        return paper_form("attachment", "Das Speicherbudget für Unterlagen dieses Lagers ist erreicht.", status=422)
+    else:
+        messages.success(request, "Papiernachweis mit Scan zur Prüfung eingereicht.")
+        return redirect("consent-submissions", camp_id=camp_id)

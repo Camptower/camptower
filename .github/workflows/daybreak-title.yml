@@ -1,0 +1,87 @@
+name: Correct Daybreak PR title
+
+# GitHub runs this workflow from the default branch, independently of PR code.
+on:
+  workflow_run:
+    workflows: ["PR Title Check"]
+    types: [in_progress]
+
+permissions: {}
+
+jobs:
+  correct:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/pr-title.yml' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      startsWith(github.event.workflow_run.head_branch, 'codex-security/arp_')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    concurrency: daybreak-title-${{ github.event.workflow_run.head_branch }}
+    permissions:
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Verify the originating app and patch before changing only the title
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          def correct_title():
+              event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+              run = event["workflow_run"]
+              repo = os.environ["GITHUB_REPOSITORY"]
+              branch = run["head_branch"]
+              match = re.fullmatch(r"codex-security/(arp_[0-9a-f]{32})", branch)
+              if not match:
+                  return
+
+              # workflow_run.pull_requests can be empty. Require a unique live match.
+              owner = repo.split("/")[0]
+              endpoint = f"repos/{repo}/pulls"
+              query = f"{endpoint}?state=open&head={owner}:{branch}"
+              pulls = json.loads(subprocess.check_output(["gh", "api", query]))
+              if len(pulls) != 1:
+                  return
+              pr = pulls[0]
+              number = pr["number"]
+              linked = [p["number"] for p in run["pull_requests"]]
+              head = pr["head"]
+              if (
+                  (linked and linked != [number])
+                  or head["repo"]["id"] != event["repository"]["id"]
+                  or head["ref"] != branch
+                  or head["sha"] != run["head_sha"]
+              ):
+                  return
+
+              # The issue endpoint exposes the originating GitHub App. Recheck the title here too.
+              issue = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/issues/{number}"]))
+              marker = f"<!-- codex-security-patch:{match[1]} -->"
+              title = issue["title"]
+              if (
+                  issue["state"] != "open"
+                  or (issue.get("performed_via_github_app") or {}).get("id") != 1144995  # ChatGPT Codex Connector
+                  or marker not in (issue["body"] or "").splitlines()
+                  or title != pr["title"]
+                  or not re.fullmatch(r"\[Codex Security\] \S.*", title)
+              ):
+                  return
+              # The reader waits 120s. Leave 15s for the PATCH and 15s for the fresh read.
+              started = datetime.fromisoformat(run["run_started_at"])
+              if not 0 <= (datetime.now(UTC) - started).total_seconds() < 90:
+                  return
+              subprocess.check_output(
+                  ["gh", "api", f"{endpoint}/{number}", "--method", "PATCH", "--input", "-"],
+                  input=json.dumps({"title": "fix(security): " + title}).encode(),
+                  timeout=15,
+              )
+
+          correct_title()

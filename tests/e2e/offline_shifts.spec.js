@@ -1283,19 +1283,33 @@ test("Laufende Zugangsprüfung verschiebt die Auswahl im Dienstplan nicht",
 test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrage genau einmal ab",
   { tag: "@cross-browser" }, async ({ page, network }, info) => {
     await page.goto("/healthz/");
-    await page.evaluate(async () => {
-      await caches.open("fliegerlager-kiosk-v97");
-      await caches.open("fliegerlager-central-v97");
-    });
+    const oldKioskCaches = [
+      "fliegerlager-kiosk-v97", "fliegerlager-kiosk-v98-private-v2",
+      "fliegerlager-kiosk-v99", "fliegerlager-kiosk-v99-private-v2",
+      "fliegerlager-kiosk-v100", "fliegerlager-kiosk-v100-private-v2",
+    ];
+    const otherCaches = [
+      "fliegerlager-admin-v100", "fliegerlager-admin-v101", "fliegerlager-admin-v102",
+      "fliegerlager-central-v97", "fliegerlager-central-v98", "fliegerlager-central-v99",
+    ];
+    await page.evaluate(async names => {
+      for (const name of names) await caches.open(name);
+    }, [...oldKioskCaches, ...otherCaches]);
     await openOffers(page, info);
     const keys = await page.evaluate(() => caches.keys());
-    expect(keys).not.toContain("fliegerlager-kiosk-v97");
-    expect(keys).toContain("fliegerlager-central-v97");
-    expect(keys).toContain("fliegerlager-kiosk-v98-private-v2");
+    for (const name of oldKioskCaches) expect(keys).not.toContain(name);
+    for (const name of otherCaches) expect(keys).toContain(name);
+    expect(keys).toContain("fliegerlager-kiosk-v101-private-v2");
+    await expect(page.locator("#shift-plan")).toHaveAttribute("data-cache", "fliegerlager-kiosk-v101-private-v2");
+    const before = counts(info);
     network.disconnected = true;
     await requestSlot(page);
     await expect(page.locator("#result")).toHaveText("Ergebnis offen");
     const [pending] = await localRows(page);
+    expect(pending.queue).toHaveLength(1);
+    expect(pending.encrypted).toBe(true);
+    expect(pending.nonExtractable).toBe(true);
+    expect(counts(info)).toEqual(before);
     runDjangoShell(info.workerIndex, `
 from billing.models import InstanceBranding
 InstanceBranding.objects.create(pk=1, display_name="Bungalowfahrt", revision=1)
@@ -1311,7 +1325,8 @@ InstanceBranding.objects.create(pk=1, display_name="Bungalowfahrt", revision=1)
       const manifest = await page.evaluate(async () => (await fetch("/kiosk/manifest.webmanifest")).json());
       expect(manifest).toMatchObject({ name: "Bungalowfahrt", id: "/kiosk/", scope: "/kiosk/", start_url: "/kiosk/" });
       expect(network.accepted).toBe(1);
-      expect(counts(info)[0]).toBe(1);
+      expect(network.claims).toBe(1);
+      expect(counts(info)).toEqual([1, before[1] + 1]);
     } finally {
       runDjangoShell(info.workerIndex, `
 from billing.models import InstanceBranding

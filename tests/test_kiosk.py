@@ -1522,6 +1522,33 @@ def test_kiosk_home_renders_balance_with_correct_signs(kiosk_client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("paid", "label", "amount"),
+    [("0.00", "Offener Betrag", "-3,00 €"), ("3.00", "Ausgeglichen", "0,00 €"), ("10.00", "Guthaben", "+7,00 €")],
+)
+def test_kiosk_balance_names_and_signs_match_on_home_and_invoice(kiosk_client, paid, label, amount):
+    participant = ParticipantFactory(camp=CampFactory(show_kiosk_invoices=True))
+    Charge.objects.create(
+        participant=participant, kind=Charge.Kind.DRINK, description="Schorle", quantity=2, unit_price=Decimal("1.50")
+    )
+    if Decimal(paid):
+        Payment.objects.create(participant=participant, amount=Decimal(paid), paid_on=timezone.localdate())
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.get(reverse("kiosk-home"))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    home = html.split('class="kiosk-balance"', 1)[1].split("</div>", 1)[0]
+    detail = html.split("kiosk-dialog-summary__row--total", 1)[1].split("</div>", 1)[0]
+    for section in (home, detail):
+        assert f">{label}<" in section
+        assert amount in section
+
+
+@pytest.mark.django_db
 def test_kiosk_shared_expense_upload_storage_failure_is_a_form_error(kiosk_client, monkeypatch):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
@@ -2469,6 +2496,12 @@ def test_kiosk_linked_meal_signup_does_not_set_current_calendar_status(
     linked_day = next(day for day in linked_days if day["date"] == meal_date)
     linked_slot = linked_day["meals"][0]
     assert linked_slot["status"] == "empty"
+    assert linked_day["linked_booking_count"] == (1 if signup_status == MealSignup.Status.ACTIVE else 0)
+    if meal == MealSignup.Meal.DINNER:
+        html = linked_response.content.decode()
+        detail = html.split(f'id="meal-day-detail-{meal_date}"', 1)[1].split("</dialog>", 1)[0]
+        assert "Eigenes Konto" in detail and "Ungebucht" in detail
+        assert ("1 Buchung" in detail) == (signup_status == MealSignup.Status.ACTIVE)
     assert signup in linked_slot["signups"]
     assert signup in linked_response.context["meal_signups"]
     assert not Charge.objects.filter(participant=linked).exists()
@@ -2480,6 +2513,7 @@ def test_kiosk_linked_meal_signup_does_not_set_current_calendar_status(
     owner_days = owner_response.context[calendar_key]
     owner_day = next(day for day in owner_days if day["date"] == meal_date)
     assert owner_day["meals"][0]["status"] == expected_owner_status
+    assert owner_day["linked_booking_count"] == 0
 
 
 @pytest.mark.django_db
