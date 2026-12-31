@@ -4,6 +4,7 @@ import json
 import runpy
 import subprocess
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,7 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pr: dict[str, Any]) -> 
             state["reads"].append(pr["title"])
             return json.dumps(pr).encode()
         assert args[2:] == [f"repos/{REPO}/pulls/42", "--method", "PATCH", "--input", "-"]
+        assert kwargs["timeout"] == 15
         data = json.loads(kwargs["input"])
         assert set(data) == {"title"}
         state["writes"].append(data["title"])
@@ -109,9 +111,10 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pr: dict[str, Any]) -> 
     return state
 
 
-def correct(tmp_path: Path, *, number: int | None = None, branch: str = BRANCH) -> None:
+def correct(tmp_path: Path, *, number: int | None = None, branch: str = BRANCH, age: int = 0) -> None:
     linked = [{"number": number}] if number else []
-    run = {"head_branch": branch, "head_sha": "b" * 40, "pull_requests": linked}
+    started = datetime.now(UTC) - timedelta(seconds=age)
+    run = {"head_branch": branch, "head_sha": "b" * 40, "pull_requests": linked, "run_started_at": started.isoformat()}
     run_step(tmp_path, "daybreak-title.yml", "correct", {"repository": {"id": 1}, "workflow_run": run})
 
 
@@ -171,3 +174,12 @@ def test_missing_correction_leaves_invalid_title_for_required_check(tmp_path: Pa
     assert set(api["reads"]) == {TITLE}
     assert pr["title"] == TITLE
     assert api["writes"] == []
+
+
+@pytest.mark.parametrize("age", [90, 125])
+def test_delayed_writer_cannot_rename_after_the_required_check(tmp_path: Path, api, pr, age: int) -> None:
+    run_step(tmp_path, "pr-title.yml", "wait-for-title", {"action": "opened", "pull_request": pr})
+    assert api["reads"] == [TITLE] * 24
+    correct(tmp_path, number=42, age=age)
+    assert api["writes"] == []
+    assert pr["title"] == TITLE

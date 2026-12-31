@@ -31,6 +31,7 @@ jobs:
           import os
           import re
           import subprocess
+          from datetime import UTC, datetime
           from pathlib import Path
 
           def correct_title():
@@ -73,9 +74,14 @@ jobs:
                   or not re.fullmatch(r"\[Codex Security\] \S.*", title)
               ):
                   return
+              # The reader waits 120s. Leave 15s for the PATCH and 15s for the fresh read.
+              started = datetime.fromisoformat(run["run_started_at"])
+              if not 0 <= (datetime.now(UTC) - started).total_seconds() < 90:
+                  return
               subprocess.check_output(
                   ["gh", "api", f"{endpoint}/{number}", "--method", "PATCH", "--input", "-"],
                   input=json.dumps({"title": "fix(security): " + title}).encode(),
+                  timeout=15,
               )
 
           correct_title()
