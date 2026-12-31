@@ -1917,6 +1917,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 
 ### Paket 4 Unterlagen und Vertretung
 
+**C2, C3, C5, C8, N5, C6, C4, C7, N3, N4 und C9 sind in Arbeit.** Der [Vergleich für Unterlagen und Vertretung](stitch-review/unterlagen-vertretung/README.md) dokumentiert den Ausgangsstand, die lokalen Korrekturen und die Gegenproben. Die folgende Tabelle und die ursprünglichen Belege bleiben unverändert. Erst nach geprüfter Übernahme auf Main gelten die Befunde als behoben.
+
 **Ziel und Reihenfolge.** Von der Leitung über die Zuordnung zur Einreichung und wieder zurück zur Prüfliste. Zuerst richtige Identität, bewusster Widerruf, korrigierbare Fehler und Freigabezustände absichern. Dann Einstieg, Status und Lesbarkeit derselben Formulare. Meldungsrahmen aus Paket 2, Rückfrage aus Paket 3, bestehende Korrektur- und Fortsetzungslogik aus [#679](https://github.com/Camptower/camptower/pull/679) erhalten.
 
 | ID · Schwere | Stand und Ursache auf Main | Änderung und Abnahme | Stitch |

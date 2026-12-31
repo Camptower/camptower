@@ -5035,6 +5035,11 @@ th[aria-sort="descending"] .table-sort-button::after {
 
 .system-status-card .form-actions { justify-content: center; }
 .system-status-card .form-actions > a { min-height: 44px; }
+.system-status-card > .button:focus-visible { outline-color: var(--focus); }
+
+@media (forced-colors: active) {
+  .system-status-card > .button:focus-visible { outline-color: CanvasText; }
+}
 
 .appearance-save-status {
   position: fixed;
@@ -5076,6 +5081,25 @@ th[aria-sort="descending"] .table-sort-button::after {
 .contextual-dialog .dialog-actions { justify-content: flex-end; }
 .contextual-dialog__content { overflow: auto; overscroll-behavior: contain; padding-inline: 3px; }
 .contextual-dialog button { min-height: 44px; }
+#contextual-dialog, .guardian-decision { border-radius: 16px; }
+.contextual-dialog :is([data-close-contextual], [data-save-contextual]) { border-radius: 8px; }
+.contextual-dialog [data-contextual-fields] > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: .5rem .25rem;
+  outline-offset: 0;
+}
+:is(#contextual-dialog, .guardian-decision) :is(button, a):focus-visible { outline-color: var(--focus); }
+/* The dialog and the kiosk signature pad are both outside .admin-shell. */
+#contextual-dialog .dialog-actions [data-save-contextual]:disabled,
+[data-consent-sign] button[type="submit"]:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--line-strong) 20%, var(--panel));
+  color: var(--muted);
+}
 .contextual-dialog[data-passkey-mode] { grid-template-rows: auto minmax(0, 1fr); }
 .contextual-dialog[data-passkey-mode] > .dialog-actions { display: none; }
 .contextual-dialog .passkey-management { padding: 0; border: 0; box-shadow: none; }

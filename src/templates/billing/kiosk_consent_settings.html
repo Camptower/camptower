@@ -5,8 +5,11 @@
 
 {% block kiosk_back %}{% endblock %}
 {% block kiosk_rules_link %}{% endblock %}
-{% block content %}
+{% block extra_styles %}
+  {{ block.super }}
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
+{% endblock %}
+{% block content %}
   <div class="kiosk-consent-page kiosk-consent-page--settings">
     <header class="kiosk-consent-heading kiosk-consent-heading--back">
       <a class="kiosk-consent-back" href="{{ kiosk_urls.consent }}"><span aria-hidden="true">←</span> Zurück zu Lagerregeln</a>

@@ -148,10 +148,33 @@
   line-height: 1.85;
 }
 
-.kiosk-consent-accept-form {
+.kiosk-consent-accept-form,
+.kiosk-consent-accept-form fieldset {
   display: grid;
-  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 16px;
   padding-top: 0.25rem;
+}
+
+.kiosk-consent-accept-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.kiosk-consent-accept-form legend {
+  padding: 0 0 12px;
+  font-weight: 700;
+}
+
+.kiosk-consent-accept-form p,
+.kiosk-consent-card .message :is(h3, p) {
+  margin: 0;
+}
+
+.kiosk-consent-card .message.warning p {
+  margin-top: 4px;
 }
 
 .kiosk-consent-check {
@@ -284,13 +307,54 @@
   }
 }
 
-.kiosk-consent-page [data-consent-sign] canvas {
+.kiosk-consent-sign > summary {
+  min-height: 44px;
+  padding-block: .75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.kiosk-consent-sign[open] > summary {
+  margin-block-end: .5rem;
+}
+
+.kiosk-consent-sign > a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin-block-start: .5rem;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+[data-consent-sign] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  max-width: 32rem;
+  margin-block-start: 1rem;
+}
+
+[data-consent-sign] canvas {
   display: block;
-  width: min(100%, 32rem);
-  height: auto;
+  width: 100%;
+  height: 10rem;
+  object-fit: cover;
+  /* The ink in the canvas stays dark even in forced colors. */
+  forced-color-adjust: none;
   background: white;
-  border: 1px solid #64748b;
+  outline: 1px solid var(--line-strong);
   border-radius: .5rem;
   touch-action: none;
-  margin-block: .75rem;
+}
+
+[data-consent-sign] button {
+  min-height: 44px;
+  border-radius: .5rem;
+}
+
+[data-consent-sign] .kiosk-consent-check {
+  margin-block-start: .5rem;
 }

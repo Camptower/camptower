@@ -2,6 +2,7 @@
 {% load static %}
 {% block title %}Sicherer Zugang · Unterlagen{% endblock %}
 {% block profile_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
   <link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">
 {% endblock %}
 {% block site_header %}
@@ -9,6 +10,7 @@
     {% include "includes/guardian_portal_header.html" %}
   {% else %}{{ block.super }}{% endif %}
 {% endblock %}
+{% block page_messages %}{% if kind != "code" %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
   {% if kind == "link" %}
     <section class="panel stack guardian-code guardian-link-confirm" aria-labelledby="guardian-access-heading">
@@ -24,14 +26,17 @@
     </section>
   {% else %}
     <div class="guardian-code stack">
+      {% include "includes/messages.html" %}
       <header class="panel" aria-labelledby="guardian-access-heading">
         <h1 id="guardian-access-heading">Einmalcode eingeben</h1>
-        <p>Gib die Einladungs-ID und den Einmalcode aus deiner Einladung ein, um den geschützten Bereich zu öffnen.</p>
+        <p>Gib die Einladungskennung und den Einmalcode aus deiner Einladung ein, um den geschützten Bereich zu öffnen.</p>
       </header>
       <section aria-label="Einmalcode-Prüfung">
         <form method="post" class="panel stack guardian-code__form">
           {% csrf_token %}
-          {{ form.as_p }}
+          {% for field in form %}
+            <div class="consent-field">{{ field.as_field_group }}</div>
+          {% endfor %}
           <button class="button" type="submit">Einmalcode prüfen</button>
         </form>
       </section>

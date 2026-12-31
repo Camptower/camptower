@@ -315,3 +315,63 @@ def test_admin_publication_card_explains_scope_and_links_draft_impact(client, en
     assert reverse("consent-definition-preview", args=[camp.pk, draft.pk]) in body
     assert "Auswirkung dieses Entwurfs prüfen" in body
     assert "müssen Teilnehmende die neue Fassung erneut bestätigen" not in body
+
+
+@pytest.mark.django_db
+def test_disabled_consent_links_to_same_camp_feature_and_groups_editor_fields(client):
+    camp = CampFactory()
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=False)
+    client.force_login(SuperUserFactory())
+    response = client.get(reverse("consent-rules-manage", args=[camp.pk]))
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert f'href="{reverse("camp-features", args=[camp.pk])}">Regeln aktivieren' in body
+    assert 'class="consent-field"' in body
+    assert "<legend>Online-Felder</legend>" in body
+    assert not CampFeatureOverride.objects.get(camp=camp, feature_id="consent").enabled
+    assert not CampConsentDefinitionVersion.objects.filter(camp=camp).exists()
+
+
+@pytest.mark.django_db
+def test_preview_states_and_field_types_in_one_main_landmark(client):
+    camp = CampFactory()
+    client.force_login(SuperUserFactory())
+    schema = [
+        {"key": "memo", "type": "textarea", "label": "Anmerkungen", "required": False},
+        {"key": "travel_date", "type": "date", "label": "Abfahrt", "required": True},
+        {"key": "check", "type": "checkbox", "label": "Abholung", "required": False},
+    ]
+    data = dict(camp=camp, key="travel", kind="declaration", title="Reise", text="Abfahrt", form_schema=schema)
+    item = CampConsentDefinitionVersion.objects.create(**data, version=1)
+    url = f"/camps/{camp.pk}/consent/definitions/{item.pk}/preview/"
+    draft = client.get(url).content.decode()
+    assert draft.count("<main") == 1 and "Entwurfsvorschau" in draft
+    assert "Mehrzeiliger Text" in draft and "Datum" in draft and "Kontrollkästchen" in draft
+    assert "· textarea" not in draft and "· checkbox" not in draft
+    item.publish()
+    current = client.get(url).content.decode()
+    assert "Veröffentlicht" in current and "Entwurfsvorschau" not in current
+    CampConsentDefinitionVersion.objects.create(**data, version=2).publish()
+    previous = client.get(url).content.decode()
+    assert "Fassung abgelöst" in previous and "Version 1" in previous
+    assert "Entwurfsvorschau" not in previous
+    assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.django_db
+def test_activation_entry_and_switch_remain_unavailable_to_editors(client):
+    from billing.permissions import EDITOR_GROUP
+    from tests.factories import GroupFactory
+
+    camp = CampFactory()
+    editor = UserFactory()
+    editor.groups.add(GroupFactory(name=EDITOR_GROUP))
+    client.force_login(editor)
+    for name in ("consent-rules-manage", "camp-features", "consent-guardian-contacts"):
+        response = client.get(reverse(name, args=[camp.pk]))
+        assert response.status_code == 302
+        assert "Regeln aktivieren" not in response.content.decode()
+    response = client.post(reverse("camp-quick-feature", args=[camp.pk, "consent"]), {"enabled": "1", "confirmed": "1"})
+    assert response.status_code == 302
+    assert not CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").exists()
+    assert not CampConsentDefinitionVersion.objects.filter(camp=camp).exists()

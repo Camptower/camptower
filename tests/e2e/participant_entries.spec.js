@@ -202,3 +202,98 @@ test.describe("Without JavaScript", () => {
     await expect(page.locator('#participant-payments td[data-label="Nr."]')).toHaveCount(1);
   });
 });
+
+test.describe("Loading a contextual payment", () => {
+  test.use({ hasTouch: true });
+
+  test("a delayed, failed or cancelled GET never enables saving until the real form arrives",
+    { tag: "@cross-browser" }, async ({ page }, testInfo) => {
+      const detail = await openPerson(page, testInfo);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(detail);
+      const link = page.locator(".participant-heading").getByRole("link", { name: "Zahlung erfassen" });
+      const endpoint = await link.getAttribute("href");
+      const dialog = page.getByRole("dialog", { name: "Zahlung erfassen" });
+      const save = dialog.getByRole("button", { name: "Speichern" });
+      const cancel = dialog.getByRole("button", { name: "Abbrechen" });
+      const status = dialog.getByRole("status");
+      let posts = 0;
+      page.on("request", request => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === endpoint) posts++;
+      });
+
+      async function delayedGet() {
+        let hold;
+        const pending = new Promise(resolve => { hold = resolve; });
+        await page.route(endpoint, hold, { times: 1 });
+        await link.press("Enter");
+        await expect(status).toHaveText("Wird geladen …");
+        await expect(page.locator("#contextual-dialog:modal")).toBeVisible();
+        return pending;
+      }
+      async function expectLocked() {
+        await expect(save).toBeDisabled();
+        await expect(save).toHaveAccessibleDescription(await status.innerText());
+        await expect(status).toBeInViewport({ ratio: 1 });
+        await expect(save).toHaveCSS("cursor", "not-allowed");
+        const fill = await save.evaluate(button => getComputedStyle(button).backgroundColor);
+        await save.hover();
+        await expect(save).toHaveCSS("background-color", fill);
+        const { x, y, width, height } = await save.boundingBox();
+        await page.touchscreen.tap(x + width / 2, y + height / 2);
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await expect(save).not.toBeFocused();
+        await expect(dialog).toBeVisible();
+        expect(await save.evaluate(button => button.dataset.clicked)).toBeUndefined();
+        expect(posts).toBe(0);
+        return fill;
+      }
+
+      const failed = await delayedGet();
+      await save.evaluate(button => button.addEventListener("click", () => { button.dataset.clicked = "yes"; }));
+      const locked = await expectLocked();
+      await failed.fulfill({ status: 503, body: "" });
+      await expect(status).toContainText("nicht geladen");
+      const fallback = dialog.getByRole("link", { name: "Als Seite öffnen" });
+      await expect(fallback).toBeFocused();
+      await expect(fallback).toHaveAttribute("href", new URL(endpoint, page.url()).href);
+      await page.keyboard.press("Tab");
+      await expect(cancel).toBeFocused();
+      expect(await expectLocked()).toBe(locked);
+      await cancel.press("Enter");
+      await expect(link).toBeFocused();
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme: "dark" });
+      const cancelled = await delayedGet();
+      const response = await cancelled.fetch();
+      expect(response.ok()).toBe(true);
+      const darkLocked = await expectLocked();
+      await page.keyboard.press("Escape");
+      await expect(link).toBeFocused();
+      await cancelled.fulfill({ response });
+      await expect(dialog).toBeHidden();
+      await expect(page.locator("#contextual-dialog [data-contextual-form]")).toHaveCount(0);
+      expect(posts).toBe(0);
+
+      await link.tap();
+      const amount = dialog.getByLabel("Betrag");
+      await expect(amount).toBeFocused();
+      await expect(save).toBeEnabled();
+      await expect(save).not.toHaveCSS("background-color", darkLocked);
+      await expect(save).toHaveCSS("cursor", "pointer");
+      await expect(dialog.locator("[name=entry_token]")).not.toHaveValue("");
+      await amount.fill("5.00");
+      await dialog.locator('[name="paid_on"]').fill("2026-07-01");
+      await cancel.press("Tab");
+      await expect(save).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".message")).toContainText("Zahlung wurde gespeichert.");
+      expect(posts).toBe(1);
+      expect(runDjangoShell(testInfo.workerIndex, `
+from billing.models import Payment
+payment = Payment.objects.get(participant_id=${detail.split("/")[2]})
+print(payment.deleted_at is None and payment.entry_nonce is not None and payment.amount == 5)
+`).trim()).toBe("True");
+    });
+});

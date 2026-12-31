@@ -164,8 +164,16 @@ const test = base.extend({
 });
 
 // WebKit can cancel a late font request when the next navigation starts.
-async function waitForPageFonts(page, url) {
+async function waitForPageFonts(page, url, javaScriptEnabled = true) {
   await page.waitForURL(url, { waitUntil: "load" });
+  if (!javaScriptEnabled && page.context().browser().browserType().name() === "firefox") {
+    // Firefox does not settle in-page promises with scripts disabled. Poll the same font set from the runner.
+    await expect.poll(() => page.evaluate(() => {
+      document.body.getBoundingClientRect();
+      return document.fonts.status;
+    })).toBe("loaded");
+    return;
+  }
   await page.evaluate(async () => {
     // Force the first layout to discover fonts before reading the ready promise.
     document.body.getBoundingClientRect();

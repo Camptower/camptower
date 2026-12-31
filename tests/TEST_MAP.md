@@ -1,5 +1,7 @@
 # Test-Landkarte
 
+[Paket 4 des UI-Audits](../docs/design/stitch-review/unterlagen-vertretung/README.md) betrifft Zuordnung, Einreichung und Prüfung. Die [Testbilanz](../docs/design/stitch-review/unterlagen-vertretung/pruefung.md) vergleicht die betroffenen Module und Browserfälle mit Main `27375f6`. Die 27 Szenarien schließen Gegenproben zu Rollen, Dokumenten, konkurrierenden Entscheidungen und dem Offline-Rückweg ein.
+
 Für [Paket 3 des UI-Audits](../docs/design/stitch-review/konto-sitzung/README.md) umfasst die Auswahl gegenüber Main `c3e517e` neun zusätzliche pytest-Fälle und acht zusätzliche Browserfälle je Engine. Der PDF-Vorschautest läuft ebenfalls mit `@cross-browser`. Die [Prüfungen und Grenzen](../docs/design/stitch-review/konto-sitzung/pruefung.md) beziehen sich auf Konto und Sitzung.
 
 Im Stand von [Paket 2 des UI-Audits](../docs/design/ui-audit.md#paket-2-validierung-und-fehlerwege) enthält `tests/` **177 pytest-Module, 41 Playwright-Spezifikationen und 1 direkten Node-Test**. Einschließlich der [Nachprüfung mit zwei Tabs](../docs/design/stitch-review/validierung/pruefung.md#k6--sitzungswechsel-in-zwei-tabs) sind es 4.086 Python-Fälle und 254 Fälle je Browser, davon jeweils 126 mit `@cross-browser`. Auf Main nach #843 waren es 4.010 und 240, davon 112 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
@@ -310,11 +312,14 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/account_recovery_csrf.spec.js`](e2e/account_recovery_csrf.spec.js)
 - [`e2e/camp_feature_controls.spec.js`](e2e/camp_feature_controls.spec.js)
 - [`e2e/consent_checkbox_visual.spec.js`](e2e/consent_checkbox_visual.spec.js)
+- [`e2e/consent_feedback.spec.js`](e2e/consent_feedback.spec.js) deckt die Korrektur der zweiten Karte für Hauptperson und Angehörige in beiden Kiosken sowie die Papieraufnahme ohne Skript ab.
 - [`e2e/consent_live_fields.spec.js`](e2e/consent_live_fields.spec.js)
 - [`e2e/consent_locked_navigation.spec.js`](e2e/consent_locked_navigation.spec.js)
 - [`e2e/consent_review_resume.spec.js`](e2e/consent_review_resume.spec.js)
+- [`e2e/consent_signature.spec.js`](e2e/consent_signature.spec.js) prüft Zeichnen, Löschen, bewusste Zustimmung, die Alternative ohne Zeichnung und die gespeicherte Vorschau.
 - [`e2e/email_provider.spec.js`](e2e/email_provider.spec.js)
 - [`e2e/guardian_code.spec.js`](e2e/guardian_code.spec.js)
+- [`e2e/guardian_contacts.spec.js`](e2e/guardian_contacts.spec.js) prüft die Namenswahl mit Tastatur und Touch, die Liste ohne Skript, Prüfgrundlage, getrennte Widerrufe sowie veraltete Entscheidungen.
 - [`e2e/guardian_correction.spec.js`](e2e/guardian_correction.spec.js)
 - [`e2e/kiosk_login_layout.spec.js`](e2e/kiosk_login_layout.spec.js)
 - [`e2e/kiosk_maintenance.spec.js`](e2e/kiosk_maintenance.spec.js)
