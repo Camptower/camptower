@@ -2,10 +2,14 @@
   const viewport = window.visualViewport;
   if (viewport) {
     const update = () => {
-      const style = document.documentElement.style;
-      style.setProperty("--modal-center-x", `${viewport.offsetLeft + viewport.width / 2}px`);
-      style.setProperty("--modal-center-y", `${viewport.offsetTop + viewport.height / 2}px`);
-      style.setProperty("--modal-visible-height", `${viewport.height}px`);
+      // CSS follows a rotation before resize listeners run. Override its defaults
+      // only where zoom or the on-screen keyboard changes the visible area.
+      const { style, clientWidth, clientHeight } = document.documentElement;
+      const fullWidth = viewport.offsetLeft === 0 && Math.round(viewport.width) === clientWidth;
+      const fullHeight = viewport.offsetTop === 0 && Math.round(viewport.height) === clientHeight;
+      style.setProperty("--modal-center-x", fullWidth ? "" : `${viewport.offsetLeft + viewport.width / 2}px`);
+      style.setProperty("--modal-center-y", fullHeight ? "" : `${viewport.offsetTop + viewport.height / 2}px`);
+      style.setProperty("--modal-visible-height", fullHeight ? "" : `${viewport.height}px`);
     };
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);

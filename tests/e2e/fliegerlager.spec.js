@@ -1740,6 +1740,25 @@ const quickBookingTest = test.extend({
 });
 
 quickBookingTest("Kiosk quick booking validates targets and supports cancellation", async ({ kioskPage: page }) => {
+  // Register before the redirected page's resize handlers. The new layout can be
+  // visible to other code before the visual viewport listener has run.
+  await page.addInitScript(() => {
+    window.quickLayouts = {};
+    const measure = () => {
+      const dialog = document.querySelector("#quick-dialog:modal");
+      if (!dialog || window.quickLayouts[innerWidth]) return;
+      const { left, top, right, bottom } = dialog.getBoundingClientRect();
+      const close = dialog.querySelector(".dialog-close");
+      const box = close.getBoundingClientRect();
+      window.quickLayouts[innerWidth] = {
+        inside: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight,
+        centered: Math.abs(left + right - innerWidth) <= 1 && Math.abs(top + bottom - innerHeight) <= 1,
+        reachable: close.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      };
+    };
+    window.addEventListener("resize", measure);
+    window.visualViewport.addEventListener("resize", measure);
+  });
   await createKioskFamilyMember(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1767,9 +1786,14 @@ quickBookingTest("Kiosk quick booking validates targets and supports cancellatio
     return [face.width, face.height, getComputedStyle(input, "::after").content];
   });
   expect(mark).toEqual(["18px", "18px", '""']);
-  await page.setViewportSize({ width: 844, height: 390 });
-  await assertNoUnexpectedOverflow(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await assertNoUnexpectedOverflow(page);
+    const first = await page.evaluate(w => new Promise(resolve => {
+      requestAnimationFrame(() => resolve(window.quickLayouts[w]));
+    }), width);
+    expect(first).toEqual({ inside: true, centered: true, reachable: true });
+  }
   await quickTargets.first().uncheck();
   await quickDialog.getByRole("button", { name: "1x" }).click();
   await expect(quickDialog).toBeVisible();
