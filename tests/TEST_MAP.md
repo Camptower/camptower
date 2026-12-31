@@ -263,6 +263,7 @@ node --test tests/requestFailureFilter.test.js
 - [`test_compose_configuration.py`](test_compose_configuration.py)
 - [`test_coverage_configuration.py`](test_coverage_configuration.py)
 - [`test_dast_lifecycle.py`](test_dast_lifecycle.py)
+- [`test_daybreak_pr_title.py`](test_daybreak_pr_title.py) (Daybreak-Metadaten, Titelkorrektur und Pflichtprüfung)
 - [`test_db_transport_backup_hardening.py`](test_db_transport_backup_hardening.py)
 - [`test_deployment_agent.py`](test_deployment_agent.py)
 - [`test_deployment_updates.py`](test_deployment_updates.py)

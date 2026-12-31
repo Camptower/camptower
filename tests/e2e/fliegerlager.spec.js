@@ -4020,7 +4020,7 @@ test("Mobile Kiosk: bottom navigation bar hides shifts in post-camp mode", async
 
 test("Kiosk: Participant can donate with one celebration only when motion is allowed", { tag: "@cross-browser" }, async ({ page }) => {
   await setupFirstAdmin(page);
-  await createCamp(page, "Donate Camp", -10, 5); // post-camp
+  const campName = await createCamp(page, "Donate Camp", -10, 5); // post-camp
   await createParticipant(page, "Donate", "Tester", "", "123456");
   await logout(page);
 
@@ -4044,34 +4044,50 @@ test("Kiosk: Participant can donate with one celebration only when motion is all
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/.*\/kiosk\//);
 
+  const dialog = page.locator("#donate-dialog");
+  const donationAmount = dialog.getByLabel("Betrag in €");
+  const submit = dialog.getByRole("button", { name: "Spenden eintragen" });
+  async function openDonationDialog() {
+    await page.getByRole("button", { name: "Spenden" }).click();
+    await expect(dialog).toBeVisible();
+    await waitForKioskDialogReady(page, dialog, "donate-dialog", donationAmount);
+  }
+
+  const postedAmounts = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || new URL(request.url()).pathname !== "/kiosk/") return;
+    const data = new URLSearchParams(request.postData());
+    if (data.get("action") === "donate") postedAmounts.push(data.get("donation_amount"));
+  });
+
   for (const [reducedMotion, amount, formattedAmount] of [
     ["no-preference", "10.50", "10,50"],
     ["reduce", "5.25", "5,25"],
   ]) {
     await page.emulateMedia({ reducedMotion });
-    await page.getByRole("button", { name: "Spenden" }).click();
-
-    const dialog = page.locator("#donate-dialog");
-    await expect(dialog).toBeVisible();
-    await expect.poll(() => dialog.evaluate((element) => ({
-      isModal: element.matches(":modal"),
-      containsFocus: element.contains(document.activeElement),
-    }))).toEqual({ isModal: true, containsFocus: true });
-
-    const donationAmount = dialog.getByLabel("Betrag in €");
+    await openDonationDialog();
     if (reducedMotion === "no-preference") {
       await donationAmount.fill("0");
-      await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
+      expect(await donationAmount.evaluate((input) => input.validity.rangeUnderflow)).toBe(true);
+      await submit.click();
+      expect(postedAmounts).toEqual([]);
       await expect(dialog).toBeVisible();
       expect(await celebrations()).toBe(0);
       await donationAmount.evaluate((input) => input.form.submit());
       await expect(page.locator(".message.error")).toContainText("größer als 0");
       expect(await celebrations()).toBe(0);
-      await page.getByRole("button", { name: "Spenden" }).click();
+      expect(postedAmounts).toEqual(["0"]);
+      await openDonationDialog();
     }
-    await donationAmount.fill(amount);
+    await donationAmount.click();
+    await page.keyboard.type(amount);
     await expect(donationAmount).toHaveValue(amount);
-    await dialog.getByRole("button", { name: "Spenden eintragen" }).click();
+    if (reducedMotion === "no-preference") await page.keyboard.press("Tab");
+    else await dialog.getByRole("heading").click();
+    await expect(donationAmount).not.toBeFocused();
+    await expect(donationAmount).toHaveValue(amount);
+    expect(await donationAmount.evaluate((input) => input.validity.valid)).toBe(true);
+    await submit.click();
 
     await expect(page.locator(".message.success")).toContainText(`Vielen Dank für deine Spende von ${formattedAmount} €!`);
     expect(await celebrations()).toBe(reducedMotion === "reduce" ? 0 : 1);
@@ -4086,6 +4102,13 @@ test("Kiosk: Participant can donate with one celebration only when motion is all
     await page.reload();
     expect(await celebrations()).toBe(0);
   }
+  expect(postedAmounts).toEqual(["0", "10.50", "5.25"]);
+  runDjangoShell(test.info().workerIndex, `
+from decimal import Decimal
+from billing.models import Charge
+donations = Charge.objects.filter(participant__camp__name=${JSON.stringify(campName)}, kind=Charge.Kind.DONATION)
+assert list(donations.order_by("pk").values_list("quantity", "unit_price")) == [(1, Decimal("10.50")), (1, Decimal("5.25"))]
+`);
 });
 
 test.describe("Kiosk emergency procedure", () => {
