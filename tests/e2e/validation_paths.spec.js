@@ -279,6 +279,47 @@ print(list(Participant.objects.filter(camp_id=${records.camp}, last_name__in=["O
 `).trim()).toBe("['Eva']");
 });
 
+test("Import zeigt bei gleichem Namen die letzte gültige Zeile und zählt Personen", { tag: "@cross-browser" }, async ({ page, records }, testInfo) => {
+  await mobile(page);
+  const posts = await editor(page, "participants", "/import/");
+  const csv = [
+    "Vorname;Nachname;Anreise;Abreise;Hilfssatz;Berufssatz;E-Mail;Notizen",
+    "Lea;Übung;01.07.2026;08.07.2026;0,25;1;lea@example.test;Rot",
+    "",
+    "Lea;Übung;30.06.2026;09.07.2026;0,5;1;zweite@example.test;Blau",
+    "Lea;Übung;01.07.2026;08.07.2026;2;1;;Grün",
+  ].join("\r\n");
+  await page.getByLabel("Importdatei").setInputFiles({
+    name: "Sommer.csv", mimeType: "text/csv", buffer: Buffer.from(csv),
+  });
+  await page.getByRole("button", { name: "Vorschau", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Importvorschau" })).toBeFocused();
+  const summary = page.locator(".participant-import .message.warning");
+  await expect(summary).toContainText("2 gültige Zeilen · 1 fehlerhafte Zeile");
+  await expect(summary).toContainText("1 Person.");
+  await expect(summary).toContainText("Nur Admins können E-Mail");
+  const rows = page.getByRole("region", { name: "Teilnehmerimport-Vorschau" }).locator("tbody tr");
+  await expect(rows.nth(0)).toContainText("Gleicher Name in Zeile 4");
+  await expect(rows.nth(1)).toContainText("In Ordnung · Neu");
+  await expect(rows.nth(1)).toContainText("30.06.2026 – 09.07.2026");
+  await expect(rows.nth(2)).toContainText("Hilfssatz: Wert muss zwischen 0 und 1 liegen");
+  await page.getByLabel("Sortieren").selectOption({ label: "Zeitraum (aufsteigend)" });
+  await expect(rows.first()).toContainText("30.06.2026 – 09.07.2026");
+  const imported = () => runDjangoShell(testInfo.workerIndex, `
+from billing.models import Participant
+print(list(Participant.objects.filter(camp_id=${records.camp}, first_name="Lea", last_name="Übung").values_list("notes", "email")))
+`).trim();
+  expect(imported()).toBe("[]");
+  await touchTarget(page.getByRole("button", { name: "Gültige Zeilen importieren (1 Person)", exact: true }));
+  await expect(page.locator(".message.success")).toHaveText("1 Teilnehmer wurde importiert.");
+  expect(posts).toEqual([200, 302]);
+  expect(imported()).toBe("[('Blau', '')]");
+  await page.locator('[data-kpi="people"]').click();
+  const list = page.getByRole("region", { name: "Teilnehmerliste" });
+  await expect(list.getByRole("link", { name: "Lea Übung", exact: true })).toBeVisible();
+  await expect(list.locator("tr").filter({ hasText: "Lea Übung" })).toContainText("Angemeldet");
+});
+
 test("Erneute Anmeldung im zweiten Tab sperrt den alten Speicherversuch", { tag: "@cross-browser" }, async ({ page, records }, testInfo) => {
   const posts = await editor(page, "shifts", "/shifts/");
   await page.getByRole("link", { name: "Vorlagen", exact: true }).click();
