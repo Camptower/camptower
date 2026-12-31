@@ -67,7 +67,7 @@ def _sample_spdx(
             ("psycopg-binary", "3.3.10", "pkg:pypi/psycopg-binary@3.3.10"),
             ("pypdf", "7.4.0", "pkg:pypi/pypdf@7.4.0"),
             ("pywebpush", "2.5.0", "pkg:pypi/pywebpush@2.5.0"),
-            ("reportlab", "5.1.3", "pkg:pypi/reportlab@5.1.3"),
+            ("reportlab", "5.2.0", "pkg:pypi/reportlab@5.2.0"),
             ("webauthn", "3.0.1", "pkg:pypi/webauthn@3.0.1"),
             ("whitenoise", "6.12.0", "pkg:pypi/whitenoise@6.12.0"),
             ("asgiref", "3.11.0", "pkg:pypi/asgiref@3.11.0"),
