@@ -321,9 +321,9 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/guardian_code.spec.js`](e2e/guardian_code.spec.js)
 - [`e2e/guardian_contacts.spec.js`](e2e/guardian_contacts.spec.js) prüft die Namenswahl mit Tastatur und Touch, die Liste ohne Skript, Prüfgrundlage, getrennte Widerrufe sowie veraltete Entscheidungen.
 - [`e2e/guardian_correction.spec.js`](e2e/guardian_correction.spec.js)
-- [`e2e/kiosk_login_layout.spec.js`](e2e/kiosk_login_layout.spec.js)
+- [`e2e/kiosk_login_layout.spec.js`](e2e/kiosk_login_layout.spec.js) prüft den privaten und zentralen Zugang, die erste Berührung während des Ladens, die erneute Nutzung mit Service Worker, den Beschriftungskontrast, den sichtbaren Tarif beim Drehen und den PIN-Fehler bis zur korrigierten Anfrage mit ausstehender Freigabe.
 - [`e2e/kiosk_maintenance.spec.js`](e2e/kiosk_maintenance.spec.js)
-- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js) prüft den Kontowechsel, die Zurück-Navigation und die Abmeldung nach Inaktivität. Zwei Tabs teilen eine Uhr, damit auch ein zweiter Abmeldeversuch nach einer abgewiesenen Anfrage auffällt. Hinzu kommen Warnstufen im offenen Dialog, die Erreichbarkeit im Querformat, Essensstatus, Storno mit Kontrolle beider Konten sowie die Zuordnung bei langen Namen und Beträgen.
+- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js) prüft den Kontowechsel, die Zurück-Navigation und die Abmeldung nach Inaktivität. Zwei Tabs teilen eine Uhr, damit auch ein zweiter Abmeldeversuch nach einer abgewiesenen Anfrage auffällt. Hinzu kommen Warnstufen im offenen Dialog, die Erreichbarkeit im Querformat, Essensstatus, Storno mit Kontrolle beider Konten sowie die Zuordnung bei langen Namen und Beträgen. Bei „Mehr“ und beim Abendessen prüft der Test zusätzlich den Rückweg zum sichtbaren Auslöser, auch nach dem Seitenwechsel aus „Dienste“, die Schrittüberschrift, den Tagesstatus und den erreichbaren Schließweg. Im Spendendialog werden Breite und Größe aller drei Tasten sowie beide Abbruchwege ohne POST oder Kontenänderung geprüft.
 - [`e2e/kiosk_pin_pad.spec.js`](e2e/kiosk_pin_pad.spec.js)
 - [`e2e/legal_pages.spec.js`](e2e/legal_pages.spec.js)
 - [`e2e/login_email_change.spec.js`](e2e/login_email_change.spec.js)
@@ -331,6 +331,7 @@ node --test tests/requestFailureFilter.test.js
 
 ### Lagertätigkeiten, Finanzen und Profil
 
+- [`e2e/admin_dialog_layout.spec.js`](e2e/admin_dialog_layout.spec.js) prüft bei Dienstvorlage und Kostenstelle den festen Dialogkopf, die Tastaturbedienung im Querformat und die Fokusrückgabe. Hinzu kommen Preisregeln, Benutzerformular und Auswahlfelder bei Diensten, Essen, Aushängen und Versand.
 - [`e2e/admin_meal_overview.spec.js`](e2e/admin_meal_overview.spec.js)
 - [`e2e/admin_shift_assignments.spec.js`](e2e/admin_shift_assignments.spec.js)
 - [`e2e/camp_list_and_create.spec.js`](e2e/camp_list_and_create.spec.js)
@@ -338,7 +339,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/cost_centers.spec.js`](e2e/cost_centers.spec.js)
 - [`e2e/dashboard.spec.js`](e2e/dashboard.spec.js)
 - [`e2e/finance_export.spec.js`](e2e/finance_export.spec.js)
-- [`e2e/fliegerlager.spec.js`](e2e/fliegerlager.spec.js) enthält unter anderem die Familienentscheidung mit und ohne JavaScript sowie den PDF-Rahmen mit Download und Fokusrückgabe.
+- [`e2e/fliegerlager.spec.js`](e2e/fliegerlager.spec.js) enthält unter anderem die Familienentscheidung mit und ohne JavaScript sowie den PDF-Rahmen mit Download und Fokusrückgabe. Beim Spenden prüft der Test einen ungültigen Betrag sowie das einmalige Konfetti bei erlaubter Bewegung.
 - [`e2e/kiosk_profile_stammdaten.spec.js`](e2e/kiosk_profile_stammdaten.spec.js)
 - [`e2e/kiosk_profile_subsidy.spec.js`](e2e/kiosk_profile_subsidy.spec.js)
 - [`e2e/kjfp_export.spec.js`](e2e/kjfp_export.spec.js)
@@ -350,7 +351,7 @@ node --test tests/requestFailureFilter.test.js
 ### PWA
 
 - [`e2e/offline_shifts.spec.js`](e2e/offline_shifts.spec.js) prüft automatische Angebote für Getränke, Essen und Dienste, Browserneustart, verschlüsselte Anfragen, Verbindungsfehler, verlorene Antworten und erneute Anmeldung in drei Browsern. Ein eigener Chromium-Fall installiert das echte Manifest in einem temporären Profil. [`offline_authority.py`](offline_authority.py) stellt die Zulassung ausschließlich im isolierten Test bereit.
-- [`e2e/pwa.spec.js`](e2e/pwa.spec.js)
+- [`e2e/pwa.spec.js`](e2e/pwa.spec.js) prüft die getrennten Geltungsbereiche, die Offline-Rückkehr, die Installationshilfe einschließlich Einladungsweg im Querformat sowie die Benachrichtigungsdialoge und ihren Fokus, auch bei der erneuten Aktivierung eines Geräts mit älterem Seitenaufbau.
 
 ## Node-Test
 

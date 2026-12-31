@@ -2326,11 +2326,7 @@ html:has(.kiosk-shell--signed-in) {
   overflow-wrap: anywhere;
 }
 
-.target-row input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-}
+.target-row input[type="checkbox"] { flex: none; }
 
 .target-row select {
   width: 100%;
@@ -2381,7 +2377,7 @@ input[placeholder="DD.MM.YYYY"] {
 
 .meal-status-day {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: .35rem .75rem;
   min-height: 64px;
@@ -2419,12 +2415,11 @@ input[placeholder="DD.MM.YYYY"] {
 }
 
 .meal-status-day__state {
-  align-self: center;
-  max-width: 11ch;
-  font-size: 11px;
+  grid-column: 1 / -1;
+  font-size: .8125rem;
   font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+  line-height: 1.3;
+  overflow-wrap: break-word;
 }
 
 .meal-status-day__offer {
@@ -2722,11 +2717,6 @@ input[placeholder="DD.MM.YYYY"] {
   max-width: 100%;
 }
 
-.notification-settings dialog:is(.notification-rename-dialog, .notification-preferences-dialog) {
-  border-radius: 16px;
-  padding: clamp(16px, 3vw, 24px);
-}
-
 :is(.notification-rename-dialog, .notification-preferences-dialog, .passkey-management,
     [data-legal-editor], .admin-detail-grid [aria-labelledby="contacts"],
     .guardian-code [aria-labelledby="submission-form-heading"])
@@ -3020,6 +3010,13 @@ input[placeholder="DD.MM.YYYY"] {
   flex-wrap: wrap;
   color: #5b6b7f;
   font-size: 0.85rem;
+}
+
+.shift-card__meta [data-nav-icon] {
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  overflow-wrap: anywhere;
 }
 
 .shift-card__actions,
@@ -3400,11 +3397,13 @@ input[placeholder="DD.MM.YYYY"] {
     display: none !important;
   }
 
-  .kiosk-shell:has(.kiosk-mobile-bottom-nav) #meal-calendar-dialog {
-    margin-top: auto;
-    margin-bottom: var(--mobile-bottom-nav-total-height);
+  /* The private navigation already includes the bottom safe area. */
+  .kiosk-shell:has(.kiosk-mobile-bottom-nav) #meal-calendar-dialog:modal {
+    top: calc(var(--modal-center-y, 50%) + var(--modal-visible-height, 100dvh) / 2 - var(--mobile-bottom-nav-total-height));
+    transform: translate(-50%, -100%);
+    max-height: calc(var(--modal-visible-height, 100dvh) - var(--mobile-bottom-nav-total-height) - var(--mobile-safe-area-top) - .5rem);
     width: 100%;
-    max-width: 100%;
+    max-width: calc(100% - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
   }
@@ -3709,7 +3708,8 @@ html:has(.shift-sync-status:not([hidden])) {
 
 .notification-settings {
   display: grid;
-  gap: 20px;
+  align-content: start;
+  gap: 16px;
   width: min(100%, 760px);
   max-width: 760px;
   margin-inline: auto;
@@ -3792,14 +3792,36 @@ html:has(.shift-sync-status:not([hidden])) {
   width: min(440px, calc(100vw - 32px));
 }
 
-.notification-rename-dialog h3 {
+.notification-settings .dialog-heading h3 { margin: 0; }
+.notification-settings .dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.notification-settings .dialog-body > :is(label, .actions, .message, fieldset) { margin: 0; }
+.notification-settings .form-grid > label { min-height: 0; }
+.notification-settings .notification-rename-dialog .dialog-body { row-gap: 4px; }
+.notification-settings .notification-rename-dialog .actions { margin-top: 8px; }
+.notification-settings .checkbox-row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
   margin: 0;
+}
+.notification-settings .checkbox-row input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
 }
 
 .pwa-install-dialog {
   width: min(560px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  overflow: auto;
 }
 
 .pwa-install-dialog__content,
@@ -4587,7 +4609,7 @@ dialog::backdrop {
 .wizard-step:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 0.75rem;
+  gap: 16px 12px;
   padding: 1.25rem;
   border: 1px solid var(--line-strong);
   border-radius: 14px;
@@ -4622,7 +4644,7 @@ dialog::backdrop {
 
 .wizard-step .form-group label {
   display: block;
-  margin-bottom: 0.35rem;
+  margin-bottom: 4px;
   color: var(--text);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -4637,7 +4659,7 @@ dialog::backdrop {
   min-width: 0;
   min-height: 48px;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--panel);
   color: var(--text);
   font: inherit;
@@ -4663,7 +4685,7 @@ dialog::backdrop {
 
 .wizard-footer button {
   min-height: 48px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .wizard-footer__nav {
@@ -4694,7 +4716,7 @@ dialog::backdrop {
   }
 
   .wizard-step:not([hidden]) {
-    gap: 0.85rem 0.625rem;
+    gap: 16px 8px;
     padding: 1rem;
   }
 
@@ -4937,12 +4959,79 @@ code {
     min-width: 44px;
     min-height: 44px;
   }
+}
 
-  .target-row input[type="checkbox"] {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+/* Native empty checkboxes can blend into the panel in WebKit. Leave system
+   colors and the checked, mixed and disabled states to the browser. */
+@media (forced-colors: none) {
+  :is(
+    .admin-shell .shift-choice,
+    .admin-shell .admin-form-panel .form-grid:not(.price-rule-form) > p,
+    .admin-shell .price-rule-check-label,
+    .admin-shell .email-recipient-form,
+    .kiosk-page-layout__registration-option,
+    .notification-settings .checkbox-row
+  ) input[type="checkbox"]:not(:checked, :indeterminate, :disabled) {
+    appearance: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: transparent;
+  }
+}
+
+/* Keep the native input itself a 44px hit target while drawing the compact choice. */
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input:is([type="checkbox"], [type="radio"]) {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  outline-offset: -6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input:is([type="checkbox"], [type="radio"])::before {
+  content: "";
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input[type="radio"]::before { border-radius: 50%; }
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input:is([type="checkbox"], [type="radio"]):checked::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input[type="checkbox"]:checked::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 9px;
+  height: 5px;
+  border: solid var(--button-text);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+:is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input[type="radio"]:checked::before {
+  border-width: 5px;
+  background: var(--button-text);
+}
+.kiosk-dialog .target-row input[type="checkbox"]:disabled { cursor: not-allowed; }
+.kiosk-dialog .target-row input[type="checkbox"]:disabled::before { border-style: dashed; }
+@media (forced-colors: active) {
+  :is(.admin-shell .admin-form-panel .price-rule-form, .kiosk-dialog .target-row) input:is([type="checkbox"], [type="radio"]) {
+    forced-color-adjust: none;
+    --accent: CanvasText;
+    --button-text: Canvas;
+    --line-strong: CanvasText;
+    outline-color: CanvasText;
   }
 }
 
@@ -5082,7 +5171,7 @@ th[aria-sort="descending"] .table-sort-button::after {
 }
 
 /* Keep editing and document dialogs centered in the visible viewport. */
-:is(.contextual-dialog, .document-preview, #kiosk-menu-dialog, .kiosk-edit-dialog, .price-rule-dialog):modal {
+:is(.contextual-dialog, .document-preview, #kiosk-menu-dialog, .dialog-frame, .price-rule-dialog):modal {
   inset: auto;
   top: var(--modal-center-y, 50%);
   left: var(--modal-center-x, 50%);
@@ -5121,7 +5210,9 @@ th[aria-sort="descending"] .table-sort-button::after {
 }
 :is(#contextual-dialog, .guardian-decision) :is(button, a):focus-visible { outline-color: var(--focus); }
 @media (forced-colors: active) {
-  #contextual-dialog, .guardian-decision { --focus: CanvasText; }
+  /* Highlight can fall below 3:1 against the system canvas. */
+  #contextual-dialog, .guardian-decision, .dialog-frame, #kiosk-menu-dialog,
+  .kiosk-pin-registration, #self-registration-dialog { --focus: CanvasText; }
 }
 /* The dialog and the kiosk signature pad are both outside .admin-shell. */
 #contextual-dialog .dialog-actions [data-save-contextual]:disabled,
@@ -5136,52 +5227,63 @@ th[aria-sort="descending"] .table-sort-button::after {
 .contextual-dialog[data-passkey-mode] > .dialog-actions { display: none; }
 .contextual-dialog .passkey-management { padding: 0; border: 0; box-shadow: none; }
 .dialog-close { display: inline-grid; place-items: center; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: .5rem; }
-#kiosk-help-dialog > .dialog-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .5rem;
-  overflow-wrap: anywhere;
+/* One non-scrolling heading and one scroll region, including on short screens. */
+:is(.dialog-frame, #kiosk-menu-dialog):modal {
+  top: calc(var(--modal-center-y, 50%) + (var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)) / 2);
+  left: calc(var(--modal-center-x, 50%) + (var(--mobile-safe-area-left) - var(--mobile-safe-area-right)) / 2);
+  max-width: calc(100% - 1rem - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
+  overflow: hidden;
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 16px;
 }
 #kiosk-menu-dialog:modal {
-  top: calc(var(--modal-center-y, 50%) + (var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)) / 2);
-  left: calc(var(--modal-center-x, 50%) + (var(--mobile-safe-area-left) - var(--mobile-safe-area-right)) / 2);
-  max-width: calc(100% - 1rem - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
-#kiosk-menu-dialog > .dialog-heading {
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: center;
-  gap: .5rem;
-}
-#kiosk-menu-dialog > .kiosk-menu { grid-auto-rows: max-content; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
-dialog.kiosk-edit-dialog:modal {
+dialog.dialog-frame:modal {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  overflow: hidden;
-  max-width: calc(100% - 1rem - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
-  top: calc(var(--modal-center-y, 50%) + (var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom)) / 2);
-  left: calc(var(--modal-center-x, 50%) + (var(--mobile-safe-area-left) - var(--mobile-safe-area-right)) / 2);
+  grid-template-columns: minmax(0, 1fr);
 }
-dialog.kiosk-edit-dialog.kiosk-dialog--compact {
+dialog.dialog-frame.kiosk-dialog--compact {
   width: min(32.5rem, calc(100% - 1.5rem));
 }
-.kiosk-edit-dialog > .dialog-heading {
-  flex-direction: row;
-  align-items: flex-start;
+:is(.dialog-frame, #kiosk-menu-dialog) > .dialog-heading {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
   gap: .5rem;
-  margin-bottom: .75rem;
+  overflow-wrap: anywhere;
   text-align: start;
+  padding-bottom: .5rem;
+  margin: 0 0 .5rem;
 }
-.kiosk-edit-dialog__body {
+:is(.dialog-frame, #kiosk-menu-dialog) > .dialog-heading .dialog-close {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border-radius: 8px;
+  align-self: start;
+}
+#kiosk-menu-dialog > .kiosk-menu,
+.dialog-frame > .dialog-body {
   min-height: 0;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: .2rem;
+  /* Keep text aligned to the title, leaving room for the keyboard focus ring. */
+  margin-inline: -6px;
+  padding: 6px;
+  scroll-padding: 6px;
 }
+#kiosk-menu-dialog > .kiosk-menu { grid-auto-rows: max-content; }
+.dialog-frame .target-list { max-height: none; }
+.dialog-frame .dialog-body .target-list { overflow: visible; padding-right: 0; }
+.dialog-frame > .dialog-body.target-list { margin-block: 0; }
+.dialog-frame > .dialog-body > :first-child { margin-block-start: 0; }
+.dialog-frame > .dialog-body > :last-child { margin-block-end: 0; }
+
 .document-preview:modal { overflow: hidden; }
 .document-preview > .receipt-preview-dialog__content { overflow: auto; min-height: 0; }
 .pdf-dialog > .dialog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -5235,6 +5337,9 @@ dialog.kiosk-edit-dialog.kiosk-dialog--compact {
 }
 [data-nav-icon="calendar"] {
   --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.5' d='M3 3h10v11H3zM5 2v3m6-3v3M3 7h10M5 10h2m2 0h2'/%3E%3C/svg%3E");
+}
+[data-nav-icon="clock"] {
+  --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M8 4v4l3 2'/%3E%3C/svg%3E");
 }
 [data-nav-icon="rules"] {
   --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.5' d='M3 2h7l3 3v9H3zM5 8l2 2 4-4'/%3E%3C/svg%3E");

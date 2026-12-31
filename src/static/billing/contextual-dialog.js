@@ -21,7 +21,7 @@
     }
   };
 
-  for (const modal of document.querySelectorAll(".contextual-dialog, .document-preview, #kiosk-menu-dialog, [data-kiosk-edit-dialog]")) {
+  const bindBackdrop = (modal) => {
     let press;
     let backdropClick = false;
     const outside = (event) => {
@@ -52,13 +52,22 @@
     });
     modal.addEventListener("click", event => {
       if (event.target !== modal || !outside(event)) return;
+      // The private calendar leaves the bottom navigation visible for a deliberate tap.
+      if (backdropClick && modal.id === "meal-calendar-dialog") {
+        backdropClick = false;
+        return;
+      }
       event.preventDefault();
       // The legacy kiosk listener must not reinterpret a drag as a backdrop click.
       event.stopPropagation();
       if (backdropClick) requestClose(modal);
       backdropClick = false;
     });
-  }
+  };
+  document.querySelectorAll(
+    ".contextual-dialog, .document-preview, #kiosk-menu-dialog, [data-kiosk-edit-dialog], .dialog-frame, #self-registration-dialog",
+  ).forEach(bindBackdrop);
+  document.addEventListener("dialog:created", event => bindBackdrop(event.target));
 
   for (const trigger of document.querySelectorAll("[data-open-modal]")) {
     const modal = document.getElementById(trigger.dataset.openModal);
@@ -68,6 +77,7 @@
       event.preventDefault();
       modal.dispatchEvent(new Event("dialog:opening"));
       modal.showModal();
+      modal.querySelector(".admin-dialog > .dialog-body")?.scrollTo({ top: 0, behavior: "instant" });
       modal.addEventListener("close", () => trigger.focus({ preventScroll: true }), { once: true });
     });
   }

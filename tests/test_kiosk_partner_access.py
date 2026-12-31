@@ -4083,3 +4083,39 @@ def test_quick_cancellation_does_not_disclose_a_mismatched_family_target(kiosk_c
     quick_list = html.split('id="quick-bookings-dialog"', 1)[1].split("</dialog>", 1)[0]
     assert "Wasser (Kiosk)" in quick_list and participant.full_name in quick_list
     assert "data-open-quick-cancel-dialog" not in quick_list
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["", "central-"])
+def test_partner_activity_translates_only_known_link_statuses_without_rewriting_history(kiosk_client, prefix):
+    camp = CampFactory(is_active=True)
+    actor, target = ParticipantFactory.create_batch(2, camp=camp)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, actor)
+    session.save()
+    transitions = [
+        ("link_invited", {}, {"status": "pending"}, "– → Offen"),
+        ("link_accepted", {"status": "pending"}, {"status": "accepted"}, "Offen → Angenommen"),
+        ("link_declined", {"status": "pending"}, {"status": "declined"}, "Offen → Abgelehnt"),
+        ("link_revoked", {"status": "accepted"}, {"status": "revoked"}, "Angenommen → Aufgelöst"),
+        ("link_revoked", {"status": "alt"}, {"status": "revoked"}, "alt → Aufgelöst"),
+    ]
+    for action, before, after, _ in transitions:
+        KioskActionAuditLog.objects.create(
+            camp=camp,
+            actor_participant=actor,
+            target_participant=target,
+            description="Freigabe",
+            action=action,
+            before=before,
+            after=after,
+        )
+    response = kiosk_client.get(reverse(f"{prefix}kiosk-partner-activity"))
+    assert response.status_code == 200
+    for _, _, _, summary in transitions:
+        assert f"Status: {summary}" in response.content.decode()
+    assert list(KioskActionAuditLog.objects.order_by("pk").values_list("action", "before", "after")) == [
+        (action, before, after) for action, before, after, _ in transitions
+    ]
+    unrelated = KioskActionAuditLog(action="profile_updated", before={}, after={"status": "pending"})
+    assert unrelated.change_summary == "Status: – → pending"

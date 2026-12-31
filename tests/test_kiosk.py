@@ -2091,6 +2091,52 @@ def test_kiosk_home_marks_image_receipts_for_internal_preview(kiosk_client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["", "central-"])
+def test_kiosk_dialogs_name_the_heading_and_keep_one_close_outside_the_scroller(kiosk_client, prefix):
+    today = timezone.localdate()
+    camp = CampFactory(starts_on=today, ends_on=today + timedelta(days=2), show_kiosk_invoices=True)
+    CampFeatureOverride.objects.update_or_create(camp=camp, feature_id="donations", defaults={"enabled": True})
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, ParticipantFactory(camp=camp))
+    session.save()
+    response = kiosk_client.get(reverse(f"{prefix}kiosk-home"))
+    assert response.status_code == 200
+    dialogs = {
+        match[1]: match[0]
+        for match in re.finditer(r'<dialog[^>]*? id="([^"]+)".*?</dialog>', response.content.decode(), re.DOTALL)
+    }
+    for name in (
+        "checkin",
+        "quick",
+        "food",
+        "donate",
+        "contact",
+        "family",
+        "family-management",
+        "shared-expenses",
+        "meal-calendar",
+        "meal",
+        "quick-bookings",
+        "summary",
+        "pin-change",
+        "quick-cancel",
+        "meal-retract",
+        "kiosk-menu",
+    ):
+        dialog = dialogs[f"{name}-dialog"]
+        assert f'aria-labelledby="{name}-dialog-title"' in dialog
+        assert f'id="{name}-dialog-title"' in dialog
+        assert dialog.count('aria-label="Schließen"') == 1, name
+        assert '<svg aria-hidden="true"' in dialog
+        content = "kiosk-menu" if name == "kiosk-menu" else "dialog-body"
+        assert dialog.index('aria-label="Schließen"') < dialog.index(f'class="{content}'), name
+    for name in ("checkin", "family", "meal", "pin-change", "donate"):
+        assert ">Abbrechen</button>" in dialogs[f"{name}-dialog"]
+    for name in ("meal", "pin-change"):
+        assert dialogs[f"{name}-dialog"].count("data-dismiss-kiosk-dialog") == 2
+
+
+@pytest.mark.django_db
 def test_kiosk_home_renders_only_ordered_core_cards_and_menu_dialogs(kiosk_client, monkeypatch):
     monkeypatch.setattr(Participant, "target_shifts", property(lambda participant: 2))
     monkeypatch.setattr("billing.models.timezone.localdate", lambda: date(2026, 7, 5))
@@ -5218,11 +5264,12 @@ def test_kiosk_self_registration_creates_pending_participant(kiosk_client):
 
 
 @pytest.mark.django_db
-def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
+@pytest.mark.parametrize("prefix", ["", "central-"])
+def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client, prefix):
     camp = CampFactory(is_active=True)
 
     response = kiosk_client.post(
-        reverse("kiosk-self-register"),
+        reverse(f"{prefix}kiosk-self-register"),
         {
             "first_name": "Lukas",
             "last_name": "Neumann",
@@ -5233,7 +5280,13 @@ def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
 
     assert response.status_code == 400
     assert b"Die PINs stimmen nicht \xc3\xbcberein." in response.content
-    assert b'id="self-registration-dialog" open' in response.content
+    opening_tag = response.content.split(b'<dialog id="self-registration-dialog"', 1)[1].split(b">", 1)[0]
+    assert b"open" not in opening_tag.split()
+    assert b"data-auto-open-dialog" in opening_tag
+    assert b'aria-labelledby="kiosk-registration-title"' in opening_tag
+    assert response.content.count(b'aria-current="step"') == 1
+    assert b'value="Lukas"' in response.content and b'value="Neumann"' in response.content
+    assert b"246813" not in response.content and b"864297" not in response.content
     dialog = response.content.split(b'id="self-registration-dialog"', 1)[1].split(b"</dialog>", 1)[0]
     assert response.content.count(b"Fehler bei der Registrierung.") == 1
     assert b"Fehler bei der Registrierung." in dialog
@@ -5359,6 +5412,36 @@ def test_kiosk_self_registration_renders_wizard_steps_and_min_max(kiosk_client, 
     assert 'min="2026-08-06"' in content  # 10th minus 4 days
     assert 'max="2026-08-24"' in content  # 20th plus 4 days
     assert "Hinweis zur Frühanreise" in content
+    assert "6 bis 10 Ziffern" in content
+    assert "4- bis 12-stellige" not in content
+    for field in ("pin", "pin_repeat"):
+        widget = response.context["enrollment_form"][field]
+        assert 'minlength="6"' in str(widget) and 'maxlength="10"' in str(widget)
+        assert 'autocomplete="new-password"' in str(widget)
+        assert 'type="password"' in str(widget)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("length", "valid"), [(5, False), (6, True), (10, True), (11, False)])
+def test_kiosk_self_registration_checks_personal_pin_bounds(kiosk_client, length, valid):
+    camp = CampFactory(is_active=True)
+    pin = "82649037518"[:length]
+    response = kiosk_client.post(
+        reverse("kiosk-self-register"),
+        {"first_name": "Test", "last_name": "Nordlicht", "pin": pin, "pin_repeat": pin},
+    )
+    applicants = Participant.objects.filter(camp=camp)
+    if valid:
+        assert response.status_code == 302
+        applicant = applicants.get()
+        assert applicant.status == Participant.Status.PENDING_APPROVAL
+        assert applicant.pin.check_pin(pin)
+    else:
+        assert response.status_code == 400
+        assert not applicants.exists()
+        assert set(response.context["enrollment_form"].errors) == {"pin", "pin_repeat"}
+        assert b"6 bis 10 Ziffern" in response.content
+        assert pin.encode() not in response.content
 
 
 @pytest.mark.django_db
@@ -5396,6 +5479,8 @@ def test_kiosk_self_registration_is_persistently_rate_limited(kiosk_client, sett
     assert blocked_response.status_code == 429
     assert blocked_response["Retry-After"] == "900"
     assert b"Zu viele Registrierungsversuche" in blocked_response.content
+    assert b'id="self-registration-dialog" data-auto-open-dialog' in blocked_response.content
+    assert b'value="246813"' not in blocked_response.content
     assert Participant.objects.count() == 2
 
 

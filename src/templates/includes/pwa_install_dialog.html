@@ -1,9 +1,9 @@
-<dialog class="pwa-install-dialog" data-pwa-install-dialog aria-labelledby="pwa-install-title">
+<dialog class="pwa-install-dialog dialog-frame" data-pwa-install-dialog aria-labelledby="pwa-install-title">
   <form method="dialog" class="dialog-heading">
     <h2 id="pwa-install-title">App installieren</h2>
-    <button class="button button-secondary" type="submit">Schließen</button>
+    {% include "includes/dialog_close_button.html" with native=True only %}
   </form>
-  <div class="pwa-install-dialog__content">
+  <div class="dialog-body pwa-install-dialog__content">
     <p class="hint" data-pwa-install-status aria-live="polite">
       Folge der Anleitung für dein Gerät.
     </p>

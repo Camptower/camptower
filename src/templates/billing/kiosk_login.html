@@ -45,7 +45,14 @@
             {% if kiosk_features.self_registration and not is_post_camp %}
               <div class="kiosk-pin-registration">
                 <p id="kiosk-registration-help"><strong>Neu hier?</strong> Wenn du noch nicht in der Liste stehst, kannst du dich registrieren und eine PIN wählen. Die Lagerleitung gibt deine Anmeldung frei.</p>
-                <button type="button" class="button-link" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help" aria-haspopup="dialog" aria-controls="self-registration-dialog">Selbst registrieren</button>
+                <script nonce="{{ request.csp_nonce }}">
+                  // A touch can arrive while the end of the HTML (including kioskDialogs) is still in transit.
+                  document.currentScript.parentElement.addEventListener("click", event => {
+                    const button = event.target.closest("[data-dialog-target]");
+                    if (button && !window.kioskDialogs) button.setAttribute("aria-busy", "true");
+                  });
+                </script>
+                <button type="button" class="button button-secondary" data-dialog-target="self-registration-dialog" aria-describedby="kiosk-registration-help" aria-haspopup="dialog" aria-controls="self-registration-dialog">Selbst registrieren</button>
               </div>
             {% endif %}
           </div>
@@ -77,7 +84,7 @@
   </section>
 
   {% if kiosk_features.self_registration and not is_post_camp %}
-  <dialog id="self-registration-dialog"{% if enrollment_form.errors %} open{% endif %} class="dialog wizard-dialog" aria-labelledby="kiosk-registration-title">
+  <dialog id="self-registration-dialog"{% if enrollment_form.errors %} data-auto-open-dialog{% endif %} class="dialog wizard-dialog" aria-labelledby="kiosk-registration-title">
     <div id="wizard-step-announcer" class="sr-only" aria-live="polite" role="status"></div>
     <form method="post" action="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-self-register' %}{% else %}{% url 'kiosk-self-register' %}{% endif %}" id="self-registration-form" novalidate>
       {% csrf_token %}
@@ -113,7 +120,7 @@
       </header>
 
       {% if enrollment_form.errors %}
-        <div class="message error kiosk-page-layout__form-error" role="alert">
+        <div class="message error kiosk-page-layout__form-error" role="alert" tabindex="-1">
           {% for err in enrollment_form.non_field_errors %}<p>{{ err }}</p>
           {% empty %}Fehler bei der Registrierung. Bitte überprüfe deine Eingaben.{% endfor %}
         </div>
@@ -179,7 +186,7 @@
             </div>
           {% endif %}
 
-            <div class="form-group kiosk-page-layout__notes-group{% if enrollment_form.notes.errors %} has-error{% endif %}">
+          <div class="form-group wizard-form-group--wide{% if enrollment_form.notes.errors %} has-error{% endif %}">
             {{ enrollment_form.notes.label_tag }}
             {{ enrollment_form.notes }}
             {{ enrollment_form.notes.errors }}
@@ -191,7 +198,7 @@
           <h3 class="wizard-step__title" tabindex="-1">Status & Ermäßigungen</h3>
           <p class="wizard-step__desc">Wähle deine Abrechnungskategorie. Preisrelevante Angaben werden vor der Freigabe von der Lagerleitung geprüft.</p>
 
-          <div class="checkbox-group kiosk-page-layout__registration-options">
+          <div class="checkbox-group wizard-form-group--wide kiosk-page-layout__registration-options">
             <label class="checkbox-label kiosk-page-layout__registration-option">
               {{ enrollment_form.is_child }}
               <span><strong>{{ enrollment_form.is_child.label }}</strong> &ndash; Ermäßigter Kindertarif</span>
@@ -210,7 +217,7 @@
         <!-- Schritt 4: PIN-Sicherheit -->
         <section class="wizard-step" data-wizard-step="4" hidden>
           <h3 class="wizard-step__title" tabindex="-1">PIN festlegen</h3>
-          <p class="wizard-step__desc">Mit deiner PIN meldest du dich am Kiosk an. Vergib eine 4- bis 12-stellige PIN.</p>
+          <p class="wizard-step__desc" id="{{ enrollment_form.pin.auto_id }}_helptext">Mit deiner persönlichen PIN meldest du dich am Kiosk an. {{ enrollment_form.pin.help_text }}</p>
 
           <div class="form-group{% if enrollment_form.pin.errors %} has-error{% endif %}">
             {{ enrollment_form.pin.label_tag }}
@@ -234,7 +241,10 @@
       </div>
     </form>
   </dialog>
-
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if kiosk_features.self_registration and not is_post_camp %}
   <script nonce="{{ request.csp_nonce }}">
     (() => {
       const dialog = document.getElementById("self-registration-dialog");
@@ -302,6 +312,30 @@
         }
       };
 
+      const footer = dialog.querySelector(".wizard-footer");
+      const revealField = () => {
+        const field = dialog.querySelector(".wizard-step :focus");
+        if (!field) return;
+        const rect = (field.closest("label") || field).getBoundingClientRect();
+        // The footer can still be moving with the panel. Reserve its full height at the sticky edge.
+        const top = dialog.getBoundingClientRect().top + dialog.clientTop;
+        const bottom = top + dialog.clientHeight - parseFloat(getComputedStyle(dialog).paddingBottom) - footer.offsetHeight;
+        if (rect.bottom > bottom - 8) dialog.scrollTop += Math.ceil(rect.bottom - bottom + 8);
+        else if (rect.top < top + 8) dialog.scrollTop -= Math.ceil(top + 8 - rect.top);
+      };
+      dialog.addEventListener("focusin", revealField);
+      window.addEventListener("resize", revealField);
+
+      const cancel = dialog.querySelector("[data-close-dialog]");
+      dialog.addEventListener("keydown", event => {
+        if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+        const last = currentStep === steps.length ? btnSubmit : btnNext;
+        if (event.target === (event.shiftKey ? cancel : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : cancel).focus();
+        }
+      });
+
       const validateStep = (stepNum) => {
         const activeStepEl = steps.find((s) => Number(s.dataset.wizardStep) === stepNum);
         if (!activeStepEl) return true;
@@ -332,23 +366,33 @@
 
       const formEl = document.getElementById("self-registration-form");
       if (formEl && btnSubmit) {
-        formEl.addEventListener("submit", () => {
+        formEl.addEventListener("submit", (event) => {
+          if (currentStep < steps.length) {
+            // Enter in a text field follows the same validation as “Weiter”.
+            event.preventDefault();
+            btnNext.click();
+            return;
+          }
           btnSubmit.disabled = true;
           btnSubmit.textContent = "Wird gesendet...";
         });
       }
 
       const firstErrorStepEl = steps.find((s) => s.querySelector(".has-error"));
-      if (firstErrorStepEl) {
-        showStep(Number(firstErrorStepEl.dataset.wizardStep));
-      } else {
-        showStep(1);
+      showStep(firstErrorStepEl ? Number(firstErrorStepEl.dataset.wizardStep) : 1);
+      const trigger = document.querySelector('[data-dialog-target="self-registration-dialog"]');
+      if (dialog.hasAttribute("data-auto-open-dialog") || trigger.hasAttribute("aria-busy")) {
+        trigger.removeAttribute("aria-busy");
+        const error = firstErrorStepEl?.querySelector('[aria-invalid="true"]') || dialog.querySelector('[role="alert"]');
+        if (error) {
+          error.setAttribute("autofocus", "");
+          dialog.addEventListener("close", () => error.removeAttribute("autofocus"), { once: true });
+        }
+        window.kioskDialogs.open(dialog, trigger);
       }
     })();
   </script>
   {% endif %}
-{% endblock %}
-{% block scripts %}
   {% if request.path == kiosk_urls.login %}
     <script nonce="{{ request.csp_nonce }}">
       (() => {

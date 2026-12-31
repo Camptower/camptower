@@ -1516,6 +1516,29 @@ test("Shift template time fields remain stacked on mobile", async ({ page }) => 
 
   await page.setViewportSize({ width: 844, height: 390 });
   await page.emulateMedia({ colorScheme: "light" });
+  // WebKit can expose the new width before firing visualViewport.resize.
+  // Check the first rendered layout after rotation, including the close target.
+  const rotated = await dialog.evaluate(node => new Promise(resolve => requestAnimationFrame(() => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    const close = node.querySelector(".dialog-close");
+    const box = close.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    resolve({
+      left, top, right, bottom,
+      closeSize: [box.width, box.height],
+      inside: box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom,
+      reachable: close.contains(hit),
+    });
+  })));
+  expect(Math.abs((rotated.left + rotated.right) / 2 - 422)).toBeLessThanOrEqual(1);
+  expect(Math.abs((rotated.top + rotated.bottom) / 2 - 195)).toBeLessThanOrEqual(1);
+  expect(rotated.left).toBeGreaterThanOrEqual(0);
+  expect(rotated.top).toBeGreaterThanOrEqual(0);
+  expect(rotated.right).toBeLessThanOrEqual(844);
+  expect(rotated.bottom).toBeLessThanOrEqual(390);
+  expect(rotated.closeSize).toEqual([44, 44]);
+  expect(rotated.inside).toBe(true);
+  expect(rotated.reachable).toBe(true);
   await assertNoUnexpectedOverflow(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -1659,22 +1682,36 @@ test("Kiosk login and basic booking", { tag: "@cross-browser" }, async ({ page }
   await page.getByRole("button", { name: "Eintragen" }).click();
   const checkinDialog = page.locator("dialog#checkin-dialog");
   await expect(checkinDialog).toBeVisible();
-  const nestedVerticalScrollContainers = await checkinDialog.evaluate((dialog) =>
+  // The heading stays fixed. The form is the sole scroll region, with none nested inside it.
+  const checkinBody = checkinDialog.locator(":scope > .dialog-body");
+  await expect(checkinDialog).toHaveCSS("overflow-y", "hidden");
+  await expect(checkinBody).toHaveCSS("overflow-y", "auto");
+  const verticalScrollContainers = await checkinDialog.evaluate((dialog) =>
     [...dialog.querySelectorAll("*")]
       .filter((element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowY))
       .map((element) => element.className),
   );
-  expect(nestedVerticalScrollContainers).toEqual([]);
+  expect(verticalScrollContainers).toEqual(["dialog-body form-grid"]);
+  const closeCheckin = checkinDialog.getByRole("button", { name: "Schließen", exact: true });
+  const closePosition = await closeCheckin.boundingBox();
+  await checkinBody.evaluate(body => { body.scrollTop = body.scrollHeight; });
+  expect(await checkinBody.evaluate(body => body.scrollTop)).toBeGreaterThan(0);
+  expect(await checkinDialog.evaluate(dialog => dialog.scrollTop)).toBe(0);
+  await expect(closeCheckin).toBeInViewport({ ratio: 1 });
+  expect(await closeCheckin.boundingBox()).toEqual(closePosition);
   const departureInput = checkinDialog.getByLabel("Abreise").first();
   const newlyIncludedAttendance = checkinDialog.getByLabel(
     `Marie Curie am ${germanDate(addDays(new Date(), 2))} anwesend`,
   );
   await expect(newlyIncludedAttendance).toBeDisabled();
+  const stroke = () => newlyIncludedAttendance.evaluate(field => getComputedStyle(field, "::before").borderStyle);
+  expect(await stroke()).toBe("dashed");
   await departureInput.fill(dateInputValue(addDays(new Date(), 5)));
   await checkinDialog.getByLabel("Anreise").fill(checkinArrival);
   await departureInput.fill(checkinDeparture);
   await expect(newlyIncludedAttendance).toBeEnabled();
   await expect(newlyIncludedAttendance).toBeChecked();
+  expect(await stroke()).toBe("solid");
   await checkinDialog.getByRole("button", { name: "Check-in speichern" }).click();
   await expect(page.getByText("Check-in-Daten wurden gespeichert.")).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -1725,6 +1762,11 @@ quickBookingTest("Kiosk quick booking validates targets and supports cancellatio
   expect(targetLayout.labelHeight).toBeGreaterThanOrEqual(44);
   expect(targetLayout.inputWidth).toBeGreaterThanOrEqual(44);
   expect(targetLayout.inputHeight).toBeGreaterThanOrEqual(44);
+  const mark = await quickTargets.first().evaluate(input => {
+    const face = getComputedStyle(input, "::before");
+    return [face.width, face.height, getComputedStyle(input, "::after").content];
+  });
+  expect(mark).toEqual(["18px", "18px", '""']);
   await page.setViewportSize({ width: 844, height: 390 });
   await assertNoUnexpectedOverflow(page);
   await page.setViewportSize({ width: 390, height: 844 });

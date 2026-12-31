@@ -1943,6 +1943,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 
 ### Paket 5 Dialoge und Kioskschritte
 
+**K1, K2, K3, A5, K10, K8, C10, A10, K14, K9 und K11 sind in Arbeit.** Der [Vergleich für Dialoge und Kioskschritte](stitch-review/dialoge-kiosk/README.md) trennt den ersten Tipp auf „Selbst registrieren“ von der Rückkehr nach einem PIN-Fehler. Er enthält die Prüfungen und Bildpaare zu den elf Einträgen. Tabelle, Einstufungen und ursprüngliche Belege bleiben bis zur geprüften Übernahme auf Main unverändert.
+
 **Ziel und Reihenfolge.** Erst den Serverfehler der Selbstregistrierung und den gemeinsamen Schließweg absichern. Anschließend den verfügbaren Platz und die Kioskschritte korrigieren. Den in Paket 3 erprobten Dialogkopf und das vorhandene benannte Schließen verwenden. Sperren aus #837, Rückkehr mit erhaltenem Entwurf aus #835 und der Timer aus K5 sind feste Kontrollfälle.
 
 | ID · Schwere | Stand und Ursache auf Main | Änderung und Abnahme | Stitch |

@@ -1906,6 +1906,14 @@ def test_notification_settings_show_only_current_owners_devices(client):
     assert b"Mein Laptop" in response.content
     assert b"Fremdes Ger\xc3\xa4t" not in response.content
     assert b"Umbenennen" in response.content
+    for kind in ("rename", "preferences"):
+        dialog = (
+            response.content.decode().split(f'<dialog class="notification-{kind}-dialog', 1)[1].split("</dialog>", 1)[0]
+        )
+        assert dialog.count('aria-label="Schließen"') == 1
+        assert dialog.index('aria-label="Schließen"') < dialog.index(f"data-{kind}-form")
+        assert ">Abbrechen</button>" in dialog
+        assert ">Speichern</button>" in dialog
     assert b"Neue Anmeldegenehmigungen" in response.content
     assert hashlib.sha256(b"https://push.example.test/mine").hexdigest().encode() in response.content
     assert b"https://push.example.test/mine" not in response.content

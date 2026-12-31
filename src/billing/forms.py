@@ -87,9 +87,11 @@ validate_kiosk_camp_pin = RegexValidator(
     message="Die Lager-PIN muss aus 6 bis 12 Ziffern bestehen.",
     code="invalid_kiosk_camp_pin",
 )
+PERSONAL_PIN_MIN_LENGTH = 6
+PERSONAL_PIN_MAX_LENGTH = 10
 validate_personal_kiosk_pin = RegexValidator(
-    regex=r"\A[0-9]{6,10}\Z",
-    message="Die PIN muss aus 6 bis 10 Ziffern bestehen.",
+    regex=rf"\A[0-9]{{{PERSONAL_PIN_MIN_LENGTH},{PERSONAL_PIN_MAX_LENGTH}}}\Z",
+    message=f"Die PIN muss aus {PERSONAL_PIN_MIN_LENGTH} bis {PERSONAL_PIN_MAX_LENGTH} Ziffern bestehen.",
     code="invalid_personal_kiosk_pin",
 )
 TRIVIAL_PERSONAL_PINS = frozenset(
@@ -1612,23 +1614,20 @@ class KioskPinChangeForm(forms.Form):
 class KioskSelfEnrollmentForm(forms.ModelForm):
     pin = forms.CharField(
         label="Persönliche PIN",
-        min_length=6,
-        max_length=10,
+        help_text=validate_personal_kiosk_pin.message,
+        min_length=PERSONAL_PIN_MIN_LENGTH,
+        max_length=PERSONAL_PIN_MAX_LENGTH,
         strip=True,
         validators=[validate_personal_kiosk_pin],
-        widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
-        ),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
     )
     pin_repeat = forms.CharField(
         label="PIN wiederholen",
-        min_length=6,
-        max_length=10,
+        min_length=PERSONAL_PIN_MIN_LENGTH,
+        max_length=PERSONAL_PIN_MAX_LENGTH,
         strip=True,
         validators=[validate_personal_kiosk_pin],
-        widget=forms.PasswordInput(
-            attrs={"autocomplete": "new-password", "inputmode": "numeric", "minlength": "6", "maxlength": "10"}
-        ),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "inputmode": "numeric"}),
     )
 
     def __init__(self, *args: Any, camp: Camp | None = None, **kwargs: Any) -> None:

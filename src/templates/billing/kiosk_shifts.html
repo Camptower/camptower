@@ -88,9 +88,8 @@
                     {% include "includes/shift_info_button.html" with shift=shift only %}
                   </h3>
                   <div class="shift-card__meta">
-                    <span>📅 {{ shift.date|date:"l, d.m.Y" }}</span>
-                    {% if shift.start_time %}<span>⏰ {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>{% endif %}
-                    <span>👤 Angeboten von: <strong>{{ shift.offered_by }}</strong></span>
+                    {% include "billing/includes/kiosk_shift_time.html" with shift=shift only %}
+                    <span data-nav-icon="people"><span>Angeboten von: <strong>{{ shift.offered_by }}</strong></span></span>
                   </div>
                   {% if shift.assignments.count > 1 %}
                     <div class="kiosk-stack">
@@ -155,8 +154,7 @@
                       <span>Auswählen</span>
                     </label>
                   {% endif %}
-                  <span>📅 {{ shift.date|date:"l, d.m.Y" }}</span>
-                  {% if shift.start_time %}<span>⏰ {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>{% endif %}
+                  {% include "billing/includes/kiosk_shift_time.html" with shift=shift only %}
                   <span class="shift-badge {% if shift.is_full %}shift-badge--danger{% else %}shift-badge--ok{% endif %}">
                     Besetzt: {{ shift.assignments.count }} / {{ shift.required_slots }}
                   </span>
@@ -212,8 +210,7 @@
               <div class="shift-card__info">
                 <h3 class="shift-card__title">{{ shift.name }} {% include "includes/shift_info_button.html" with shift=shift only %}</h3>
                 <div class="shift-card__meta">
-                  <span>📅 {{ shift.date|date:"l, d.m.Y" }}</span>
-                  {% if shift.start_time %}<span>⏰ {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>{% endif %}
+                  {% include "billing/includes/kiosk_shift_time.html" with shift=shift only %}
                   {% if shift.my_assignment.offered_for_exchange %}
                     <span class="shift-badge shift-badge--ok">Wird zum Tausch angeboten</span>
                   {% endif %}

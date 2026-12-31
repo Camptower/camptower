@@ -662,7 +662,7 @@
 
 .kiosk-page-layout__donation-label {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: 4px;
   font-weight: 700;
 }
 
@@ -670,16 +670,9 @@
   box-sizing: border-box;
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
   font-size: 1.25rem;
-}
-
-.kiosk-page-layout__donation-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
 }
 
 .kiosk-shell .kiosk-live-header {
@@ -715,7 +708,6 @@
 
 .kiosk-live-header__preferences {
   padding-block-end: 8px;
-  margin-block-end: 16px;
   border-block-end: 1px solid var(--line);
 }
 
@@ -739,12 +731,6 @@
 .kiosk-live-header__preferences .appearance-switch__label { overflow-wrap: anywhere; }
 .kiosk-live-header__preferences .appearance-switch__state { grid-area: 1 / 2; text-align: end; }
 .kiosk-live-header__preferences .appearance-switch__track { grid-area: 1 / 3; }
-
-/* Keep all options reachable in a short landscape window. */
-@media (max-height: 480px) {
-  #kiosk-menu-dialog:modal { overflow-y: auto; }
-  #kiosk-menu-dialog > .kiosk-menu { flex: none; overflow: visible; }
-}
 
 @media (max-width: 780px) {
   .kiosk-live-header--private .kiosk-nav [data-open-kiosk-menu] { display: none; }
@@ -850,13 +836,50 @@
   font-variant-numeric: tabular-nums;
 }
 
-.kiosk-dialog > .kiosk-stitch-dialog-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .5rem;
+.kiosk-dialog-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 16px;
+}
+
+.kiosk-dialog-intro .hint { flex: 1 1 12rem; margin: 0; }
+
+.kiosk-dialog-intro .kiosk-card__action,
+.kiosk-dialog-intro .kiosk-help-button,
+.kiosk-dialog :is(.form-actions, .dialog-actions) button,
+.kiosk-list-row__actions :is(summary, button),
+.shared-expense-card__rejection summary,
+.kiosk-document-strip summary {
+  min-height: 44px;
+}
+
+.kiosk-list-row__actions summary,
+.shared-expense-card__rejection summary,
+.kiosk-document-strip summary {
+  padding-block: 10px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+:is(.shared-expense-card, #contact-dialog, .kiosk-document-strip) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   overflow-wrap: anywhere;
 }
+
+.kiosk-page-layout__archive-item { flex-wrap: wrap; }
+.kiosk-dialog :is(.dialog-actions, .form-actions) { flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
+.kiosk-dialog .form-actions { margin-top: 12px; }
+.kiosk-dialog .form-grid > p:has(+ .form-actions) { margin-bottom: 0; }
+.kiosk-dialog .target-list:has(+ .form-actions) { margin-bottom: 0; }
+:is(#quick-dialog, #food-dialog) .stack { gap: 8px; margin-block: 16px; }
+:is(#quick-dialog, #food-dialog) .stack > :is(p, .target-list) { margin: 0; }
+#quick-dialog .quantity-grid { gap: 8px; margin-block: 8px 16px; }
+#quick-dialog .dialog-field { gap: 4px; margin-bottom: 12px; }
+#meal-persons-title { margin-top: 0; }
 
 /* Essenskalender · Stitch node_4476347352726241374 / node_6104304352916636253 */
 #breakfast-bookings-dialog > .stack > section {
@@ -877,11 +900,6 @@
 }
 
 /* Account, line items and cancellation · Stitch node_9483487582109652059 */
-:is(#checkin-dialog, #quick-bookings-dialog, #quick-cancel-dialog, #summary-dialog, [id^="meal-day-detail-"]) {
-  padding: clamp(16px, 3vw, 24px);
-  border-radius: 16px;
-}
-
 :is(#checkin-dialog, #quick-bookings-dialog, #quick-cancel-dialog, #summary-dialog, [id^="meal-day-detail-"]) button,
 #pin-change-dialog .kiosk-edit-dialog__body button {
   min-block-size: 44px;
@@ -917,6 +935,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+.kiosk-dialog .target-list { gap: 8px; }
+.kiosk-dialog .target-row label:has(> input[type="checkbox"]) { gap: 0; }
+.kiosk-dialog .target-row:has(> label:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.kiosk-dialog .target-row > label:only-child { padding: 8px 12px 8px 0; }
+.kiosk-dialog .target-row > .dialog-field {
+  min-width: 0;
+  gap: 4px;
+  margin: 0;
+}
+.kiosk-dialog .form-grid label:not(:has(input)) { min-height: 0; }
+.kiosk-dialog .form-grid p { gap: 4px; }
+.kiosk-dialog .form-grid :is(input:not([type="checkbox"]), select) { min-height: 44px; }
+
 .kiosk-checkin-nights {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
@@ -928,7 +962,7 @@
   align-items: center;
   gap: .5rem;
   min-block-size: 44px;
-  padding: .375rem .5rem;
+  padding: 0 .5rem 0 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }

@@ -113,17 +113,27 @@
     });
   };
 
-  const preferencesDialogElement = (device) => {
+  const deviceDialog = (id, kind, label) => {
     const dialog = document.createElement("dialog");
-    dialog.className = "notification-preferences-dialog";
-    const titleId = `notification-preferences-title-${device.id}`;
-    dialog.setAttribute("aria-labelledby", titleId);
-    const preferencesForm = document.createElement("form");
-    preferencesForm.className = "form-grid";
-    preferencesForm.dataset.preferencesForm = String(device.id);
+    dialog.className = `notification-${kind}-dialog dialog-frame`;
+    const heading = document.createElement("div");
+    heading.className = "dialog-heading";
     const title = document.createElement("h3");
-    title.id = titleId;
-    title.textContent = "Nachrichten auswählen";
+    title.id = `notification-${kind}-title-${id}`;
+    title.textContent = label;
+    dialog.setAttribute("aria-labelledby", title.id);
+    heading.append(title);
+    const closeTemplate = root.querySelector("[data-device-dialog-close]");
+    if (closeTemplate) heading.append(closeTemplate.content.cloneNode(true));
+    dialog.append(heading);
+    return dialog;
+  };
+
+  const preferencesDialogElement = (device) => {
+    const dialog = deviceDialog(device.id, "preferences", "Nachrichten auswählen");
+    const preferencesForm = document.createElement("form");
+    preferencesForm.className = "dialog-body form-grid";
+    preferencesForm.dataset.preferencesForm = String(device.id);
     const fieldset = document.createElement("fieldset");
     const legend = document.createElement("legend");
     legend.textContent = `Kategorien für ${device.device_name}`;
@@ -158,7 +168,7 @@
     saveButton.type = "submit";
     saveButton.textContent = "Speichern";
     dialogActions.append(cancelButton, saveButton);
-    preferencesForm.append(title, fieldset, preferencesError, dialogActions);
+    preferencesForm.append(fieldset, preferencesError, dialogActions);
     dialog.append(preferencesForm);
     return dialog;
   };
@@ -223,16 +233,10 @@
     actions.append(preferencesButton, renameButton, testButton, revokeButton);
 
     const preferencesDialog = preferencesDialogElement(device);
-    const dialog = document.createElement("dialog");
-    dialog.className = "notification-rename-dialog";
-    const titleId = `notification-rename-title-${device.id}`;
-    dialog.setAttribute("aria-labelledby", titleId);
+    const dialog = deviceDialog(device.id, "rename", "Gerät umbenennen");
     const renameForm = document.createElement("form");
-    renameForm.className = "form-grid";
+    renameForm.className = "dialog-body form-grid";
     renameForm.dataset.renameForm = String(device.id);
-    const title = document.createElement("h3");
-    title.id = titleId;
-    title.textContent = "Gerät umbenennen";
     const label = document.createElement("label");
     const inputId = `notification-rename-name-${device.id}`;
     label.htmlFor = inputId;
@@ -260,7 +264,7 @@
     saveButton.type = "submit";
     saveButton.textContent = "Speichern";
     dialogActions.append(cancelButton, saveButton);
-    renameForm.append(title, label, input, renameError, dialogActions);
+    renameForm.append(label, input, renameError, dialogActions);
     dialog.append(renameForm);
 
     item.append(details, actions, preferencesDialog, dialog);
@@ -283,6 +287,9 @@
     const item = deviceElement(device, current);
     if (existing) existing.replaceWith(item);
     else deviceList.prepend(item);
+    item.querySelectorAll("dialog").forEach(dialog => {
+      dialog.dispatchEvent(new Event("dialog:created", { bubbles: true }));
+    });
     if (current) currentDeviceId = String(device.id);
   };
 
@@ -375,32 +382,18 @@
       closeButton.closest("dialog")?.close();
       return;
     }
-    if (renameButton) {
-      const id = renameButton.dataset.renameSubscription;
-      const dialog = renameButton
-        .closest("[data-notification-device]")
-        ?.querySelector(`[data-rename-form="${id}"]`)
-        ?.closest("dialog");
-      const dialogError = dialog?.querySelector("[data-rename-error]");
-      if (dialogError) {
-        dialogError.hidden = true;
-        dialogError.textContent = "";
-      }
-      dialog?.showModal();
-      return;
-    }
-    if (preferencesButton) {
-      const id = preferencesButton.dataset.preferencesSubscription;
-      const dialog = preferencesButton
-        .closest("[data-notification-device]")
-        ?.querySelector(`[data-preferences-form="${id}"]`)
-        ?.closest("dialog");
-      const dialogError = dialog?.querySelector("[data-preferences-error]");
-      if (dialogError) {
-        dialogError.hidden = true;
-        dialogError.textContent = "";
-      }
-      dialog?.showModal();
+    const trigger = renameButton || preferencesButton;
+    if (trigger) {
+      const kind = renameButton ? "rename" : "preferences";
+      const dialog = trigger.closest("[data-notification-device]")?.querySelector(`.notification-${kind}-dialog`);
+      if (!dialog || dialog.open) return;
+      const dialogError = dialog.querySelector('[role="alert"]');
+      dialogError.hidden = true;
+      dialogError.textContent = "";
+      dialog.showModal();
+      dialog.querySelector("form").scrollTop = 0;
+      dialog.querySelector('input:not([type="hidden"])')?.focus({ preventScroll: true });
+      dialog.addEventListener("close", () => trigger.focus({ preventScroll: true }), { once: true });
       return;
     }
     if (!revokeButton && !testButton) return;

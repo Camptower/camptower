@@ -37,6 +37,7 @@ def test_kiosk_access_explains_legal_links_before_pin_challenge(client, route_na
 
     assert response.status_code == 200
     assert b"Impressum und Datenschutz nach dem Lagerzugang" in response.content
+    assert b'class="kiosk-header-actions"' not in response.content
     assert b"/legal/impressum/" not in response.content
     assert b"/legal/datenschutz/" not in response.content
 
