@@ -119,6 +119,9 @@
           const timerRoot = document.querySelector("[data-kiosk-countdown-root]");
           const timerValue = document.querySelector("[data-kiosk-countdown]");
           const timerAnnouncer = document.querySelector("[data-kiosk-countdown-announcer]");
+          const compactLabel = timerRoot?.querySelector(".kiosk-timer__label.sr-only");
+          const timerHome = document.createComment("kiosk-countdown");
+          timerRoot?.before(timerHome);
           const timeoutMs = Number(timerRoot?.dataset.timeoutMs || "120000");
           let deadline = Date.now() + timeoutMs;
           let timeoutId;
@@ -137,6 +140,15 @@
               return;
             }
 
+            // A native modal makes the header inert. Keep the same clock and
+            // live region in the active dialog, even when dialogs change.
+            const modal = document.activeElement?.closest("dialog:modal") || document.querySelector("dialog:modal");
+            if (timerRoot.parentElement !== (modal || timerHome.parentElement)) {
+              timerAnnouncer.textContent = "";
+              compactLabel?.classList.toggle("sr-only", !modal);
+              if (modal) modal.prepend(timerRoot, timerAnnouncer);
+              else timerHome.after(timerRoot, timerAnnouncer);
+            }
             const remainingMs = deadline - Date.now();
             timerValue.textContent = formatRemaining(remainingMs);
             timerRoot.classList.toggle("is-urgent", remainingMs <= 30000);
@@ -163,14 +175,19 @@
             intervalId = window.setInterval(updateTimer, 1000);
           };
 
-          ["pointerdown", "keydown", "touchstart", "mousemove", "scroll"].forEach((eventName) => {
-            window.addEventListener(eventName, resetTimeout, { passive: true });
+          // Scroll events can also come from focus, layout or scroll restoration.
+          const onInput = (event) => {
+            if (!event.isTrusted || Date.now() >= deadline) return;
+            if (event.type === "mousemove" && !event.movementX && !event.movementY) return;
+            if (event.type === "wheel" && !event.deltaX && !event.deltaY) return;
+            resetTimeout();
+          };
+          ["pointerdown", "keydown", "touchstart", "touchmove", "mousemove", "wheel"].forEach((eventName) => {
+            window.addEventListener(eventName, onInput, { passive: true, capture: true });
           });
-          document.addEventListener("visibilitychange", () => {
-            if (!document.hidden && !document.body.hidden) {
-              resetTimeout();
-            }
-          });
+          document.addEventListener("toggle", (event) => {
+            if (event.target instanceof HTMLDialogElement) updateTimer();
+          }, true);
           window.addEventListener("pagehide", (event) => {
             if (event.persisted) {
               window.clearTimeout(timeoutId);

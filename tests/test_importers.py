@@ -11,6 +11,7 @@ from openpyxl import Workbook, load_workbook
 from billing.forms import ParticipantImportForm
 from billing.importers import (
     decode_import_preview_token,
+    describe_import,
     encode_import_preview_token,
     preview_participants,
     save_participants,
@@ -407,3 +408,169 @@ def test_direct_import_confirmation_requires_current_authorized_preview(client, 
         assert response["Location"] == path
         assert [msg.level for msg in messages.get_messages(response.wsgi_request)] == [messages.ERROR]
     assert not Participant.objects.exists()
+
+
+@pytest.mark.parametrize("delimiter", [",", ";"])
+def test_csv_uses_the_header_for_the_separator_and_reports_physical_source_lines(delimiter):
+    raw = [
+        delimiter.join(("Nachname*", "first_name", *REQUIRED_HEADERS[2:], '"Essen, Getränke; Hinweise"')),
+        "",
+        delimiter.join(("Übung", "Ada", *VALID_ROW[2:4], '"0,25"', "1", '"Obst, Brot; Tee\nund Wasser"')),
+        delimiter.join(("", "Lio", *VALID_ROW[2:], "")),
+        "",
+        delimiter.join(("Muster", "Lia", *VALID_ROW[2:], "")),
+    ]
+    rows = preview_participants(BytesIO("\r\n".join(raw).encode("utf-8-sig")), "liste.csv")
+
+    assert [row.row_number for row in rows] == [3, 5, 7]
+    assert rows[0].valid and rows[2].valid
+    assert rows[0].data["last_name"] == "Übung"
+    assert str(rows[0].data["hilfssatz"]) == "0.25"
+    assert rows[0].data["notes"] == "Essen, Getränke; Hinweise: Obst, Brot; Tee\nund Wasser"
+    assert rows[1].errors == ["Nachname: Pflichtfeld fehlt"]
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+@pytest.mark.parametrize("headers", [("E-Mail", "E-Mail"), ("Email", " e-MAIL* "), ("Gruppe", "Gruppe")])
+def test_ambiguous_headers_cannot_silently_clear_a_value(extension, headers):
+    records = [(*REQUIRED_HEADERS, *headers), (*VALID_ROW, "ada@example.test", "")]
+    upload = _import_upload(extension, records)
+    with pytest.raises(ValidationError, match="Spalten 7 und 8"):
+        preview_participants(upload.file, upload.name)
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+def test_value_without_heading_is_a_row_error_and_blank_optional_cells_are_allowed(extension):
+    records = [
+        (*REQUIRED_HEADERS, "PLZ"),
+        (*VALID_ROW, "01234", "Überhang"),
+        ("Eva", *VALID_ROW[1:], ""),
+    ]
+    upload = _import_upload(extension, records)
+    bad, good = preview_participants(upload.file, upload.name)
+    assert not bad.valid
+    assert "Spalte 8" in bad.errors[0]
+    assert "Überschrift" in bad.errors[0]
+    assert good.valid
+    assert good.data["postal_code"] == ""
+    assert "postal_code" in good.provided_fields
+
+
+def test_csv_unclosed_quoted_field_reports_the_start_of_the_record():
+    content = ",".join(REQUIRED_HEADERS) + ",Notizen\n\n" + ",".join(VALID_ROW) + ',"offen\nweiter'
+    with pytest.raises(ValidationError, match="Zeile 3"):
+        preview_participants(BytesIO(content.encode()), "liste.csv")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+def test_import_preview_distinguishes_rows_from_people_without_changing_upsert(client, logged_in_admin, extension):
+    camp = CampFactory()
+    path = reverse("participant-import", args=[camp.pk])
+    ada = ParticipantFactory(camp=camp, first_name="Ada", last_name="Beispiel", email="alt@example.test")
+    other = ParticipantFactory(
+        camp=CampFactory(name="Zweites Lager"),
+        first_name="Eva",
+        last_name="Beispiel",
+        email="anderes-lager@example.test",
+    )
+    records = [
+        (*REQUIRED_HEADERS, "Email"),
+        (*VALID_ROW, "erste@example.test"),
+        ("Eva", *VALID_ROW[1:], "eva@example.test"),
+        (*VALID_ROW, ""),
+        (*VALID_ROW[:-1], "2", "ungueltig@example.test"),
+    ]
+    preview = client.post(path, {"file": _import_upload(extension, records)})
+    html = preview.content.decode()
+    assert "3 gültige Zeilen · 1 fehlerhafte Zeile" in html
+    assert "2 Personen" in html
+    assert "Gültige Zeilen importieren (2 Personen)" in html
+    assert "Gleicher Name in Zeile 4" in html
+    assert html.count("Wird aktualisiert") == 1
+    assert html.count("In Ordnung · Neu") == 1
+    assert "01.08.2026 – 04.08.2026" in html
+    assert "Nur Admins können" not in html
+    assert "Leere oder fehlende Felder" in html
+    assert "alt@example.test" not in html and "anderes-lager@example.test" not in html
+    assert list(camp.participants.values_list("email", flat=True)) == ["alt@example.test"]
+    token = preview.context["signed_rows"]
+    signed = decode_import_preview_token(token, camp_id=camp.pk, user_id=logged_in_admin.pk)
+    assert [row.row_number for row in signed] == [2, 3, 4]
+
+    result = client.post(path, {"confirm": "1", "rows": token, "person_count": "77"})
+    assert [str(message) for message in messages.get_messages(result.wsgi_request)] == [
+        "2 Teilnehmer wurden importiert."
+    ]
+    assert camp.participants.count() == 2
+    ada.refresh_from_db()
+    assert ada.email == ""
+    assert camp.participants.get(first_name="Eva").email == "eva@example.test"
+    other.refresh_from_db()
+    assert other.email == "anderes-lager@example.test"
+
+
+@pytest.mark.django_db
+def test_archived_name_blocks_the_whole_preview_and_can_be_corrected(client, logged_in_admin):
+    camp = CampFactory()
+    path = reverse("participant-import", args=[camp.pk])
+    ParticipantFactory(camp=camp, first_name="Eva", last_name="Beispiel", archived_at="2026-06-09T12:00:00Z")
+    records = [REQUIRED_HEADERS, VALID_ROW, ("Eva", *VALID_ROW[1:])]
+    preview = client.post(path, {"file": _import_upload("xlsx", records)})
+    assert "Archiviert" in preview.content.decode()
+    assert 'role="alert"' in preview.content.decode()
+    assert preview.context["signed_rows"] is None
+    assert b'name="confirm"' not in preview.content
+    assert camp.participants.count() == 1
+
+    corrected = client.post(path, {"file": _import_upload("xlsx", records[:2])})
+    assert corrected.context["signed_rows"]
+    assert camp.participants.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+@pytest.mark.parametrize("status", [None, "", "   "])
+def test_empty_import_status_uses_model_default_for_new_people_and_preserves_existing_status(
+    client, logged_in_admin, extension, status
+):
+    camp = CampFactory()
+    path = reverse("participant-import", args=[camp.pk])
+    existing = [
+        ParticipantFactory(camp=camp, first_name=str(i), last_name="Beispiel", status=value)
+        for i, value in enumerate(Participant.Status.values)
+    ]
+    headers = REQUIRED_HEADERS if status is None else (*REQUIRED_HEADERS, "Status")
+    row = VALID_ROW if status is None else (*VALID_ROW, status)
+    records = [headers, row, *((p.first_name, *row[1:]) for p in existing)]
+    preview = client.post(path, {"file": _import_upload(extension, records)})
+    assert preview.context["valid_count"] == len(existing) + 1
+    response = client.post(path, {"confirm": "1", "rows": preview.context["signed_rows"]})
+    assert response.status_code == 302
+    assert camp.participants.get(first_name="Ada").status == Participant.Status.REGISTERED
+    assert list(camp.participants.exclude(first_name="Ada").order_by("pk").values_list("status", flat=True)) == list(
+        Participant.Status.values
+    )
+    listing = client.get(response.url, {"bereich": "teilnehmende"})
+    assert "Ada Beispiel" in listing.content.decode()
+
+
+@pytest.mark.django_db
+def test_duplicate_preview_matches_exact_names_once_and_keeps_explicit_status(django_assert_num_queries):
+    camp = CampFactory()
+    ParticipantFactory(camp=camp, first_name="Eda", last_name="Beispiel", archived_at="2026-06-09T12:00:00Z")
+    records = [
+        (*REQUIRED_HEADERS, "Status"),
+        (*VALID_ROW, "Storniert"),
+        ("ada", *VALID_ROW[1:], "active"),
+        (*VALID_ROW, ""),
+    ]
+    rows = preview_participants(_import_upload("csv", records).file, "liste.csv")
+    with django_assert_num_queries(1):
+        preview = describe_import(camp, rows)
+    assert preview.person_count == 2
+    assert not preview.has_archived and not preview.has_updates
+    assert preview.entries[0][1] == "Gleicher Name in Zeile 4"
+    save_participants(camp, rows)
+    assert camp.participants.get(first_name="Ada").status == Participant.Status.CANCELLED
+    assert camp.participants.get(first_name="ada").status == Participant.Status.ACTIVE

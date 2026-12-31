@@ -8,7 +8,7 @@ from django.views.decorators.cache import never_cache
 
 from . import branding
 
-PWA_CACHE_VERSION = 96
+PWA_CACHE_VERSION = 99
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 4,
     "kiosk": PWA_CACHE_VERSION + 2,
@@ -17,21 +17,21 @@ PWA_SURFACE_CACHE_VERSIONS = {
 
 PWA_SURFACES: dict[str, dict[str, str]] = {
     "admin": {
-        "name": "Fliegerlager Verwaltung",
+        "name": "CampTower Verwaltung",
         "short_name": "Verwaltung",
         "scope": "/",
         "start_url": "/camps/",
         "icon": "camptower-icon",
     },
     "kiosk": {
-        "name": "Fliegerlager",
-        "short_name": "Fliegerlager",
+        "name": "CampTower",
+        "short_name": "CampTower",
         "scope": "/kiosk/",
         "start_url": "/kiosk/",
         "icon": "camptower-icon",
     },
     "central": {
-        "name": "Fliegerlager Kiosk",
+        "name": "CampTower Zentralkiosk",
         "short_name": "Kiosk",
         "scope": "/central/kiosk/",
         "start_url": "/central/kiosk/",

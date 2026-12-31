@@ -112,8 +112,8 @@ def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_ca
 
     assert job["runs-on"] == "ubuntu-24.04"
     assert container["image"] == (
-        "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
-        "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
+        "mcr.microsoft.com/playwright:v1.66.1-noble@sha256:"
+        "6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
     )
     assert "python scripts/check_playwright_image.py" in run_commands
     assert "python -m pip install -r requirements-dev.txt" in run_commands

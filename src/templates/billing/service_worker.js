@@ -93,7 +93,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
-  event.waitUntil(self.registration.showNotification(data.title || "Fliegerlager", {
+  event.waitUntil(self.registration.showNotification(data.title || "CampTower", {
     body: data.body || "Es gibt eine neue Nachricht.",
     lang: "de-DE",
     icon: "{{ notification_icon_url|escapejs }}",

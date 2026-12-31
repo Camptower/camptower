@@ -355,7 +355,14 @@
   background: var(--panel-soft);
 }
 
+#summary-dialog .kiosk-dialog-summary__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
 #summary-dialog .kiosk-dialog-summary strong {
+  margin-inline-start: auto;
   font-family: "Spline Sans Mono", ui-monospace, monospace;
 }
 
@@ -596,8 +603,54 @@
 
 .kiosk-page-layout__document-actions { gap: 0.75rem; }
 .kiosk-page-layout__archive-links { gap: 0.5rem; margin-top: 0.5rem; }
-.kiosk-page-layout__invoice-table { margin-bottom: 2rem; }
+.kiosk-page-layout__invoice-table { margin-bottom: 2rem; container-type: inline-size; }
+/* Only the wrapper may scroll. WebKit otherwise retains an old table scroll
+   width when changing from a desktop to a tablet viewport. */
+.kiosk-page-layout__invoice-table table { display: table; overflow: visible; }
+.kiosk-page-layout__invoice-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
 .kiosk-page-layout__numeric-cell { text-align: right; }
+.kiosk-page-layout__numeric-cell > span { display: none; }
+
+/* Keep the position with its amounts in narrow invoice dialogs. */
+@container (max-width: 40rem) {
+  .kiosk-page-layout__invoice-table table {
+    display: block;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .kiosk-page-layout__invoice-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .kiosk-page-layout__invoice-table tbody { display: grid; gap: 12px; }
+  .kiosk-page-layout__invoice-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel-soft);
+  }
+  .kiosk-page-layout__invoice-table td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  td.kiosk-page-layout__numeric-cell {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kiosk-page-layout__numeric-cell > span { display: inline; color: var(--muted); }
+}
 
 .kiosk-page-layout__empty-table-cell {
   padding: 2rem 0;
@@ -823,6 +876,47 @@
   margin-block-start: 16px;
 }
 
+/* Account, line items and cancellation · Stitch node_9483487582109652059 */
+:is(#checkin-dialog, #quick-bookings-dialog, #quick-cancel-dialog, #summary-dialog, [id^="meal-day-detail-"]) {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 16px;
+}
+
+:is(#checkin-dialog, #quick-bookings-dialog, #quick-cancel-dialog, #summary-dialog, [id^="meal-day-detail-"]) button,
+#pin-change-dialog .kiosk-edit-dialog__body button {
+  min-block-size: 44px;
+  border-radius: 8px;
+}
+
+#quick-cancel-form .dialog-actions { gap: 8px; margin: 0; }
+.quick-booking-row { border-radius: 12px; }
+.quick-booking-row__meta { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.quick-booking-row__meta > div { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.quick-booking-row__meta > div:first-child { flex-basis: 100%; }
+
+@media (max-width: 780px) {
+  .quick-booking-row { grid-template-areas: "main" "meta" "action"; }
+}
+
+.quick-cancel-details {
+  gap: 8px;
+  margin-block: 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.quick-cancel-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.quick-cancel-details dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .kiosk-checkin-nights {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
@@ -896,14 +990,29 @@
   }
 }
 
-/* Below 23rem the central timer would squeeze the identity between four controls. */
+/* Let the actual name, camp and controls determine when both groups fit. */
+.kiosk-shell .kiosk-live-header--central:not(.kiosk-shifts-header) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.kiosk-live-header--central:not(.kiosk-shifts-header) .kiosk-live-header__brand { flex-basis: max-content; }
+.kiosk-live-header--central:not(.kiosk-shifts-header) .kiosk-nav { margin-inline-start: auto; }
+
+.kiosk-live-header--central:not(.kiosk-shifts-header) .kiosk-nav .button { border-color: var(--line-strong); }
+
+.kiosk-live-header--central:not(.kiosk-shifts-header) .kiosk-nav .button:focus-visible,
+:is(#checkin-dialog, #quick-bookings-dialog, #quick-cancel-dialog, #summary-dialog, [id^="meal-day-detail-"]) :focus-visible {
+  outline-color: var(--focus);
+}
+
+/* The compact menu and camp omit their text labels below 550px. Keep both
+   groups on separate rows until the full labels can take part in wrapping. */
+@media (max-width: 550px) {
+  .kiosk-live-header--central:not(.kiosk-shifts-header) .kiosk-live-header__brand { flex-basis: 100%; }
+}
+
 @media (max-width: 23rem) {
-  .kiosk-shell .kiosk-live-header--central:not(.kiosk-shifts-header) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .kiosk-live-header--central .kiosk-nav { justify-content: flex-end; }
+  .kiosk-shifts-header.kiosk-live-header--central .kiosk-nav { justify-content: flex-end; }
 
   .kiosk-shell .kiosk-shifts-header.kiosk-live-header--central {
     display: grid;

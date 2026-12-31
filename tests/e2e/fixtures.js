@@ -164,8 +164,16 @@ const test = base.extend({
 });
 
 // WebKit can cancel a late font request when the next navigation starts.
-async function waitForPageFonts(page, url) {
+async function waitForPageFonts(page, url, javaScriptEnabled = true) {
   await page.waitForURL(url, { waitUntil: "load" });
+  if (!javaScriptEnabled && page.context().browser().browserType().name() === "firefox") {
+    // Firefox does not settle in-page promises with scripts disabled. Poll the same font set from the runner.
+    await expect.poll(() => page.evaluate(() => {
+      document.body.getBoundingClientRect();
+      return document.fonts.status;
+    })).toBe("loaded");
+    return;
+  }
   await page.evaluate(async () => {
     // Force the first layout to discover fonts before reading the ready promise.
     document.body.getBoundingClientRect();
@@ -173,6 +181,32 @@ async function waitForPageFonts(page, url) {
   });
 }
 
+// Compare with the system palette, which differs between browsers and themes.
+async function expectForcedDialogFocus(control) {
+  const page = control.page();
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(control).toBeFocused();
+  const colors = await control.evaluate(button => {
+    const sample = document.createElement("span");
+    sample.style.color = "CanvasText";
+    button.after(sample);
+    const canvasText = getComputedStyle(sample).color;
+    sample.remove();
+    return {
+      forced: matchMedia("(forced-colors: active)").matches,
+      visible: button.matches(":focus-visible"),
+      canvasText,
+    };
+  });
+  expect(colors.forced).toBe(true);
+  expect(colors.visible).toBe(true);
+  await expect(control).toHaveCSS("outline-style", "solid");
+  await expect(control).toHaveCSS("outline-width", "3px");
+  await expect(control).toHaveCSS("outline-color", colors.canvasText);
+  await page.emulateMedia({ forcedColors: "none" });
+}
+
+exports.expectForcedDialogFocus = expectForcedDialogFocus;
 exports.waitForPageFonts = waitForPageFonts;
 exports.test = test;
 exports.expect = expect;

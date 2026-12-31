@@ -1895,6 +1895,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 
 ### Paket 3 Konto und Sitzung
 
+**K13, A4, K5, K4, K7, K12 und N8 sind in Arbeit.** Der [Vergleich von Konto und Sitzung](stitch-review/konto-sitzung/README.md) enthält die neuen Bildpaare, Messwerte und Gegenproben. Die Tabelle dokumentiert den Ausgangszustand. Als behoben gelten die Befunde erst nach geprüfter Übernahme auf Main.
+
 **Ziel und Reihenfolge.** Vor dem Storno, vor der Familienänderung und während der automatischen Abmeldung muss klar sein, wessen Konto betroffen ist. Zuerst K13, A4 und K5, dann Zuordnung und Betragsdarstellung. Der bestehende Frühstücksweg aus #835 ist Gegenprobe für Rollen, Sperrzeiten und Fokus. Die Bestätigung für die Familienabrechnung liefert das modale Muster für Paket 4 und 5.
 
 | ID · Schwere | Stand und Ursache auf Main | Änderung und Abnahme | Stitch |
@@ -1914,6 +1916,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 **Browserabnahme.** In `fliegerlager.spec.js` und `kiosk_mobile_balance_session.spec.js` die Übergänge privat und zentral mit langen Namen bei 320, 368/369 und 390 px, Tablet 1024 × 768 und Desktop 1280 px prüfen. Zwei Konten vor und nach Schnellstorno kontrollieren. Familienrückfrage per Tab, Umschalt-Tab, Escape und ohne Skript. Mit kontrollierter Uhr im langen Check-in Warnstufen, aktiven Dialogwechsel, Mausrad, Touch, Tastatur und vollständige Untätigkeit prüfen. Die bestehende 120-s-Testkonfiguration meldet ohne Aktivität ab, auch wenn ein Dialog offen ist. Danach kein geschützter Inhalt über Zurück. PDF hell/dunkel mit weißem Papier, Inline-Ansicht, Download und Fokusrückgabe. **Screenshot-Regeln** 1.8, 1.12, 1.16, 2.11, 2.12, 2.14, 4.3, 6.6 und 7.16. Die Ausschlüsse 1.15 und 7.5 schützen vor künstlicher Verknappung und flüchtigen Stornoaktionen.
 
 ### Paket 4 Unterlagen und Vertretung
+
+**C2, C3, C5, C8, N5, C6, C4, C7, N3, N4 und C9 sind in Arbeit.** Der [Vergleich für Unterlagen und Vertretung](stitch-review/unterlagen-vertretung/README.md) dokumentiert den Ausgangsstand, die lokalen Korrekturen und die Gegenproben. Die folgende Tabelle und die ursprünglichen Belege bleiben unverändert. Erst nach geprüfter Übernahme auf Main gelten die Befunde als behoben.
 
 **Ziel und Reihenfolge.** Von der Leitung über die Zuordnung zur Einreichung und wieder zurück zur Prüfliste. Zuerst richtige Identität, bewusster Widerruf, korrigierbare Fehler und Freigabezustände absichern. Dann Einstieg, Status und Lesbarkeit derselben Formulare. Meldungsrahmen aus Paket 2, Rückfrage aus Paket 3, bestehende Korrektur- und Fortsetzungslogik aus [#679](https://github.com/Camptower/camptower/pull/679) erhalten.
 

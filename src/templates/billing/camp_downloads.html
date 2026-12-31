@@ -14,7 +14,7 @@
     <h2 id="download-accounting-heading">Abrechnung</h2>
     <div class="exportbar">
       <a class="button button-secondary" href="{% url 'export-settlements-csv' camp.pk %}">Abrechnung als CSV herunterladen</a>
-      <a class="button button-secondary" href="{% url 'export-workbook' camp.pk %}">Arbeitsmappe herunterladen</a>
+      <a class="button button-secondary" href="{% url 'export-workbook' camp.pk %}?filename=camptower">Arbeitsmappe herunterladen</a>
     </div>
   </section>
 

@@ -8,13 +8,14 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseNotFound
+from django.http import HttpRequest, HttpResponse, HttpResponseNotFound
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .consent_answers import bound_consent_form_values
+from .consent_answers import bound_consent_form_values, consent_answer_fields
 from .consent_guardian_access import InvalidGuardianAccess, consume_guardian_access, guardian_link_is_valid
 from .consent_payloads import ConsentPayloadValidationError, validate_consent_payload
 from .consent_requirements import current_guardian_submission
@@ -38,12 +39,31 @@ PENDING_LINK_SESSION_KEY = "consent_guardian_pending_link"
 
 
 class GuardianCodeForm(forms.Form):
-    ticket_id = forms.UUIDField(label="Einladung")
+    ticket_id = forms.UUIDField(
+        label="Einladung",
+        help_text=(
+            "Kopiere die Einladungskennung aus der E-Mail. "
+            "Sie hat fünf Gruppen aus Buchstaben und Ziffern im Format 8-4-4-4-12."
+        ),
+        error_messages={
+            "required": "Bitte gib die Einladungskennung ein.",
+            "invalid": "Übernimm die vollständige Einladungskennung mit den Bindestrichen.",
+        },
+        widget=forms.TextInput(attrs={"autocapitalize": "none", "spellcheck": "false"}),
+    )
     code = forms.RegexField(
         label="Einmalcode",
         regex=r"\A[0-9]{8}\Z",
         max_length=8,
-        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+        strip=False,
+        help_text="Gib alle acht Ziffern aus der E-Mail ein, auch eine Null am Anfang.",
+        error_messages={
+            "required": "Bitte gib den Einmalcode ein.",
+            "invalid": "Der Einmalcode besteht aus genau acht Ziffern ohne Leerzeichen.",
+            "max_length": "Der Einmalcode besteht aus genau acht Ziffern ohne Leerzeichen.",
+        },
+        # A visible, pasteable text field, but never send a previous code back in HTML.
+        widget=forms.PasswordInput(attrs={"type": "text", "autocomplete": "one-time-code", "inputmode": "numeric"}),
     )
 
 
@@ -120,7 +140,7 @@ def guardian_link_confirmation(request: HttpRequest) -> HttpResponse:
 @never_cache
 @require_http_methods(["GET", "POST"])
 def guardian_code_redemption(request: HttpRequest) -> HttpResponse:
-    form = GuardianCodeForm(request.POST or None)
+    form = GuardianCodeForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         return _redeem(request, form.cleaned_data["ticket_id"], "code", form.cleaned_data["code"])
     response = render(request, "billing/consent_guardian_redeem.html", {"form": form, "kind": "code"})
@@ -193,6 +213,8 @@ def _render_guardian_portal(
     definition: CampConsentDefinitionVersion,
     *,
     field_errors: dict[str, list[str]] | None = None,
+    upload_error: str = "",
+    status: int = 422,
 ) -> HttpResponse:
     """Render the portal after its contact and definition scope have been validated."""
     submissions = ConsentSubmission.objects.filter(profile=contact.profile, definition=definition)
@@ -206,14 +228,7 @@ def _render_guardian_portal(
     elif visible_submission is not None and visible_submission.status == ConsentSubmission.Status.REJECTED:
         form_values = submitted_answers
     errors = field_errors or {}
-    form_fields = [
-        {
-            "field": field,
-            "value": form_values.get(field["key"], ""),
-            "errors": errors.get(field["key"], []),
-        }
-        for field in definition.form_schema
-    ]
+    form_fields = consent_answer_fields(definition, form_values, errors, portal=True)
     submitted_fields = [
         {
             "field": field,
@@ -245,12 +260,14 @@ def _render_guardian_portal(
             "can_submit": visible_submission is None or visible_submission.status == ConsentSubmission.Status.REJECTED,
             "previous_submission": latest_submission.pk if latest_submission else 0,
             "form_fields": form_fields,
-            "form_errors": errors,
+            "form_errors": field_errors is not None,
+            "general_errors": errors.get("__all__", []),
+            "upload_error": upload_error,
             "accepted": field_errors is not None and request.POST.get("accept") == "yes",
             "submitted_fields": submitted_fields,
             "attachment_label": attachment_label,
         },
-        status=422 if field_errors is not None else 200,
+        status=status if field_errors is not None else 200,
     )
     response = _secure(response)
     # This page posts CSRF-protected forms. strict-origin retains browser Origin
@@ -399,28 +416,26 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
     if request.POST.get("version") != str(definition.pk) or request.POST.get("accept") != "yes":
         return HttpResponseNotFound()
 
-    uploaded_file = request.FILES.get("attachment")
+    field_errors: dict[str, list[str]] = {}
+    upload_error = ""
+    error_status = 422
     try:
-        payload = validate_consent_payload(definition, request.POST, uploaded_file)
+        payload = validate_consent_payload(definition, request.POST, request.FILES.get("attachment"))
     except ConsentPayloadValidationError as error:
-        if error.category in ("unsupported-upload", "mixed"):
-            return HttpResponseBadRequest("Reiche entweder die Online-Antworten oder eine Unterlage ein.")
-        if error.category in ("missing-upload", "invalid-upload"):
-            return _render_guardian_portal(
-                request, contact, definition, field_errors={"attachment": ["Bitte wähle die Datei erneut aus."]}
-            )
-        if error.category == "mode":
-            return HttpResponseBadRequest("Diese Erklärung kann nicht online eingereicht werden.")
+        payload = None
         if error.category == "answers":
-            return _render_guardian_portal(request, contact, definition, field_errors=error.message_dict)
-        return HttpResponseBadRequest("Diese Erklärung kann nicht eingereicht werden.")
+            field_errors = error.message_dict
+        elif error.category in ("unsupported-upload", "mode"):
+            error_status = 400
+            field_errors = {"__all__": error.messages}
+        else:
+            if error.category == "mixed":
+                error_status = 400
+            upload_error = f"{error.messages[0]} Bitte wähle die Datei erneut aus."
 
-    answers = payload.answers
-    attachment_data = payload.attachment_data
-    attachment_content_type = payload.attachment_content_type
-
+    # Recheck the grant and revision before redisplaying bound answers as well as before writing.
     with transaction.atomic():
-        if attachment_data is not None:
+        if payload is not None and payload.attachment_data is not None:
             lock_camp_attachment_quota(camp.pk)
         locked = _guardian_submission_context(request)
         if locked is None:
@@ -438,12 +453,38 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
             submissions.select_for_update(of=("self",)).defer("attachment_data").order_by("-revision").first()
         )
         current_submission = current_guardian_submission(submissions)
-        if current_submission is not None and current_submission.status != ConsentSubmission.Status.REJECTED:
-            return HttpResponse("Diese Erklärung wurde bereits eingereicht.", status=409)
         expected_previous = str(last_submission.pk if last_submission else 0)
-        if request.POST.get("previous", "0") != expected_previous:
-            return HttpResponse("Der Prüfstand wurde geändert. Bitte neu laden.", status=409)
-
+        already_submitted = (
+            current_submission is not None and current_submission.status != ConsentSubmission.Status.REJECTED
+        )
+        if already_submitted or request.POST.get("previous", "0") != expected_previous:
+            return _secure(
+                render(
+                    request,
+                    "billing/consent_problem.html",
+                    {
+                        "portal": True,
+                        "detail": (
+                            "Diese Erklärung wurde bereits eingereicht."
+                            if already_submitted
+                            else "Der Prüfstand wurde geändert. Bitte neu laden."
+                        ),
+                        "return_url": reverse("consent-guardian-portal"),
+                        "messages": (),
+                    },
+                    status=409,
+                )
+            )
+        if payload is None:
+            return _render_guardian_portal(
+                request,
+                locked_contact,
+                locked_definition,
+                field_errors=field_errors,
+                upload_error=upload_error,
+                status=error_status,
+            )
+        attachment_data = payload.attachment_data
         try:
             if attachment_data is not None:
                 enforce_camp_attachment_quota(locked_camp.pk, len(attachment_data))
@@ -458,9 +499,9 @@ def guardian_submit(request: HttpRequest) -> HttpResponse:
             definition=locked_definition,
             guardian_contact=locked_contact,
             revision=last_submission.revision + 1 if last_submission else 1,
-            answers=answers,
+            answers=payload.answers,
             attachment_data=attachment_data,
-            attachment_content_type=attachment_content_type,
+            attachment_content_type=payload.attachment_content_type,
             status=ConsentSubmission.Status.SUBMITTED,
         )
         submission.save()

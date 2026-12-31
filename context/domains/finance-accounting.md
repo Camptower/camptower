@@ -10,6 +10,8 @@
 
 Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen historischen Snapshot prüfen. Bei Schreibaktionen auch Rolle und Wiederholung prüfen; keine echten Zahlungs- oder Personendaten in Beispiele übernehmen.
 
+Der Kiosk nennt eine positive Restforderung „Offener Betrag“ (−), eine negative „Guthaben“ (+) und null „Ausgeglichen“. Im [PDF](../../src/billing/exporters.py#L791) gilt dieselbe Sicht auf den Kontostand. Positionen und Summen verwenden das [Euroformat der Webansicht](../../src/billing/templatetags/billing_format.py). Die Formatierung ändert weder die Werte im Abrechnungslauf noch CSV und XLSX.
+
 Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. „Finanzen → Abrechnungsläufe & Kostenstellen“ führt zur [Detailseite](../../src/templates/billing/camp_finance_details.html) mit den Summen und gespeicherten Läufen. Die [Übersicht](../../src/billing/dashboard_finance.py) zeigt positive offene Beträge und Guthaben getrennt. Der Saldo auf der Detailseite verrechnet beide Größen wie bisher. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft die Einstiege, die [Kennzahlentests](../../tests/test_dashboard_ui.py) prüfen die Beträge.
 
 ## Zahlung oder Kostenposition für eine Person erfassen
@@ -25,6 +27,10 @@ Die [Menge einer Kostenposition](../../tests/test_contextual_forms.py#L12) muss 
 Unter „Finanzen → Abrechnungsläufe & Kostenstellen“ können Admins [Kostenstellen anlegen und ihren Status ändern](../../src/billing/views.py). Eine Deaktivierung lässt den Namen und bestehende Auslagen unverändert. Admins und Bearbeiter wählen beim Freigeben einer Gemeinschaftsausgabe eine Vorgabe oder eine aktive Kostenstelle desselben Lagers. [Freigabe und Auswertung](../../src/billing/services.py) verwenden die stabile Kennung in `Expense.cost_center`. Eigene Kostenstellen werden separat ausgewertet. Sie verändern weder die Lagerpauschale noch die KJFP-Kategorien. Auch bei deaktivierten Kostenstellen behalten die aktuellen und gespeicherten Excel-Auswertungen den Namen.
 
 [Rollengrenzen, Zuordnung und Export](../../tests/test_cost_center_management.py) und [Validierung und Statuswechsel](../../tests/test_custom_cost_centers.py) prüfen diese Regeln.
+
+## Arbeitsmappe unter Downloads
+
+Der [Downloadlink](../../src/templates/billing/camp_downloads.html) wählt mit `?filename=camptower` den festen Dateinamen `camptower-<Jahr>.xlsx`. Der Dokumenttitel enthält Instanzname, Lager und Jahr. Direkte Aufrufe ohne diese Auswahl behalten `fliegerlager-<Jahr>.xlsx` und die bisherigen Metadaten. Beide Varianten verwenden dieselben Tabellen und Rollenprüfungen. [Dateivergleich](../../tests/test_visible_branding.py) und [Kontaktdaten je Rolle](../../tests/test_view_permissions.py).
 
 ## Finanzexport eines Lagers
 

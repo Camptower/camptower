@@ -1,4 +1,13 @@
-document.querySelector("[data-consent-review-resume]")?.focus();
+// The final card position depends on the responsive menu, fonts and preceding rows.
+const resume = document.querySelector("[data-consent-review-resume]");
+if (resume) {
+  resume.focus({ preventScroll: true });
+  const showDecision = () => {
+    if (document.activeElement === resume) resume.scrollIntoView({ block: "start" });
+  };
+  showDecision();
+  window.addEventListener("load", () => document.fonts.ready.then(showDecision), { once: true });
+}
 
 /* Read-only display of normalized signature strokes, never inserted as HTML. */
 (() => {

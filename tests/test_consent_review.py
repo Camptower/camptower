@@ -869,3 +869,235 @@ def test_kiosk_identity_cannot_review(kiosk_client):
     assert kiosk_client.post(review_url(camp, item), {"decision": "approved"}).status_code == 302
     item.refresh_from_db()
     assert item.status == "submitted"
+
+
+@pytest.mark.parametrize("reason", ["  ", "<script>" + "a" * 2000])
+def test_review_correction_keeps_decision_context_and_rechecks_on_retry(client, reason):
+    camp = CampFactory()
+    submission = make_submission(ParticipantFactory(camp=camp), make_published_definition(camp))
+    client.force_login(SuperUserActorFactory())
+    data = {
+        "decision": "rejected",
+        "reason": reason,
+        "return_page": "1",
+        "return_position": "0",
+        "return_status": "submitted",
+    }
+    url = review_url(camp, submission)
+    response = client.post(url, data)
+    html = response.content.decode()
+    assert response.status_code == 400
+    submission.refresh_from_db()
+    assert submission.status == "submitted" and submission.reviewed_by is None
+    assert submission.definition.title in html and str(submission.profile.participant) in html
+    assert f'href="#reason-{submission.pk}"' in html
+    assert f'id="reason-error-{submission.pk}"' in html
+    assert 'name="decision" value="rejected"' in html
+    assert 'name="decision" value="approved"' not in html
+    assert 'aria-invalid="true"' in html
+    assert "<script>aaa" not in html
+    if reason.strip():
+        assert "&lt;script&gt;" + "a" * 2000 in html
+        assert "höchstens 2.000 Zeichen" in html
+    else:
+        assert "Bitte gib einen Grund für die Rückgabe an." in html
+    assert client.post(url, {**data, "reason": "Bitte ergänzen."}).status_code == 302
+    conflict = client.post(url, data)
+    assert conflict.status_code == 409
+    body = conflict.content.decode()
+    assert f'href="/camps/{camp.pk}/consent/submissions/?' in body
+    assert "status=submitted" in body and "Prüfentscheidung gespeichert." not in body
+    submission.refresh_from_db()
+    assert submission.rejection_reason == "Bitte ergänzen."
+
+
+@pytest.mark.parametrize(
+    "decision, reason",
+    [(["rejected", "approved"], "Ergänzen"), ("rejected", ["Zuerst", "Danach"]), ("rejected", "Test\x00grund")],
+    ids=["ambiguous-choice", "ambiguous-reason", "invalid-reason"],
+)
+def test_review_rejects_ambiguous_or_invalid_corrections(client, decision, reason):
+    camp = CampFactory()
+    submission = make_submission(ParticipantFactory(camp=camp), make_published_definition(camp))
+    client.force_login(SuperUserActorFactory())
+    response = client.post(review_url(camp, submission), {"decision": decision, "reason": reason})
+    submission.refresh_from_db()
+    assert submission.status == "submitted" and submission.reviewed_by is None
+    assert not submission.rejection_reason and not submission.reviewed_at
+    assert response.status_code == 400
+    assert b"\x00" not in response.content
+    assert "Zurück zur Prüfliste" in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "scan", [None, b"kein PDF", b"x" * (10 * 1024 * 1024 + 1)], ids=["empty", "invalid", "oversized"]
+)
+def test_paper_fields_survive_scan_failure_and_own_correction(client, scan):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from tests.test_consent_guardian_submissions import _guardian_setup, _valid_pdf
+
+    camp, child, profile, contact, definition = _guardian_setup(input_mode="upload")
+    client.force_login(SuperUserActorFactory())
+    url = reverse("consent-paper-intake", args=[camp.pk])
+    data = {
+        "subject": f"participant:{child.pk}",
+        "definition": str(definition.pk),
+        "declarant_role": "guardian",
+        "guardian_contact": str(contact.pk),
+    }
+    if scan is not None:
+        data["attachment"] = SimpleUploadedFile("falsch.pdf", scan, "application/pdf")
+    response = client.post(url, data)
+    assert response.status_code == 422
+    assert not ConsentSubmission.objects.filter(profile=profile).exists()
+    html = response.content.decode()
+    assert html.count("<main") == 1
+    assert 'href="#attachment"' in html and 'aria-invalid="true"' in html
+    assert "erneut" in html and "[&#x27;" not in html and "falsch.pdf" not in html
+    for key in ("subject", "definition", "declarant_role", "guardian_contact"):
+        select = html.split(f'<select id="{key}"')[1].split("</select>")[0]
+        assert f'value="{data[key]}" selected' in select
+    data["attachment"] = SimpleUploadedFile("scan.pdf", _valid_pdf(), "application/pdf")
+    assert client.post(url, data).status_code == 302
+    saved = ConsentSubmission.objects.get(profile=profile)
+    assert saved.status == "submitted" and saved.guardian_contact_id == contact.pk
+    assert saved.definition_id == definition.pk and saved.received_by_id == int(client.session["_auth_user_id"])
+
+
+def test_paper_wrong_role_and_new_lock_do_not_store_or_leak_upload(client, monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from billing import consent_admin
+    from tests.test_consent_guardian_submissions import _guardian_setup, _valid_pdf
+
+    camp, child, _, contact, definition = _guardian_setup(input_mode="upload")
+    client.force_login(SuperUserActorFactory())
+    url = reverse("consent-paper-intake", args=[camp.pk])
+    data = {"subject": f"participant:{child.pk}", "definition": definition.pk, "declarant_role": "self"}
+    response = client.post(url, data)
+    assert response.status_code == 400
+    assert b'href="#declarant_role"' in response.content
+    assert f'value="participant:{child.pk}" selected' in response.content.decode()
+    validate = consent_admin.validate_consent_upload
+
+    def disable_during_validation(upload):
+        validated = validate(upload)
+        CampFeatureOverride.objects.filter(camp=camp, feature_id="consent").update(enabled=False)
+        return validated
+
+    monkeypatch.setattr(consent_admin, "validate_consent_upload", disable_during_validation)
+    response = client.post(
+        url,
+        {
+            **data,
+            "declarant_role": "guardian",
+            "guardian_contact": contact.pk,
+            "attachment": SimpleUploadedFile("scan.pdf", _valid_pdf(), "application/pdf"),
+        },
+    )
+    assert response.status_code == 403
+    assert b"<main" in response.content and b'href="/camps/' in response.content
+    assert str(child) not in response.content.decode() and contact.email not in response.content.decode()
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_review_history_labels_replaced_version_outside_current_status_filter(client):
+    camp = CampFactory()
+    participant = ParticipantFactory(camp=camp)
+    old = make_submission(participant, make_published_definition(camp))
+    new = make_submission(participant, make_published_definition(camp, version=2))
+    client.force_login(SuperUserActorFactory())
+    url = reverse("consent-submissions", args=[camp.pk])
+    unfiltered = client.get(url).content.decode()
+    assert old.definition.title in unfiltered and new.definition.title in unfiltered
+    assert "Fassung abgelöst" in unfiltered and "Damaliger Prüfstatus" in unfiltered
+    assert review_url(camp, old) not in unfiltered and review_url(camp, new) in unfiltered
+    filtered = client.get(url, {"status": "submitted"})
+    assert filtered.context["status_totals"]["submitted"] == 1
+    assert [row.pk for row in filtered.context["submissions"]] == [new.pk]
+    assert client.post(review_url(camp, old), {"decision": "approved"}).status_code == 409
+    assert ConsentSubmission.objects.filter(status="submitted").count() == 2
+
+
+def test_review_last_card_places_single_success_inside_empty_result(client):
+    camp = CampFactory()
+    item = make_submission(ParticipantFactory(camp=camp), make_published_definition(camp))
+    client.force_login(SuperUserActorFactory())
+    response = client.post(
+        review_url(camp, item),
+        {
+            "decision": "approved",
+            "return_status": "submitted",
+            "return_page": "1",
+            "return_position": "0",
+        },
+        follow=True,
+    )
+    body = response.content.decode()
+    assert response.status_code == 200 and response.context["status_filter"] == "submitted"
+    assert body.count("Prüfentscheidung gespeichert.") == body.count("data-consent-review-resume") == 1
+    assert body.index("data-consent-review-resume") < body.index("Prüfentscheidung gespeichert.")
+    assert response.context["status_totals"]["submitted"] == 0
+
+
+def test_paper_intake_no_longer_offers_upload_when_successor_is_online_only(client):
+    from tests.test_consent_guardian_submissions import _guardian_setup
+
+    camp, child, _, _, old = _guardian_setup(input_mode="upload")
+    new = CampConsentDefinitionVersion.objects.create(
+        camp=camp,
+        key=old.key,
+        version=2,
+        kind="declaration",
+        title="Aktuelle Onlinefassung",
+        declarant_role="guardian",
+        text="Nur online",
+        input_mode="online",
+    )
+    new.publish()
+    client.force_login(SuperUserActorFactory())
+    url = reverse("consent-paper-intake", args=[camp.pk])
+    assert client.get(url).context["definitions"] == []
+    result = client.post(url, {"subject": f"participant:{child.pk}", "definition": old.pk})
+    assert result.status_code == 409
+    assert f'href="{url}"' in result.content.decode()
+    assert not ConsentSubmission.objects.exists()
+
+
+def test_paper_intake_rechecks_eligibility_after_the_file_has_been_decoded(client, monkeypatch):
+    from datetime import date
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from billing import consent_admin
+    from billing.models import Participant
+    from tests.test_consent_guardian_submissions import _valid_pdf
+    from tests.test_consent_requirements import make_definition
+
+    camp = CampFactory(starts_on=date(2027, 8, 1))
+    child = ParticipantFactory(camp=camp, birth_date=date(2015, 8, 1))
+    CampFeatureOverride.objects.create(camp=camp, feature_id="consent", enabled=True)
+    definition = make_definition(camp, target_group="minors", input_mode="upload")
+    validate = consent_admin.validate_consent_upload
+
+    def change_age_after_decode(upload):
+        result = validate(upload)
+        Participant.objects.filter(pk=child.pk).update(birth_date=date(1980, 8, 1))
+        return result
+
+    monkeypatch.setattr(consent_admin, "validate_consent_upload", change_age_after_decode)
+    client.force_login(SuperUserActorFactory())
+    url = reverse("consent-paper-intake", args=[camp.pk])
+    result = client.post(
+        url,
+        {
+            "subject": f"participant:{child.pk}",
+            "definition": definition.pk,
+            "declarant_role": "self",
+            "attachment": SimpleUploadedFile("scan.pdf", _valid_pdf(), "application/pdf"),
+        },
+    )
+    assert result.status_code == 409
+    assert f'href="{url}"' in result.content.decode()
+    assert not ConsentSubmission.objects.exists() and not ConsentProfile.objects.filter(participant=child).exists()

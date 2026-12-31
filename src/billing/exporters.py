@@ -11,10 +11,12 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
+from . import branding
 from .importers import REQUIRED_PARTICIPANT_COLUMNS
 from .models import Camp, Charge, DrinkEntry, Participant, Settlement, SettlementRun
 from .services import calculate_camp_settlements, calculate_participant_settlement, get_cost_center_evaluation, money
 from .spreadsheet_security import SPREADSHEET_FORMULA_PREFIXES, safe_spreadsheet_cell
+from .templatetags.billing_format import money_eur
 
 CSV_FORMULA_PREFIXES = SPREADSHEET_FORMULA_PREFIXES
 PDF_CONTENT_BOTTOM = 55
@@ -23,6 +25,7 @@ PDF_META_LINE_HEIGHT = 11
 PDF_BOOKING_REFERENCES_PER_LINE = 6
 PDF_FIRST_PAGE_TABLE_TOP_OFFSET = 235
 PDF_TABLE_HEADER_SPACING = 22
+PDF_QUANTITY_RIGHT = A4[0] - 140  # Leave 90 pt for the signed amount and its thousands separators.
 PDF_SUMMARY_TOP_SPACING = 10
 PDF_SUMMARY_FINAL_SPACING = 4
 PDF_PAYMENT_TOP_SPACING = 14
@@ -443,8 +446,12 @@ def _write_tariff_columns(sheet, tariffs: dict[int, tuple[str, Decimal]]) -> Non
         sheet.cell(row, column + 1, factor).number_format = "0.0000"
 
 
-def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> HttpResponse:
+def camp_workbook_response(
+    camp: Camp, *, include_contact_pii: bool = True, use_product_filename: bool = False
+) -> HttpResponse:
     workbook = Workbook()
+    if use_product_filename:
+        workbook.properties.title = safe_spreadsheet_cell(f"{branding.current()} · {camp.name} {camp.year}")
     summary = workbook.active
     summary.title = "Abrechnung"
     summary.append(
@@ -537,7 +544,9 @@ def camp_workbook_response(camp: Camp, *, include_contact_pii: bool = True) -> H
         output.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = f'attachment; filename="fliegerlager-{camp.year}.xlsx"'
+    # Direct links and automated clients retain the original filename.
+    prefix = "camptower" if use_product_filename else "fliegerlager"
+    response["Content-Disposition"] = f'attachment; filename="{prefix}-{camp.year}.xlsx"'
     return response
 
 
@@ -577,7 +586,7 @@ def _draw_invoice_table_header(pdf, y: float) -> float:
     pdf.setFillColorRGB(1, 1, 1)
     pdf.setFont("Helvetica-Bold", 9)
     pdf.drawString(58, y, "POSITION")
-    pdf.drawRightString(width - 120, y, "MENGE")
+    pdf.drawRightString(PDF_QUANTITY_RIGHT, y, "MENGE")
     pdf.drawRightString(width - 58, y, "SUMME")
     pdf.setFillColorRGB(*PDF_TEXT_DARK)
     return y - PDF_TABLE_HEADER_SPACING
@@ -725,6 +734,12 @@ def _format_invoice_date(value: Any) -> str:
     return f"{day}.{month}.{year}"
 
 
+def _invoice_amount(value: Decimal, positive_sign: str) -> str:
+    """Use the web currency format while retaining the invoice's debit and credit signs."""
+    prefix = f"{positive_sign} " if value > 0 else ""
+    return prefix + money_eur(value)
+
+
 def _draw_invoice_line(
     pdf,
     y: float,
@@ -736,11 +751,19 @@ def _draw_invoice_line(
     booking_references: Sequence[str],
 ) -> float:
     width, _ = A4
+    quantity_text = str(quantity)
+    _draw_fitted_text(
+        pdf,
+        label[:80],
+        50,
+        y,
+        max_width=PDF_QUANTITY_RIGHT - 58 - stringWidth(quantity_text, "Helvetica", 10),
+        font_name="Helvetica",
+        font_size=10,
+    )
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(50, y, label[:80])
-    pdf.drawRightString(width - 120, y, str(quantity))
-    total_str = f"- {total:.2f} €" if total > 0 else f"{total:.2f} €"
-    pdf.drawRightString(width - 50, y, total_str)
+    pdf.drawRightString(PDF_QUANTITY_RIGHT, y, quantity_text)
+    pdf.drawRightString(width - 50, y, _invoice_amount(total, "-"))
 
     metadata_y = y - PDF_META_LINE_HEIGHT
     formatted_date = _format_invoice_date(occurred_on)
@@ -781,20 +804,15 @@ def _draw_sum_block(pdf, y, items):
     pdf.setStrokeColorRGB(0, 0, 0)
 
     for label, value in items:
-        if label in ["Brutto", "Soll"]:
-            val_str = f"- {value:.2f} €" if value > 0 else f"{value:.2f} €"
-        elif label in ["Förderung", "Gezahlt", "Vorgestreckt"]:
-            val_str = f"+ {value:.2f} €" if value > 0 else f"{value:.2f} €"
+        if label in ("Brutto", "Soll"):
+            val_str = _invoice_amount(value, "-")
+        elif label in ("Förderung", "Gezahlt", "Vorgestreckt"):
+            val_str = _invoice_amount(value, "+")
         elif label == "Offen":
             label = "Kontostand"
-            if value > 0:
-                val_str = f"- {value:.2f} €"
-            elif value < 0:
-                val_str = f"+ {abs(value):.2f} €"
-            else:
-                val_str = "0.00 €"
+            val_str = _invoice_amount(abs(value), "+" if value < 0 else "-")
         else:
-            val_str = f"{value:.2f} €"
+            val_str = money_eur(value)
 
         is_final = label == "Kontostand"
 
@@ -807,7 +825,7 @@ def _draw_sum_block(pdf, y, items):
         else:
             pdf.setFont("Helvetica", 11)
 
-        pdf.drawString(width - 220, y, f"{label}:")
+        pdf.drawString(width - 230, y, f"{label}:")
         pdf.drawRightString(width - 50, y, val_str)
         y -= PDF_LINE_HEIGHT
 

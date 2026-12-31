@@ -15,3 +15,5 @@ Migration 0110 ermöglicht die Einschränkung auf einen bereits extern
 freigegebenen Dienst. [Anmeldung und Auslieferung](../../src/billing/push_endpoints.py)
 prüfen die Auswahl. [Betreibertests](../../tests/test_operator_policy.py)
 prüfen auch abweichende externe Freigaben und abgelehnte Ziele.
+
+Die [Testmail](../../src/billing/email_delivery.py) und der [Passwortversand der Verwaltung](../../src/billing/account_recovery.py) verwenden den öffentlichen Instanznamen. Steuerzeichen und der reservierte Recovery-Platzhalter führen zum Standardnamen CampTower. Bereits vorgemerkte Mails behalten ihren Text. Absender und Antwortadresse folgen weiterhin den Versandeinstellungen. [Versandtests](../../tests/test_mail_provider_integration.py) und [Wiederherstellung](../../tests/test_account_recovery.py).

@@ -1,0 +1,13 @@
+{% extends problem_base|default:"base.html" %}
+{% load static %}
+{% block title %}Unterlagen · Stand prüfen{% endblock %}
+{% block site_header %}{% if portal %}{% include "includes/guardian_portal_header.html" %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block profile_styles %}{% if portal %}<link rel="stylesheet" href="{% static 'billing/guardian-code.css' %}">{% endif %}{% endblock %}
+{% block content %}
+  <section class="login-card system-status-card" aria-labelledby="consent-problem-title">
+    <h1 id="consent-problem-title">Unterlagen prüfen</h1>
+    <p class="message error" role="alert">{{ detail }}</p>
+    <p>Diese Anfrage hat nichts gespeichert.</p>
+    <a class="button" href="{{ return_url }}">Aktuellen Stand öffnen</a>
+  </section>
+{% endblock %}

@@ -1,0 +1,227 @@
+Befund,Engine,Breite×Höhe in CSS-Pixeln,Darstellung,Messpunkt,Main 27375f6,Paket 4,Einheit
+C2,Chromium,320×568,hell,Label bis Namensfeld,–,4,px
+C2,Chromium,320×568,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,320×568,hell,Abstand beider Widerrufsaktionen,–,155,px
+C2,Chromium,390×884,hell,Label bis Namensfeld,2.5,4,px
+C2,Chromium,390×884,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,390×884,hell,Abstand beider Widerrufsaktionen,14,132.5,px
+C2,Chromium,390×884,dunkel,Label bis Namensfeld,2.5,4,px
+C2,Chromium,390×884,dunkel,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,390×884,dunkel,Abstand beider Widerrufsaktionen,14,132.5,px
+C2,Chromium,559×768,hell,Label bis Namensfeld,–,4,px
+C2,Chromium,559×768,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,559×768,hell,Abstand beider Widerrufsaktionen,–,132.5,px
+C2,Chromium,560×768,dunkel,Label bis Namensfeld,–,4,px
+C2,Chromium,560×768,dunkel,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,560×768,dunkel,Abstand beider Widerrufsaktionen,–,132.5,px
+C2,Chromium,561×768,hell,Label bis Namensfeld,–,4,px
+C2,Chromium,561×768,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,561×768,hell,Abstand beider Widerrufsaktionen,–,132.5,px
+C2,Chromium,568×320,dunkel,Label bis Namensfeld,–,4,px
+C2,Chromium,568×320,dunkel,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,568×320,dunkel,Abstand beider Widerrufsaktionen,–,132.5,px
+C2,Chromium,820×1180,hell,Label bis Namensfeld,–,4,px
+C2,Chromium,820×1180,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,820×1180,hell,Abstand beider Widerrufsaktionen,–,110,px
+C2,Chromium,820×1180,dunkel,Label bis Namensfeld,–,4,px
+C2,Chromium,820×1180,dunkel,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,820×1180,dunkel,Abstand beider Widerrufsaktionen,–,110,px
+C2,Chromium,1024×768,hell,Label bis Namensfeld,–,4,px
+C2,Chromium,1024×768,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,1024×768,hell,Abstand beider Widerrufsaktionen,–,110,px
+C2,Chromium,1280×1024,hell,Label bis Namensfeld,2.5,4,px
+C2,Chromium,1280×1024,hell,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,1280×1024,hell,Abstand beider Widerrufsaktionen,14,110,px
+C2,Chromium,1440×1024,dunkel,Label bis Namensfeld,2.5,4,px
+C2,Chromium,1440×1024,dunkel,Gruppenabstand im Kontaktformular,–,16,px
+C2,Chromium,1440×1024,dunkel,Abstand beider Widerrufsaktionen,14,110,px
+C3,Chromium,390×844,hell,"Papiernachweis, Dateifehler",200,422,HTTP
+C3,Chromium,390×844,hell,"Fehlerübersicht, Oberkante",–,289.14,px
+C3,Chromium,390×844,hell,"Absenden, Höhe",44,44,px
+C3,Chromium,1440×960,dunkel,"Papiernachweis, Dateifehler",200,422,HTTP
+C3,Chromium,1440×960,dunkel,"Fehlerübersicht, Oberkante",–,239.11,px
+C3,Chromium,1440×960,dunkel,"Absenden, Höhe",36,44,px
+C5,Chromium,390×844,dunkel,"Feldfehler privat, Oberkante der ersten Fehlerhilfe nach POST",1410.67,408.33,px
+C5,Chromium,390×844,dunkel,"Feldfehler privat, Abstand Beschriftung zum Eingabefeld",2.5,4.0,px
+C5,Chromium,390×844,dunkel,"Dateifehler zentral, Oberkante der ersten Fehlerhilfe nach POST",1750.92,408.33,px
+C5,Chromium,390×844,dunkel,"Dateifehler zentral, Abstand Beschriftung zum Eingabefeld",2.5,4.0,px
+C5,Chromium,1280×1024,hell,"Feldfehler privat, Oberkante der ersten Fehlerhilfe nach POST",1122.61,512.27,px
+C5,Chromium,1280×1024,hell,"Feldfehler privat, Abstand Beschriftung zum Eingabefeld",2.5,4.0,px
+C5,Chromium,1280×1024,hell,"Dateifehler zentral, Oberkante der ersten Fehlerhilfe nach POST",1414.86,512.27,px
+C5,Chromium,1280×1024,hell,"Dateifehler zentral, Abstand Beschriftung zum Eingabefeld",2.5,4.0,px
+C5,Chromium,390×844,hell,Fokusring am Feld nach Fehlerlink,1.82,9.82,zu 1
+C5,Chromium,1440×900,dunkel,Fokusring am Feld nach Fehlerlink,1.31,10.01,zu 1
+C5,Chromium,640×512,dunkel,Fokusring am Feld nach Fehlerlink bei 200 % Zoom,1.31,10.01,zu 1
+C8,Chromium,390×844,hell,"Zeichenfeld, Höhe",91.39,160,px
+C8,Chromium,1440×900,dunkel,"Zeichenfeld, Höhe",155,160,px
+C8,Chromium,390×844,hell,"Öffner, Höhe",22.5,46.5,px
+C8,Chromium,390×844,hell,"Alternative, Höhe",18,44,px
+C8,Chromium,390×844,hell,Alternative bis Einreichen,2,8,px
+C8,Chromium,1440×900,dunkel,"Einreichen, Höhe",36,44,px
+N5,Chromium,390×884,hell,Ziel des Einstiegs,edit,features,Route im Lager
+N5,Chromium,390×884,hell,"Schalter, Höhe",–,44,px
+N5,Chromium,1280×1024,dunkel,Ziel des Einstiegs,edit,features,Route im Lager
+N5,Chromium,1280×1024,dunkel,"Schalter, Höhe",–,44,px
+C6,Chromium,390×844,hell,Abstand zweier Anforderungen,0.0,12.0,px
+C6,Chromium,390×844,hell,"Rückweg, Höhe",22.5,44,px
+C6,Chromium,1440×960,dunkel,Abstand zweier Anforderungen,0.0,12.0,px
+C6,Chromium,1440×960,dunkel,"Rückweg, Höhe",22.5,44,px
+C4,Chromium,390×884,hell,"Editor, erstes Label bis Feld",2.5,4.0,px
+C4,Chromium,390×884,hell,"Editor, erstes Feld bis nächstes Label",2.0,16.0,px
+C4,Chromium,390×884,hell,"Editor, Abschnittsabstand",normal,24px,CSS gap
+C4,Chromium,1280×1024,dunkel,"Editor, erstes Label bis Feld",2.5,4.0,px
+C4,Chromium,1280×1024,dunkel,"Editor, erstes Feld bis nächstes Label",2.0,16.0,px
+C4,Chromium,1280×1024,dunkel,"Editor, Abschnittsabstand",normal,24px,CSS gap
+C4,Chromium,390×844,hell,"Papier, erstes Label bis Feld",14.0,4.0,px
+C4,Chromium,390×844,hell,"Papier, erstes Feld bis nächstes Label",14.0,16.0,px
+C4,Chromium,1440×960,dunkel,"Papier, erstes Label bis Feld",14.0,4.0,px
+C4,Chromium,1440×960,dunkel,"Papier, erstes Feld bis nächstes Label",14.0,16.0,px
+C4,Chromium,320×640,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,320×640,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,390×844,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,390×844,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,559×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,559×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,560×884,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,560×884,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,561×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,561×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,820×1024,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,820×1024,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,1024×768,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,1024×768,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,1440×960,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Chromium,1440×960,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,320×640,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,320×640,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,390×844,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,390×844,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,559×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,559×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,560×884,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,560×884,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,561×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,561×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,820×1024,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,820×1024,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,1024×768,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,1024×768,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,1440×960,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,Firefox,1440×960,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,320×640,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,320×640,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,390×844,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,390×844,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,559×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,559×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,560×884,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,560×884,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,561×884,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,561×884,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,820×1024,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,820×1024,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,1024×768,dunkel,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,1024×768,dunkel,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,1440×960,hell,"Papier, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C4,WebKit,1440×960,hell,"Editor, Label / Feldgruppe / Abschnitt",–,4/16/24,px
+C7,Chromium,390×844,hell,"Zweiter Kontakt, Überschrift",Deine Einreichung,Stand der Einreichung,Text
+N3,Chromium,390×884,hell,"Kennung, Eingabehöhe",44,44,px
+N3,Chromium,390×884,hell,"Code, Eingabehöhe",48,48,px
+N3,Chromium,390×884,hell,"Code, Höhe der Eingabehilfe",–,36.38,px
+C7,Chromium,1440×960,dunkel,"Zweiter Kontakt, Überschrift",Deine Einreichung,Stand der Einreichung,Text
+N3,Chromium,1440×960,dunkel,"Kennung, Eingabehöhe",40.5,44,px
+N3,Chromium,1440×960,dunkel,"Code, Eingabehöhe",48,48,px
+N3,Chromium,1440×960,dunkel,"Code, Höhe der Eingabehilfe",–,18.19,px
+N4,Chromium,390×884,hell,"1. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"1. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"2. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"2. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"3. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"3. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"4. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"4. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"5. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"5. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"6. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"6. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"7. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"7. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"8. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"8. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"9. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"9. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,390×884,hell,"10. Entscheidung, Meldung oben",-3455.81,191.08,px
+N4,Chromium,390×884,hell,"10. Entscheidung, nächste Zusammenfassung oben",502.48,456.17,px
+N4,Chromium,1440×960,dunkel,"1. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"1. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"2. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"2. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"3. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"3. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"4. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"4. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"5. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"5. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"6. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"6. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"7. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"7. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"8. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"8. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"9. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"9. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+N4,Chromium,1440×960,dunkel,"10. Entscheidung, Meldung oben",-3018,196.95,px
+N4,Chromium,1440×960,dunkel,"10. Entscheidung, nächste Zusammenfassung oben",562.16,407.16,px
+C9,Chromium,320×640,hell,"Liste, Außenkante links",16,16,px
+C9,Chromium,320×640,hell,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,320×640,hell,"Papier, Außenkante links",8,16,px
+C9,Chromium,320×640,hell,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,320×640,hell,"Vorschau, Außenkante links",8,16,px
+C9,Chromium,320×640,hell,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,390×844,dunkel,"Liste, Außenkante links",16,16,px
+C9,Chromium,390×844,dunkel,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,390×844,dunkel,"Papier, Außenkante links",8,16,px
+C9,Chromium,390×844,dunkel,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,390×844,dunkel,"Vorschau, Außenkante links",8,16,px
+C9,Chromium,390×844,dunkel,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,559×884,dunkel,"Liste, Außenkante links",16,16,px
+C9,Chromium,559×884,dunkel,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,559×884,dunkel,"Papier, Außenkante links",8,16,px
+C9,Chromium,559×884,dunkel,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,559×884,dunkel,"Vorschau, Außenkante links",8,16,px
+C9,Chromium,559×884,dunkel,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,560×884,hell,"Liste, Außenkante links",16,16,px
+C9,Chromium,560×884,hell,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,560×884,hell,"Papier, Außenkante links",8,16,px
+C9,Chromium,560×884,hell,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,560×884,hell,"Vorschau, Außenkante links",8,16,px
+C9,Chromium,560×884,hell,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,561×884,dunkel,"Liste, Außenkante links",12,12,px
+C9,Chromium,561×884,dunkel,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,561×884,dunkel,"Papier, Außenkante links",12,12,px
+C9,Chromium,561×884,dunkel,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,561×884,dunkel,"Vorschau, Außenkante links",12,12,px
+C9,Chromium,561×884,dunkel,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,820×1024,hell,"Liste, Außenkante links",30,30,px
+C9,Chromium,820×1024,hell,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,820×1024,hell,"Papier, Außenkante links",30,30,px
+C9,Chromium,820×1024,hell,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,820×1024,hell,"Vorschau, Außenkante links",30,30,px
+C9,Chromium,820×1024,hell,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,1024×768,dunkel,"Liste, Außenkante links",20,20,px
+C9,Chromium,1024×768,dunkel,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,1024×768,dunkel,"Papier, Außenkante links",20,20,px
+C9,Chromium,1024×768,dunkel,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,1024×768,dunkel,"Vorschau, Außenkante links",20,20,px
+C9,Chromium,1024×768,dunkel,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,1440×960,hell,"Liste, Außenkante links",280,280,px
+C9,Chromium,1440×960,hell,"Liste, Hauptregionen",1,1,Anzahl
+C9,Chromium,1440×960,hell,"Papier, Außenkante links",280,280,px
+C9,Chromium,1440×960,hell,"Papier, Hauptregionen",2,1,Anzahl
+C9,Chromium,1440×960,hell,"Vorschau, Außenkante links",280,280,px
+C9,Chromium,1440×960,hell,"Vorschau, Hauptregionen",2,1,Anzahl
+C9,Chromium,1440×960,dunkel,"Portal, Meldungsbreite",1180,600,px
+C9,Chromium,1440×960,dunkel,"Portal, linke Meldungskante",130,420,px
+C9,Chromium,1440×960,dunkel,"Portal, Abstand Überschriftkarte zur Textkarte",40.0,16.0,px
+C5,Firefox,640×512,dunkel,Fokusring am Feld nach Fehlerlink bei 200 % Zoom,–,10.01,zu 1
+C5,WebKit,640×512,dunkel,Fokusring am Feld nach Fehlerlink bei 200 % Zoom,–,10.01,zu 1
