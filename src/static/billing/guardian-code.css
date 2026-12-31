@@ -37,9 +37,39 @@
   margin: 0;
 }
 
-.guardian-code__form p {
-  display: grid;
-  gap: 4px;
+.guardian-code.stack,
+.guardian-code .stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.guardian-code.stack > :is(.panel, .message, .info-callout),
+.guardian-code :is(h1, h2, h3, ul) {
+  margin-block: 0;
+}
+
+.guardian-code .button,
+.guardian-code a {
+  min-height: 44px;
+}
+
+.guardian-code a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.guardian-code .message.warning p {
+  margin-block: 4px;
+}
+
+.guardian-code :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .guardian-code :focus-visible { outline-color: CanvasText; }
 }
 
 .guardian-code__form input[name="code"] {

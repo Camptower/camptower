@@ -5,8 +5,12 @@
 
 {% block kiosk_back %}{% endblock %}
 {% block kiosk_rules_link %}{% endblock %}
-{% block content %}
+{% block extra_styles %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
   <link rel="stylesheet" href="{% static 'billing/kiosk-consent.css' %}">
+{% endblock %}
+{% block content %}
   <div class="kiosk-consent-page{% if large_text %} kiosk-consent-page--large{% endif %}{% if compact %} kiosk-consent-page--compact{% endif %}">
     {% if consent_blocks_home %}
       <button class="kiosk-consent-back button-link" type="submit" form="kiosk-logout-form">
@@ -35,7 +39,7 @@
     {% if rows %}
       <div class="kiosk-consent-list">
         {% for row in rows %}
-          <article class="kiosk-consent-card{% if not row.submitted_at and row.status != "submitted" %} kiosk-consent-card--open{% endif %}" aria-labelledby="consent-title-{{ row.definition.pk }}">
+          <article class="kiosk-consent-card{% if row.is_invalid or not row.submitted_at and row.status != "submitted" %} kiosk-consent-card--open{% endif %}" aria-labelledby="consent-title-{{ row.definition.pk }}">
             <header class="kiosk-consent-card__header">
               <div>
                 <h2 id="consent-title-{{ row.definition.pk }}">{{ row.definition.title }}</h2>
@@ -56,54 +60,63 @@
             <div class="kiosk-consent-text"{% if large_text %} data-large-text="true"{% endif %}>{{ row.definition.text|linebreaksbr }}
 {% if row.definition.has_pdf %}<p><a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-consent-pdf' row.definition.pk %}{% else %}{% url 'kiosk-consent-pdf' row.definition.pk %}{% endif %}">Lagerregeln als PDF lesen · Version {{ row.definition.version }}</a></p>{% endif %}</div>
 
-            {% if row.reason %}<p role="status">{{ row.reason }}</p>{% endif %}
-            {% if row.upload_error and not row.can_upload %}<p role="alert">{{ row.upload_error }}</p>{% endif %}
+            {% if row.reason and row.status == "rejected" %}
+              <div class="message warning">
+                <strong>Korrektur erforderlich · Rückgabegrund</strong>
+                <p>{{ row.reason }}</p>
+              </div>
+            {% elif row.reason %}<p role="status">{{ row.reason }}</p>{% endif %}
+            {% if row.is_invalid %}
+              <section class="message error consent-errors" id="consent-errors-{{ row.definition.pk }}" tabindex="-1" autofocus aria-labelledby="error-title-{{ row.definition.pk }}">
+                <h3 id="error-title-{{ row.definition.pk }}">Bitte prüfe deine Angaben für „{{ row.definition.title }}“</h3>
+                {% for error in row.form_errors %}<p>{{ error }}</p>{% endfor %}
+                {% if row.can_submit %}
+                  {% for answer in row.answer_fields %}
+                    {% if answer.errors %}<a href="#{{ answer.id }}">{{ answer.field.label }}</a>{% endif %}
+                  {% endfor %}
+                {% endif %}
+                {% if row.signer_error %}
+                  {% if row.can_upload %}<a href="#guardian-signer-{{ row.definition.pk }}">Name der unterschreibenden Vertretung</a>
+                  {% else %}<p>{{ row.signer_error }}</p>{% endif %}
+                {% endif %}
+                {% if row.upload_error or row.signer_error %}
+                  {% if row.can_upload %}<a href="#consent-attachment-{{ row.definition.pk }}">Unterlage erneut auswählen</a>
+                  {% else %}<p>{{ row.upload_error }}</p>{% endif %}
+                {% endif %}
+              </section>
+            {% endif %}
             {% if row.has_submission_attachment %}
               <p><a href="{% if kiosk_mode == 'central' %}{% url 'central-kiosk-consent-submission-attachment' row.submission_id %}{% else %}{% url 'kiosk-consent-submission-attachment' row.submission_id %}{% endif %}">Meine eingereichte Unterlage ({{ row.attachment_extension|upper }}) herunterladen</a></p>
             {% endif %}
             {% if row.can_submit %}
-              <form method="post" enctype="multipart/form-data" class="kiosk-consent-accept-form">
+              <form method="post" action="{{ kiosk_urls.consent }}" enctype="multipart/form-data" class="kiosk-consent-accept-form">
                 {% csrf_token %}
                 <input type="hidden" name="previous" value="{{ row.previous }}">
                 <input type="hidden" name="version" value="{{ row.definition.pk }}">
-                {% if row.form_errors %}<p role="alert">{{ row.form_errors|join:" " }}</p>{% endif %}
                 {% if row.answer_fields and row.definition.input_mode != "upload" and row.definition.declarant_role != "guardian" %}
                   <fieldset>
                     <legend>Online-Formular · Version {{ row.definition.version }}</legend>
                     {% if row.definition.input_mode == "either" %}<p>Du kannst online antworten oder stattdessen eine Unterlage hochladen.</p>{% endif %}
                     {% for answer in row.answer_fields %}
-                      {% if answer.field.type == "textarea" %}
-                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
-                        <textarea id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" name="answer_{{ answer.field.key }}" maxlength="4000"{% if answer.field.required and row.definition.input_mode != 'either' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>{{ answer.value }}</textarea>
-                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
-                      {% elif answer.field.type == "date" %}
-                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
-                        <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="date" name="answer_{{ answer.field.key }}" value="{{ answer.value }}"{% if answer.field.required and row.definition.input_mode != 'either' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
-                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
-                      {% elif answer.field.type == "checkbox" %}
-                        <label class="kiosk-consent-check" for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">
-                          <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="checkbox" name="answer_{{ answer.field.key }}" value="yes"{% if answer.value %} checked{% endif %}{% if answer.field.required and row.definition.input_mode != 'either' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
-                          <span>{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</span>
-                        </label>
-                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
-                      {% else %}
-                        <label for="answer-{{ row.definition.pk }}-{{ answer.field.key }}">{{ answer.field.label }}{% if answer.field.required %} · erforderlich{% endif %}</label>
-                        <input id="answer-{{ row.definition.pk }}-{{ answer.field.key }}" type="text" name="answer_{{ answer.field.key }}" maxlength="500" value="{{ answer.value }}"{% if answer.field.required and row.definition.input_mode != 'either' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}"{% endif %}>
-                        {% if answer.errors %}<p id="answer-error-{{ row.definition.pk }}-{{ answer.field.key }}" role="alert">{{ answer.errors|join:" " }}</p>{% endif %}
-                      {% endif %}
+                      {% include "billing/includes/consent_answer.html" with definition=row.definition %}
                     {% endfor %}
                   </fieldset>
                 {% endif %}
                 {% if row.can_upload %}
-                  <p>{% if row.definition.input_mode == "either" and row.definition.declarant_role != "guardian" %}Oder lade statt der Online-Antworten eine Unterlage hoch.{% else %}Lade eine Unterlage zu dieser Fassung hoch.{% endif %} PDF, JPEG oder PNG bis 10 MiB. Bei einer erneuten Einreichung muss die Datei erneut ausgewählt werden.</p>
                   {% if row.definition.declarant_role == "guardian" %}
                     <p>Du reichst eine offline unterschriebene Unterlage ein. Das ist keine Online-Unterschrift deinerseits als Vertretung.</p>
-                    <label for="guardian-signer-{{ row.definition.pk }}">Name der unterschreibenden Vertretung</label>
-                    <input id="guardian-signer-{{ row.definition.pk }}" type="text" name="guardian_signer_name" maxlength="160" autocomplete="off" required>
+                    <div class="consent-field">
+                      <label for="guardian-signer-{{ row.definition.pk }}">Name der unterschreibenden Vertretung</label>
+                      <input id="guardian-signer-{{ row.definition.pk }}" type="text" name="guardian_signer_name" maxlength="160" autocomplete="off" required value="{{ row.signer_name }}"{% if row.signer_error %} aria-invalid="true" aria-describedby="signer-error-{{ row.definition.pk }}"{% endif %}>
+                      {% if row.signer_error %}<p class="errorlist" id="signer-error-{{ row.definition.pk }}">{{ row.signer_error }}</p>{% endif %}
+                    </div>
                   {% endif %}
-                  <label for="consent-attachment-{{ row.definition.pk }}">Unterlage {% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %}· erforderlich{% endif %}</label>
-                  <input id="consent-attachment-{{ row.definition.pk }}" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"{% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %} required{% endif %}>
-                  {% if row.upload_error %}<p role="alert">{{ row.upload_error }} Bitte wähle die Datei erneut aus.</p>{% endif %}
+                  <div class="consent-field">
+                    <label for="consent-attachment-{{ row.definition.pk }}">Unterlage {% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %}· erforderlich{% else %}· statt der Online-Antworten{% endif %}</label>
+                    <input id="consent-attachment-{{ row.definition.pk }}" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"{% if row.definition.input_mode == "upload" or row.definition.declarant_role == "guardian" %} required{% endif %} aria-describedby="attachment-help-{{ row.definition.pk }}{% if row.upload_error %} consent-attachment-error-{{ row.definition.pk }}{% endif %}"{% if row.upload_error %} aria-invalid="true"{% endif %}>
+                    <p class="helptext" id="attachment-help-{{ row.definition.pk }}">PDF, JPEG oder PNG bis 10 MiB. Bei einer erneuten Einreichung muss die Datei erneut ausgewählt werden.</p>
+                    {% if row.upload_error %}<p id="consent-attachment-error-{{ row.definition.pk }}" class="errorlist" role="alert">{{ row.upload_error }} Bitte wähle die Datei erneut aus.</p>{% endif %}
+                  </div>
                 {% endif %}
                 <label class="kiosk-consent-check" for="accept-{{ row.definition.pk }}">
                   <input id="accept-{{ row.definition.pk }}" type="checkbox" name="accept" value="yes" required>

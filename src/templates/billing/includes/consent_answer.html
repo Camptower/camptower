@@ -1,0 +1,18 @@
+{% with field=answer.field %}
+  <div class="consent-field">
+    {% if field.type == "checkbox" %}
+      <label class="{% if guardian %}consent-accept{% else %}kiosk-consent-check{% endif %}" for="{{ answer.id }}">
+        <input id="{{ answer.id }}" type="checkbox" name="answer_{{ field.key }}" value="yes"{% if answer.value %} checked{% endif %}{% if field.required and definition.input_mode == 'online' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="{{ answer.error_id }}"{% endif %}>
+        <span>{{ field.label }}{% if field.required %} · erforderlich{% endif %}</span>
+      </label>
+    {% else %}
+      <label for="{{ answer.id }}">{{ field.label }}{% if field.required %} · erforderlich{% endif %}</label>
+      {% if field.type == "textarea" %}
+        <textarea id="{{ answer.id }}" name="answer_{{ field.key }}" maxlength="4000"{% if field.required and definition.input_mode == 'online' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="{{ answer.error_id }}"{% endif %}>{{ answer.value }}</textarea>
+      {% else %}
+        <input id="{{ answer.id }}" type="{% if field.type == 'date' %}date{% else %}text{% endif %}" name="answer_{{ field.key }}"{% if field.type == "text" %} maxlength="500"{% endif %} value="{{ answer.value }}"{% if field.required and definition.input_mode == 'online' %} required{% endif %}{% if answer.errors %} aria-invalid="true" aria-describedby="{{ answer.error_id }}"{% endif %}>
+      {% endif %}
+    {% endif %}
+    {% if answer.errors %}<p id="{{ answer.error_id }}" class="errorlist">{{ answer.errors|join:" " }}</p>{% endif %}
+  </div>
+{% endwith %}

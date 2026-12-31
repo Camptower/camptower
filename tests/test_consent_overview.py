@@ -109,3 +109,21 @@ def test_submission_status_filters_and_stable_pages(client):
     assert set(row["subject"].pk for row in first.context["page_obj"]).isdisjoint(
         row["subject"].pk for row in second.context["page_obj"]
     )
+
+
+@pytest.mark.django_db
+def test_overview_distinguishes_voluntary_from_missing_and_unclear_requirements(client):
+    camp = CampFactory(starts_on=date(2026, 8, 1))
+    ParticipantFactory(camp=camp, birth_date=None)
+    make_definition(camp, key="optional", title="Fotoerlaubnis", required=False)
+    make_definition(camp, key="required", title="Anreise")
+    make_definition(camp, key="unknown", title="Abholung", target_group="minors")
+    client.force_login(SuperUserFactory())
+    url = f"/camps/{camp.pk}/consent/overview/"
+    page = client.get(url).content.decode()
+    assert page.count('class="consent-obligation"') == 3
+    assert all(label in page for label in ("Freiwillig", "Pflicht", "Nicht erforderlich", "Ungeklärt", "Fehlt"))
+    for status, title in (("missing", "Anreise"), ("unresolved", "Abholung")):
+        filtered = client.get(url, {"status": status}).content.decode()
+        assert filtered.count('class="consent-obligation"') == 1
+        assert title in filtered and "Fotoerlaubnis" not in filtered

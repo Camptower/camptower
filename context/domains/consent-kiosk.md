@@ -14,6 +14,12 @@
 
 **Regression:** [test_maintenance_overrides_pending_consent_in_both_kiosk_modes](../../tests/test_kiosk_maintenance.py) deckt beide Kiosk-Modi, Vorrang, Einwilligungsseite/-PDF und Rückkehr zur vorherigen Sperre gemeinsam ab. [test_consent_access_gates.py](../../tests/test_consent_access_gates.py) deckt Umleitung, blockierte Buchung und Ausnahmen ab. [consent_locked_navigation.spec.js](../../tests/e2e/consent_locked_navigation.spec.js) prüft den Weg zur veröffentlichten Regel und PDF in beiden Modi auf schmalen und breiten Ansichten.
 
+## Einreichung und Korrektur
+
+- Im privaten und im zentralen Kiosk gelten die Anforderung, Rolle und Fassung der gewählten Person. Bei einer Rückgabe bleibt der Grund vor der Eingabe sichtbar. Fehler öffnen die betroffene Karte und führen zu den zu korrigierenden Feldern. Erlaubte Antworten bleiben erhalten. Eine Datei muss neu gewählt werden.
+- [Einreichung](../../src/billing/consent_views.py) und [Validierung](../../src/billing/consent_answers.py) prüfen die Berechtigung und den aktuellen Stand vor der Übernahme. Ein neuer Stand im anderen Tab darf keine alten Werte in eine andere Revision übertragen. Der getrennte [Vertretungsweg](guardian-portal.md) bleibt an die geprüfte Zuordnung gebunden.
+- Der [Zeichenweg](../../src/templates/billing/includes/consent_sign.html) benötigt einen Strich und die ausdrückliche Zustimmung. Nach dem Löschen bleibt die Abgabe gesperrt. Eine Bestätigung ohne Zeichnung ist auch ohne Skript über das vorhandene Kontrollkästchen möglich. Alle Wege führen zur Prüfung der Leitung. [Feldkorrektur](../../tests/e2e/consent_feedback.spec.js) und [Zeichnung, Rücksetzen und Vorschau](../../tests/e2e/consent_signature.spec.js)
+
 ## Persönliche Offline-Anfragen im isolierten Test
 
 Nur die installierte persönliche PWA lädt bei gültiger privater Anmeldung automatisch einen neutralen Angebotsstand. Ohne Zulassungsdienst bleiben Einstieg und API ausgeschaltet. Volljährige aktive oder registrierte Hauptpersonen können für sich je nach Freigabe Getränke, Essen und Dienste ausdrücklich anfragen. Wartung, fehlende Rechte und offene Pflichtzustimmungen sperren neue Wirkungen. Cloudflare Access erteilt keine CampTower-Rechte.
