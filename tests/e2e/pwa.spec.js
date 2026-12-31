@@ -1,5 +1,5 @@
 const { readFileSync } = require("node:fs");
-const { openAdmin, runDjangoShell, expect, test: base } = require("./fixtures");
+const { dragAcrossBackdrop, openAdmin, runDjangoShell, expect, test: base } = require("./fixtures");
 const { openKiosk } = require("./kioskAccess");
 const { createHash } = require("node:crypto");
 
@@ -45,11 +45,45 @@ async function expectInstallGuide(browser, baseURL, userAgent, expectedInstructi
   await expect(page).toHaveURL(/\/kiosk\/$/);
   await page.getByRole("button", { name: "Weitere Bereiche öffnen" }).click();
   await page.getByRole("button", { name: "Installieren", exact: true }).click();
+  await expectInstallDialog(page, userAgent, expectedInstructions);
+  await expect(page.locator("#kiosk-menu-dialog:modal")).toBeVisible();
+  await context.close();
+}
+
+async function expectInstallDialog(page, userAgent, expectedInstructions) {
   const dialog = page.getByRole("dialog", { name: "App installieren" });
   await expect(dialog).toBeVisible();
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await expect(dialog.locator("[data-pwa-install-platform]:visible")).toHaveCount(1);
   await expect(dialog.locator("[data-pwa-install-platform]:visible")).toContainText(expectedInstructions);
-
-  await context.close();
+  const close = dialog.getByRole("button", { name: "Schließen", exact: true });
+  const guide = dialog.locator(".pwa-install-dialog__content");
+  await expect(close.locator("svg")).toBeVisible();
+  // The three Android steps fit at 320px. The shorter visual viewport forces scrolling on both platforms.
+  for (const height of [320, 224]) {
+    await page.setViewportSize({ width: 568, height });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const start = await close.boundingBox();
+    expect(start).toMatchObject({ width: 44, height: 44 });
+    const offset = await guide.evaluate(body => {
+      body.scrollTop = body.scrollHeight;
+      return body.scrollTop;
+    });
+    if (height === 224 || userAgent.includes("iPhone")) expect(offset).toBeGreaterThan(0);
+    await expect(guide.locator("[data-pwa-install-platform]:visible li").last()).toBeInViewport();
+    expect(await close.boundingBox()).toEqual(start);
+    expect(await dialog.evaluate(frame => frame.scrollTop)).toBe(0);
+  }
+  await close.click();
+  await expect(dialog).toBeHidden();
+  const install = page.getByRole("button", { name: "Installieren", exact: true });
+  await expect(install).toBeFocused();
+  await install.press("Enter");
+  await expect(guide).toBeVisible();
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  expect(await guide.evaluate(body => body.scrollTop)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(install).toBeFocused();
 }
 
 test("Private kiosk installs its scoped PWA and serves the offline fallback", { tag: "@cross-browser" }, async ({
@@ -150,6 +184,23 @@ for (const { platform, userAgent, instructions } of installGuidePlatforms) {
   });
 }
 
+test.describe("Install help from a guardian invitation", () => {
+  const { userAgent, instructions } = installGuidePlatforms.find(entry => entry.platform === "iOS");
+  test.use({ userAgent, hasTouch: true, viewport: { width: 568, height: 320 } });
+
+  test("keeps the close button within reach without submitting the code", { tag: "@cross-browser" }, async ({ page }) => {
+    const posts = [];
+    page.on("request", request => {
+      if (request.method() === "POST") posts.push(new URL(request.url()).pathname);
+    });
+    await page.goto("/guardian/access/code/");
+    await page.getByRole("button", { name: "Installieren", exact: true }).tap();
+    await expectInstallDialog(page, userAgent, instructions);
+    await expect(page.getByLabel("Einmalcode:", { exact: true })).toHaveValue("");
+    expect(posts).toEqual([]);
+  });
+});
+
 test("Notification enrollment updates the current page without reload", { tag: "@cross-browser" }, async ({ page }) => {
   await page.setContent(`
     <section
@@ -166,6 +217,9 @@ test("Notification enrollment updates the current page without reload", { tag: "
         <label><input type="checkbox" name="category" value="meal_deadlines">Essensfristen</label>
         <button type="submit" data-notification-submit>Benachrichtigungen aktivieren</button>
       </form>
+      <template data-device-dialog-close>
+        <button type="button" aria-label="Schließen" data-close-dialog></button>
+      </template>
       <ul data-notification-device-list>
         <li data-notification-empty>Noch kein Gerät registriert.</li>
       </ul>
@@ -254,6 +308,7 @@ test("Notification enrollment updates the current page without reload", { tag: "
     };
     window.__notificationPageMarker = "retained";
   });
+  await page.addScriptTag({ path: "src/static/billing/contextual-dialog.js" });
   await page.addScriptTag({ path: "src/static/billing/notifications.js" });
 
   await page.getByRole("button", { name: "Benachrichtigungen aktivieren" }).click();
@@ -263,6 +318,18 @@ test("Notification enrollment updates the current page without reload", { tag: "
 
   await page.getByRole("button", { name: "Umbenennen" }).click();
   const renameDialog = page.getByRole("dialog", { name: "Gerät umbenennen" });
+  await expect(renameDialog.getByLabel("Gerätename")).toBeFocused();
+  await renameDialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  const rename = page.getByRole("button", { name: "Umbenennen" });
+  await expect(rename).toBeFocused();
+  await rename.press("Enter");
+  await renameDialog.getByLabel("Gerätename").fill("Entwurf");
+  await dragAcrossBackdrop(page, renameDialog);
+  await expect(renameDialog.getByLabel("Gerätename")).toHaveValue("Entwurf");
+  await page.mouse.click(15, 3);
+  await expect(renameDialog).toBeHidden();
+  await expect(rename).toBeFocused();
+  await rename.press("Enter");
   await renameDialog.getByLabel("Gerätename").fill("   ");
   await renameDialog.getByRole("button", { name: "Speichern" }).click();
   await expect(renameDialog.getByRole("alert")).toHaveText("Ungültiger Gerätename.");
@@ -275,6 +342,7 @@ test("Notification enrollment updates the current page without reload", { tag: "
 
   await page.getByRole("button", { name: "Nachrichten auswählen" }).click();
   const preferencesDialog = page.getByRole("dialog", { name: "Nachrichten auswählen" });
+  await expect(preferencesDialog.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
   await expect(preferencesDialog.getByRole("checkbox", { name: "Dienste" })).toBeChecked();
   await expect(preferencesDialog.getByRole("checkbox", { name: "Essensfristen" })).not.toBeChecked();
   await preferencesDialog.getByRole("checkbox", { name: "Dienste" }).uncheck();
@@ -296,6 +364,7 @@ test("Notification enrollment updates the current page without reload", { tag: "
 test("A revoked current notification device stays inactive until it is registered again", { tag: "@cross-browser" }, async ({ page }) => {
   const endpoint = "https://push.example.test/revoked-browser-device";
   const fingerprint = createHash("sha256").update(endpoint).digest("hex");
+  // A previously loaded page can still have the old markup without the close button template.
   await page.setContent(`
     <section
       data-notification-settings
@@ -363,6 +432,15 @@ test("A revoked current notification device stays inactive until it is registere
 
   await expect(page.locator("[data-notification-status]")).toHaveText("Aktiv");
   await expect(page.locator("[data-notification-device-list]")).not.toContainText("bitte erneut registrieren");
+  await expect(page.locator("[data-notification-error]")).toBeHidden();
+  const rename = page.getByRole("button", { name: "Umbenennen" });
+  await rename.click();
+  const dialog = page.getByRole("dialog", { name: "Gerät umbenennen" });
+  await expect(dialog.getByLabel("Gerätename")).toBeFocused();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rename).toBeFocused();
+  await expect(page.locator("[data-notification-status]")).toHaveText("Aktiv");
 });
 
 test("Notification setup guidance distinguishes desktop and iOS installation state", { tag: "@cross-browser" }, async ({ browser }) => {

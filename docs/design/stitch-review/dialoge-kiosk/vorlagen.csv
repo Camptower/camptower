@@ -1,0 +1,90 @@
+Screen_ID,Bezug,Titel,Breite,Modus,HTML_SHA256,Inventarzeile
+node_12925142815783956664,K1 K2 K14,Kiosk — Selbstregistrierung,390,H,2dfd19da4da12746b2fea3e8a0362c02254d0a278779806ebf230ff65147d52b,66
+node_9187697359748313423,K1 K2 K14,Kiosk — Selbstregistrierung (Dark Mode),390,D,1f2ebc0f23c74db6a19e866a6da0e5da0619d7d5c04155a496298fe917bfdf37,67
+node_6078964362253997589,K3 K10,CT27KioskMehr,390,H,91f3804fe56951e83b9d8489ea66efa945987c79154f5edd7f5d9f085d82bb67,275
+node_14884948923202552752,K3,"Popup — Dienst-Info (Kiosk, Dark Mode)",390,D,194a5ea578bda0b8dda0033c487507ccf8db200066c7479eb23e79332525be22,135
+node_10821369593454351215,K3,Kiosk — Gemeinschaftsauslagen,390,H,fb20d6d0557ea648ed8989749a27406bcb6db2a876930ca6bf86a5a6fa704c38,213
+node_16433149607708586569,A5,Admin — Schicht-Vorlagen & Dienst-Report,1280,H,b03213fb24b956a97540e31c7b2bbb9c34a66d7997c5d6138f0da4401416c419,92
+node_15967092655789628668,A5,#811 Eigene Kostenstellen Desktop,1440,H,7e65c473ed217f9f3431d3e9f63281adfa7b870d6e2467bcb3e944591d279216,287
+node_4121589493872088053,A5,"Admin Mobil — Auslage erfassen (Dialog, Mobil)",390,H,38b47de5fc6cc2539d6153a7f5013730533768f5c998b8041eb899b680fa3a3e,237
+node_4476347352726241374,K10 K8,Kiosk — Essenskalender & Tagesdialog (Korrigiert),390,H,a1ea5cf5dda859658dc0098c8741ab34cb0f4687ffd3b3ec6fb140d957f469e2,221
+node_6104304352916636253,K8,Kiosk — Essenskalender Tablet Querformat (Variante),1024,H,1511d2d1d82f2ef8400ccb1b5ef542872740d59da8a943e28708b6d61a0d7c5d,218
+node_15565797096014379294,C10,Popup — App installieren (PWA),390,H,67acbab71bb7a74b2d286d4b2108821700f108d09c7742b4b6039c2625ba0757,132
+node_9896575864162737944,C10,"Popup — App installieren (PWA, Dark Mode)",390,D,772b1c66dbb97f569e84dc61d60ea10d1723f05873b0062b58d59381d84281f6,133
+node_13046573533898840049,A10,Admin — Preisregeln & Dialog,1280,H,e394ece76512ff7e411ec4436ffec7b37383603fe4355d20a0b8dfa6bc0d8276,6
+node_245073765750714470,A10,CT21 — Mobil 390px Anfragen prüfen,390,H,e07c72fce0071533ac1592a057a9a562f1c70bd751a7caa78640725453b94bae,254
+node_13480959153368497197,K9,Kiosk — Lager-PIN (Vorgeschalteter Zugang),390,H,b0d691f291b2877a73a619e7188c41f41efe0554f247a3922b898a3b71fc163f,219
+node_4961697243320231168,K9,Kiosk — Benachrichtigungen,390,H,471fd5cd03899742470f6228c42a725b642ed73fcc0cba480e365b923e597cfd,54
+node_7980801617973570103,K11,Kiosk — Partner & Aktivitäten,390,H,a0edb969aeabf4e22d5295efb8a774cfd4cfc17074d4458d31b364a12506cccc,52
+node_5725111169200797267,K11,Kiosk — Dienstplan & Tausch,390,H,708151d5e08be7ce256449f166eb7def227d9b83b389cf4df44c988267260d2b,8
+node_11729589853751715883,Kontrolle,CT21 — Lager-PIN,1440,H,f0f453bbf8749235026adeaa1c6ac692b3c192ad659d1eb8e2c50a2c7c9ebf6f,253
+node_10537470429176962305,Kontrolle,Kiosk — PIN-Anmeldung (Mobil),390,H,712e8d60e89d48ea48079e824f0219650a89c7a7a1fd9a6d743ea5c7050c9e8a,11
+node_13581475583690490387,Kontrolle,Kiosk — PIN-Anmeldung (Dark Mode),390,D,f73d2eab27314ef71ab5dcc586afaf73419f9114502c828b1bd5fb73c413b810,29
+node_8186721498304609972,Kontrolle,Kiosk — PIN-Wiederherstellung (Anfordern),390,H,a854e054d60d3b5f70ea3273fde2ebffadec7237d88edc9f16112dc9c2318d2e,203
+node_14967820863938712909,Kontrolle,Kiosk — PIN-Wiederherstellung (Bestätigung),390,H,3624604c8909936b66d89cf7bcbf6686c8e3cec8e90772a0eb1e28c7159d923a,204
+node_5944567689354394974,Kontrolle,Kiosk — PIN-Wiederherstellung (Neue PIN),390,H,4ee83096eb571202b75e070c93c9bfbae6c13559afb8b3523483b059779c1252,205
+node_12848238334024344838,Kontrolle,Kiosk — PIN-Wiederherstellung (Link ungültig),390,H,e57550d8a6e56d234566257a1002064bbcf40d3bd5d4e941c1ef5f979585a691,206
+node_10975514254928693994,Kontrolle,Kiosk — Kurzanleitung & Hilfe,390,H,2abc097357c477d6b91aa2d2e91c2d9e0b5ef168d1b9e164b1fa2ebf9510e6f2,70
+node_5049908931572004599,Kontrolle,Kiosk — Kurzanleitung & Hilfe (Dark Mode),390,D,2575ea412a37048daefc15c40b5cbd7ea77b0653c0ad25be45a2c78f817c2459,71
+node_4442015004459912451,Kontrolle,Kiosk — Wartung (Gesperrte Ansicht),390,H,fcb9015565886717dd06ebbf2f29793d2791d7c0f423a4ee8c384e7f550d23bc,211
+node_8474225942062131429,Kontrolle,Kiosk — Zentral-Tablet (Light),768,H,2d235f3c453023f3d270724836693d77edbfa3cc84ef5464106acda7936f230a,12
+node_12983891831494455098,Kontrolle,Kiosk — Zentral-Tablet (Dark Mode),768,D,09a4d54e1d209dbacfa78daf20c1a98358096e585647f84ba9408d3573bfe6c4,15
+node_6671429459441026653,Kontrolle,"Kiosk — Zentral-Tablet Querformat (Dicht, 1024)",1024,H,2f278c9a25c12649e848deb462e2a9eafe8ddf56aa2d6bd7661058dfe2987951,223
+node_8013740817810683368,Kontrolle,Kiosk — Kopfzeile Zentral Breit,1024,H,803e2cf4b154552bdfb81d8b146a70d6c66a3dd8a0380da85e5eb96be679e01b,227
+node_13620202267998688864,Kontrolle,Kiosk — Kopfzeile Zentral Schmal,390,H,88a9e72a1d7009712bf45f2b1876eee58299404a617a060f873a4e3ba16154d0,228
+node_17396671385462785341,Kontrolle,"CT26 Kiosk Startseite — Saldo zuerst (Zentral, Mobil)",390,H,7feb5d7b17caffd48afba4f2f03c21f03224920c7f64bc7110195b3e26780a6d,277
+node_17306389401957674012,Kontrolle,Kiosk — Private Startseite Desktop (Dark),1280,D,5351bc3a9121185e9027a8d507c974b1d7a9d464c04876a2a045230dda74aac1,198
+node_804728258671490810,Kontrolle,Kiosk — Nachlager (Mobil),390,H,efe9451710ef61142c579ef6db3783c6645a9fc8af2ba88b158a68ab37a16ba3,199
+node_17322186413626069668,Kontrolle,Kiosk — Nachlager (Desktop),1280,H,167b96d27faf9f1be7e29ef4f7f5448207dab7fb9dde6bafffc10738a3afc913,200
+node_17202159709884474366,Kontrolle,Kiosk — Vorlager (Countdown & Check-in),390,H,5c46c6c5361586020163960573cb04cacda8dac24a4a90698c1c242f7bdc51c3,210
+node_16812979618033750335,Kontrolle,Kiosk — Leerzustand (Keine Dienste & Buchungen),390,H,9f68657705b092291c6c3f724410adc5db81ef6a6d07ff67e34546ec98ac4675,212
+node_7616560706951260963,Kontrolle,"Kiosk — Private Startseite (Dicht, Responsive)",1440,H,a70f3f8fd28365ab878455a48db616b171760a4fb59211d11967061adcb9e29d,232
+node_9219086873668139896,Kontrolle,Kiosk — Kopfzeile Privat Breit,1440,H,9f1758d4a7b0ad803e0c682980ce7ca0b23395b5e142ed767c8ae2f6166677ea,225
+node_14884215242510420494,Kontrolle,Kiosk — Kopfzeile Privat Mobil,390,H,2adeea68edf2be7d4157f0a36f07330a6f648c18dd6b811880091e718c111157,226
+node_7988925493297571105,Kontrolle,CT26 Kiosk Hinweise,1440,H,5a9148a485bcc89b90d14b1491f5cc54e8edc8b159281a2e04e1cdbdff7239f8,274
+node_9942821016988884108,Kontrolle,"CT26 Kiosk Startseite — Saldo zuerst (Privat, Mobil)",390,H,768d113f45aa1b3f8467366745884e69d77b59485ef7d3d5191379f728394960,276
+node_15018820714526701489,Kontrolle,Kiosk — Benachrichtigungen (Dark Mode),390,D,33e8744759c1d8e212ca722cc2f903ee41ec7f9703106f1742502cf9ccd9f28c,55
+node_10085656941139113751,Kontrolle,Kiosk — Check-in (Korrigierter Ablauf & Serverfehler),390,H,271e5a2762bad67d0408ea5b941a0f1ce9a17f5ca189e1768c3a0ea037a82bd7,220
+node_9483487582109652059,Kontrolle,Kiosk — Storno-Bestätigung,390,H,37a7ccfb61997c9e44a08a0360a862f465023b8e3bc24c8aa47d088a3def0388,208
+node_13990773485673246973,Kontrolle,Kiosk — Schnellbuchung & Mengenwahl,390,H,2aede69df6ea12a65185478d8eaa9b5f34c21cd8d39ec8ba68da112e1da47fbf,209
+node_7777535848111610954,Kontrolle,Kiosk — Dienstplan & Tausch (Dark Mode),390,D,0d5779fc523eb245535c3e4d3d21bd50c1158983177770a580eb6e2f47199669,27
+node_14652323892800581734,Kontrolle,Kiosk — Dienstplan & Tausch (Responsive),1440,H,af5fac57ed81e2b1e7de6b0eb7daae3a70468fcb680fcae534e6ba01758daa89,231
+node_9896575864162735182,Kontrolle,Popup — Dienst-Info (Kiosk),390,H,fe9511283db2f4208d2be1ff52124c1c3596128ff198f1fc02e6a7176240d111,134
+node_16235806973779013210,Kontrolle,Kiosk — Abrechnungs-Popup & Kleinmenü,390,H,6d2879b3d1e95ecfb4fb8b6a5a35491d10c893f6ec2da3646eb501f26e1d377d,9
+node_17823686359009139821,Kontrolle,Kiosk — Abrechnungs-Popup & Kleinmenü (Dark Mode),390,D,c79803654867f6bd5b5d176345648a544e9c19f532670c207fb8eeebebe4f57b,30
+node_12925142815783958342,Kontrolle,Kiosk — Auslage einreichen,390,H,1555654a73b270bfb2b4b6fb027d35bafdfdc28f22b6ce2821ffc5a88ac8c54b,68
+node_14525674430496009042,Kontrolle,Kiosk — Auslage einreichen (Dark Mode),390,D,26cf74acb77c0b092717d5aca8bac76cdab6319cfe0b66b4cd03d9c3dabd29ed,69
+node_17311508357282354966,Kontrolle,Kiosk — Partner & Aktivitäten (Dark Mode),390,D,ce28c67bdeabc8a45ed8383134e8ea30e1ea8f9291095a637a82406288f1b235,53
+node_11264921325780023954,Kontrolle,"Kiosk — Familienprofil: Eigenes Profil (Privatkiosk, Mobil)",390,H,022b8d98b58d878a2674663ff8cb9b4caae7bb4bf94f0e67e343983df70653cb,241
+node_5634303803992371958,Kontrolle,"Kiosk — Familienprofil: Kind (Zentralkiosk, Desktop 1280×900)",1280,H,12aa4e2c306d1b74b9263c820ad35e5ac1c54151d1a7c69aafd5443097bebcd5,242
+node_1355466874726232260,Kontrolle,"Kiosk — Familienprofil: Begleitperson (Privatkiosk, Tablet quer 1024×768)",1024,H,8c63cedf2c129de99577a594a34fa5edd1c54f2f9c5edefc15468bb496c8d936,243
+node_13560003857261036030,Kontrolle,"Kiosk — Familienprofil: Lesemodus (Zentralkiosk, Mobil)",390,H,ac70db99ff54147d7c290e362c309c04ea22a45de6488f1a63cae37f80556072,244
+node_1139998551486738502,Kontrolle,"Kiosk — Familienprofil: Fehlerzustand Geburtsdatum (Privatkiosk, Mobil)",390,H,743d5c12fb5b1abf8a3577ea2c88d9c228a731c536296d8425ca10a6ece80884,245
+node_18128573611485072060,Kontrolle,Admin — Nutzerverwaltung & Rollen,1280,H,5d8b5fe570f1e8f286b208222aa03d3bf24cce7be0a5403fb74d61d3a6700754,42
+node_17206906986441355206,Kontrolle,Admin — Nutzerverwaltung & Rollen (Dark Mode),1280,D,55be7725063bb3247f944b96728a818148bc699c55ea0a0ae348ad52f82ce7dd,43
+node_5766521492612289029,Kontrolle,"Admin — Dienste, Essen & Kleinmenü",1280,H,3eb97528ea61ca64d65150e591812c04a00a406e63077447201be7db831d8bd4,7
+node_17435815340077472785,Kontrolle,Admin Mobil — Essen & Schichten (Dark),390,D,725422e8e436440feb0908108419c2839ae5cf5f302ce69ec8b42bcd6776ca0b,105
+node_13485362969482632835,Kontrolle,Admin — Preisregeln & Dialog (Dark Mode),1280,D,dd6e24d5fceda2184b7ccf9ea82b73a39d6bec06aebaa0a0c917f40bd620ab94,38
+node_4119674138745659014,Kontrolle,Admin — Essensübersicht,1280,H,7bb41392c8a7080d6e684e815f5b14237aa33260434343eca70e76103d80e94a,44
+node_7481618148622552102,Kontrolle,Admin — Schicht-Vorlagen & Dienst-Report (Dark Mode),1280,D,f5353a374b7d98d92db5b37d371f04c89bf35b8c1e9c6597c5941752caf8cb12,93
+node_13598438499723501426,Kontrolle,#811 Eigene Kostenstellen Mobil,390,H,2b4c3e553d78f2088b68cc2481049abbe2c944cf3676568dae5a4b331aad04b5,288
+node_2714347168125697303,Kontrolle,Admin — Rundmail verfassen,1280,H,41e2bf5c809ef54e2db0dbf77da8caf73298f2e57eeca25bc14da0376c084a59,110
+node_5549346757203200714,Kontrolle,Admin — Rundmail verfassen (Dark),1280,D,9541364614c9c1ef5958cf13842ccf3bb3ff28d5ab639b71a6d016bf6438d17b,111
+node_17492719594132958926,Kontrolle,Admin — Ankündigung & Aushang,1280,H,1522bb775c6992ab12064c41c473fcc1aedc353e620d9f55701217498cb79633,114
+node_8705830977834640800,Kontrolle,Admin — Benachrichtigungen,1280,H,84288f58a3d0409494001106a78ed0487f08ce4b3fb9ca2d9b49b17839029a3c,122
+node_15036488638804179631,Kontrolle,Admin — Benachrichtigungen (Dark),1280,D,533b5e3c9152a098f17e3d815c3359a4b52c9822dbdb2832044c3aa32976ae6f,123
+node_4915787434970913159,Kontrolle,Popup — PDF-Vorschau (Dark Mode),1280,D,8e1cc47dfacab8acfa884c109228e92a44e3f9355bad182351b4505532df8df7,129
+node_1018513490740573973,Kontrolle,Popup — Belegvorschau (Dark Mode),1280,D,38468a34b247cd5bf578c17f3e4461704e3253b595807edd37bfbb29c8da0544,131
+node_12374140985524703134,Kontrolle,Kiosk — Familienmitglied bearbeiten,390,H,bd4d11f2c2492ddf893709a3cac3bc7aba8bd2e3725938c0b43e571588bcea4e,108
+node_5095121445922976369,Kontrolle,Kiosk — Familienmitglied bearbeiten (Dark),390,D,39fb8b6d1364e20f2d0bdc216a9a554fcfac3b808f58a78641b93770c588ca10,109
+node_11836845025541068044,Kontrolle,Kiosk — Essenskalender & Tagesdetail (Variante Light),390,H,2d6dcac82b8e8e79ad02497ca2245014ecf47cc7c9f0561ad588f49ea5891e15,216
+node_17312252268694962916,Kontrolle,"Kiosk — Profil, Vollmachten & Auslagen",390,H,c935ecd5218d90bc978d7f70556dbd50dd35a2c84c4bfefa9e1077247b7022c9,22
+node_16180782846871292787,Kontrolle,"Admin — Auslage erfassen (Dialog, Desktop)",1280,H,51908986ad86d7538d4755f83a850a7aa99d45f20428a89ef1b5294244e1fe12,238
+node_2394405213725881337,Kontrolle,Popup — PDF-Vorschau,1280,H,6ed686a128e1c64853c79ab845fa5bf030d70728cd5fd6a4c245b660d7137035,128
+node_10503722070814748308,Kontrolle,Popup — Belegvorschau,1280,H,ea8ecc963fe1e9fde5e9d4a2a464ddf56bd72b931f9ca2b1b8d1414048762203,130
+node_5904359015788540681,Kontrolle,Admin — Abrechnungsläufe & Eigene Tarifgruppen V2 (Desktop),1280,H,7906a809ac88884128e88781e1a9048056763882b50dcd861957ed012024ec15,315
+node_11698028566270553134,Kontrolle,Admin — Abrechnungsläufe & Eigene Tarifgruppen V2 (Mobil),390,H,9a42ccbb25187ae13e0761bf6653948c9ae3d901b6cb48d81c9dc470198be14b,316
+node_11676650742268165903,Kontrolle,Admin — Essensübersicht (Dark Mode),1280,D,5a246e2c3472b9c229f2589a68c3a98d1b5836d232124827f8e77e34635f6104,45
+node_13041789234481847120,Kontrolle,Admin — Dienst bearbeiten,1280,H,c6102eb748c4d664154a4d7f4a16e361f5086568a7a9508aba5c5cb09aa55107,126
+node_5712261929184968389,Kontrolle,Admin — Dienst bearbeiten (Dark Mode),1280,D,be61104ba7293bf9b9d4e3d759ead0c1252d3fc9cbb916e56c09de554c4f76ac,127
+node_3550721605632543100,Kontrolle,Admin — Ankündigung & Aushang (Dark),1280,D,1452a18ae82c100d730a6d9e822b113fb666196bdc3618bb3d41ec733df806af,115

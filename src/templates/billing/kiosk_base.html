@@ -17,7 +17,7 @@
     {% if offline_shifts %}
       <script src="{% static 'billing/offline-shifts.js' %}" defer></script>
     {% endif %}
-    <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
+    <script src="{% static 'billing/pwa.js' %}?v=4" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/kiosk-shell-layout.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
@@ -40,10 +40,10 @@
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
-      {% if not stale_form %}
+      {% if not stale_form and not kiosk_access_prompt %}
         <div class="kiosk-header-actions">
           {% block kiosk_install %}
-          {% if kiosk_mode == "private" and not kiosk_access_prompt %}
+          {% if kiosk_mode == "private" %}
             <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
           {% endif %}
           {% endblock %}
@@ -235,15 +235,15 @@
         }
       }, { once: true });
     </script>
-    <dialog id="kiosk-help-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
+    <dialog id="kiosk-help-dialog" class="kiosk-dialog dialog-frame kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
       <form method="dialog" class="dialog-heading">
         <div>
           <h2 id="kiosk-help-title">Kurzhilfe</h2>
           <p class="dialog-heading__meta" id="kiosk-help-meta" hidden></p>
         </div>
-        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+        {% include "includes/dialog_close_button.html" with native=True only %}
       </form>
-      <div id="kiosk-help-content" class="kiosk-dialog-help">
+      <div id="kiosk-help-content" class="dialog-body kiosk-dialog-help">
       </div>
     </dialog>
     <script nonce="{{ request.csp_nonce }}">
@@ -271,10 +271,12 @@
 
         const show = (dialog, focusTarget) => {
           if (!dialog || dialog.open) return;
-          dialog.dispatchEvent(new CustomEvent("kiosk:dialog-opening", {
-            detail: { returning: Boolean(focusTarget?.isConnected && dialog.contains(focusTarget)) },
-          }));
+          const returning = Boolean(focusTarget?.isConnected && dialog.contains(focusTarget));
+          dialog.dispatchEvent(new CustomEvent("kiosk:dialog-opening", { detail: { returning } }));
           dialog.showModal();
+          if (!returning) {
+            dialog.querySelector(":scope > .dialog-body, :scope > .kiosk-menu")?.scrollTo({ top: 0, behavior: "instant" });
+          }
           window.requestAnimationFrame(() => {
             if (dialog.open) {
               if (focusTarget?.isConnected && dialog.contains(focusTarget)) {

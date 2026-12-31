@@ -13,12 +13,22 @@
   margin-block-start: auto;
 }
 
+.kiosk-header-actions:not(:has([data-kiosk-countdown-root], [data-pwa-install]:not([hidden]), .kiosk-nav > *)) {
+  display: none;
+}
+
+/* Keep the usual dialog width when the frame reserves the safe areas. */
+#donate-dialog,
+.kiosk-shell .notification-preferences-dialog {
+  width: min(560px, 92%);
+}
+
 /* Keep the time in view without shifting an action under a pointer on reset. */
 .kiosk-timer__dialog-hint { display: none; }
 
 .kiosk-shell--central dialog:has(> .kiosk-timer) { scroll-padding-block-start: 5rem; }
 
-.kiosk-shell--central dialog.kiosk-edit-dialog:modal:has(> .kiosk-timer) {
+.kiosk-shell--central dialog.dialog-frame:modal:has(> .kiosk-timer) {
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 

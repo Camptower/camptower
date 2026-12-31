@@ -181,6 +181,42 @@ async function waitForPageFonts(page, url, javaScriptEnabled = true) {
   });
 }
 
+function expectContrast(foreground, background, minimum) {
+  const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(n => Number(n) / 255)
+    .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  // The tested tokens must be opaque. A translucent focus ring cannot be measured as solid RGB.
+  expect(foreground).toMatch(/^rgb\(/);
+  expect(background).toMatch(/^rgb\(/);
+  const values = [luminance(foreground), luminance(background)];
+  const ratio = (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+  expect(ratio, `${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum);
+}
+
+// A dark checked accent does not guarantee a visible native edge in WebKit.
+async function expectEmptyCheckboxEdge(input) {
+  await expect(input).not.toBeChecked();
+  await expect(input).toHaveCSS("border-top-style", "solid");
+  await expect(input).toHaveCSS("border-top-width", "1px");
+  const colors = await input.evaluate(field => {
+    let panel = field.parentElement;
+    while (panel.parentElement && getComputedStyle(panel).backgroundColor === "rgba(0, 0, 0, 0)") {
+      panel = panel.parentElement;
+    }
+    return { edge: getComputedStyle(field).borderTopColor, surface: getComputedStyle(panel).backgroundColor };
+  });
+  expectContrast(colors.edge, colors.surface, 3);
+}
+
+async function dragAcrossBackdrop(page, dialog) {
+  await expect.poll(() => dialog.evaluate(node => node.getBoundingClientRect().top)).toBeGreaterThan(3);
+  await page.mouse.move(15, 3);
+  await page.mouse.down();
+  await page.mouse.move(260, 3, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+}
+
 // Compare with the system palette, which differs between browsers and themes.
 async function expectForcedDialogFocus(control) {
   const page = control.page();
@@ -206,6 +242,9 @@ async function expectForcedDialogFocus(control) {
   await page.emulateMedia({ forcedColors: "none" });
 }
 
+exports.expectContrast = expectContrast;
+exports.dragAcrossBackdrop = dragAcrossBackdrop;
+exports.expectEmptyCheckboxEdge = expectEmptyCheckboxEdge;
 exports.expectForcedDialogFocus = expectForcedDialogFocus;
 exports.waitForPageFonts = waitForPageFonts;
 exports.test = test;

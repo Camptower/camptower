@@ -876,3 +876,26 @@ def test_kiosk_can_takeover_offered_shift(logged_in_kiosk_client, active_camp):
     assert response.status_code == 302
     assert not ShiftAssignment.objects.filter(shift=shift, participant=other).exists()
     assert ShiftAssignment.objects.filter(shift=shift, participant=logged_in_kiosk_client.kiosk_user).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["", "central-"])
+def test_kiosk_shifts_use_readable_dates_and_times_with_line_icons(logged_in_kiosk_client, active_camp, prefix):
+    shift = Shift.objects.create(
+        camp=active_camp,
+        name="Dienst am Vormittag",
+        date=datetime.date.today() + datetime.timedelta(days=2),
+        start_time=datetime.time(8, 30),
+        end_time=datetime.time(10, 15),
+        required_slots=1,
+    )
+    response = logged_in_kiosk_client.get(reverse(f"{prefix}kiosk-shifts"))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert shift.name in html
+    assert f"{shift.date:%d.%m.%Y}" in html
+    assert "08:30" in html and "10:15" in html
+    assert "📅" not in html and "⏰" not in html and "👤" not in html
+    assert 'data-nav-icon="calendar"' in html and 'data-nav-icon="clock"' in html
+    assert "Datum:" in html and "Uhrzeit:" in html
+    assert not ShiftAssignment.objects.filter(shift=shift).exists()

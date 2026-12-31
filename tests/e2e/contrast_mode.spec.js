@@ -1,17 +1,5 @@
-const { openAdmin, expect, test } = require("./fixtures");
+const { openAdmin, expect, expectContrast, test } = require("./fixtures");
 const { openAppearanceSwitch } = require("./kioskAccess");
-
-function expectContrast(foreground, background, minimum) {
-  const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(n => Number(n) / 255)
-    .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
-  // The tested tokens must be opaque. A translucent focus ring cannot be measured as solid RGB.
-  expect(foreground).toMatch(/^rgb\(/);
-  expect(background).toMatch(/^rgb\(/);
-  const values = [luminance(foreground), luminance(background)];
-  const ratio = (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
-  expect(ratio, `${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum);
-}
 
 async function expectReadableSwitch(control) {
   const colors = await control.evaluate(button => {
