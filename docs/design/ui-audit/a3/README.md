@@ -12,3 +12,7 @@ Stitch-Referenzen aus dem archivierten [UI-Audit](../../ui-audit.md), Projekt `1
 | Gesperrtes Nutzerkonto | [320×844, dunkel](konto-mobil.svg) | [1440×900, hell](konto-desktop.svg) |
 | Versandempfänger | [390×844, hell](versand-mobil.svg) | [1440×900, hell](versand-desktop.svg) |
 | Artikelvergleich | – | [1440×900, hell](artikel-desktop.svg) |
+
+### Nachprüfung: tatsächlicher Tablet-Überlauf
+
+[Vorher/Nachher 1024 × 844 – zwei gleichnamige Dienste](dienste-tablet-vorher-nachher.svg): synthetischer 100-stelliger Nachname, Chromium 151. Der Screenshot links zeigt den rechten Scroll-Anschlag vor der Korrektur des Zusatzkontexts (Head `079892f5`); rechts sind Datum und Uhrzeit auch bei horizontalem Überlauf über 54 rem sichtbar. Die Vergleichs-JPEG wurde ohne weitere Bildänderung in SVG eingebettet. 970, 1024, 1060 und 1440 px, Firefox und WebKit zusätzlich fokussiert geprüft.

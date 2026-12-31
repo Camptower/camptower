@@ -517,3 +517,124 @@ for (const [group, makeRoutes] of Object.entries(comparisonGroups)) {
     expect(failedRequests).toEqual([]);
   });
 }
+
+async function expectContextForOverflow(region, overflow) {
+  await expect.poll(() => region.evaluate(viewport => {
+    return viewport.querySelector("table").scrollWidth > viewport.clientWidth + 1;
+  })).toBe(overflow);
+  await expect(region).toHaveAttribute("tabindex", overflow ? "0" : "-1");
+  const contexts = region.locator("tbody tr:visible .row-identity-context");
+  expect(await contexts.count()).toBeGreaterThan(0);
+  for (const context of await contexts.all()) {
+    if (overflow) await expect(context).toBeVisible();
+    else await expect(context).toBeHidden();
+  }
+}
+
+test("A3 row context follows real table overflow at tablet widths", { tag: "@cross-browser" }, async ({ page, browser }, testInfo) => {
+  await openAdmin(page);
+  await waitForPageFonts(page);
+  const { browserErrors, failedRequests } = trackPageIssues(page);
+  const ids = JSON.parse(runDjangoShell(testInfo.workerIndex, `
+import json
+from billing.models import Camp, Participant, ShiftAssignment
+from tests.e2e.row_identity_data import row_identity_cases
+ids = row_identity_cases()
+p = Participant.objects.get(pk=ids["person"])
+p.last_name = "S" * 100
+p.full_clean()
+p.save(update_fields=["last_name"])
+ShiftAssignment.objects.create(shift=Camp.objects.get(pk=ids["camp"]).shifts.order_by("start_time").first(), participant=p)
+print(json.dumps(ids))
+`).trim());
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.goto(`/camps/${ids.camp}/shifts/`);
+  await waitForPageFonts(page);
+  const shiftsUrl = page.url();
+  const shifts = page.getByRole("region", { name: "Alle Dienste", exact: true });
+  expect(await shifts.evaluate(el => el.clientWidth)).toBeGreaterThan(54 * 16);
+  await checkComparisonViewport(shifts, "Name");
+  await captureComparisonEvidence(page, testInfo, "a3-shifts-tablet-overflow");
+  await expectContextForOverflow(shifts, true);
+  const names = shifts.locator("tbody tr:visible td:first-child");
+  await expect(names.nth(0)).toContainText("07:00");
+  await expect(names.nth(1)).toContainText("14:00");
+  expect(new Set(await names.allInnerTexts()).size).toBe(2);
+  for (const width of [970, 1060]) {
+    await page.setViewportSize({ width, height: 844 });
+    await checkComparisonViewport(shifts, "Name");
+    await expectContextForOverflow(shifts, true);
+  }
+  await page.setViewportSize({ width: 1024, height: 844 });
+
+  // Sorting changes the row order, not the identity associated with its action.
+  const timeSort = shifts.getByRole("button", { name: /^Zeit/ });
+  await timeSort.click();
+  await timeSort.click();
+  await expect(names.nth(0)).toContainText("14:00");
+  await expect(names.nth(1)).toContainText("07:00");
+  const editLinks = shifts.getByRole("link", { name: "Bearbeiten" });
+  expect(await editLinks.nth(0).getAttribute("href")).not.toBe(await editLinks.nth(1).getAttribute("href"));
+  await checkComparisonViewport(shifts, "Name");
+  await expectContextForOverflow(shifts, true);
+
+  // The same viewport may fit or overflow when filtering removes a long entry.
+  const filter = page.getByRole("searchbox");
+  await filter.fill("Niemand");
+  await expect(names).toHaveCount(1);
+  await expectContextForOverflow(shifts, false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectContextForOverflow(shifts, false);
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await filter.clear();
+  await expect(names).toHaveCount(2);
+  await expectContextForOverflow(shifts, true);
+
+  // A content-driven size change (e.g. font/layout changes) may occur without a resize event.
+  const assigned = shifts.getByRole("link", { name: /Ada S{50,}/ });
+  const longName = await assigned.textContent();
+  await assigned.evaluate(link => { link.textContent = "Ada Beispiel"; });
+  await expectContextForOverflow(shifts, false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(names).toHaveCount(2);
+  await expectContextForOverflow(shifts, false);
+  await captureComparisonEvidence(page, testInfo, "a3-shifts-wide-without-overflow");
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await shifts.getByRole("link", { name: "Ada Beispiel", exact: true }).evaluate((link, text) => { link.textContent = text; }, longName);
+  await expectContextForOverflow(shifts, true);
+  await shifts.evaluate(el => { el.scrollLeft = 0; });
+  await shifts.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => shifts.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+
+  // The shared rule also applies to equal article descriptions with different booking types.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/camps/${ids.camp}/auswertung/`);
+  await waitForPageFonts(page);
+  const articles = page.getByRole("region", { name: "Buchungen je Artikel", exact: true });
+  await expectContextForOverflow(articles, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkComparisonViewport(articles, "Beschreibung");
+  await expectContextForOverflow(articles, true);
+  expect(new Set(await articles.locator("tbody .row-identity-context").allInnerTexts()).size).toBe(2);
+
+  // Without JS (or before it has loaded), identity must still be preserved.
+  const noJs = await browser.newContext({
+    javaScriptEnabled: false,
+    serviceWorkers: "block",
+    viewport: { width: 1024, height: 844 },
+    storageState: await page.context().storageState(),
+  });
+  try {
+    const noJsPage = await noJs.newPage();
+    await noJsPage.goto(shiftsUrl);
+    const region = noJsPage.getByRole("region", { name: "Alle Dienste", exact: true });
+    await checkComparisonViewport(region, "Name");
+    await expectContextForOverflow(region, true);
+    expect(new Set(await region.locator("tbody td:first-child").allInnerTexts()).size).toBe(2);
+  } finally {
+    await noJs.close();
+  }
+  expect(browserErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});

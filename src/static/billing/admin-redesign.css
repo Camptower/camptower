@@ -350,9 +350,15 @@ body:has(.admin-shell) {
 .admin-shell table[data-row-identity] > tbody > tr:hover > td:first-child:not([colspan]) {
   background: var(--admin-surface-muted);
 }
-.admin-shell .row-identity-context { display: none; }
-@container (max-width: 54rem) {
-  .admin-shell .row-identity-context { display: block; color: var(--admin-muted); }
+/* Keep the supplementary identity in the no-JS state. Make it width-neutral
+   so showing it cannot create the overflow that controls its visibility. */
+.admin-shell .row-identity-context {
+  display: block;
+  contain: inline-size;
+  color: var(--admin-muted);
+}
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow="false"] > table[data-row-identity] .row-identity-context {
+  display: none;
 }
 
 .admin-shell .admin-table-scroll > .pending-registration-table {

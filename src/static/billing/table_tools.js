@@ -84,6 +84,9 @@
       if (!table) return;
       const hasOverflow = table.scrollWidth > viewport.clientWidth + 1;
       viewport.tabIndex = hasOverflow ? 0 : -1;
+      if (table.hasAttribute("data-row-identity")) {
+        viewport.dataset.hasHorizontalOverflow = String(hasOverflow);
+      }
     });
 
     document.querySelectorAll("[data-scroll-viewport]").forEach((viewport) => {
@@ -100,8 +103,14 @@
     });
   }
 
+  let refreshScheduled = false;
   function scheduleResponsiveTableState() {
-    window.requestAnimationFrame(refreshResponsiveTableState);
+    if (refreshScheduled) return;
+    refreshScheduled = true;
+    window.requestAnimationFrame(() => {
+      refreshScheduled = false;
+      refreshResponsiveTableState();
+    });
   }
 
   function isSortableHeader(th) {
@@ -293,5 +302,18 @@
 
   document.querySelectorAll("table[data-sortable], table[data-filterable]").forEach(setupTable);
   window.addEventListener("resize", scheduleResponsiveTableState, { passive: true });
+  const comparisonTables = document.querySelectorAll(".admin-table-scroll > table[data-row-identity]");
+  if (comparisonTables.length) {
+    // Table content and its container may resize independently of the window
+    // (for example after loading a webfont or when a panel changes size).
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(scheduleResponsiveTableState);
+      comparisonTables.forEach(table => {
+        observer.observe(table);
+        observer.observe(table.parentElement);
+      });
+    }
+    document.fonts?.ready.then(scheduleResponsiveTableState);
+  }
   scheduleResponsiveTableState();
 })();
