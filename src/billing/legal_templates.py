@@ -1,4 +1,4 @@
-"""Ready-to-adapt German legal page examples for the Fliegerlager application."""
+"""Ready-to-adapt German legal page examples for CampTower."""
 
 IMPRINT_TEMPLATE = """Impressum
 
@@ -12,7 +12,7 @@ Kontakt
 E-Mail: [E-Mail-Adresse]
 Telefon: [Telefonnummer, sofern angegeben]
 
-Die Fliegerlager-App ist eine webbasierte Anwendung zur Organisation von Fliegerlagern. Sie stellt insbesondere
+CampTower ist eine webbasierte Anwendung zur Organisation von Fliegerlagern. Sie stellt insbesondere
 Funktionen für Teilnehmerverwaltung, Buchungen, Lagerdienste, Verpflegung und Abrechnung bereit.
 
 Hinweis: Ergänzen Sie die Angaben zum tatsächlichen Anbieter. Prüfen Sie, ob für Ihre konkrete Anbieterform weitere
@@ -23,8 +23,7 @@ PRIVACY_TEMPLATE = """Datenschutzerklärung
 
 1. Verantwortlicher und Kontakt
 
-Verantwortlich für die Verarbeitung personenbezogener Daten im Zusammenhang mit dieser Installation der
-Fliegerlager-App ist:
+Verantwortlich für die Verarbeitung personenbezogener Daten im Zusammenhang mit dieser Installation von CampTower ist:
 [Vor- und Nachname des Verantwortlichen]
 [Anschrift: Straße und Hausnummer]
 [Postleitzahl und Ort]

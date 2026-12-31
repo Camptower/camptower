@@ -246,6 +246,8 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
     content = response.content.decode()
     for route_name in route_names:
         file_url = reverse(route_name, args=[camp.pk])
+        if route_name == "export-workbook":
+            file_url += "?filename=camptower"
         other_url = reverse(route_name, args=[other_camp.pk])
         assert other_url not in content
         allowed = route_name != "attendance-workbook" or role == "admin"

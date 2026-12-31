@@ -997,7 +997,8 @@ def test_admin_booking_restore_rejects_editor_and_allows_admin(client, editor_us
         ("editor_user", False),
     ],
 )
-def test_export_workbook_isolates_contact_pii_by_role(client, request, user_fixture_name, expects_pii):
+@pytest.mark.parametrize("query", ["", "?filename=camptower"])
+def test_export_workbook_isolates_contact_pii_by_role(client, request, user_fixture_name, expects_pii, query):
     camp = CampFactory(year=2026)
     participant = ParticipantFactory(
         camp=camp,
@@ -1009,7 +1010,7 @@ def test_export_workbook_isolates_contact_pii_by_role(client, request, user_fixt
     )
     client.force_login(request.getfixturevalue(user_fixture_name))
 
-    response = client.get(reverse("export-workbook", args=[camp.pk]))
+    response = client.get(reverse("export-workbook", args=[camp.pk]) + query)
 
     assert response.status_code == 200
     workbook = load_workbook(BytesIO(response.content), data_only=True)
