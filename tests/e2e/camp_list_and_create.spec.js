@@ -485,6 +485,20 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
 
   const consent = page.locator("#id_feature_consent");
   const dialog = page.locator("#new-camp-impact");
+  const registration = page.locator("#id_feature_self_registration");
+  const thumbDuration = () => registration.evaluate(input => getComputedStyle(input, "::before").transitionDuration);
+  expect(await thumbDuration()).toBe("0.1s, 0.1s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(registration).toHaveCSS("transition-duration", "0s");
+  expect(await thumbDuration()).toBe("0s");
+  const initial = await registration.isChecked();
+  for (const checked of [!initial, initial]) {
+    await registration.press("Space");
+    await expect(registration).toBeChecked({ checked });
+    await expect(registration).toBeFocused();
+    expect(await registration.evaluate(input => input.getAnimations({ subtree: true }).length)).toBe(0);
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await consent.focus();
   await page.keyboard.press("Space");
   await expect(dialog).toBeVisible();
