@@ -428,10 +428,12 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
     user_a.groups.add(admin_group)
     user_b.groups.add(admin_group)
 
+    # A short name can occur by chance in the encoded ciphertext.
+    first_name = "VorschauTestpersonX"
     csv_data = (
-        b"first_name,last_name,email,phone,birth_date,arrival_date,departure_date,hilfssatz,berufssatz\n"
-        b"Ada,Lovelace,ada.secret@example.test,+49170123456,2001-12-10,2026-08-01,2026-08-05,1,1\n"
-    )
+        "first_name,last_name,email,phone,birth_date,arrival_date,departure_date,hilfssatz,berufssatz\n"
+        f"{first_name},Lovelace,ada.secret@example.test,+49170123456,2001-12-10,2026-08-01,2026-08-05,1,1\n"
+    ).encode("ascii")
     rows = preview_participants(io.BytesIO(csv_data), "teilnehmer.csv")
     assert rows[0].valid is True
 
@@ -444,7 +446,8 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
     token = preview_resp.context["signed_rows"]
 
     # Token must not leak plaintext or plain base64-encoded PII.
-    assert "Ada" not in token
+    assert first_name not in token
+    assert base64.b64encode(first_name.encode("ascii")).decode("ascii").rstrip("=") not in token
     assert "ada.secret@example.test" not in token
     assert "+49170123456" not in token
     assert base64.b64encode(b"ada.secret@example.test").decode("ascii").rstrip("=") not in token
@@ -461,7 +464,7 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
         {"confirm": "1", "rows": token},
     )
     assert cross_camp_resp.status_code == 302
-    assert Participant.objects.filter(camp=camp_b, first_name="Ada").count() == 0
+    assert Participant.objects.filter(camp=camp_b, first_name=first_name).count() == 0
 
     client.force_login(user_b)
     cross_user_resp = client.post(
@@ -469,7 +472,7 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
         {"confirm": "1", "rows": token},
     )
     assert cross_user_resp.status_code == 302
-    assert Participant.objects.filter(camp=camp_a, first_name="Ada").count() == 0
+    assert Participant.objects.filter(camp=camp_a, first_name=first_name).count() == 0
 
     # Expired token is rejected.
     with patch("billing.importers.time.time", return_value=10_000_000_000):
@@ -486,12 +489,13 @@ def test_encrypted_import_preview_token_is_opaque_expiring_and_scoped(client, se
         {"confirm": "1", "rows": token},
     )
     assert confirm_resp.status_code == 302
-    assert Participant.objects.filter(camp=camp_a, first_name="Ada", email="ada.secret@example.test").count() == 1
+    assert Participant.objects.filter(camp=camp_a, first_name=first_name, email="ada.secret@example.test").count() == 1
 
     # Direct helper check with fresh token and tampered token.
     fresh = encode_import_preview_token(rows, camp_id=camp_a.pk, user_id=user_a.pk)
     decoded = decode_import_preview_token(fresh, camp_id=camp_a.pk, user_id=user_a.pk)
     assert len(decoded) == 1
+    assert decoded[0].data["first_name"] == first_name
     assert decoded[0].data["email"] == "ada.secret@example.test"
     tampered_fresh = fresh[:-2] + ("AA" if fresh[-2:] != "AA" else "BB")
     with pytest.raises(ImportPreviewTokenError):

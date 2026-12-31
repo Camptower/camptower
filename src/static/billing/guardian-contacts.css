@@ -1,0 +1,125 @@
+/* Keep vertical stacks out of the two-column grid's repeated intrinsic sizing in WebKit. */
+.guardian-contacts,
+.guardian-contacts .stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.admin-shell .guardian-contacts :is(.page-heading, .info-callout, .panel, h2, h3, h4, .hint, .form-errors, .errorlist) {
+  margin: 0;
+}
+.admin-shell .guardian-contacts .panel {
+  padding: 24px;
+  border-radius: 12px;
+}
+.guardian-contacts :is(button, .button, input, select, textarea) {
+  min-height: 44px;
+  border-radius: 8px;
+  scroll-margin-block: 16px calc(16px + var(--mobile-bottom-nav-total-height));
+}
+.guardian-contacts .message .button { margin-top: 16px; }
+.guardian-contact-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 8px;
+}
+.guardian-contact-heading p { grid-column: 1 / -1; }
+.guardian-contact-heading .status-badge { margin: 0; }
+.guardian-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.guardian-field label { font-size: .875rem; font-weight: 700; }
+.guardian-field :is(input, select, textarea) {
+  width: 100%;
+  border-color: var(--admin-line-strong);
+  font-size: 1rem;
+}
+.guardian-field :is(input, select, textarea):focus-visible { outline-offset: 1px; }
+.guardian-combo input::placeholder { color: var(--admin-muted); opacity: 1; }
+.guardian-field [aria-invalid="true"] { border-color: var(--admin-danger); }
+.guardian-field .errorlist { list-style: none; }
+.guardian-field .hint { font-size: .875rem; }
+.guardian-combo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+}
+.guardian-combo button { width: 44px; height: 44px; padding: 0; }
+.guardian-combo [role="listbox"] {
+  grid-column: 1 / -1;
+  max-height: min(14rem, 36dvh);
+  scroll-margin-block: 8rem calc(8px + var(--mobile-bottom-nav-total-height));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--admin-line-strong);
+  border-radius: 8px;
+  background: var(--admin-surface);
+}
+.guardian-combo [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.guardian-combo [role="option"]:hover,
+.guardian-combo [aria-selected="true"] {
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.guardian-combo [aria-selected="true"] { outline: 3px solid var(--admin-focus); outline-offset: -3px; }
+.guardian-combo [role="status"] { grid-column: 1 / -1; font-size: .875rem; color: var(--admin-muted); }
+.guardian-combo [role="status"]:empty { position: absolute; }
+.guardian-invitation,
+.guardian-assignment,
+.guardian-decision .contextual-dialog__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.guardian-invitation {
+  padding: 16px;
+  background: var(--admin-surface-muted);
+  border-radius: 8px;
+}
+.guardian-assignment { padding-top: 16px; border-top: 1px solid var(--admin-line); }
+.guardian-contacts .guardian-revoke {
+  background: var(--admin-danger-soft);
+  color: var(--admin-danger);
+  border-color: var(--admin-danger);
+}
+.guardian-contacts .guardian-revoke:hover,
+.guardian-contacts .button-danger {
+  background: var(--admin-danger);
+  color: var(--admin-surface);
+  border-color: var(--admin-danger);
+}
+.guardian-contacts .button-danger:hover {
+  background: var(--admin-danger-soft);
+  color: var(--admin-danger);
+}
+.guardian-contacts .guardian-decision .dialog-heading { flex-wrap: nowrap; margin: 0; padding-bottom: 12px; }
+.guardian-decision .dialog-heading h2 { min-width: 0; }
+.guardian-contacts .guardian-decision .dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .admin-shell .guardian-contacts .panel { padding: 16px; }
+  .guardian-contacts :is(form, .dialog-actions) > :is(button, .button) { width: 100%; }
+}
+@media (max-height: 400px) and (min-width: 480px) {
+  .guardian-decision .dialog-actions { flex-direction: row; }
+  .guardian-contacts .guardian-decision .dialog-actions > :is(button, .button) { width: auto; }
+}
+@media (forced-colors: active) {
+  body .guardian-contacts :focus-visible,
+  .guardian-combo [aria-selected="true"] { outline-color: CanvasText; }
+}

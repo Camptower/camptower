@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% load static billing_format %}
 {% block title %}Einreichungen kontrollieren · Leitung{% endblock %}
+{% block page_messages %}{% if not resume %}{{ block.super }}{% endif %}{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
 <header class="toolbar consent-review-page-heading">
   <div>
@@ -38,10 +42,13 @@
 <p>Prüfentscheidungen gelten nur für die angezeigte Person und Fassung. Frühere Einreichungen bleiben im Verlauf erhalten.</p>
 {% for item in submissions %}
 <article class="consent-review-item" id="submission-{{ item.pk }}"{% if item.pk == resume_submission_id %} tabindex="-1" data-consent-review-resume{% endif %}>
+{% if item.pk == resume_submission_id %}{% include "includes/messages.html" %}{% endif %}
 <header class="consent-review-heading"><div>
 <h3>{% if item.profile.participant %}{{ item.profile.participant }}{% else %}{{ item.profile.family_member }}{% endif %}</h3>
 <p>{{ item.definition.title }}</p>
-</div><span class="status-badge {% if item.status == 'approved' %}status-badge--ok{% else %}status-badge--warning{% endif %}">{{ item.get_status_display }}</span></header>
+</div>{% if item.is_current %}<span class="status-badge {% if item.status == 'approved' %}status-badge--ok{% else %}status-badge--warning{% endif %}">{{ item.get_status_display }}</span>
+{% else %}<span class="status-badge">Fassung abgelöst</span>{% endif %}</header>
+{% if not item.is_current %}<p>Damaliger Prüfstatus · {{ item.get_status_display }}</p>{% endif %}
 <dl class="consent-review-facts">
   <div><dt>Fassung</dt><dd>Version {{ item.definition.version }} · Einreichung {{ item.revision }}</dd></div>
   <div><dt>Eingereicht</dt><dd>{{ item.submitted_at|date:"d.m.Y H:i" }}</dd></div>
@@ -61,18 +68,7 @@
 {% if item.has_pdf %}<p><a href="{% url 'consent-rules-pdf' item.definition.pk %}">PDF der Fassung {{ item.definition.version }} lesen</a></p>{% endif %}
 {% include "billing/includes/consent_signature_preview.html" with attempt=item %}
 {% if item.status == "submitted" and item.is_current %}
-<form method="post" action="{% url 'consent-review' camp.pk item.pk %}" class="stack">
-{% csrf_token %}
-<input type="hidden" name="return_page" value="{{ page_obj.number }}">
-<input type="hidden" name="return_status" value="{{ status_filter }}">
-<input type="hidden" name="return_position" value="{{ forloop.counter0 }}">
-<label for="reason-{{ item.pk }}">Begründung bei Rückgabe</label>
-<textarea name="reason" id="reason-{{ item.pk }}" maxlength="2000" rows="3" aria-describedby="reason-help-{{ item.pk }}"></textarea>
-<p id="reason-help-{{ item.pk }}">Für eine Rückgabe ist eine Begründung erforderlich. Die betroffene Person kann sie lesen und erneut einreichen.</p>
-<div class="consent-review-actions">
-<button class="button" name="decision" value="approved" type="submit">Freigeben</button>
-<button class="button button-secondary" name="decision" value="rejected" type="submit">Mit Begründung zurückgeben</button>
-</div></form>
+{% include "billing/includes/consent_decision.html" with return_page=page_obj.number return_position=forloop.counter0 %}
 {% endif %}
 </details>
 {% if item.has_history %}<p><a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}#submission-{{ item.pk }}-history">Frühere Einreichungen laden</a></p>{% endif %}
@@ -96,7 +92,12 @@
 {% if history_page.has_next %}<a href="?page={{ page_obj.number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}&amp;history={{ item.pk }}&amp;history_page={{ history_page.next_page_number }}#submission-{{ item.pk }}-history">Ältere Einreichungen</a>{% endif %}
 </nav></details>{% endif %}
 </article>
-{% empty %}<p>Für diese Auswahl liegen noch keine Einreichungen vor.</p>{% endfor %}
+{% empty %}
+<div{% if resume %} tabindex="-1" data-consent-review-resume{% endif %}>
+  {% if resume %}{% include "includes/messages.html" %}{% endif %}
+  <p>Für diese Auswahl liegen noch keine Einreichungen vor.</p>
+</div>
+{% endfor %}
 {% if page_obj.has_other_pages %}<nav aria-label="Seiten der Einreichungen">
 <span>Seite {{ page_obj.number }} von {{ page_obj.paginator.num_pages }}</span>
 {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">Neuere Einreichungen</a>{% endif %}

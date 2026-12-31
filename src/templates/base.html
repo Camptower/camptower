@@ -121,7 +121,7 @@
         {% endwith %}
       {% endif %}
       <div class="admin-content">
-        {% include "includes/messages.html" %}
+        {% block page_messages %}{% include "includes/messages.html" %}{% endblock %}
         {% block content %}{% endblock %}
       </div>
     </main>

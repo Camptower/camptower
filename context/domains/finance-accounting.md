@@ -10,6 +10,8 @@
 
 Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen historischen Snapshot prüfen. Bei Schreibaktionen auch Rolle und Wiederholung prüfen; keine echten Zahlungs- oder Personendaten in Beispiele übernehmen.
 
+Der Kiosk nennt eine positive Restforderung „Offener Betrag“ (−), eine negative „Guthaben“ (+) und null „Ausgeglichen“. Im [PDF](../../src/billing/exporters.py#L791) gilt dieselbe Sicht auf den Kontostand. Positionen und Summen verwenden das [Euroformat der Webansicht](../../src/billing/templatetags/billing_format.py). Die Formatierung ändert weder die Werte im Abrechnungslauf noch CSV und XLSX.
+
 Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. „Finanzen → Abrechnungsläufe & Kostenstellen“ führt zur [Detailseite](../../src/templates/billing/camp_finance_details.html) mit den Summen und gespeicherten Läufen. Die [Übersicht](../../src/billing/dashboard_finance.py) zeigt positive offene Beträge und Guthaben getrennt. Der Saldo auf der Detailseite verrechnet beide Größen wie bisher. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft die Einstiege, die [Kennzahlentests](../../tests/test_dashboard_ui.py) prüfen die Beträge.
 
 ## Zahlung oder Kostenposition für eine Person erfassen

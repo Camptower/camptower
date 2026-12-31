@@ -520,6 +520,7 @@ def test_guardian_portal_shows_status_but_not_another_contact_answers():
     body = response.content.decode()
     assert response.status_code == 200
     assert "Status: In Prüfung" in body
+    assert "Stand der Einreichung" in body and "deine Einreichung" not in body
     assert "Private answer from different contact" not in body
     assert "Different Synthetic Guardian" not in body
     assert "different-guardian@example.test" not in body
@@ -540,11 +541,21 @@ def test_contact_revoke_permanently_invalidates_old_portal_grant_after_reverific
 
     admin = Client()
     admin.force_login(SuperUserFactory())
-    revoke = admin.post(
+    from tests.test_consent_guardians import _confirm_revocation
+
+    revoke = _confirm_revocation(
+        admin,
         f"/camps/{camp.pk}/consent/guardians/",
         {"action": "revoke", "contact_id": str(contact.pk)},
     )
     assert revoke.status_code == 302
+
+    # An old form may still hold a verified instance in memory.
+    assert contact.status == ConsentGuardianContact.Status.VERIFIED
+    with pytest.raises(ValidationError, match="nicht reaktiviert"):
+        contact.save(update_fields=["status"])
+    contact.refresh_from_db()
+    assert contact.status == ConsentGuardianContact.Status.REVOKED
 
     # A later verification must not revive credentials created before revocation.
     ConsentGuardianContact.objects.filter(pk=contact.pk).update(
@@ -595,7 +606,10 @@ def test_admin_ticket_revoke_invalidates_a_consumed_portal_grant():
     assert admin_page.status_code == 200
     assert "Zugang widerrufen" in admin_page.content.decode()
 
-    response = admin.post(
+    from tests.test_consent_guardians import _confirm_revocation
+
+    response = _confirm_revocation(
+        admin,
         f"/camps/{camp.pk}/consent/guardians/",
         {"action": "revoke_invitation", "ticket_id": str(invite.ticket_id)},
     )
@@ -683,7 +697,10 @@ def test_revoking_approved_guardian_allows_verified_replacement_same_version(kio
     consent_url = reverse(f"{prefix}-consent")
     assert kiosk_client.get(home_url).status_code == 200
     client.force_login(reviewer)
-    revoke = client.post(
+    from tests.test_consent_guardians import _confirm_revocation
+
+    revoke = _confirm_revocation(
+        client,
         reverse("consent-guardian-contacts", args=[camp.pk]),
         {
             "action": "revoke",
@@ -854,3 +871,102 @@ def test_guardian_reads_downloads_and_submits_a_published_pdf_only_declaration()
     client, issued = _portal_client(contact, replacement)
     ConsentGuardianInvite.objects.filter(pk=issued.ticket_id).update(invalidated_at=timezone.now())
     assert client.get(f"/guardian/portal/pdf/{replacement.pk}/download/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_portal_recovers_mixed_payload_without_resubmitting_or_echoing_secrets():
+    _, _, profile, contact, definition = _guardian_setup(
+        input_mode="either",
+        form_schema=[{"key": "note", "type": "text", "label": "Anmerkung", "required": True}],
+    )
+    portal, invite = _portal_client(contact, definition)
+    url = "/guardian/portal/submit/"
+    data = {
+        "version": definition.pk,
+        "previous": "0",
+        "accept": "yes",
+        "answer_note": "Abholung <Test>",
+    }
+    result = portal.post(
+        url,
+        {
+            **data,
+            "attachment": SimpleUploadedFile("privat.pdf", _valid_pdf(), "application/pdf"),
+            "answer_unknown": "Fremdes Feld",
+        },
+    )
+    assert result.status_code == 400
+    text = result.content.decode()
+    assert "no-store" in result["Cache-Control"] and result["Referrer-Policy"] == "strict-origin"
+    assert 'href="#guardian-attachment"' in text and "erneut" in text
+    assert 'value="Abholung &lt;Test&gt;"' in text and "Fremdes Feld" not in text
+    assert "privat.pdf" not in text
+    assert not ConsentSubmission.objects.filter(profile=profile).exists()
+    assert portal.post(url, data).status_code == 302
+    conflict = portal.post(url, data)
+    assert conflict.status_code == 409
+    body = conflict.content.decode()
+    assert 'href="/guardian/portal/"' in body
+    assert not any(secret in body for secret in (invite.email_code, str(invite.ticket_id), "Abholung &lt;Test&gt;"))
+    assert "no-store" in conflict["Cache-Control"]
+    assert ConsentSubmission.objects.get(profile=profile).answers == {"note": "Abholung <Test>"}
+
+
+@pytest.mark.django_db
+def test_portal_does_not_redisplay_bound_answers_if_grant_is_revoked_during_validation(monkeypatch):
+    from billing import consent_guardian_portal
+
+    _, _, _, contact, definition = _guardian_setup(
+        input_mode="either",
+        form_schema=[
+            {"key": "note", "type": "text", "label": "Hinweis", "required": True},
+        ],
+    )
+    portal, invite = _portal_client(contact, definition)
+    validate = consent_guardian_portal.validate_consent_payload
+
+    def revoke_then_reject(*args, **kwargs):
+        ConsentGuardianInvite.objects.filter(pk=invite.ticket_id).update(invalidated_at=timezone.now())
+        return validate(*args, **kwargs)
+
+    monkeypatch.setattr(consent_guardian_portal, "validate_consent_payload", revoke_then_reject)
+    result = portal.post(
+        "/guardian/portal/submit/",
+        {
+            "version": definition.pk,
+            "previous": "0",
+            "accept": "yes",
+            "answer_note": "Vertraulich",
+            "attachment": SimpleUploadedFile("scan.pdf", _valid_pdf(), "application/pdf"),
+        },
+    )
+    assert result.status_code == 302 and result.url == "/guardian/access/code/"
+    assert "Vertraulich" not in result.content.decode()
+    assert "consent_guardian_grant" not in portal.session
+    assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_key", ["attachment", "items"])
+def test_portal_keeps_online_field_errors_separate_from_file_and_general_errors(field_key):
+    _, _, _, contact, definition = _guardian_setup(
+        input_mode="either",
+        form_schema=[
+            {"key": field_key, "type": "text", "label": "Anmerkung", "required": True},
+        ],
+    )
+    portal, _ = _portal_client(contact, definition)
+    url = "/guardian/portal/submit/"
+    data = {"version": definition.pk, "previous": "0", "accept": "yes", f"answer_{field_key}": ""}
+    response = portal.post(url, data)
+    assert response.status_code == 422
+    text = response.content.decode()
+    assert f'href="#guardian-answer-{field_key}"' in text
+    assert 'href="#guardian-attachment"' not in text
+    assert 'id="guardian-attachment-error"' not in text
+    response = portal.post(url, {**data, "attachment": SimpleUploadedFile("leer.txt", b"test", "text/plain")})
+    assert response.status_code == 422
+    text = response.content.decode()
+    assert 'href="#guardian-attachment"' in text
+    assert f'href="#guardian-answer-{field_key}"' not in text
+    assert not ConsentSubmission.objects.exists()
