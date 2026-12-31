@@ -1,35 +1,123 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Elternkontakte und Vertretung · Leitung{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/guardian-contacts.css' %}">
+  <script src="{% static 'billing/guardian-contacts.js' %}" defer></script>
+{% endblock %}
 {% block content %}
-<div class="stack">
+<div class="guardian-contacts stack">
   <header class="page-heading"><div><h1>Elternkontakte zuordnen</h1><p>{{ camp.name }} · Leitung</p></div></header>
-  <p class="info-callout">Eine Kontaktperson kann Unterlagen von zu Hause erledigen. Eine Einladung oder E-Mail-Adresse bestätigt keine Vertretungsberechtigung. Familien- und Buchungsbeziehungen werden nicht automatisch übernommen.</p>
-  <div class="admin-detail-grid admin-detail-grid--list">
-  <section class="panel stack" aria-labelledby="contact-add"><h2 id="contact-add">Kontaktperson hinzufügen</h2>
-    <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<button class="button" type="submit">Kontakt ungeprüft speichern</button></form>
-  </section>
-  <section class="stack" aria-labelledby="contacts"><h2 id="contacts">Kontakte dieses Lagers</h2>
-    {% for contact in contacts %}<article class="panel stack">
-      <header class="toolbar compact-toolbar"><div><h3>{% if contact.profile.participant %}{{ contact.profile.participant }}{% else %}{{ contact.profile.family_member }}{% endif %} · {{ contact.name }}</h3>
-      {% if contact.email %}<p>{{ contact.email }}</p>{% endif %}</div>
-      <span class="status-badge{% if contact.status == 'verified' %} status-badge--ok{% elif contact.status == 'pending' %} status-badge--warning{% endif %}">{{ contact.get_status_display }}</span></header>
-      {% if contact.verification_basis %}<p>Prüfgrundlage: {{ contact.verification_basis }}</p><p>Geprüft von {{ contact.verified_by }} · {{ contact.verified_at|date:"d.m.Y H:i" }}</p>{% endif %}
-      {% if contact.guardian_actions %}<section aria-label="Aktuelle Vertretungserklärungen">
-        <h4>Aktuelle Vertretungserklärungen</h4>
-        {% for item in contact.guardian_actions %}<div class="card stack">
-          <strong>{{ item.definition.title }} · Version {{ item.definition.version }}</strong>
-          {% if item.status == "unresolved" %}<p>Offen: {{ item.reason }}</p>{% else %}<p>Erforderliche Erklärung steht noch aus.</p>{% endif %}
-          {% if item.ticket_state %}<p>{{ item.ticket_state }}</p>{% endif %}
-          {% if not feature_active %}<p>Einladungen sind für dieses Lager derzeit deaktiviert.</p>{% elif contact.status != "verified" %}<p>Vor dem Versand muss die Vertretungszuordnung geprüft werden.</p>{% endif %}
-          {% if item.can_send %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="send_invitation"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><input type="hidden" name="definition_id" value="{{ item.definition.pk }}"><button class="button" type="submit">Einladung senden</button></form>{% endif %}
-          {% if item.can_renew %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="renew_invitation"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><input type="hidden" name="definition_id" value="{{ item.definition.pk }}"><button class="button" type="submit">Einladung erneuern</button></form>{% endif %}
-          {% if item.can_revoke_ticket %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke_invitation"><input type="hidden" name="ticket_id" value="{{ item.ticket_to_revoke.pk }}"><button class="button button-secondary" type="submit">Zugang widerrufen</button></form>{% endif %}
-        </div>{% endfor %}
-      </section>{% endif %}
-      {% if contact.status == "pending" %}<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="verify"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><label for="basis-{{ contact.pk }}">Prüfgrundlage</label><textarea id="basis-{{ contact.pk }}" name="verification_basis" maxlength="2000" required></textarea><button class="button" type="submit">Vertretung bestätigen</button></form>{% endif %}
-      {% if contact.status != "revoked" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="contact_id" value="{{ contact.pk }}"><button class="button button-secondary" type="submit">Zuordnung widerrufen</button></form>{% endif %}
-    </article>{% empty %}<p>Für dieses Lager wurden noch keine externen Kontaktpersonen erfasst.</p>{% endfor %}
-  </section>
-  </div>
+  {% if conflict %}
+    <section class="message error" role="alert">
+      <p>Der Stand hat sich geändert oder die Bestätigung ist abgelaufen. Bitte den aktuellen Stand prüfen.</p>
+      <a class="button button-secondary" href="{% url 'consent-guardian-contacts' camp.pk %}" autofocus>Aktuellen Stand laden</a>
+    </section>
+  {% elif revocation %}
+    {% include "billing/includes/guardian_revocation.html" with standalone=True %}
+  {% else %}
+    <p class="info-callout">Die Leitung prüft jede Vertretung einzeln. Weder eine Einladung noch eine E-Mail-Adresse belegt die Berechtigung. Familien- und Buchungsbeziehungen werden nicht automatisch übernommen.</p>
+    <div class="admin-detail-grid">
+      <section class="panel stack" aria-labelledby="contact-add">
+        <h2 id="contact-add">Kontaktperson hinzufügen</h2>
+        {% if form.subjects %}
+          <form method="post" class="stack">
+            {% csrf_token %}<input type="hidden" name="action" value="create">
+            <div class="guardian-field" data-subject-picker>
+              <label for="{{ form.subject.id_for_label }}" id="subject-label">{{ form.subject.label }}</label>
+              {{ form.subject }}
+              <div class="guardian-combo" hidden>
+                <input type="text" id="subject-query" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                       aria-controls="subject-options" placeholder="Namen suchen" autocomplete="off">
+                <button type="button" class="button button-secondary" aria-label="Namensliste öffnen" aria-controls="subject-options" tabindex="-1">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div id="subject-options" role="listbox" aria-labelledby="subject-label" hidden></div>
+                <span role="status"></span>
+              </div>
+              {{ form.subject.errors }}
+            </div>
+            <div class="guardian-field">
+              <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+              {{ form.name }}{{ form.name.errors }}
+            </div>
+            <div class="guardian-field">
+              <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+              {{ form.email }}{{ form.email.errors }}
+              <p class="hint" id="{{ form.email.auto_id }}_helptext">{{ form.email.help_text }}</p>
+            </div>
+            <button class="button" type="submit">Kontakt ungeprüft speichern</button>
+          </form>
+        {% else %}
+          <p>In diesem Lager gibt es noch keine Teilnehmenden oder Familienmitglieder. Zuerst eine Person im Lager erfassen.</p>
+          <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}?bereich=teilnehmende">Zur Teilnehmerliste</a>
+        {% endif %}
+      </section>
+      <section class="stack" aria-labelledby="contacts">
+        <h2 id="contacts">Kontakte dieses Lagers</h2>
+        {% for contact in contacts %}
+          <article class="panel stack" id="contact-{{ contact.pk }}" aria-labelledby="contact-name-{{ contact.pk }}">
+            <header class="guardian-contact-heading compact-toolbar">
+              <h3 id="contact-name-{{ contact.pk }}">{{ contact.name }}</h3>
+              <span class="status-badge{% if contact.status == 'verified' %} status-badge--ok{% elif contact.status == 'pending' %} status-badge--warning{% endif %}">{{ contact.get_status_display }}</span>
+              <p>Für {{ contact.subject_label }}</p>
+              <p>{{ contact.email|default:"Ohne E-Mail-Adresse" }}</p>
+            </header>
+            {% if contact.verification_basis %}
+              <div><p>Prüfgrundlage: {{ contact.verification_basis }}</p><p class="hint">Geprüft von {{ contact.verified_by }} · {{ contact.verified_at|date:"d.m.Y H:i" }}</p></div>
+            {% endif %}
+            {% if contact.status == "pending" %}
+              <form method="post" class="stack">
+                {% csrf_token %}<input type="hidden" name="action" value="verify"><input type="hidden" name="contact_id" value="{{ contact.pk }}">
+                <div class="guardian-field">
+                  <label for="basis-{{ contact.pk }}">Prüfgrundlage</label>
+                  <textarea id="basis-{{ contact.pk }}" name="verification_basis" maxlength="2000" rows="3" required
+                    {% if failed_contact == contact.pk %}autofocus aria-invalid="true" aria-describedby="basis-error-{{ contact.pk }}"{% endif %}>{% if failed_contact == contact.pk %}{{ review_basis }}{% endif %}</textarea>
+                  {% if failed_contact == contact.pk %}<p class="form-errors" id="basis-error-{{ contact.pk }}" role="alert">{{ review_error }}</p>{% endif %}
+                </div>
+                <button class="button" type="submit">Vertretung bestätigen</button>
+              </form>
+            {% endif %}
+            {% if contact.guardian_actions %}
+              <section class="stack" aria-label="Aktuelle Vertretungserklärungen">
+                <h4>Aktuelle Vertretungserklärungen</h4>
+                {% for item in contact.guardian_actions %}
+                  <div class="guardian-invitation">
+                    <strong>{{ item.definition.title }} · Version {{ item.definition.version }}</strong>
+                    {% if item.status == "unresolved" %}<p>Offen: {{ item.reason }}</p>{% else %}<p>Erforderliche Erklärung steht noch aus.</p>{% endif %}
+                    {% if item.ticket_state %}<p>{{ item.ticket_state }}</p>{% endif %}
+                    {% if not feature_active %}<p>Einladungen sind für dieses Lager derzeit deaktiviert.</p>
+                    {% elif contact.status == "pending" %}<p>Vor dem Versand muss die Vertretungszuordnung geprüft werden.</p>
+                    {% elif contact.status == "revoked" %}<p>Über diese Zuordnung sind keine Einladungen mehr möglich.</p>
+                    {% elif not contact.email %}<p>Ohne E-Mail-Adresse ist keine Einladung möglich.</p>{% endif %}
+                    {% if item.can_send or item.can_renew %}
+                      <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="{% if item.can_send %}send_invitation{% else %}renew_invitation{% endif %}">
+                        <input type="hidden" name="contact_id" value="{{ contact.pk }}"><input type="hidden" name="definition_id" value="{{ item.definition.pk }}">
+                        <button class="button" type="submit">{% if item.can_send %}Einladung senden{% else %}Einladung erneuern{% endif %}</button>
+                      </form>
+                    {% endif %}
+                    {% if item.revocation %}
+                      {% include "billing/includes/guardian_revocation.html" with revocation=item.revocation %}
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </section>
+            {% endif %}
+            {% if contact.revocation %}
+              <div class="guardian-assignment">
+                <h4>Gesamte Zuordnung</h4>
+                <p>Beendet die Vertretung für dieses Kind und sperrt alle zugehörigen Zugänge.</p>
+                {% include "billing/includes/guardian_revocation.html" with revocation=contact.revocation %}
+              </div>
+            {% endif %}
+          </article>
+        {% empty %}
+          <p>Für dieses Lager wurden noch keine externen Kontaktpersonen erfasst.</p>
+        {% endfor %}
+      </section>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

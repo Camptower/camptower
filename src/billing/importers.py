@@ -5,9 +5,12 @@ import json
 import secrets
 import time
 import zlib
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from io import BytesIO, TextIOWrapper
+from itertools import chain
+from typing import BinaryIO
 from zipfile import BadZipFile, ZipFile
 
 from cryptography.exceptions import InvalidTag
@@ -22,7 +25,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from .models import Gender, KjfpRole, Participant
+from .models import Camp, Gender, KjfpRole, Participant
 from .secret_settings import get_configured_secret_keys
 
 XLSX_MAGIC = b"PK\x03\x04"
@@ -32,10 +35,16 @@ MAX_XLSX_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
 MAX_XLSX_EXPANSION_RATIO = 100
 MAX_XLSX_ARCHIVE_ENTRIES = 1000
 XLSX_ARCHIVE_READ_CHUNK = 64 * 1024
-REQUIRED_PARTICIPANT_COLUMNS = ["first_name", "last_name"]
+REQUIRED_PARTICIPANT_COLUMNS = {
+    "first_name": "Vorname",
+    "last_name": "Nachname",
+    "arrival_date": "Anreise",
+    "departure_date": "Abreise",
+    "hilfssatz": "Hilfssatz",
+    "berufssatz": "Berufssatz",
+}
 PARTICIPANT_COLUMNS = [
-    "first_name",
-    "last_name",
+    *REQUIRED_PARTICIPANT_COLUMNS,
     "email",
     "phone",
     "birth_date",
@@ -46,14 +55,33 @@ PARTICIPANT_COLUMNS = [
     "is_child",
     "is_youth_group",
     "is_companion",
-    "hilfssatz",
-    "berufssatz",
-    "arrival_date",
-    "departure_date",
     "booked_nights",
     "actual_nights",
     "notes",
 ]
+_TEXT_COLUMNS = {
+    "first_name": REQUIRED_PARTICIPANT_COLUMNS["first_name"],
+    "last_name": REQUIRED_PARTICIPANT_COLUMNS["last_name"],
+    "email": "E-Mail",
+    "phone": "Telefon",
+    "postal_code": "PLZ",
+    "notes": "Notizen",
+}
+_COLUMN_ALIASES = {
+    **{column: column for column in PARTICIPANT_COLUMNS},
+    **{label.lower(): column for column, label in REQUIRED_PARTICIPANT_COLUMNS.items()},
+    **{label.lower(): column for column, label in _TEXT_COLUMNS.items()},
+    "geburtsdatum": "birth_date",
+    "postleitzahl": "postal_code",
+    "geschlecht": "gender",
+    "kjfp_rolle": "kjfp_role",
+    "kjfp-rolle": "kjfp_role",
+    "kind": "is_child",
+    "jugendgruppe": "is_youth_group",
+    "begleitperson": "is_companion",
+    "gebuchte_nächte": "booked_nights",
+    "ist_nächte": "actual_nights",
+}
 
 
 def parse_date(value, field_name, errors):
@@ -61,7 +89,7 @@ def parse_date(value, field_name, errors):
         return value.date()
     if isinstance(value, datetime.date):
         return value
-    if not value or not str(value).strip():
+    if value is None or not str(value).strip():
         return None
     val_str = str(value).strip()
 
@@ -86,6 +114,50 @@ class ImportRow:
     def valid(self):
         return not self.errors
 
+    @property
+    def name_key(self) -> tuple[str, str]:
+        return self.data["first_name"], self.data["last_name"]
+
+
+@dataclass(frozen=True)
+class ImportPreview:
+    entries: list[tuple[ImportRow, str]]
+    person_count: int
+    has_updates: bool
+    has_archived: bool
+
+
+def describe_import(camp: Camp, rows: list[ImportRow]) -> ImportPreview:
+    """Describe the existing exact-name upsert without adding database state to the token."""
+    last_line = {row.name_key: row.row_number for row in rows if row.valid}
+    existing = set()
+    archived = set()
+    if last_line:
+        names = camp.participants.order_by().values_list("first_name", "last_name", "archived_at")
+        for first_name, last_name, archived_at in names.iterator():
+            key = (first_name, last_name)
+            if key not in last_line:
+                continue
+            if archived_at is not None:
+                archived.add(key)
+            else:
+                existing.add(key)
+
+    entries = []
+    for row in rows:
+        if not row.valid:
+            status = ", ".join(row.errors)
+        elif row.name_key in archived:
+            status = "Archiviert"
+        elif last_line[row.name_key] != row.row_number:
+            status = f"Gleicher Name in Zeile {last_line[row.name_key]}"
+        elif row.name_key in existing:
+            status = "Wird aktualisiert"
+        else:
+            status = "In Ordnung · Neu"
+        entries.append((row, status))
+    return ImportPreview(entries, len(last_line), has_updates=bool(existing), has_archived=bool(archived))
+
 
 def parse_bool(value):
     if value in (True, False):
@@ -99,10 +171,14 @@ def parse_int(value, field_name, errors):
     if value in (None, ""):
         return 0
     try:
-        return int(Decimal(str(value).replace(",", ".")))
+        number = Decimal(str(value).replace(",", "."))
+        # Both night counts must fit a PositiveIntegerField on PostgreSQL as well as SQLite.
+        if number.is_finite() and 0 <= number < 2**31:
+            return int(number)
     except (InvalidOperation, ValueError):
-        errors.append(f"{field_name}: keine gültige Zahl")
-        return 0
+        pass
+    errors.append(f"{field_name}: keine gültige Zahl")
+    return 0
 
 
 def parse_decimal(value, field_name, errors, default="1"):
@@ -115,49 +191,13 @@ def parse_decimal(value, field_name, errors, default="1"):
         return Decimal(default)
 
 
+def _column_field(header: str) -> str | None:
+    return _COLUMN_ALIASES.get(header.lower().replace("*", "").strip())
+
+
 def normalize_row(raw, row_number):
     """Normalize and validate one raw CSV or XLSX participant import row."""
     errors = []
-
-    mapping = {
-        "vorname": "first_name",
-        "first_name": "first_name",
-        "nachname": "last_name",
-        "last_name": "last_name",
-        "anreise": "arrival_date",
-        "arrival_date": "arrival_date",
-        "abreise": "departure_date",
-        "departure_date": "departure_date",
-        "hilfssatz": "hilfssatz",
-        "berufssatz": "berufssatz",
-        "email": "email",
-        "e-mail": "email",
-        "telefon": "phone",
-        "phone": "phone",
-        "geburtsdatum": "birth_date",
-        "birth_date": "birth_date",
-        "plz": "postal_code",
-        "postleitzahl": "postal_code",
-        "postal_code": "postal_code",
-        "geschlecht": "gender",
-        "gender": "gender",
-        "kjfp_rolle": "kjfp_role",
-        "kjfp-rolle": "kjfp_role",
-        "kjfp_role": "kjfp_role",
-        "status": "status",
-        "kind": "is_child",
-        "is_child": "is_child",
-        "jugendgruppe": "is_youth_group",
-        "is_youth_group": "is_youth_group",
-        "begleitperson": "is_companion",
-        "is_companion": "is_companion",
-        "notizen": "notes",
-        "notes": "notes",
-        "gebuchte_nächte": "booked_nights",
-        "booked_nights": "booked_nights",
-        "ist_nächte": "actual_nights",
-        "actual_nights": "actual_nights",
-    }
 
     data = {}
     extra_notes = []
@@ -166,12 +206,11 @@ def normalize_row(raw, row_number):
     for k, v in raw.items():
         if k is None:
             continue
-        k_lower = str(k).lower().replace("*", "").strip()
+        mapped_field = _column_field(str(k))
         # Convert None to empty string for string/text fields
         if v is None:
             v = ""
-        if k_lower in mapping:
-            mapped_field = mapping[k_lower]
+        if mapped_field:
             provided_fields.add(mapped_field)
             data[mapped_field] = v
         else:
@@ -181,20 +220,12 @@ def normalize_row(raw, row_number):
     for column in PARTICIPANT_COLUMNS:
         data.setdefault(column, "")
 
-    for column in ["first_name", "last_name", "arrival_date", "departure_date", "hilfssatz", "berufssatz"]:
-        if not str(data.get(column, "")).strip():
-            label_map = {
-                "first_name": "Vorname",
-                "last_name": "Nachname",
-                "arrival_date": "Anreise",
-                "departure_date": "Abreise",
-                "hilfssatz": "Hilfssatz",
-                "berufssatz": "Berufssatz",
-            }
-            errors.append(f"{label_map.get(column, column)}: Pflichtfeld fehlt")
+    for column, label in REQUIRED_PARTICIPANT_COLUMNS.items():
+        if not str(data[column]).strip():
+            errors.append(f"{label}: Pflichtfeld fehlt")
 
-    data["arrival_date"] = parse_date(data.get("arrival_date"), "Anreise", errors)
-    data["departure_date"] = parse_date(data.get("departure_date"), "Abreise", errors)
+    for column in ("arrival_date", "departure_date"):
+        data[column] = parse_date(data[column], REQUIRED_PARTICIPANT_COLUMNS[column], errors)
 
     birth_date = parse_date(data.get("birth_date"), "Geburtsdatum", errors)
     if birth_date is not None and birth_date > timezone.localdate():
@@ -208,9 +239,20 @@ def normalize_row(raw, row_number):
         postal_code = str(raw_postal)
     else:
         postal_code = str(raw_postal).strip()
-    if len(postal_code) > 20:
-        errors.append("PLZ: darf höchstens 20 Zeichen lang sein")
     data["postal_code"] = postal_code
+
+    if extra_notes:
+        data["notes"] = "\n".join(filter(None, [str(data["notes"]), *extra_notes]))
+
+    # One invalid text value would roll back the whole batch on PostgreSQL.
+    for column, label in _TEXT_COLUMNS.items():
+        value = str(data[column])
+        limit = Participant._meta.get_field(column).max_length
+        if limit and len(value) > limit:
+            errors.append(f"{label}: darf höchstens {limit} Zeichen lang sein")
+        if "\x00" in value:
+            errors.append(f"{label}: enthält ein unzulässiges Nullzeichen")
+        data[column] = value
 
     gender_map = {
         "": "",
@@ -259,9 +301,10 @@ def normalize_row(raw, row_number):
         data[column] = parse_int(data.get(column), column, errors)
 
     for column in ["hilfssatz", "berufssatz"]:
-        val = parse_decimal(data.get(column), column, errors)
-        if val is not None and (val < 0 or val > 1):
-            errors.append(f"{column.capitalize()}: Wert muss zwischen 0 und 1 liegen")
+        label = REQUIRED_PARTICIPANT_COLUMNS[column]
+        val = parse_decimal(data[column], label, errors)
+        if not val.is_finite() or not 0 <= val <= 1:
+            errors.append(f"{label}: Wert muss zwischen 0 und 1 liegen")
         data[column] = val
 
     for column in ["is_child", "is_youth_group", "is_companion"]:
@@ -279,12 +322,6 @@ def normalize_row(raw, row_number):
         else:
             data["status"] = matched_status
 
-    if extra_notes:
-        if data["notes"]:
-            data["notes"] += "\n" + "\n".join(extra_notes)
-        else:
-            data["notes"] = "\n".join(extra_notes)
-
     return ImportRow(
         row_number=row_number,
         data=data,
@@ -293,18 +330,67 @@ def normalize_row(raw, row_number):
     )
 
 
-def read_csv(file_obj):
+def _validate_headers(headers: list[str]) -> None:
+    """Check before constructing a dict, where later columns would silently win."""
+    seen: dict[str, int] = {}
+    for position, header in enumerate(headers, 1):
+        key = _column_field(header) or header.strip()
+        if not key:
+            continue
+        if key in seen:
+            raise ValidationError(
+                f"Die Spalten {seen[key]} und {position} bezeichnen dasselbe Feld. "
+                "Verwende pro Feld nur eine Spalte und lade die Datei erneut hoch."
+            )
+        seen[key] = position
+
+
+def _participant_row(headers: list[str], values: Sequence[object], number: int) -> ImportRow:
+    # Short records still explicitly supply their trailing fields, as in csv.DictReader.
+    raw = {key: values[i] if i < len(values) else None for i, key in enumerate(headers) if key.strip()}
+    row = normalize_row(raw, number)
+    for i, value in enumerate(values):
+        if i >= len(headers) or (not headers[i].strip() and value not in (None, "")):
+            row.errors.append(f"Spalte {i + 1} hat keine Überschrift. Prüfe die Kopfzeile und die Trennzeichen.")
+            break
+    return row
+
+
+def _csv_delimiter(first_line: str) -> str:
+    """Match known headings rather than guessing from decimal commas in the data."""
+
+    def matches(delimiter: str) -> int:
+        headers = next(csv.reader([first_line], delimiter=delimiter))
+        return sum(_column_field(header) is not None for header in headers)
+
+    return max((",", ";"), key=matches)
+
+
+def read_csv(file_obj: BinaryIO) -> list[ImportRow]:
+    number = 1
     try:
         wrapper = TextIOWrapper(file_obj, encoding="utf-8-sig")
-        reader = csv.DictReader(wrapper)
-        rows = []
-        for index, row in enumerate(reader, start=2):
+        first_line = wrapper.readline()
+        reader = csv.reader(chain([first_line], wrapper), delimiter=_csv_delimiter(first_line), strict=True)
+        headers = next(reader)
+        _validate_headers(headers)
+        rows: list[ImportRow] = []
+        while True:
+            number = reader.line_num + 1
+            values = next(reader, None)
+            if values is None:
+                return rows
+            if not values:
+                continue
             if len(rows) >= MAX_IMPORT_ROWS:
                 raise ValidationError(f"Die Importdatei darf höchstens {MAX_IMPORT_ROWS} Datenzeilen enthalten.")
-            rows.append(normalize_row(row, index))
-        return rows
+            rows.append(_participant_row(headers, values, number))
     except UnicodeDecodeError as error:
         raise ValidationError("Die CSV-Datei muss UTF-8-kodiert sein.") from error
+    except csv.Error as error:
+        raise ValidationError(
+            f"Die CSV-Datei ist ab Zeile {number} nicht lesbar. Prüfe Anführungszeichen und Feldlängen."
+        ) from error
 
 
 def _validate_xlsx_archive(payload: bytes) -> None:
@@ -373,12 +459,12 @@ def read_xlsx(file_obj):
         except StopIteration:
             return []
         headers = [str(value).strip() if value is not None else "" for value in header_row]
+        _validate_headers(headers)
         parsed = []
         for index, values in enumerate(rows, start=2):
             if len(parsed) >= MAX_IMPORT_ROWS:
                 raise ValidationError(f"Die Importdatei darf höchstens {MAX_IMPORT_ROWS} Datenzeilen enthalten.")
-            raw = dict(zip(headers, values, strict=False))
-            parsed.append(normalize_row(raw, index))
+            parsed.append(_participant_row(headers, values, index))
         return parsed
     finally:
         workbook.close()
@@ -634,10 +720,15 @@ def save_participants(camp, rows, *, allow_admin_fields: bool = True):
                 first_name=row.data["first_name"],
                 last_name=row.data["last_name"],
             ).first()
+            # An empty status is not a model choice. Keep the default on creation
+            # and never change an existing registration without an explicit value.
+            columns = PARTICIPANT_COLUMNS
+            if not str(row.data["status"]).strip():
+                columns = [column for column in columns if column != "status"]
             if existing is None:
                 create_kwargs = {
                     field: row.data[field]
-                    for field in PARTICIPANT_COLUMNS
+                    for field in columns
                     if allow_admin_fields or field not in ADMIN_ONLY_IMPORT_FIELDS
                 }
                 participant = Participant.objects.create(
@@ -647,7 +738,7 @@ def save_participants(camp, rows, *, allow_admin_fields: bool = True):
             else:
                 provided = set(row.provided_fields)
                 update_fields: list[str] = []
-                for field_name in PARTICIPANT_COLUMNS:
+                for field_name in columns:
                     if field_name in {"first_name", "last_name"}:
                         continue
                     if not allow_admin_fields and field_name in ADMIN_ONLY_IMPORT_FIELDS:

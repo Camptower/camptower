@@ -3040,11 +3040,14 @@ def reject_shared_expense(expense: Expense, rejected_by: Any, rejection_reason: 
         rejection_reason: Explanation shown to the participant.
 
     Raises:
-        ValidationError: If the expense is no longer pending.
+        ValidationError: If the expense is no longer pending or the reason is blank.
     """
     locked_expense = Expense.objects.select_for_update().get(pk=expense.pk)
     if locked_expense.status != Expense.Status.PENDING:
         raise ValidationError("Nur ausstehende Ausgaben können abgelehnt werden.")
+    rejection_reason = rejection_reason.strip()
+    if not rejection_reason:
+        raise ValidationError("Bitte gib eine Begründung an.", code="missing_reason")
     locked_expense.status = Expense.Status.REJECTED
     locked_expense.approved_by = rejected_by
     locked_expense.approved_at = timezone.now()

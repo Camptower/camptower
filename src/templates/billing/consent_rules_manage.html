@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Lagerregeln und Unterlagen · Leitung{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-fields.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
 <header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Regeln einstellen</h1></div><a href="{% url 'camp-detail' camp.pk %}">Zur Lagerübersicht</a></header>
 {% if not consent_enabled %}
 <p>Das Lagerfeature ist ausgeschaltet. Du kannst hier Entwürfe vorbereiten.</p>
-<p><a href="{% url 'camp-edit' camp.pk %}">Regeln aktivieren unter Lager bearbeiten → Nutzerfunktionen</a></p>
+<p><a href="{% url 'camp-features' camp.pk %}">Regeln aktivieren in den Nutzerfunktionen</a></p>
 {% endif %}
 <section class="panel stack">
 <h2>{% if editing %}Entwurf bearbeiten{% else %}Neue Fassung vorbereiten{% endif %}</h2>

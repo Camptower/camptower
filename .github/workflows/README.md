@@ -104,6 +104,14 @@ an den erfolgreichen `workflow_run` gebunden.
 
 ## Playwright-Laufzeit
 
+Bei Pull Requests teilen sich zwei isolierte Chromium-Jobs alle Tests mit
+`--shard=1/2` und `--shard=2/2`. Jeder Job nutzt einen Worker und eine eigene
+SQLite-Vorlage. Beide zählen zum `CI gate`. Bei Fehlern oder Abbruch enthält
+der Artefaktname vor der Run-ID auch die Shard-Nummer, etwa
+`playwright-report-chromium-2-<run_id>`. Firefox und WebKit prüfen auf PRs
+weiterhin `@cross-browser`. Auf `main` läuft jede Engine vollständig in
+einem Job mit dem von [Staging](../../scripts/ci/deploy_staging.py) erwarteten Namen.
+
 Die Browser-Matrix verwendet das offizielle Playwright-Image mit einem
 verifizierten SHA-256-Digest. Der Image-Tag muss zur Version von
 `@playwright/test`, `playwright` und `playwright-core` in `package-lock.json`

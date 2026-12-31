@@ -1,6 +1,10 @@
 # Test-Landkarte
 
-Im Stand von [Paket 1 des UI-Audits](../docs/design/ui-audit.md#paket-1-versand) enthält `tests/` **177 pytest-Module, 40 Playwright-Spezifikationen und 1 direkten Node-Test**. Gesammelt wurden 4.010 Python-Fälle und 233 Fälle je Browser, davon jeweils 109 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
+[Paket 4 des UI-Audits](../docs/design/stitch-review/unterlagen-vertretung/README.md) betrifft Zuordnung, Einreichung und Prüfung. Die [Testbilanz](../docs/design/stitch-review/unterlagen-vertretung/pruefung.md) vergleicht die betroffenen Module und Browserfälle mit Main `27375f6`. Die 27 Szenarien schließen Gegenproben zu Rollen, Dokumenten, konkurrierenden Entscheidungen und dem Offline-Rückweg ein.
+
+Für [Paket 3 des UI-Audits](../docs/design/stitch-review/konto-sitzung/README.md) umfasst die Auswahl gegenüber Main `c3e517e` neun zusätzliche pytest-Fälle und acht zusätzliche Browserfälle je Engine. Der PDF-Vorschautest läuft ebenfalls mit `@cross-browser`. Die [Prüfungen und Grenzen](../docs/design/stitch-review/konto-sitzung/pruefung.md) beziehen sich auf Konto und Sitzung.
+
+Im Stand von [Paket 2 des UI-Audits](../docs/design/ui-audit.md#paket-2-validierung-und-fehlerwege) enthält `tests/` **177 pytest-Module, 41 Playwright-Spezifikationen und 1 direkten Node-Test**. Einschließlich der [Nachprüfung mit zwei Tabs](../docs/design/stitch-review/validierung/pruefung.md#k6--sitzungswechsel-in-zwei-tabs) sind es 4.086 Python-Fälle und 254 Fälle je Browser, davon jeweils 126 mit `@cross-browser`. Auf Main nach #843 waren es 4.010 und 240, davon 112 mit `@cross-browser`. Bei #669 waren es 3.886 Python-Fälle und 210 Fälle je Browser, davon jeweils 89 mit `@cross-browser`. Die früheren Ausführungsnachweise stehen im Bereinigungsbericht.
 
 ## Testebenen und Auswahl
 
@@ -152,13 +156,15 @@ node --test tests/requestFailureFilter.test.js
 - [`test_kiosk_breakfast_retraction.py`](test_kiosk_breakfast_retraction.py)
 - [`test_kiosk_camp_phases.py`](test_kiosk_camp_phases.py)
 - [`test_kiosk_companion_session_hardening.py`](test_kiosk_companion_session_hardening.py)
-- [`test_kiosk_partner_access.py`](test_kiosk_partner_access.py)
+- [`test_kiosk_partner_access.py`](test_kiosk_partner_access.py) ordnet die Stornorückfrage dem Zahlungskonto und Familienziel zu und prüft Altdaten, Vollmachtsentzug und manipulierte Zusatzfelder.
 - [`test_kiosk_pin_limits.py`](test_kiosk_pin_limits.py)
 - [`test_kiosk_profile_attendance.py`](test_kiosk_profile_attendance.py)
 - [`test_kiosk_profile_core.py`](test_kiosk_profile_core.py)
 - [`test_kiosk_profile_subsidy.py`](test_kiosk_profile_subsidy.py)
 - [`test_kiosk_shifts.py`](test_kiosk_shifts.py)
 - [`test_mobile_touch_form_metadata.py`](test_mobile_touch_form_metadata.py)
+- [`test_offline_shifts.py`](test_offline_shifts.py) prüft Geräte- und Sitzungsbindung, Rechte, Fristen, Journal, Konflikte und parallele Vergabe mit PostgreSQL.
+- [`test_offline_bookings.py`](test_offline_bookings.py) prüft persönliche Angebote, zwischenzeitliche Preisänderungen, Richtzeit, Essenssperren, Widerruf, Wiederanmeldung, Belege und konkurrierende Vorgänge einschließlich regulärer Kostenpositionen auf SQLite und PostgreSQL.
 - [`test_pwa.py`](test_pwa.py)
 
 ### Buchungen, Verpflegung, Teilnahme und Dienste
@@ -193,8 +199,8 @@ node --test tests/requestFailureFilter.test.js
 - [`test_custom_tariffs.py`](test_custom_tariffs.py)
 - [`test_daily_settlement_backups.py`](test_daily_settlement_backups.py)
 - [`test_datev_export.py`](test_datev_export.py)
-- [`test_exporters.py`](test_exporters.py)
-- [`test_family_billing.py`](test_family_billing.py)
+- [`test_exporters.py`](test_exporters.py) prüft auch Dezimalkomma, Vorzeichen und Platz für große Beträge im Einzel- und Lauf-PDF.
+- [`test_family_billing.py`](test_family_billing.py) prüft auch die gemeinsame Rückfrage bei mehreren Änderungen, den Rückweg und den Kontoschutz.
 - [`test_finance_export.py`](test_finance_export.py)
 - [`test_finance_export_views.py`](test_finance_export_views.py)
 - [`test_foerdersatz_update_sync.py`](test_foerdersatz_update_sync.py)
@@ -300,21 +306,25 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/contrast_mode.spec.js`](e2e/contrast_mode.spec.js)
 - [`e2e/mobile_overlay_scroll.spec.js`](e2e/mobile_overlay_scroll.spec.js)
 - [`e2e/mobile_touch_form_metadata.spec.js`](e2e/mobile_touch_form_metadata.spec.js)
+- [`e2e/validation_paths.spec.js`](e2e/validation_paths.spec.js) prüft ungültige Dienstvorlagen, Ablehnung, Freigabe und Buchung, die gültige Teilmenge eines Imports, veraltete Formulare sowie Rückwege im privaten und zentralen Kiosk. Die Tests vergleichen Feldfokus, gesendete Anfragen und Datenbankzustand.
 
 ### Einwilligungen, Rechtsseiten, Konto und Wartung
 
 - [`e2e/account_recovery_csrf.spec.js`](e2e/account_recovery_csrf.spec.js)
 - [`e2e/camp_feature_controls.spec.js`](e2e/camp_feature_controls.spec.js)
 - [`e2e/consent_checkbox_visual.spec.js`](e2e/consent_checkbox_visual.spec.js)
+- [`e2e/consent_feedback.spec.js`](e2e/consent_feedback.spec.js) deckt die Korrektur der zweiten Karte für Hauptperson und Angehörige in beiden Kiosken sowie die Papieraufnahme ohne Skript ab.
 - [`e2e/consent_live_fields.spec.js`](e2e/consent_live_fields.spec.js)
 - [`e2e/consent_locked_navigation.spec.js`](e2e/consent_locked_navigation.spec.js)
 - [`e2e/consent_review_resume.spec.js`](e2e/consent_review_resume.spec.js)
+- [`e2e/consent_signature.spec.js`](e2e/consent_signature.spec.js) prüft Zeichnen, Löschen, bewusste Zustimmung, die Alternative ohne Zeichnung und die gespeicherte Vorschau.
 - [`e2e/email_provider.spec.js`](e2e/email_provider.spec.js)
 - [`e2e/guardian_code.spec.js`](e2e/guardian_code.spec.js)
+- [`e2e/guardian_contacts.spec.js`](e2e/guardian_contacts.spec.js) prüft die Namenswahl mit Tastatur und Touch, die Liste ohne Skript, Prüfgrundlage, getrennte Widerrufe sowie veraltete Entscheidungen.
 - [`e2e/guardian_correction.spec.js`](e2e/guardian_correction.spec.js)
 - [`e2e/kiosk_login_layout.spec.js`](e2e/kiosk_login_layout.spec.js)
 - [`e2e/kiosk_maintenance.spec.js`](e2e/kiosk_maintenance.spec.js)
-- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js)
+- [`e2e/kiosk_mobile_balance_session.spec.js`](e2e/kiosk_mobile_balance_session.spec.js) prüft den Kontowechsel, die Zurück-Navigation und die Abmeldung nach Inaktivität. Zwei Tabs teilen eine Uhr, damit auch ein zweiter Abmeldeversuch nach einer abgewiesenen Anfrage auffällt. Hinzu kommen Warnstufen im offenen Dialog, die Erreichbarkeit im Querformat, Essensstatus, Storno mit Kontrolle beider Konten sowie die Zuordnung bei langen Namen und Beträgen.
 - [`e2e/kiosk_pin_pad.spec.js`](e2e/kiosk_pin_pad.spec.js)
 - [`e2e/legal_pages.spec.js`](e2e/legal_pages.spec.js)
 - [`e2e/login_email_change.spec.js`](e2e/login_email_change.spec.js)
@@ -329,7 +339,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/cost_centers.spec.js`](e2e/cost_centers.spec.js)
 - [`e2e/dashboard.spec.js`](e2e/dashboard.spec.js)
 - [`e2e/finance_export.spec.js`](e2e/finance_export.spec.js)
-- [`e2e/fliegerlager.spec.js`](e2e/fliegerlager.spec.js)
+- [`e2e/fliegerlager.spec.js`](e2e/fliegerlager.spec.js) enthält unter anderem die Familienentscheidung mit und ohne JavaScript sowie den PDF-Rahmen mit Download und Fokusrückgabe.
 - [`e2e/kiosk_profile_stammdaten.spec.js`](e2e/kiosk_profile_stammdaten.spec.js)
 - [`e2e/kiosk_profile_subsidy.spec.js`](e2e/kiosk_profile_subsidy.spec.js)
 - [`e2e/kjfp_export.spec.js`](e2e/kjfp_export.spec.js)
@@ -340,6 +350,7 @@ node --test tests/requestFailureFilter.test.js
 
 ### PWA
 
+- [`e2e/offline_shifts.spec.js`](e2e/offline_shifts.spec.js) prüft automatische Angebote für Getränke, Essen und Dienste, Browserneustart, verschlüsselte Anfragen, Verbindungsfehler, verlorene Antworten und erneute Anmeldung in drei Browsern. Ein eigener Chromium-Fall installiert das echte Manifest in einem temporären Profil. [`offline_authority.py`](offline_authority.py) stellt die Zulassung ausschließlich im isolierten Test bereit.
 - [`e2e/pwa.spec.js`](e2e/pwa.spec.js)
 
 ## Node-Test

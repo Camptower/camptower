@@ -18,12 +18,12 @@
       <div>
         <h2>Vorlagen</h2>
       </div>
-      <div style="display: flex; gap: 1rem;">
+      <div class="actions">
         <form method="post" action="{% url 'shift-templates-generate' camp.pk %}" style="margin: 0;">
           {% csrf_token %}
           <button type="submit" class="button button-secondary" onclick="return confirm('Dienste für alle Vorlagen über den gesamten Lagerzeitraum generieren? Bereits manuell generierte Dienste werden dabei nicht überschrieben, solange sich Start/Endzeit nicht geändert haben.');">Dienste generieren</button>
         </form>
-        <button type="button" class="button" onclick="openCreateDialog()">Vorlage anlegen</button>
+        <button type="button" class="button" id="create-template" data-template-url="{% url 'shift-template-create' camp.pk %}" aria-haspopup="dialog">Vorlage anlegen</button>
       </div>
     </div>
     <div class="table-responsive">
@@ -45,7 +45,10 @@
               <td>{{ t.start_time|time:"H:i"|default:"-" }}</td>
               <td>{{ t.end_time|time:"H:i"|default:"-" }}</td>
               <td class="text-right">
-                <button type="button" class="button button-secondary" onclick="openEditDialog('{{ t.pk }}', '{{ t.name|escapejs }}', '{{ t.required_slots }}', '{{ t.start_time|time:"H:i"|default:"" }}', '{{ t.end_time|time:"H:i"|default:"" }}', '{{ t.description|default:""|escapejs }}')">Bearbeiten</button>
+                <button type="button" class="button button-secondary" id="edit-template-{{ t.pk }}" aria-haspopup="dialog"
+                        data-template-url="{% url 'shift-template-edit' t.pk %}" data-name="{{ t.name }}"
+                        data-slots="{{ t.required_slots }}" data-description="{{ t.description }}"
+                        data-start="{{ t.start_time|time:'H:i' }}" data-end="{{ t.end_time|time:'H:i' }}">Bearbeiten</button>
               </td>
             </tr>
           {% empty %}
@@ -58,77 +61,50 @@
     </div>
   </section>
 
-  <dialog id="template-dialog" closedby="any" class="panel">
+  <dialog id="template-dialog" closedby="any" class="panel" aria-labelledby="dialog-title"
+          {% if form.errors %}open data-invalid-trigger="{% if form.instance.pk %}edit-template-{{ form.instance.pk }}{% else %}create-template{% endif %}" data-shared-form{% endif %}>
     <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
-      <h2 id="dialog-title" style="margin: 0;">Vorlage anlegen</h2>
+      <h2 id="dialog-title">{% if form.instance.pk %}Vorlage bearbeiten{% else %}Vorlage anlegen{% endif %}</h2>
       <form method="dialog">
-        <button class="button button-secondary" style="min-height: 32px; padding: 6px 10px;">Schließen</button>
+        <button class="button button-secondary">Schließen</button>
       </form>
     </div>
-    <form id="dialog-form" method="post" class="form-grid">
+    <form id="dialog-form" method="post" class="form-grid"{% if form.errors %} action="{{ request.path }}"{% endif %}>
       {% csrf_token %}
-
-      <p>
-        <label for="id_name">Name / Bezeichnung</label>
-        <input type="text" name="name" id="id_name" required>
-      </p>
-
-      <p>
-        <label for="id_required_slots">Benötigte Personen</label>
-        <input type="number" name="required_slots" id="id_required_slots" min="1" required>
-      </p>
-
-      <p>
-        <label for="id_description">Beschreibung / Aufgaben</label>
-        <textarea name="description" id="id_description" rows="4"></textarea>
-      </p>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
-        <label for="id_start_time">
-          Startzeit
-          <input type="time" name="start_time" id="id_start_time">
-        </label>
-        <label for="id_end_time">
-          Endzeit
-          <input type="time" name="end_time" id="id_end_time">
-        </label>
+      {{ form.non_field_errors }}
+      <div>{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+      <div>{{ form.required_slots.label_tag }}{{ form.required_slots }}{{ form.required_slots.errors }}</div>
+      <div>{{ form.description.label_tag }}{{ form.description }}{{ form.description.errors }}</div>
+      <div class="template-times">
+        <div>
+          <label for="id_start_time">Startzeit{{ form.start_time }}</label>
+          {{ form.start_time.errors }}
+        </div>
+        <div>
+          <label for="id_end_time">Endzeit{{ form.end_time }}</label>
+          {{ form.end_time.errors }}
+        </div>
       </div>
-
-      <div class="form-actions" style="margin-top: 14px;">
+      <div class="form-actions">
         <button type="submit" class="button">Speichern</button>
       </div>
     </form>
   </dialog>
 
   <script nonce="{{ request.csp_nonce }}">
-    function openCreateDialog() {
-      const dialog = document.getElementById('template-dialog');
-      const form = document.getElementById('dialog-form');
-      const title = document.getElementById('dialog-title');
-
-      form.action = "{% url 'shift-template-create' camp.pk %}";
-      form.reset();
-
-      title.textContent = 'Vorlage anlegen';
-      dialog.showModal();
-    }
-
-    function openEditDialog(templateId, name, requiredSlots, startTime, endTime, description) {
-      const dialog = document.getElementById('template-dialog');
-      const form = document.getElementById('dialog-form');
-      const title = document.getElementById('dialog-title');
-
-      let urlPattern = "{% url 'shift-template-edit' '999' %}";
-      form.action = urlPattern.replace('999', templateId);
-
-      document.getElementById('id_name').value = name;
-      document.getElementById('id_required_slots').value = requiredSlots;
-      document.getElementById('id_start_time').value = startTime;
-      document.getElementById('id_end_time').value = endTime;
-      document.getElementById('id_description').value = description;
-
-      title.textContent = 'Vorlage bearbeiten';
-      dialog.showModal();
-    }
+    document.querySelectorAll("[data-template-url]").forEach(button => {
+      button.addEventListener("click", () => {
+        const data = button.dataset;
+        const form = document.getElementById("dialog-form");
+        form.action = data.templateUrl;
+        form.elements.namedItem("name").value = data.name ?? "";
+        form.elements.required_slots.value = data.slots ?? "1";
+        form.elements.start_time.value = data.start ?? "";
+        form.elements.end_time.value = data.end ?? "";
+        form.elements.description.value = data.description ?? "";
+        document.getElementById("dialog-title").textContent = data.name ? "Vorlage bearbeiten" : "Vorlage anlegen";
+        document.getElementById("template-dialog").showModal();
+      });
+    });
   </script>
 {% endblock %}

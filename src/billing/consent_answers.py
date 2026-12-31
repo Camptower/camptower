@@ -93,3 +93,28 @@ def bound_consent_form_values(definition: CampConsentDefinitionVersion, data: Qu
         else:
             values[key] = raw[:MAX_ANSWER_TEXT_LENGTH]
     return values
+
+
+def consent_answer_fields(
+    definition: CampConsentDefinitionVersion,
+    values: dict[str, str | bool],
+    errors: dict[str, list[str]],
+    *,
+    portal: bool = False,
+) -> list[dict]:
+    """Keep labels, summary links and inline errors scoped to the same form."""
+    prefix = "guardian-answer" if portal else "answer"
+    fields = []
+    for field in definition.form_schema:
+        key = field["key"]
+        suffix = key if portal else f"{definition.pk}-{key}"
+        fields.append(
+            {
+                "field": field,
+                "id": f"{prefix}-{suffix}",
+                "error_id": f"{prefix}-error-{suffix}",
+                "value": values.get(key, ""),
+                "errors": errors.get(key, []),
+            }
+        )
+    return fields

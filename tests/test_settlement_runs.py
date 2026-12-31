@@ -7,6 +7,7 @@ from django.contrib.auth.models import Group
 from django.db import IntegrityError
 from django.urls import reverse
 from openpyxl import load_workbook
+from pypdf import PdfReader
 
 from billing.models import Charge, Expense, MealSignup, Settlement, SettlementRun
 from billing.permissions import EDITOR_GROUP
@@ -161,6 +162,7 @@ def test_historical_exports_use_snapshot_data(client):
     snapshot = run.settlements.get()
     participant.first_name = "Changed"
     participant.save(update_fields=["first_name"])
+    ChargeFactory(participant=participant, description="Spätere Buchung", unit_price=Decimal("15.00"))
     client.force_login(user)
 
     csv_response = client.get(reverse("settlement-run-csv", args=[run.pk]))
@@ -169,11 +171,18 @@ def test_historical_exports_use_snapshot_data(client):
 
     assert csv_response.status_code == 200
     assert "Ada Lovelace" in csv_response.content.decode("utf-8")
+    assert csv_response.content.decode("utf-8").splitlines()[1].endswith(",12.00")
     workbook = load_workbook(BytesIO(workbook_response.content), data_only=True)
     assert workbook["Abrechnung"]["A2"].value == "Ada Lovelace"
+    assert workbook["Abrechnung"]["J2"].value == 12
     assert pdf_response.status_code == 200
     assert pdf_response["Content-Disposition"] == f'inline; filename="abrechnung-{snapshot.pk}-v{run.version}.pdf"'
     assert pdf_response.content.startswith(b"%PDF-")
+    text = PdfReader(BytesIO(pdf_response.content)).pages[0].extract_text()
+    assert "Kontostand: - 12,00 €" in text
+    assert "Spätere Buchung" not in text
+    snapshot.refresh_from_db()
+    assert snapshot.data["lines"][0]["total"] == "12.00"
 
 
 @pytest.mark.django_db

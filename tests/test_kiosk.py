@@ -227,6 +227,54 @@ def test_kiosk_logout_form_posts_with_csrf_and_preserves_device_state(
     assert "Du wurdest vom Kiosk abgemeldet." in csrf_client.session["_messages"]
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(("mode", "prefix"), [("private", "kiosk"), ("central", "central-kiosk")])
+def test_stale_central_denial_cannot_log_out_a_new_kiosk_identity(kiosk_client, mode, prefix):
+    browser = type(kiosk_client)(enforce_csrf_checks=True)
+    first = ParticipantFactory()
+    second = ParticipantFactory(camp=first.camp)
+    second.pin.set_pin("9753")
+    second.pin.save()
+    CampFeatureOverride.objects.create(camp=first.camp, feature_id="shifts", enabled=False)
+    session = browser.session
+    authenticate_kiosk_session(session, first)
+    session[KIOSK_MODE_SESSION_KEY] = "central"
+    session.save()
+
+    denial = browser.get(reverse("central-kiosk-shifts"))
+    assert denial.status_code == 403
+    assert denial.context["kiosk_autologout"] is True
+    token = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', denial.content)
+    assert token is not None
+    logout = reverse("central-kiosk-logout")
+    old_form = {"csrfmiddlewaretoken": token.group(1).decode()}
+    if mode == "central":
+        signed_out = browser.post(logout, old_form)
+        assert signed_out.status_code == 302 and signed_out.url == reverse("central-kiosk-login")
+    login = browser.get(reverse(f"{prefix}-login"))
+    result = browser.post(
+        reverse(f"{prefix}-login"),
+        {"csrfmiddlewaretoken": login.context["csrf_token"], "participant": f"participant-{second.pk}", "pin": "9753"},
+    )
+    home = reverse(f"{prefix}-home")
+    assert result.status_code == 302 and result.url == home
+    expired = browser.post(logout, old_form)
+    assert expired.status_code == 403
+    assert expired.context["kiosk_autologout"] is False
+    assert b"kiosk-header-actions" not in expired.content
+    assert b"data-kiosk-countdown-root" not in expired.content
+    assert b"kiosk-logout-form" not in expired.content
+    assert b"csrfmiddlewaretoken" not in expired.content
+    assert b"hideSignedInContent" not in expired.content
+    assert "no-store" in expired["Cache-Control"]
+    assert expired["Referrer-Policy"] == "strict-origin"
+    back = home if mode == "central" else reverse("central-kiosk-login")
+    assert f'href="{back}"'.encode() in expired.content
+    assert browser.session[KIOSK_MODE_SESSION_KEY] == mode
+    assert browser.session[KIOSK_PARTICIPANT_SESSION_KEY] == second.pk
+    assert browser.get(home).status_code == 200
+
+
 def _csp_nonce_scripts(response) -> list[str]:
     """Return inline script bodies whose nonce matches the response CSP header."""
     csp_match = re.search(r"script-src\s+'self'\s+'nonce-([^']+)'", response["Content-Security-Policy"])
@@ -1474,6 +1522,33 @@ def test_kiosk_home_renders_balance_with_correct_signs(kiosk_client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("paid", "label", "amount"),
+    [("0.00", "Offener Betrag", "-3,00 €"), ("3.00", "Ausgeglichen", "0,00 €"), ("10.00", "Guthaben", "+7,00 €")],
+)
+def test_kiosk_balance_names_and_signs_match_on_home_and_invoice(kiosk_client, paid, label, amount):
+    participant = ParticipantFactory(camp=CampFactory(show_kiosk_invoices=True))
+    Charge.objects.create(
+        participant=participant, kind=Charge.Kind.DRINK, description="Schorle", quantity=2, unit_price=Decimal("1.50")
+    )
+    if Decimal(paid):
+        Payment.objects.create(participant=participant, amount=Decimal(paid), paid_on=timezone.localdate())
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.get(reverse("kiosk-home"))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    home = html.split('class="kiosk-balance"', 1)[1].split("</div>", 1)[0]
+    detail = html.split("kiosk-dialog-summary__row--total", 1)[1].split("</div>", 1)[0]
+    for section in (home, detail):
+        assert f">{label}<" in section
+        assert amount in section
+
+
+@pytest.mark.django_db
 def test_kiosk_shared_expense_upload_storage_failure_is_a_form_error(kiosk_client, monkeypatch):
     camp = CampFactory()
     participant = ParticipantFactory(camp=camp, first_name="Ada", last_name="Lovelace")
@@ -2421,6 +2496,12 @@ def test_kiosk_linked_meal_signup_does_not_set_current_calendar_status(
     linked_day = next(day for day in linked_days if day["date"] == meal_date)
     linked_slot = linked_day["meals"][0]
     assert linked_slot["status"] == "empty"
+    assert linked_day["linked_booking_count"] == (1 if signup_status == MealSignup.Status.ACTIVE else 0)
+    if meal == MealSignup.Meal.DINNER:
+        html = linked_response.content.decode()
+        detail = html.split(f'id="meal-day-detail-{meal_date}"', 1)[1].split("</dialog>", 1)[0]
+        assert "Eigenes Konto" in detail and "Ungebucht" in detail
+        assert ("1 Buchung" in detail) == (signup_status == MealSignup.Status.ACTIVE)
     assert signup in linked_slot["signups"]
     assert signup in linked_response.context["meal_signups"]
     assert not Charge.objects.filter(participant=linked).exists()
@@ -2432,6 +2513,7 @@ def test_kiosk_linked_meal_signup_does_not_set_current_calendar_status(
     owner_days = owner_response.context[calendar_key]
     owner_day = next(day for day in owner_days if day["date"] == meal_date)
     assert owner_day["meals"][0]["status"] == expected_owner_status
+    assert owner_day["linked_booking_count"] == 0
 
 
 @pytest.mark.django_db
@@ -5152,6 +5234,12 @@ def test_kiosk_self_registration_rejects_mismatched_pin(kiosk_client):
     assert response.status_code == 400
     assert b"Die PINs stimmen nicht \xc3\xbcberein." in response.content
     assert b'id="self-registration-dialog" open' in response.content
+    dialog = response.content.split(b'id="self-registration-dialog"', 1)[1].split(b"</dialog>", 1)[0]
+    assert response.content.count(b"Fehler bei der Registrierung.") == 1
+    assert b"Fehler bei der Registrierung." in dialog
+    assert dialog.count(b'role="alert"') == 1
+    assert b'aria-describedby="id_enrollment_pin_repeat_error"' in dialog
+    assert b'id="id_enrollment_pin_repeat_error"' in dialog
     assert response.content.count(b'id="id_pin"') == 1
     assert b'for="id_enrollment_pin"' in response.content
     assert b'id="id_enrollment_pin"' in response.content
@@ -5357,7 +5445,21 @@ def test_admin_approval_requires_pin_and_explicit_price_attribute_confirmation(k
         },
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 422
+    form = response.context["pending_registration_rows"][0]["approval_form"]
+    assert set(form.errors) == {"price_attributes_confirmed", "hilfssatz", "berufssatz"}
+    assert "autofocus" in str(form["hilfssatz"])
+    assert "autofocus" not in str(form["berufssatz"])
+    assert all(str(errors[0]) in response.content.decode() for errors in form.errors.values())
+    p.refresh_from_db()
+    assert p.status == Participant.Status.PENDING_APPROVAL
+
+    response = kiosk_client.post(reverse("participant-approve-registration", args=[camp.pk, p.pk]), {"is_child": "on"})
+    assert response.status_code == 422
+    html = response.content.decode()
+    confirmation = html.split(f'id="approval-{p.pk}-confirmed"', 1)[1].split(">", 1)[0]
+    assert "autofocus" in confirmation and "checked" not in confirmation
+    assert f'aria-describedby="approval-{p.pk}-price_attributes_confirmed_error"' in confirmation
     p.refresh_from_db()
     assert p.status == Participant.Status.PENDING_APPROVAL
 

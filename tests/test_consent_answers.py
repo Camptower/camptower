@@ -289,3 +289,59 @@ def test_schema_submission_cannot_be_replaced_through_signature_endpoint(kiosk_c
 
     assert response.status_code == 400
     assert not ConsentSubmission.objects.exists()
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_kiosk_error_links_bind_only_the_failed_card_without_upload_replay(kiosk_client, prefix):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    first = make_online_definition(participant, key="first")
+    second = make_online_definition(participant, key="second", input_mode="either")
+    failed = answer_form(kiosk_client, prefix, second, {"answer_contact_name": ""})
+    assert failed.status_code == 400
+    html = failed.content.decode()
+    assert f'href="#answer-{second.pk}-contact_name"' in html
+    assert f'href="#answer-{first.pk}-contact_name"' not in html
+    assert html.count('id="consent-errors-') == 1
+    mixed = answer_form(
+        kiosk_client,
+        prefix,
+        second,
+        {"answer_contact_name": "Mira <Beispiel>"},
+        attachment=SimpleUploadedFile("ungültig.txt", b"kein Scan", "text/plain"),
+    )
+    assert mixed.status_code == 400
+    body = mixed.content.decode()
+    assert body.count('value="Mira &lt;Beispiel&gt;"') == 1
+    assert f'href="#consent-attachment-{second.pk}"' in body
+    assert f'id="consent-attachment-error-{second.pk}"' in body and "erneut" in body
+    assert "ungültig.txt" not in body
+    assert not ConsentSubmission.objects.exists()
+    assert answer_form(kiosk_client, prefix, second, {"answer_contact_name": "Mira"}).status_code == 302
+    assert ConsentSubmission.objects.get().definition_id == second.pk
+
+
+@pytest.mark.parametrize("prefix", ["kiosk", "central-kiosk"])
+def test_kiosk_rechecks_feature_even_when_answers_cannot_be_saved(kiosk_client, monkeypatch, prefix):
+    from billing import consent_views
+
+    participant = ParticipantFactory()
+    authenticate(kiosk_client, participant)
+    flag = CampFeatureOverride.objects.create(camp=participant.camp, feature_id="consent", enabled=True)
+    definition = make_online_definition(participant)
+    validate = consent_views.validate_consent_payload
+
+    def disable_then_reject(*args, **kwargs):
+        CampFeatureOverride.objects.filter(pk=flag.pk).update(enabled=False)
+        return validate(*args, **kwargs)
+
+    monkeypatch.setattr(consent_views, "validate_consent_payload", disable_then_reject)
+    response = answer_form(kiosk_client, prefix, definition, {"answer_contact_name": "", "answer_private": "Privat"})
+    assert response.status_code == 403
+    body = response.content.decode()
+    assert f'href="{reverse(f"{prefix}-home")}"' in body
+    assert "Privat" not in body and definition.title not in body
+    assert not ConsentSubmission.objects.exists()

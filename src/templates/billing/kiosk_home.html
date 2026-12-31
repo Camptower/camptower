@@ -6,7 +6,7 @@
 {% block site_header %}
   <header class="topbar kiosk-topbar kiosk-live-header kiosk-live-header--{{ kiosk_mode }}{% if is_post_camp %} kiosk-post-header{% else %} kiosk-live-header--active{% endif %}">
     <div class="kiosk-live-header__brand">
-      <img class="kiosk-live-header__logo" src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+      <img class="kiosk-live-header__logo" src="{{ brand.logo }}" width="32" height="32" alt="{{ brand.name }}">
       <div class="kiosk-live-header__identity">
         {% if is_post_camp or is_pre_camp %}<strong>{{ kiosk_actor.full_name }}</strong>{% else %}<h1>{{ kiosk_actor.full_name }}</h1>{% endif %}
         <small>{% if kiosk_mode == "central" %}<span class="kiosk-live-header__mode">Zentral-Kiosk · </span>{% endif %}{{ participant.camp }}{% if kiosk_actor_is_family_member %} · Begleitperson von {{ participant.full_name }}{% endif %}</small>
@@ -26,6 +26,9 @@
   </header>
 {% endblock %}
 {% block content %}
+  {% if not kiosk_features.meals %}
+    <p class="message warning" role="status" data-meal-calendar-unavailable{% if request.GET.dialog != "meal-calendar" %} hidden{% endif %}>Der Essenskalender ist für dieses Lager deaktiviert.</p>
+  {% endif %}
   {% if is_pre_camp %}
     <section class="panel kiosk-pre-camp-overview" data-pre-camp-overview>
       <div class="kiosk-pre-camp-overview__status">
@@ -370,7 +373,7 @@
               type="button"
               class="meal-status-day meal-status-day--{{ day.status }}"
               data-open-meal-day-detail="meal-day-detail-{{ day.date|date:'Y-m-d' }}"
-              aria-label="{{ day.date|date:'D d.m.Y' }}. Abendessen: {{ day.status_label }}. {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
+              aria-label="{{ day.date|date:'D d.m.Y' }}. Abendessen: {% if day.linked_booking_count %}Eigenes Konto: {{ day.status_label }}. Verknüpfte Konten: {{ day.linked_booking_count }} Buchung{{ day.linked_booking_count|pluralize:'en' }}.{% else %}{{ day.status_label }}.{% endif %} {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}. {% if day.price_rule %}Preis {{ day.unit_price|money_eur }}{% else %}Kein Preis hinterlegt{% endif %}"
             >
               <span class="meal-status-day__when">
                 <span class="meal-status-day__weekday">{% if day.date == today %}Heute{% elif day.date == tomorrow %}Morgen{% else %}{{ day.date|date:"D" }}{% endif %}</span>
@@ -380,7 +383,7 @@
                 <span class="meal-status-day__meal">Abendessen · {% if day.description %}{{ day.description }}{% elif day.price_rule %}{{ day.price_rule.name }}{% else %}Kein Gericht hinterlegt{% endif %}</span>
                 <strong class="meal-status-day__price">{% if day.price_rule %}{{ day.unit_price|money_eur }}{% else %}–{% endif %}</strong>
               </span>
-              <span class="meal-status-day__state">{{ day.status_label }}</span>
+              <span class="meal-status-day__state">{% if day.linked_booking_count %}Eigener Status: {% endif %}{{ day.status_label }}{% if day.linked_booking_count %}<br>Verknüpft: {{ day.linked_booking_count }}{% endif %}</span>
             </button>
           {% empty %}
             <p class="hint">Keine Lagertage für Essensbuchungen vorhanden.</p>
@@ -406,7 +409,7 @@
               <strong class="kiosk-summary-card__value {% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">
                 {% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}
               </strong>
-              <p class="kiosk-live-home__balance-state{% if summary.balance > 0 %} negative{% elif summary.balance < 0 %} positive{% endif %}">{% if summary.balance > 0 %}Offener Betrag{% elif summary.balance < 0 %}Guthaben{% else %}Ausgeglichen{% endif %}</p>
+              <p class="kiosk-live-home__balance-state{% if summary.balance > 0 %} negative{% elif summary.balance < 0 %} positive{% endif %}">{{ balance_label }}</p>
             </div>
             {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member or kiosk_features.donations %}
               <div class="kiosk-live-home__actions">
@@ -521,40 +524,44 @@
   {% endif %}
 
   {% if not is_pre_camp and not is_post_camp %}<dialog id="quick-bookings-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="quick-bookings-dialog-title">
-        <div class="kiosk-table__header">
+        <div class="dialog-heading kiosk-stitch-dialog-heading">
           <div>
             <h2 id="quick-bookings-dialog-title">Letzte Schnellbuchungen</h2>
-            <p>Getränke, Frühstück und Snack können 15 Minuten lang storniert werden.</p>
+            <p class="dialog-heading__meta">Getränke, Frühstück und Snack können 15 Minuten lang storniert werden.</p>
           </div>
-          <button type="button" class="button button-secondary" data-close-dialog>Schließen</button>
+          <button type="button" class="button button-secondary dialog-close" data-close-dialog aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
         </div>
         <div class="quick-booking-list" role="list">
           {% for entry in recent_quick_charges %}
             <article class="quick-booking-row" role="listitem">
               <div class="quick-booking-row__main">
-                <strong>{{ entry.description }}</strong>
+                <strong id="quick-description-{{ entry.pk }}">{{ entry.description }}</strong>
                 <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d.m.Y H:i" }} Uhr</time>
               </div>
+              <dl class="quick-booking-row__meta" id="quick-values-{{ entry.pk }}">
+                <div><dt>Konto</dt><dd>{{ entry.participant.full_name }}</dd></div>
+                <div><dt>Menge</dt><dd>{{ entry.quantity|floatformat:"-2" }}</dd></div>
+                <div><dt>Einzelpreis</dt><dd>{{ entry.unit_price|money_eur }}</dd></div>
+                <div><dt>Summe</dt><dd>{{ entry.total|money_eur }}</dd></div>
+              </dl>
               <div class="quick-booking-row__action">
                 {% if entry.is_kiosk_cancelable and entry.kind == "drink" and kiosk_features.drinks or entry.is_kiosk_cancelable and entry.kind == "food" and kiosk_features.meals %}
                   <button
                     type="button"
                     class="button button-secondary"
+                    aria-describedby="quick-description-{{ entry.pk }} quick-values-{{ entry.pk }}"
                     data-open-quick-cancel-dialog
                     data-charge-id="{{ entry.pk }}"
-                    data-charge-description="{{ entry.description }}"
+                    data-charge-target="{{ entry.family_member.full_name|default:entry.booked_family_name|default:entry.participant.full_name }}"
+                    data-charge-account="{{ entry.participant.full_name }}"
+                    data-charge-description="{{ entry.position_report_description|default:entry.description }}"
+                    data-charge-quantity="{{ entry.quantity|floatformat:'-2' }}"
                     data-charge-total="{{ entry.total|money_eur }}"
                   >Stornieren</button>
                 {% else %}
                   <span class="muted">Nicht mehr möglich</span>
                 {% endif %}
               </div>
-              <dl class="quick-booking-row__meta">
-                <div><dt>Konto</dt><dd>{{ entry.participant.full_name }}</dd></div>
-                <div><dt>Menge</dt><dd>{{ entry.quantity }}</dd></div>
-                <div><dt>Einzelpreis</dt><dd>{{ entry.unit_price|money_eur }}</dd></div>
-                <div><dt>Summe</dt><dd>{{ entry.total|money_eur }}</dd></div>
-              </dl>
             </article>
           {% empty %}
             <div class="kiosk-empty">
@@ -708,14 +715,17 @@
     <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
       <div>
         <h2 id="quick-cancel-dialog-title">Schnellbuchung stornieren</h2>
-        <p class="dialog-heading__meta">Die Buchung wird aus deiner Abrechnung entfernt.</p>
+        <p class="dialog-heading__meta">Die Buchung wird aus der Abrechnung von <strong data-charge-field="chargeAccount"></strong> entfernt.</p>
       </div>
       <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
-    <div class="kiosk-note">
-      <strong id="quick-cancel-description"></strong>
-      <span id="quick-cancel-total"></span>
-    </div>
+    <dl class="kiosk-note quick-cancel-details">
+      <div><dt>Gebucht für</dt><dd data-charge-field="chargeTarget"></dd></div>
+      <div><dt>Zahlungskonto</dt><dd data-charge-field="chargeAccount"></dd></div>
+      <div><dt>Artikel</dt><dd data-charge-field="chargeDescription"></dd></div>
+      <div><dt>Menge</dt><dd data-charge-field="chargeQuantity"></dd></div>
+      <div><dt>Betrag</dt><dd data-charge-field="chargeTotal"></dd></div>
+    </dl>
     <form method="post" id="quick-cancel-form">
       {% csrf_token %}
       <input type="hidden" name="action" value="quick_cancel">
@@ -753,9 +763,9 @@
   </dialog>
 
   {% if participant.camp.show_kiosk_invoices and not kiosk_actor_is_family_member and not is_pre_camp and not is_post_camp %}<dialog id="summary-dialog" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="summary-dialog-title">
-    <form method="dialog" class="dialog-heading dialog-heading--flush">
+    <form method="dialog" class="dialog-heading dialog-heading--flush kiosk-stitch-dialog-heading">
       <h2 id="summary-dialog-title">Aktuelle Abrechnung</h2>
-      <button class="button button-secondary">Schließen</button>
+      <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
     </form>
 
     <div class="kiosk-dialog-meta">
@@ -785,27 +795,27 @@
         <strong>{% if summary.total_advanced %}-{{ summary.total_advanced|money_eur }}{% else %}0,00 €{% endif %}</strong>
       </div>
       <div class="kiosk-dialog-summary__row kiosk-dialog-summary__row--total">
-        <span>Noch offen</span>
+        <span>{{ balance_label }}</span>
         <strong class="{% if summary.balance > 0 %}negative{% elif summary.balance < 0 %}positive{% endif %}">{% if summary.balance > 0 %}-{% elif summary.balance < 0 %}+{% endif %}{{ summary.balance|abs_value|money_eur }}</strong>
       </div>
     </div>
     <details class="kiosk-invoice-lines">
       <summary>Einzelpositionen anzeigen</summary>
     <div class="kiosk-table__wrapper kiosk-page-layout__invoice-table">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Position</th>
-            <th class="kiosk-page-layout__numeric-cell">Menge</th>
-            <th class="kiosk-page-layout__numeric-cell">Brutto</th>
-            <th class="kiosk-page-layout__numeric-cell">Förderung</th>
-            <th class="kiosk-page-layout__numeric-cell">Summe</th>
+      <table class="data-table" role="table" aria-label="Einzelpositionen">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col">Position</th>
+            <th scope="col" class="kiosk-page-layout__numeric-cell">Menge</th>
+            <th scope="col" class="kiosk-page-layout__numeric-cell">Brutto</th>
+            <th scope="col" class="kiosk-page-layout__numeric-cell">Förderung</th>
+            <th scope="col" class="kiosk-page-layout__numeric-cell">Summe</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {% for line in summary.lines %}
-            <tr>
-              <td>
+            <tr role="row">
+              <td role="cell">
                 {{ line.label }}
                 {% if line.occurred_on or line.booking_references %}
                   <small class="invoice-line-meta">
@@ -814,10 +824,10 @@
                   </small>
                 {% endif %}
               </td>
-              <td class="kiosk-page-layout__numeric-cell">{{ line.quantity|default:"" }}</td>
-              <td class="kiosk-page-layout__numeric-cell">{{ line.gross_total|money_eur }}</td>
-              <td class="kiosk-page-layout__numeric-cell">{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% endif %}</td>
-              <td class="kiosk-page-layout__numeric-cell"><strong>{{ line.total|money_eur }}</strong></td>
+              <td role="cell" class="kiosk-page-layout__numeric-cell"><span aria-hidden="true">Menge</span>{% if line.quantity %}{{ line.quantity }}{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
+              <td role="cell" class="kiosk-page-layout__numeric-cell"><span aria-hidden="true">Brutto</span>{{ line.gross_total|money_eur }}</td>
+              <td role="cell" class="kiosk-page-layout__numeric-cell"><span aria-hidden="true">Förderung</span>{% if line.subsidy_amount %}{{ line.subsidy_amount|money_eur }}{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
+              <td role="cell" class="kiosk-page-layout__numeric-cell"><span aria-hidden="true">Summe</span><strong>{{ line.total|money_eur }}</strong></td>
             </tr>
           {% empty %}
             <tr><td colspan="5" class="kiosk-page-layout__empty-table-cell">Noch keine Positionen vorhanden.</td></tr>
@@ -929,7 +939,10 @@
       <form method="dialog" class="dialog-heading kiosk-stitch-dialog-heading">
         <div>
           <h2 id="meal-day-detail-title-{{ day.date|date:'Y-m-d' }}">Essen am {{ day.date|date:"D d.m." }}</h2>
-          <p class="dialog-heading__meta">{{ day.status_label }}</p>
+          <p class="dialog-heading__meta">Eigenes Konto · {{ day.status_label }}</p>
+          {% if day.linked_booking_count %}
+            <p class="dialog-heading__meta">Verknüpfte Konten · {{ day.linked_booking_count }} Buchung{{ day.linked_booking_count|pluralize:"en" }}</p>
+          {% endif %}
         </div>
         <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
       </form>
@@ -1485,8 +1498,6 @@
       const contactDialog = document.getElementById("contact-dialog");
       const quickCancelDialog = document.getElementById("quick-cancel-dialog");
       const quickCancelChargeId = document.getElementById("quick-cancel-charge-id");
-      const quickCancelDescription = document.getElementById("quick-cancel-description");
-      const quickCancelTotal = document.getElementById("quick-cancel-total");
       const mealRetractDialog = document.getElementById("meal-retract-dialog");
       const mealRetractSignupId = document.getElementById("meal-retract-signup-id");
       const mealRetractionToken = document.getElementById("meal-retraction-token");
@@ -1811,8 +1822,9 @@
       document.querySelectorAll("[data-open-quick-cancel-dialog]").forEach((button) => {
         button.addEventListener("click", () => {
           quickCancelChargeId.value = button.dataset.chargeId || "";
-          quickCancelDescription.textContent = button.dataset.chargeDescription || "Schnellbuchung";
-          quickCancelTotal.textContent = `Betrag: ${button.dataset.chargeTotal || ""}`;
+          quickCancelDialog.querySelectorAll("[data-charge-field]").forEach((field) => {
+            field.textContent = button.dataset[field.dataset.chargeField];
+          });
           openDialog(quickCancelDialog, button);
         });
       });
@@ -1847,13 +1859,16 @@
       const openRequestedMealCalendar = () => {
         const requestedDialog = new URLSearchParams(window.location.search).get("dialog");
         const hash = window.location.hash;
-        const targetDialog = requestedDialog === "meal-calendar" || hash === "#meal-calendar"
-          ? mealCalendarDialog
-          : hash === "#menu"
-            ? kioskMenuDialog
-            : hash === "#essen"
-              ? mealCalendarDialog
-              : null;
+        const calendarRequested = requestedDialog === "meal-calendar" || hash === "#meal-calendar" || hash === "#essen";
+        const unavailable = document.querySelector("[data-meal-calendar-unavailable]");
+        if (unavailable) {
+          unavailable.hidden = !calendarRequested;
+          if (calendarRequested) {
+            unavailable.scrollIntoView({ block: "center" });
+            return;
+          }
+        }
+        const targetDialog = calendarRequested ? mealCalendarDialog : hash === "#menu" ? kioskMenuDialog : null;
         if (!targetDialog || targetDialog.open) return;
         openDialog(targetDialog);
         if (requestedDialog === "meal-calendar" || hash === "#meal-calendar") {
