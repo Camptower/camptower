@@ -8,7 +8,7 @@ from django.views.decorators.cache import never_cache
 
 from . import branding
 
-PWA_CACHE_VERSION = 101
+PWA_CACHE_VERSION = 105
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 4,
     "kiosk": PWA_CACHE_VERSION + 2,
@@ -175,6 +175,7 @@ def pwa_template_context(surface: str) -> dict[str, Any]:
     suffix = "kiosk" if surface == "kiosk" else surface
     return {
         "pwa_surface": surface,
+        "pwa_cache_version": PWA_CACHE_VERSION,
         "offline_shifts": _offline_shifts_enabled(surface),
         "offline_cache": _cache_name(surface, True) if surface == "kiosk" else "",
         "pwa_manifest_url": reverse(f"pwa-manifest-{suffix}"),

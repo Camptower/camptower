@@ -164,13 +164,13 @@
         </div>
         <button type="submit">Speiseplan speichern</button>
       </div>
-      <div class="kiosk-table__wrapper">
-        <table data-sortable>
+      <div class="admin-table-scroll kiosk-table__wrapper" role="region" aria-label="Caterer-Abendessen" tabindex="0">
+        <table data-row-identity data-sortable>
         <thead>
           <tr>
             <th data-sort-type="date">Datum</th>
-            <th>Mahlzeit</th>
             <th data-sort="none">Speiseplan</th>
+            <th>Mahlzeit</th>
             <th data-sort-type="number">Mit Fleisch</th>
             <th data-sort-type="number">Vegan</th>
             <th data-sort-type="number">Mit Fleisch Kind</th>
@@ -194,7 +194,6 @@
                     {{ row.day.meal_date|date:"d.m.Y" }}
                   </button>
                 </td>
-                <td>{{ meal.meal_label }}</td>
                 <td class="meal-plan-cell">
                   <label class="sr-only" for="{{ row.description_field.id_for_label }}">
                     Speiseplan {{ row.day.meal_date|date:"d.m.Y" }}
@@ -204,6 +203,7 @@
                     <span class="helptext error">{{ error }}</span>
                   {% endfor %}
                 </td>
+                <td>{{ meal.meal_label }}</td>
                 {% for _variant, count in meal.variant_counts.items %}
                   <td>{{ count }}</td>
                 {% endfor %}
@@ -272,8 +272,8 @@
         <p>Frühstück bleibt getrennt vom Caterer-Abendessen und wird je Tag ausgewiesen.</p>
       </div>
     </div>
-    <div class="kiosk-table__wrapper">
-      <table data-sortable>
+    <div class="admin-table-scroll kiosk-table__wrapper" role="region" aria-label="Frühstücksvorbestellungen" tabindex="0">
+      <table data-row-identity data-sortable>
       <thead>
         <tr>
           <th data-sort-type="date">Datum</th>

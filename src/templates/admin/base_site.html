@@ -6,7 +6,7 @@
 {% block extrastyle %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'billing/admin-mobile.css' %}">
-  <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
+  <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}?v={{ pwa_cache_version }}">
 {% endblock %}
 
 {% block extrahead %}

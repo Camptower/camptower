@@ -1,4 +1,11 @@
-const { runDjangoShell, expect, test } = require("./fixtures");
+const { runDjangoShell, expect, test: base } = require("./fixtures");
+
+// The review account would otherwise prevent first-admin setup in later specs.
+const test = base.extend({
+  djangoServer: [async ({ djangoServer }, use) => {
+    await use(djangoServer);
+  }, { scope: "worker" }],
+});
 
 test("reviewing ten submissions keeps the filter and advances keyboard focus", { tag: "@cross-browser" }, async ({ page }, testInfo) => {
   const campId = runDjangoShell(testInfo.workerIndex, `
