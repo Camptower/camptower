@@ -1,6 +1,6 @@
 # Betriebsmodell pro Verein
 
-**Entscheidungsvorschlag · 30.12.2026 · [ADR #713](adr-tenant-isolation.md)**
+**Entscheidungsvorschlag · Abgleich mit Main `69fc97d` am 01.01.2027 · [ADR #713](adr-tenant-isolation.md)**
 Die [lokale Probe](../../experiments/tenant-stack/README.md) ergänzt die ADR. Die Einzelinstallation bleibt unverändert. Pilot, Bestandsumstellung und Produktion erfordern eigene Freigaben.
 
 ## Zwei Container unter Bedingungen
@@ -16,7 +16,7 @@ Gemeinsam laufen PostgreSQL 16, ein eigener Betreibercontainer und ein separat s
 | Fünf beaufsichtigte Prozesse | Empfehlung bei nachgewiesener Trennung. Eigene UID, DB-Rolle und Dienstidentität pro Familie. PID 1 begrenzt Neustarts und leitet Stopps weiter. Der Supervisor und das Ressourcenbudget bleiben gemeinsame Risiken. [Prozessaufsicht](https://docs.docker.com/engine/containers/multi-service_container/). |
 | Ein Prozess mit fünf Queues | Nur für Aufgaben gleicher Vertrauensstufe. Geringerer Speicherbedarf, aber alle Zugänge im selben Adressraum. Trotz fairem Wechsel verzögert ein langsamer Versand sämtliche Familien. |
 
-**[Messergebnis](../../experiments/tenant-stack/README.md#ergebnisse) für zwei Vereine.** Die Prozessaufsicht senkte die Zahl der Container in der normierten Referenz von 15 auf 7. Sie benötigte rund 43 MiB mehr RSS pro Verein. Die Joblatenz am 95. Perzentil lag bei rund 1,25 Sekunden, im Einprozessmodell bei 7,74 Sekunden. Keine Variante schloss die gesamte Last innerhalb von acht Sekunden ab. Die Messung begründet keine Kapazitätsfreigabe.
+**[Erstmessung](../../experiments/tenant-stack/README.md#ergebnisse) für zwei Vereine auf Basis `24ebcba`.** Die Prozessaufsicht senkte die Zahl der Container in der normierten Referenz von 15 auf 7. Sie benötigte rund 43 MiB mehr RSS pro Verein. Die Joblatenz am 95. Perzentil lag bei rund 1,25 Sekunden, im Einprozessmodell bei 7,74 Sekunden. In der [Kontrollmessung mit Main `69fc97d`](../../experiments/tenant-stack/README.md#prüfung-mit-main-69fc97d) brauchte die Prozessaufsicht rund 41 MiB mehr RSS je Verein als die getrennten Worker. Keine Variante schloss die gesamte Last innerhalb von acht Sekunden ab. Die Messungen begründen keine Kapazitätsfreigabe.
 
 **Die Originalbefehle heute noch getrennt lassen.** [Recovery](../../src/billing/recovery_tokens.py) lädt selbst für Benutzerkonten Teilnehmer- und Familienmodelle. Mail und Push verarbeiten Einmalnachweise, [Einwilligungsnachrichten](../../src/billing/consent_publication_notifications.py) nutzen einen eigenen Versandpfad. Zuerst Empfängerabfragen eingrenzen, Django-Geheimnis, Tokenausgabe, VAPID und Versandzugänge nach Zweck trennen. Bei offener Grenze **mindestens einen dritten Container** vorsehen, etwa für Recovery mit exklusiver Tokenausgabe. Allein Recovery auszulagern genügt bei gemeinsamem Schlüssel nicht.
 
@@ -36,7 +36,9 @@ Gemeinsam laufen PostgreSQL 16, ein eigener Betreibercontainer und ein separat s
 
 **Keine Kulanzfrist.** Auch ein signierter alter Stand schließt einen Widerruf nicht aus. Die [Zulassung](adr-tenant-isolation.md#freischaltung-eines-camps) gilt ab Beginn einschließlich bis Ende ausschließlich. Sperre und einmalige Reservierung für Verein, Camp, Generation, Revision, Vorgang und Inhalt serialisieren. Nach Wartezeiten Uhrzeit, Rechte und Zustand unter Sperre am Schreibpunkt neu prüfen. Verlorene Bestätigung über das Journal klären. Die Statusabfrage im Labor löst das Rennen zwischen Prüfung und Commit noch nicht.
 
-Im [Notbetrieb](tenant-verification.md#last-und-notbetrieb) geschützte Minimal-Listen für Essen, Anwesenheit und Dienste sowie unabhängigen Kontaktweg nutzen. Zulässige Vorgänge nummerieren. Nach Wiederkehr prüft die Verwaltung Gültigkeit, Doppelmeldungen und Centbeträge. Unklares bleibt gesperrt. Kein automatischer Browser-Nachversand.
+Im [manuellen Notbetrieb](tenant-verification.md#last-und-notbetrieb) geschützte Minimal-Listen für Essen, Anwesenheit und Dienste sowie unabhängigen Kontaktweg nutzen. Zulässige Vorgänge nummerieren. Nach Wiederkehr prüft die Verwaltung Gültigkeit, Doppelmeldungen und Centbeträge. Unklares bleibt gesperrt. Normale Formular-POSTs nicht automatisch erneut senden.
+
+Der [separate PWA-Versuch](offline-betrieb.md#verarbeitung-eines-auftrags) für die persönliche App kann lokal bestätigte Anfragen speichern und später automatisch abgleichen. Zuerst den Status derselben ID klären. Eine neue Buchung erfordert eine aktuelle Autorisierung und die Zulassung für genau diesen Vorgang. Ohne prüfbare Freischaltung entsteht keine neue Buchung. Der Adapter ist standardmäßig inaktiv. Das Laborregister `/self` implementiert weder diesen Adapter noch eine Buchungsreservierung.
 
 ## Zustellung
 
@@ -50,6 +52,8 @@ Zeitaufträge pro Camp, Aufgabe und Fälligkeit eindeutig planen. Zeitzone und Z
 2. Sicherungen zentral planen. Kurzlebige Leserechte für genau einen Verein, getrennte Restore-Rolle und Freigabe. DB, versionierte Medien, Konfiguration, Schema, Journal und Schlüsselreferenzen konsistent und verschlüsselt extern sichern. Register und Audit separat. Vor Buchungsbestätigung unabhängige dauerhafte Sicherung verlangen.
 3. Nur der Deployment-Dienst erhält begrenzte Infrastrukturrechte. [Release-Paar](../../.github/workflows/release.yml) einschließlich Manifest, SBOM und Digests erhalten. Zuerst synthetisch, dann nach Freigabe vereinsweise. Schreiber stoppen, Effekte klären, sichern, genau eine neue Generation aktivieren. Alte Zugänge entwerten, Web und Worker neu erstellen und prüfen.
 4. **Rückfall vor der ersten Änderung im Ziel** über die geprüfte alte Kombination mit neuer Generation. **Nach der ersten Änderung** beide Seiten einfrieren, bestätigte Vorgänge aus dem unabhängigen Journal einmalig zurückführen und M4 wiederholen. Ist das nicht belegbar, gesperrt vorwärts reparieren. [Restore](../release-security.md) nur in gesperrtem Ziel ohne Versand. Für physische Cluster-Sicherung A aus separatem Wiederherstellungscluster extrahieren. Neuere Widerrufe, Löschungen und Zustellungen nachziehen. B muss weiterarbeiten.
+
+**Schema und Altversionen.** Vor dem Wechsel neue Offline-Zulassungen stoppen, offene IDs mit dem Journal abgleichen und die Generation wechseln. Ein Rückbau ist bei [ausgestellten Katalogen](../../src/billing/migrations/0118_private_offline_catalog.py), [individuellem Erscheinungsbild](../../src/billing/migrations/0119_instance_branding.py) oder [DATEV-Verlauf](../../src/billing/migrations/0120_datev_profile_revision.py) an der jeweiligen Migration gesperrt. Ältere Webversionen kennen nur externe DATEV-Profile. Beim Rückfall die wirksame [Kontierung pro Lager](../runtime-settings.md#datev-je-lager) und die Vereinszuordnung prüfen. Keine Historie zum Entsperren löschen.
 
 ## Noch erforderliche Abnahmen
 

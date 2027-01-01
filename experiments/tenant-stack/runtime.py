@@ -57,10 +57,11 @@ def seed(c: dict) -> None:
     from django.utils import timezone
 
     from billing.daily_settlement_backups import run_due_daily_settlement_backup, update_daily_backup_settings
-    from billing.models import Camp, CampKioskAccess, EmailConfiguration, SettlementRun
+    from billing.models import Camp, CampKioskAccess, EmailConfiguration, InstanceBranding, SettlementRun
 
     call_command("migrate", interactive=False, verbosity=0)
     call_command("bootstrap_roles")
+    InstanceBranding.objects.create(pk=1, display_name="Verein " + c["host"])
     today = timezone.localdate()
     camp = Camp.objects.create(name=c["host"], year=today.year, starts_on=today, ends_on=today)
     access, _ = CampKioskAccess.objects.get_or_create(camp=camp)

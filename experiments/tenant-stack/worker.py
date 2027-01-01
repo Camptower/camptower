@@ -54,6 +54,7 @@ def native(lane: str, host: str) -> None:
         assert not errors.getvalue(), f"{lane} reported an error"
         if lane == "mail":
             assert len(mail.outbox) == 1 and mail.outbox[0].to == ["test@" + host]
+            assert "Verein " + host in mail.outbox[0].body
             assert "https://" + host + "/account/recovery/confirm/" in mail.outbox[0].body
             mail.outbox.clear()
     connections.close_all()

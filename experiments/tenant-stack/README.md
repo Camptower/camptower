@@ -27,7 +27,7 @@ Ohne `--measure` entfallen die neun Lastfenster. Erwartet wird am Ende `PASS, di
 
 ## Was die Einzelinstallation heute tut
 
-[Compose](../../docker-compose.yml) und [Portainer-Vorlage](../../deploy/docker-compose.example.yml) sind als YAML gleich. Sie starten **sieben** Dauerläufer, optional acht. `storage-migrate` übernimmt einmalig alte Persistenzpfade. Das [Inventar der 90 Umgebungsvariablen](../../docs/runtime-settings.md#inventar-und-erweiterte-einstellungen) beschreibt diese Installation.
+[Compose](../../docker-compose.yml) und [Portainer-Vorlage](../../deploy/docker-compose.example.yml) sind als YAML gleich. Sie starten **sieben** Dauerläufer, optional acht. `storage-migrate` übernimmt einmalig alte Persistenzpfade. Das [Inventar der 90 Umgebungsvariablen](../../docs/runtime-settings.md#inventar-und-erweiterte-einstellungen) beschreibt die Einzelinstallation auf `24ebcba`.
 
 | Dienst | Tatsächliche Aufgabe und Abhängigkeit |
 | --- | --- |
@@ -46,7 +46,7 @@ Die vier regulären Hintergrunddienste überspringen den Entrypoint und fallen v
 
 | Probe | Ergebnis und Aussagegrenze |
 | --- | --- |
-| Einstieg | Zwei frische Datenbanken durchlaufen `migrate` und `bootstrap_roles`. Jeweils ein Camp mit ID 1, gleicher Benutzername und Dateiname, eigene UUID und Domain unter `.test`. Über Gunicorn mit zwei Workern und je zwei Threads auf privatem Unix-Socket funktionieren Loginseite, Kiosk-POST mit CSRF und PIN sowie Recovery-Anfrage. Die Loginseite ist kein vollständiger Browser-Login. Falscher Host, Weiterleitungs- oder Tenant-Header scheitern. |
+| Einstieg | Zwei frische Datenbanken durchlaufen `migrate` und `bootstrap_roles`. Jeweils ein Camp mit ID 1, gleicher Benutzername und Dateiname, eigene UUID, eigener Anzeigename und eigene Domain unter `.test`. Über Gunicorn mit zwei Workern und je zwei Threads auf privatem Unix-Socket funktionieren Loginseite, Kiosk-POST mit CSRF und PIN sowie Recovery-Anfrage. Die Loginseite ist kein vollständiger Browser-Login. Falscher Host, Weiterleitungs- oder Tenant-Header scheitern. |
 | Rollen | 16 Dienstrollen mit erfolgreicher eigener Verbindung. Je vier fremde DB-Ziele abgewiesen, darunter die jeweils andere Vereins-DB und `control`. Dazu je ein verweigerter Rollenwechsel, DDL und Änderungsversuch der Bindung bzw. Leseversuch der fremden Kontrolltabelle. Zusammen **112 Ablehnungen**. Alle zehn Workerrollen sehen und ändern per Zeilenschutz ausschließlich die eigene Queue. |
 | Betreiber | Getrennte Prozesse und DB-Rollen für Portal und Register in einer gemeinsamen `control`-Datenbank. Passwort oder Zertifikat allein reichen nicht. Auch der authentisierte Testoperator kann weder Vereinsstatus abrufen noch Vereine auflisten oder Support starten. Das simuliert zwei Faktoren an einem Testendpunkt. Es gibt keine produktive Anmeldung, Delegation oder Schlüsselverwaltung. |
 | Portal gestoppt | Beide Vereine erreichen ihre echten Django-Einstiege. Recovery erzeugt pro Verein einen Mailauftrag, der Mailbefehl genau eine Nachricht mit richtiger Zieladresse und eigener Domain im Speicher. Die Originalbefehle für Push, Einwilligung und Tagesabschluss laufen deaktiviert bzw. ohne fällige Datensätze. Ihre positiven Fachpfade haben eigene [Einzeltests](../../tests/TEST_MAP.md). |
@@ -54,6 +54,10 @@ Die vier regulären Hintergrunddienste überspringen den Entrypoint und fallen v
 | Fortschritt | Pro Familie Alter der letzten Prüfung, Überfälligkeit, Alter des letzten Erfolgs, höchster Versuch, Fehler- und Klärungsbestand. Eine absichtlich gesperrte Mailzeile fällt bei fünf frischen Prüfzeiten als einzig überfällige auf. Vier andere Jobs enden vor Freigabe der Sperre. Danach verarbeitet Mail den Rückstand. |
 | Wiederholung | Je Familie erster Fehler mit Erfolg im zweiten Anlauf, dauerhafter Fehler nach drei Versuchen, unklarer Ausgang sofort gesperrt. Absturz nach Annahme vor Quittierung einmal beim ersten, einmal beim letzten Versuch. Zehn Kindprozesse enden kontrolliert mit 75 und werden neu gestartet. Ein eindeutiger Empfangsbeleg je Auftrag und Familie. Die Attrappe speichert dafür eine separate Transaktion in derselben Vereins-DB. Keine Garantie für externe Provider. |
 | Konkurrenz | Eine wiederholte Anfrage mit gleichem Inhalt erhält 200, abweichender Inhalt 409. Zwei Supervisoren verarbeiten gemeinsam 25 Aufträge mit 125 einzelnen Wirkungen. `SIGTERM` während fünf laufender Jobs lässt alle abschließen. Ein zwischen Stopp und Ersatz eingestellter Auftrag überlebt den Containerwechsel. |
+
+**Grenzen ab Main `69fc97d`.** Mit den früheren Laborrechten lieferten beide Loginseiten HTTP 500. Nur Web und Recovery erhalten unter den Anwendungsrollen Leserechte auf die vier von [`branding.current()`](../../src/billing/branding.py) abgefragten Spalten. Der Test prüft die effektiven Spaltenrechte und fehlende Schreibrechte sowie den eigenen Vereinsnamen im Seitentitel und in der lokalen Recovery-Mail. Die Logo-Binärdaten bleiben diesen Rollen verschlossen. Die separate Sicherungsrolle liest weiterhin die gesamte eigene DB.
+
+Die Migrationen legen auch Tabellen für [PWA-Anfragen](../../docs/architecture/offline-betrieb.md) und [DATEV-Revisionen](../../docs/finance-export.md#datev-einrichten) an. Die Probe stellt keine Kataloge aus und legt keine Kontierungen an. Der HTTP-Einstieg erlaubt weder die Offline-API noch die Profilpflege oder Logoauslieferung. Ein erfolgreicher Restore leerer Tabellen belegt keine Wiederaufnahme offener PWA-Vorgänge oder historischer DATEV-Exporte.
 
 **Gefundener Fehler im Labor.** Ein Zwischenlauf lieferte alle 125 Belege, brauchte aber zusätzliche Übernahmen. Eine separate PostgreSQL-Probe reproduzierte den Fall mit zwei Verbindungen und einer kurz gesperrten Zeile. `SKIP LOCKED` übersprang den gerade selbst übernommenen Auftrag bis zum Fristablauf. Jetzt gilt es nur für die Auswahl neuer Arbeit. Der Eigentümer wartet begrenzt auf die eigene Zeile und prüft erst dann die Freigabe. Die Regression hält alle fünf Familien nach der Übernahme an. Ohne Widerruf entstehen fünf Belege im ersten Versuch, mit Widerruf während der Sperre keiner.
 
@@ -124,7 +128,7 @@ Je Zelle der Median aus drei Durchläufen. In der ersten Tabelle steht jeweils *
 
 ## Wiederherstellung und Grenzen
 
-A wurde angehalten. Ausschließlich `a_backup` las per `pg_dump` die Datenbank A. Der lokale Prüfprozess bündelte den Dump, die Identitätsdatei und eine zweite Binärdatei unter `records/` und verschlüsselte das Paket mit einem flüchtigen Laborschlüssel (AES-GCM, Vereins-ID als zusätzlich authentisierte Daten). Ein geändertes Archiv und der Bezug auf B scheiterten beide. Dieses Laborformat wird weder vom Updater erzeugt noch von ihm benötigt.
+In der ersten Messreihe auf `23917e5` wurde A angehalten. Ausschließlich `a_backup` las per `pg_dump` die Datenbank A. Der lokale Prüfprozess bündelte den Dump, die Identitätsdatei und eine zweite Binärdatei unter `records/` und verschlüsselte das Paket mit einem flüchtigen Laborschlüssel (AES-GCM, Vereins-ID als zusätzlich authentisierte Daten). Ein geändertes Archiv und der Bezug auf B scheiterten beide. Dieses Laborformat wird weder vom Updater erzeugt noch von ihm benötigt.
 
 Ein separater Restore-Login stellte A in eine neue abgeschottete DB desselben Wegwerfclusters wieder her. **158 Tabellen und Sequenzen** stimmten bei Zeilenzahl, kanonischem Inhalt bzw. Sequenzstand überein, **zwei Dateien** bytegenau. Die gleichnamigen Dateien in B blieben unverändert. Der Restore-Login wurde deaktiviert. Die Zielbindung blieb mit erhöhter Generation gesperrt, ohne `CONNECT` für die ursprünglichen Dienstrollen.
 
@@ -132,10 +136,24 @@ Ein separater Restore-Login stellte A in eine neue abgeschottete DB desselben We
 
 Das belegt den logischen Abgleich in einem gesperrten Ziel. Offen bleiben ein unabhängiger Standort, Wiederanlauf unter neuen Rechten, produktive Rollenzuweisung, Löschabgleich, KMS/BYOK, Schutz vor Verlust unmittelbar nach Buchungsbestätigung und RTO/RPO. Insbesondere ist die Laufzeit von `pg_restore` keine Wiederanlaufzeit. Auch die gemeinsame Kontrolldatenbank, die interne Netzwerkzone und die PostgreSQL-Verbindungen ohne separates Datenbank-TLS sind auf das lokale Labor begrenzt.
 
-## Geprüfter Stand
+## Frühere Prüfungen auf Basis `24ebcba`
 
 Die Mess- und Restorezahlen oben stammen aus der ersten vollständigen Reihe vor der Umstellung des Startkanals. Die Korrektur betrifft ausschließlich das Labor. Der erneute Funktionstest mit dem Image `sha256:6222e14fde8603a56f552cd48876594e41ac2755fa90421c115b9276669b750f` bestätigte beide Ausfälle, die Rechteprüfung, die Wiederholungen und den Austausch des Workercontainers. Ein separater lokaler TLS-Test akzeptierte 1.3 mit gegenseitiger Authentisierung und lehnte TLS 1.2, falschen Hostnamen, fremde CA und fehlendes Clientzertifikat ab.
 
 - Main `24ebcba74fb72ae09b79511344e86f2c8b2b9b45`, Prototyp `23917e520fb1aff8b38232bc4b02f115fc5aeae3`. `run.py --measure` endete erfolgreich. Anschließend blieben keine Versuchscontainer, Volumes, Netze oder Datenverzeichnisse zurück.
 - Lokales App-Image `sha256:c65cd26e881f528b496b7d21bbce5e2501b082ff37204b01345ae9b84a47204b`. PostgreSQL `postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93`. Die Basis-Tags und Paketbereiche können sich bei einem späteren Build verändern.
 - Ergänzend 57 gezielte Tests zu Konfiguration, Rechten, DATEV und Versandgrenzen sowie 43 zu Worker-, Backup- und Releasepfaden bestanden. Ruff und mypy für die drei Labordateien bestanden. Eine zusätzliche Prüfung mit `--check-untyped-defs` einschließlich importierter Altmodule meldete 132 Typfehler in sieben unveränderten Dateien unter `src/billing`. Die vollständige Projektsuite läuft ausschließlich in GitHub Actions.
+
+## Prüfung mit Main `69fc97d`
+
+Am 01.01.2027 lief `run.py --measure` mit Main `69fc97d82238f186362a031f695bd2c5697198c4`, den oben beschriebenen Laborrechten und dem lokalen Image `sha256:8db4ec92e131fb7616c94ba52ed6b843f447161e145f8b133e6000495d644f2c`. Gleiches PostgreSQL-Image und gleiche [Vergleichsmethode](#vergleichsmethode). Pro Variante drei Läufe. Die Tabelle zeigt den Median der RSS-Spitzen unter Last (je Lauf Mittel aus A und B), den Median der Job-p95-Werte beider Vereine zusammen und die Summe der Belege im Sollfenster.
+
+| Variante | Container gesamt | RSS je Verein in MiB | Job-p95 in ms | Belege bis 8 s von 3.000 | Laufzeiten in s |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Getrennt | 15 | 699,50 | 353,1 | 2.963 | 8,25 / 8,23 / 8,39 |
+| Beaufsichtigt | 7 | 740,15 | 368,4 | 2.979 | 8,25 / 8,11 / 8,25 |
+| Ein Prozess | 7 | 349,75 | 3.422,1 | 2.140 | 12,88 / 11,30 / 9,79 |
+
+Alle 9.000 Jobs erhielten je einen Beleg im ersten Versuch, 8.082 davon innerhalb von acht Sekunden. Die Prozessaufsicht kostete gegenüber der Referenz 40,65 MiB zusätzliches RSS pro Verein. Die gesamte gemessene CPU-Last lag im Median bei 269,03 %, 239,17 % und 149,62 % in Tabellenreihenfolge. Maximal 24 DB-Verbindungen einschließlich Beobachtern waren belegt. Die Laufzeiten schwanken auch bei gleichem Lastprofil. Der Vergleich mit Dezember belegt weder eine Leistungssteigerung durch die Änderungen auf Main noch ausreichende Betriebskapazität.
+
+Der gesperrte Restore von A stimmte in **164 Tabellen und Sequenzen** sowie **zwei Dateien** überein. Zu den früheren 158 Objekten kamen vier Tabellen aus den Migrationen 0117 bis 0120 und zwei Sequenzen hinzu. Während der Restore-Transaktion schrieb B 33 Aufträge. `pg_restore` dauerte 3,438 s. Insgesamt erzeugte B während der Sicherungs- und Restore-Probe 65 Aufträge mit 325 Belegen. Der Lauf endete mit `PASS, disposable cluster removed`. Anschließend blieben keine Laborcontainer, Netze, Volumes oder Datenverzeichnisse zurück.

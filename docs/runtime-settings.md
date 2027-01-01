@@ -33,7 +33,7 @@ alternativen Konsolenweg und das anschließende Entfernen des Codes.
 
 **Warum Portainer vorerst erforderlich ist.** Der [Updater](../deployment_agent.py)
 verbindet sich vor dem Start seines HTTP-Servers mit Portainer. Der Dienst
-für tägliche Abrechnungs-Backups wartet auf diesen Server. **Stand `24ebcba`**
+für tägliche Abrechnungs-Backups wartet auf diesen Server. **Stand `69fc97d`**
 fehlen dem Dienst in beiden Compose-Dateien jedoch `UPDATE_AGENT_URL` und
 `UPDATE_AGENT_TOKEN`. Ein fälliger [Archivauftrag](../src/billing/daily_settlement_backups.py)
 scheitert dann schon an der [Konfigurationsprüfung](../src/billing/deployment_updates.py).
@@ -79,7 +79,7 @@ Hostliste weiterführen.
 
 Aktive Superuser erreichen den [Betreiberbereich](../src/templates/billing/operator_settings.html)
 über **Einstellungen**. Die Admin-Gruppe allein reicht dafür nicht.
-Migration 0108 legt die leere Versionstabelle an.
+Migration 0108 legt die leere Versionstabelle für die Betreiberregeln an.
 Beim Lesen und Migrieren übernimmt die Anwendung keine Installationswerte
 automatisch in diese Tabelle. Zuerst gelten die bisherigen Werte des jeweiligen
 Prozesses. Vor der Übernahme individuelle Worker-Konfigurationen mit den im
@@ -87,7 +87,7 @@ Formular angezeigten Werten abgleichen. Compose reicht beide Prüfintervalle
 auch an die App weiter. Die beiden Aufbewahrungsvariablen waren bisher nur bei
 direkter Übergabe an die Python-Prozesse wirksam.
 
-Jedes Formular übernimmt ausschließlich seinen Bereich. Beim ersten Speichern
+Jedes Regelformular übernimmt ausschließlich seinen Bereich. Beim ersten Speichern
 die vollständigen Werte dieses Bereichs prüfen, das aktuelle lokale Passwort
 eingeben und anschließend die Änderung in der Historie kontrollieren.
 Bei SSO ohne lokales Passwort bleibt der Schreibzugriff gesperrt.
@@ -103,9 +103,12 @@ dort benötigten externen Werte zuerst wieder bereitstellen.
 | --- | --- |
 | Passkeys, Web Push, Aufbewahrung, Sicherungsintervall | Vor dem ersten Speichern gilt je Abschnitt der Umgebungswert, bei fehlender Variable der Standard. Danach gilt die jüngste Revision des gesamten Abschnitts. Externe Freigaben und Identitätsprüfungen gelten weiterhin. |
 | Speicher und Kiosk | Die Ersteinrichtung im Browser speichert alle fünf Grenzen zusammen mit dem ersten Konto. Bei einem per Konsole angelegten Konto oder nach einem Upgrade ohne gespeicherte Grenzen gelten die Startwerte bis zum [Speichern oder einmaligen Import](#bestehende-installation). |
+| Erscheinungsbild | [Name und Logo](design/instance-branding/README.md) gelten öffentlich für die gesamte Installation. Migration 0119 führt einen eigenen Datensatz mit Revisionsprüfung ein. **Standard wiederherstellen** setzt beides zurück. Frühere Bilder werden nicht archiviert. |
+| DATEV | Seit [#857](https://github.com/Camptower/camptower/pull/857) hat das aktivierte [Profil je Lager](#datev-je-lager) Vorrang. Die Rückkehr zur Umgebung erfordert eine eigene bestätigte Revision. |
 | Updater | Nur gespeicherte Abweichungen haben Vorrang vor den Startwerten. Unter **Updates und Sicherungen → Erweitert** die letzte Änderung zurücknehmen oder **Startwerte übernehmen**, dann den Updater neu starten und den Status prüfen. |
 
-Vor der ersten Übernahme die gewünschten Altwerte festhalten. Zum Zurücksetzen
+Für Betreiberregeln und Grenzen vor der ersten Übernahme die gewünschten
+Altwerte festhalten. Zum Zurücksetzen
 diese Werte oder die unten genannten Standards im jeweiligen Formular erneut
 speichern. Auch dabei gelten Passwortprüfung und gegebenenfalls Löschvorschau.
 Die App legt eine neue Revision an. Sie kehrt nicht automatisch zur Umgebung
@@ -262,8 +265,10 @@ Das Inventar der **Einzelinstallation auf [Main `24ebcba`](https://github.com/Ca
 umfasst beide ENV-Vorlagen, beide Compose-Dateien, die Django-Konfiguration,
 die Python-Dienste und deren Startdateien. Die beiden lokalen Django-Schalter
 in D sind mitgezählt. Zusätzliche Parameter der Testläufer, der CI und der
-Demodatenbefehle sind ausgenommen. Für den
-[SaaS-Prototyp](architecture/tenant-stack.md) gelten diese Zahlen nicht.
+Demodatenbefehle sind ausgenommen. Die Zahlen beschreiben den damaligen Stand
+der Einzelinstallation. Das spätere Erscheinungsbild und die DATEV-Revisionen
+sind eigene Datenbankeinträge. Für den [SaaS-Prototyp](architecture/tenant-stack.md)
+gelten diese Zahlen nicht.
 A umfasst externe Startparameter, Geheimnisse und Vertrauensgrenzen,
 B die ableitbaren Werte, C fachlich relevante Einstellungen und
 Integrationen, D Standardwerte und optionale Betriebsparameter.
@@ -290,7 +295,7 @@ HTTPS und SSO nur den konfigurierten Zustand, keine Erreichbarkeitsprüfung.
 | A | `APP_IMAGE`, `UPDATER_IMAGE`, `APP_BIND_ADDRESS`, `APP_PORT`, `PERSISTENCE_DIR`, `PERSISTENCE_ROOT`, `BACKUP_DIR`, `POSTGRES_MAJOR`, `UPDATE_STATE_FILE`, `COMPOSE_PROJECT_NAME` | Images, Netze und Volumes. Vor Upgrades bisherige Pfade und Projektnamen erhalten. Teilweise intern im Container festgelegt. |
 | B | `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DJANGO_HTTPS`, `PASSKEY_RP_ID`, `PASSKEY_ORIGIN` | Ableitung wie oben. Nur nach expliziter Passkey-Aktivierung genau den DNS-Host und HTTPS-Ursprung übernehmen. Widersprüche verhindern den Start im abgeleiteten Modus. |
 | C | `CONSENT_CAMP_ATTACHMENT_QUOTA_BYTES`, `EXPENSE_RECEIPT_CAMP_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_QUOTA_BYTES`, `EXPENSE_RECEIPT_PARTICIPANT_MAX_COUNT`, `KIOSK_EXPENSE_PENDING_REQUEST_LIMIT` | Dynamische Grenzen. Alte Umgebungswerte bleiben in Byte bzw. Stück. |
-| A | `DATEV_EXPORT_CONFIG` | Optionales Kontierungsprofil je Lager, nur im Webprozess. Standardmäßig leer. Siehe [DATEV einrichten](finance-export.md#datev-einrichten). |
+| A | `DATEV_EXPORT_CONFIG` | Optionale externe Quelle je Lager, nur im Webprozess. Standardmäßig leer. Ein gespeichertes aktives Lagerprofil bleibt auch bei leerer Variable wirksam. Siehe [DATEV einrichten](finance-export.md#datev-einrichten). |
 | A | `CAMPTOWER_EMAIL_STAGING`, `CAMPTOWER_EMAIL_ALLOWLIST` | Externe [Versandsperre für Staging](email-delivery.md#staging). Beide Compose-Vorlagen reichen diese Variablen nicht automatisch weiter. Im Staging für alle sendenden Prozesse konfigurieren. Eine gesetzte Liste beschränkt die Empfänger auch ohne Staging-Schalter. Eine leere Liste oder aktives Staging ohne Liste sperrt alle Empfänger. |
 | A | `AUTHELIA_SSO_ACCOUNT_URL` | Optionaler HTTPS-Link zum externen Konto, standardmäßig leer. Nur die App erhält ihn. Er aktiviert kein SSO und ändert keine Berechtigungen. |
 | A | `AUTHELIA_SSO_ENABLED` | App, standardmäßig aus. Nur nach Einrichtung der vertrauenswürdigen Proxy-Kette aktivieren. |
@@ -312,28 +317,29 @@ und `PYTHONUNBUFFERED` steuern die Laufzeit oder den Build.
 `PGPASSWORD` wird aus dem vorhandenen Datenbankzugang für den
 Sicherungsprozess abgeleitet. Diese Werte benötigen keine Eingabe.
 
-### Offene Entscheidung für DATEV
+### DATEV je Lager
 
-Der [Finanzexport](../src/billing/finance_export_views.py) wählt anhand der
-Lager-ID in der URL das Profil aus `DATEV_EXPORT_CONFIG`. Fehlt ein passendes
-Profil oder ist es ungültig, bleibt der DATEV-Download gesperrt. Excel bleibt
-verfügbar. Die [Betreiberregeln](../src/billing/models.py) gelten
-installationsweit. Sie haben weder eine Lagerzuordnung noch Felder für einen
-Buchungskopf mit mehreren Kontierungsregeln.
+Die in [#736](https://github.com/Camptower/camptower/issues/736) betrachtete
+Versionierung ist mit [Migration 0120](../src/billing/migrations/0120_datev_profile_revision.py)
+verfügbar. Die Migration übernimmt keine Profile. Bis zur Aktivierung gilt der
+Eintrag für genau die Lager-ID in `DATEV_EXPORT_CONFIG`. Erst alle Webprozesse
+aktualisieren, dann unter **Finanzdaten exportieren → DATEV-Profil verwalten**
+die [Kontierung prüfen und aktivieren](finance-export.md#lagerprofil-prüfen-und-aktivieren).
+Nur aktive Superuser dürfen Profile und Verlauf einsehen oder ändern. Die
+Vorschau ist fünf Minuten gültig. Das Speichern erfordert das aktuelle lokale
+Passwort und eine unveränderte Ausgangslage.
 
-- **Bestehender Betrieb.** Profile weiterhin fachlich abstimmen und im
-  Webprozess bereitstellen. Bei einem Upgrade die Zuordnung zu den Lager-IDs
-  beibehalten. Zur Rücknahme die frühere Konfiguration wiederherstellen und
-  den Webprozess neu erstellen. Ein leerer Wert deaktiviert alle DATEV-Profile.
-- **Offen in [#736](https://github.com/Camptower/camptower/issues/736).** Denkbar ist
-  eine versionierte Profiltabelle je Lager mit validiertem Kopf und Regelliste.
-  In der Einzelinstallation könnten aktive Superuser ein Profil mit lokalem
-  Passwort und Revisionsprüfung übernehmen. Bis dahin würde für dieses Lager
-  die Umgebung gelten. Eine ausdrückliche Rückkehr zur Umgebung wäre eine neue
-  Revision. Zu entscheiden ist auch, ob sich ein Lager trotz vorhandenem
-  ENV-Profil sperren lassen soll. Downloadrechte und Pflege blieben getrennt.
-  Im SaaS-Modell läge die Pflege beim berechtigten Verein. Gleiche lokale
-  Lager-IDs verschiedener Vereine dürfen nie dasselbe Profil auswählen.
+Für neue Downloads gilt die [aktuelle Revision](../src/billing/datev_profiles.py)
+auch bei vergangenen Zeiträumen. Bei beschädigtem lokalem Profil bleibt DATEV
+gesperrt. Excel bleibt verfügbar. Der DATEV-Download für Admins verleiht keine
+Profilrechte. Die [Rückkehr zur Umgebung](finance-export.md#zur-externen-konfiguration-zurückkehren)
+setzt ein gültiges externes Profil voraus und bewahrt den Verlauf. Ältere
+App-Versionen lesen ausschließlich die Umgebung. Ein Rückbau auf 0119 ist nur
+bei leerer Verlaufstabelle möglich.
+
+Im geplanten SaaS-Betrieb gehören Profil, Verlauf und externe Quelle zum
+jeweiligen Verein. Identische lokale Lager-IDs verschiedener Vereine dürfen
+keinen gemeinsamen Konfigurationszugriff eröffnen.
 
 ## Ersteinrichtung und Umstieg
 

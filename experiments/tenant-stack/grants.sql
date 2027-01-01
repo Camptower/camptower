@@ -1,4 +1,6 @@
 -- Only the specific native Django paths exercised by this experiment.
+-- Login and the recovery email producer use branding.current(), which defers all three logo blobs.
+GRANT SELECT(id,revision,display_name,digest) ON billing_instancebranding TO club_web,club_recovery;
 -- SELECT FOR UPDATE requires an UPDATE grant on at least one column.
 GRANT SELECT ON billing_emailconfiguration TO club_mail,club_consent,club_recovery;
 GRANT SELECT ON auth_user TO club_recovery,club_mail;

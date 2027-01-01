@@ -453,8 +453,10 @@ class Lab:
                 "GET" if form is None else "POST", path, headers=h, body=urlencode(form) if form is not None else None
             )
             response = conn.getresponse()
-            response.read()
+            body = response.read()
             assert response.status == expected, (name, path, expected, response.status)
+            if path == "/login/" and expected == 200:
+                assert f"<title>Anmelden | Verein {host}</title>".encode() in body
             return response
 
     def enqueue(self, name, op, value="demo", expected=201):
@@ -499,6 +501,14 @@ class Lab:
                         denied += 1
                     else:
                         raise AssertionError(role)
+                if "lane" in c:  # Web and worker logins, excluding the separate backup reader.
+                    columns = db.execute("""SELECT attname FROM pg_attribute
+                        WHERE attrelid='billing_instancebranding'::regclass AND attnum>0 AND NOT attisdropped
+                        AND has_column_privilege(attrelid,attnum,'SELECT')""")
+                    metadata = {"id", "revision", "display_name", "digest"}
+                    assert {r[0] for r in columns} == (metadata if c["lane"] in ("web", "recovery") else set())
+                    assert db.execute("""SELECT NOT has_any_column_privilege('billing_instancebranding','INSERT,UPDATE')
+                        AND NOT has_table_privilege('billing_instancebranding','DELETE,TRUNCATE')""").fetchone()[0]
                 if c.get("lane") in LANES:
                     assert db.execute("SELECT DISTINCT lane FROM outbox").fetchall() == [(c["lane"],)]
                     assert db.execute("UPDATE outbox SET state='dead' WHERE lane<>%s", (c["lane"],)).rowcount == 0
