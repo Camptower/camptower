@@ -227,7 +227,10 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 1280);
 
   await page.setViewportSize({ width: 1100, height: 800 });
-  await expect(taskNav).toHaveAttribute("open", "");
+  await expect(taskNav).not.toHaveAttribute("open", "");
+  await expect(taskNav).toBeHidden();
+  await expect(globalSummary).toHaveAttribute("aria-controls", "admin-header-menu");
+  await expect(page.locator("#admin-header-menu #admin-sidebar-items")).toHaveCount(1);
   await expect(globalMenu).not.toHaveAttribute("open", "");
   await page.setViewportSize({ width: 1101, height: 800 });
   await expect(taskNav).toHaveAttribute("open", "");
@@ -236,7 +239,10 @@ test("camp task menu is keyboard accessible on mobile and stays sticky on deskto
   await expect(taskNav).not.toHaveAttribute("open", "");
   await expect(globalMenu).not.toHaveAttribute("open", "");
   await page.setViewportSize({ width: 901, height: 800 });
-  await expect(taskNav).toHaveAttribute("open", "");
+  await expect(taskNav).not.toHaveAttribute("open", "");
+  await expect(taskNav).toBeHidden();
+  await expect(globalSummary).toHaveAttribute("aria-controls", "admin-header-menu");
+  await expect(page.locator("#admin-header-menu #admin-sidebar-items")).toHaveCount(1);
   await expect(globalMenu).not.toHaveAttribute("open", "");
 });
 
@@ -934,7 +940,8 @@ test("participant navigation is contextual and booking and lock actions stay on 
   await expect(page.locator(".admin-global-menu")).not.toHaveAttribute("open", "");
   await expect(page).toHaveURL(personUrl + "?section=payments");
   await openCampGroup(page, "participants");
-  await links.locator(".person-links__action-menu > summary").press("Enter");
+  const actionSummary = links.locator(".person-links__action-menu > summary");
+  await actionSummary.press("Enter");
   const lock = links.getByRole("button", { name: "PIN sperren", exact: true });
   await expect(lock).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -947,6 +954,13 @@ test("participant navigation is contextual and booking and lock actions stay on 
     })
   );
   expect(actionRows.length).toBeGreaterThanOrEqual(7);
+  const actionLabel = await actionSummary.evaluate(item => {
+    const text = document.createRange();
+    text.selectNodeContents(item);
+    return { x: text.getBoundingClientRect().left, mask: getComputedStyle(item, "::before").maskImage };
+  });
+  expect(actionLabel.mask).toContain("image/svg+xml");
+  expect(Math.abs(actionLabel.x - actionRows[0].x)).toBeLessThanOrEqual(1);
   for (const row of actionRows) {
     expect(row.width).toBeGreaterThanOrEqual(44);
     expect(row.height).toBeGreaterThanOrEqual(44);

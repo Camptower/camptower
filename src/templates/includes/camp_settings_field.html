@@ -1,6 +1,10 @@
 <div class="camp-settings__field{% if field.field.widget.input_type == 'checkbox' %} camp-settings__field--checkbox{% if is_switch %} camp-toggle-row{% endif %}{% endif %}"{% if field.errors %} data-invalid="true"{% endif %}>
   {% if field.field.widget.input_type == "checkbox" %}
-    <label{% if is_switch %} class="camp-toggle-label"{% endif %} for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+    {% if is_switch %}
+      {% include "includes/camp_toggle_label.html" %}
+    {% else %}
+      <label for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+    {% endif %}
   {% else %}
     {{ field.label_tag }}
     {{ field }}

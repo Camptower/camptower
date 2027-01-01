@@ -1969,6 +1969,8 @@ Die Vorschau prüft bereits Inhalt, Auswahl und Empfängerzuordnung. `_preview_p
 
 ### Paket 6 Navigation und gemeinsame Bedienelemente
 
+**A1, A8, N1, A2, A6 und A11 sind in Arbeit.** Der [Vergleich für Navigation und Bedienelemente](stitch-review/navigation-bedienelemente/README.md) ordnet die abgeschnittenen Personenaktionen aus der installierten iOS-PWA A1 zu. Die Gruppen im Mehr-Menü und die Gestaltung in Verwaltung und Kiosk gehören zu A2. Bereits korrigierte Zustände sind als Gegenproben ausgewiesen. A3 bleibt separat. Die Tabelle und die ursprünglichen Belege bleiben bis zur geprüften Übernahme auf Main unverändert.
+
 **Ziel und Reihenfolge.** In den gemeinsamen Oberflächen zuerst abgeschnittene, unlesbare oder bewegte Aktionen beheben. Dann Navigation und Zeilenbezug am Umbruch, zuletzt Außenränder und Titel. Die Menü- und Tabellenkorrektur kann nach dem Abgleich der gemeinsamen Styles vorbereitet werden. Für die Schlussprüfung alle bereits geänderten Formulare, Statusfarben und Dialoge aus Paket 1–5 einbeziehen.
 
 | ID · Schwere | Stand und Ursache auf Main | Änderung und Abnahme | Stitch |

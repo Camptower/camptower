@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Fliegerlager-Administration{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ brand.name }} · Administration{% endblock %}
 
 {% block extrastyle %}
   {{ block.super }}
@@ -21,14 +21,14 @@
 {% endblock %}
 
 {% block branding %}
-  <div id="site-name"><a href="{% url 'admin:index' %}"><img src="{{ brand.logo }}" alt="" width="34" height="34"> {{ brand.custom_name|default:"Fliegerlager-Administration" }}</a></div>
+  <div id="site-name"><a href="{% url 'admin:index' %}"><img src="{{ brand.logo }}" alt="" width="34" height="34"> {{ brand.name }} · Administration</a></div>
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} admin-redesign-root{% endblock %}
 
 {% block nav-sidebar %}
   <button class="admin-mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="admin-nav-drawer">
-    <span aria-hidden="true">☰</span> Menü
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h12"/></svg> Menü
   </button>
   <div id="admin-nav-drawer" class="admin-nav-drawer" role="navigation" aria-label="Admin-Menü" aria-hidden="false">
     <div class="admin-nav-drawer__header">

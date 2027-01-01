@@ -309,6 +309,7 @@ node --test tests/requestFailureFilter.test.js
 - [`e2e/contrast_mode.spec.js`](e2e/contrast_mode.spec.js)
 - [`e2e/mobile_overlay_scroll.spec.js`](e2e/mobile_overlay_scroll.spec.js)
 - [`e2e/mobile_touch_form_metadata.spec.js`](e2e/mobile_touch_form_metadata.spec.js)
+- [`e2e/navigation_controls.spec.js`](e2e/navigation_controls.spec.js) prüft beide Menüränder, Rückkehr mit Escape, den Wechsel von Touch zur Tastatur, Kontrast beim Drücken, Schalterzustände im ersten Bild, Navigation am Tablet, mobile Außenkanten und die deutsche Rechteauswahl. [Bildpaare und Messungen](../docs/design/stitch-review/navigation-bedienelemente/README.md) ergänzen die Browserfälle.
 - [`e2e/validation_paths.spec.js`](e2e/validation_paths.spec.js) prüft ungültige Dienstvorlagen, Ablehnung, Freigabe und Buchung, die gültige Teilmenge eines Imports, veraltete Formulare sowie Rückwege im privaten und zentralen Kiosk. Die Tests vergleichen Feldfokus, gesendete Anfragen und Datenbankzustand.
 
 ### Einwilligungen, Rechtsseiten, Konto und Wartung
