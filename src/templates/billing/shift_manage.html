@@ -50,12 +50,12 @@
           {% for shift in shifts %}
             <tr>
               <td data-sort-value="{{ shift.name }}">
-                {{ shift.name }}
+                {{ shift.name }}{% if shift.show_number %} · Nr. {{ shift.pk }}{% endif %}
                 <small class="row-identity-context" aria-hidden="true">{{ shift.date|date:"d.m.Y" }}{% if shift.start_time or shift.end_time %} · {% include "includes/shift_time_range.html" %}{% endif %}</small>
               </td>
               <td class="shift-choice">
                 <label for="shift-select-{{ shift.pk }}">
-                  <input type="checkbox" id="shift-select-{{ shift.pk }}" name="shift_ids" value="{{ shift.pk }}" class="shift-checkbox mobile-touch-target" aria-label="Dienst {{ shift.name }} auswählen">
+                  <input type="checkbox" id="shift-select-{{ shift.pk }}" name="shift_ids" value="{{ shift.pk }}" class="shift-checkbox mobile-touch-target" aria-label="Dienst {{ shift.name }} auswählen{% if shift.show_number %}, Nr. {{ shift.pk }}{% endif %}, {{ shift.date|date:'d.m.Y' }}{% if shift.start_time or shift.end_time %}, {% include 'includes/shift_time_range.html' %}{% endif %}">
                 </label>
               </td>
               <td>{{ shift.date|date:"d.m.Y" }}</td>
@@ -76,7 +76,7 @@
                 {% if shift.open_slots %}<span class="status-badge status-badge--warning">{{ shift.open_slots }} offen</span>
                 {% else %}<span class="status-badge status-badge--ok">Besetzt</span>{% endif %}
               </td>
-              <td>
+              <td class="shift-action">
                 <div class="row-actions">
                   <a href="{% url 'shift-edit' shift.pk %}">Bearbeiten</a>
                 </div>

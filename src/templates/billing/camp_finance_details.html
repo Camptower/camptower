@@ -39,23 +39,23 @@
     <div class="info-callout info-callout--compact">
       <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
     </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-row-identity data-sortable>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-row-identity data-money="summary" data-sortable>
       <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th class="finance-amount" data-sort-type="number">Offen</th></tr></thead>
       <tbody>
         {% for run in settlement_runs %}
           <tr>
             <td><a href="{% url 'settlement-run-detail' run.pk %}">V{{ run.version }}</a></td>
-            <td>{{ run.get_run_type_display }}</td>
-            <td data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
-            <td>
+            <td data-label="Typ">{{ run.get_run_type_display }}</td>
+            <td data-label="Zeitpunkt" data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
+            <td data-label="Bearbeiter">
               {% if run.calculated_by %}
                 {{ run.calculated_by.email|default:run.calculated_by.username }}
               {% else %}
                 System
               {% endif %}
             </td>
-            <td>{{ run.participant_count }}</td>
-            <td class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
+            <td data-label="Teilnehmer">{{ run.participant_count }}</td>
+            <td data-label="Offen" class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">Noch keine Abrechnungsläufe gespeichert.</td></tr>
@@ -121,7 +121,7 @@
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-row-identity data-sortable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-row-identity data-money="record" data-sortable>
         <thead>
           <tr>
             <th>Kostenstelle</th>
@@ -135,14 +135,14 @@
           {% for code, data in cost_centers.items %}
             <tr>
               <td>{{ data.label }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.balance }}">
+              <td data-label="Einnahmen" class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
+              <td data-label="Ausgaben" class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
+              <td data-label="Ergebnis" class="number finance-amount" data-sort-value="{{ data.balance }}">
                 <span class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
                   {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
                 </span>
               </td>
-              <td class="number">
+              <td data-label="Details" class="number">
                 <button type="button" class="button button-small button-secondary" aria-haspopup="dialog" data-open-modal="cost-center-dialog-{{ forloop.counter }}">Details</button>
               </td>
             </tr>

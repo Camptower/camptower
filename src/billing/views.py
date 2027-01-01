@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -2596,7 +2597,19 @@ def shift_manage(request, camp_id):
     today = timezone.localdate()
     today_meals = next((day for day in calculate_meal_overview(camp) if day.meal_date == today), None)
     today_open_shifts = 0
+
+    # Only add a number when the name and the displayed date/time still tie.
+    def row_identity(shift):
+        return (
+            shift.name,
+            shift.date,
+            shift.start_time.strftime("%H:%M") if shift.start_time else None,
+            shift.end_time.strftime("%H:%M") if shift.end_time else None,
+        )
+
+    identities = Counter(row_identity(shift) for shift in shifts)
     for shift in shifts:
+        shift.show_number = identities[row_identity(shift)] > 1
         assignments = list(shift.assignments.all())
         shift.open_slots = max(shift.required_slots - len(assignments), 0)
         if shift.date == today:

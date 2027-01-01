@@ -35,18 +35,18 @@
   <section class="panel stack">
     <h2 id="snapshot-title">Teilnehmerabrechnungen</h2>
     <div class="admin-table-scroll" role="region" aria-labelledby="snapshot-title" tabindex="0">
-      <table class="finance-table" data-row-identity data-sortable data-filterable data-filter-placeholder="Name suchen …">
+      <table class="finance-table" data-row-identity data-money="record" data-sortable data-filterable data-filter-placeholder="Name suchen …">
     <thead><tr><th>Teilnehmer</th><th>Status</th><th class="finance-amount" data-sort-type="number">Soll</th><th class="finance-amount" data-sort-type="number">Gezahlt</th><th class="finance-amount" data-sort-type="number">Vorgestreckt</th><th class="finance-amount" data-sort-type="number">Offen</th><th data-sort="none">Dokument</th></tr></thead>
     <tbody>
       {% for snapshot in snapshots %}
         <tr>
           <td>{{ snapshot.participant_name }}{% with group=snapshot.data.participant.tariff_group %}{% if group %}<br><small>{{ group.name }} · {{ group.subsidy_rate|percent }}</small>{% endif %}{% endwith %}</td>
-          <td><span class="status-badge">{{ snapshot.data.participant.status_label }}</span></td>
-          <td class="finance-amount">{{ snapshot.total_due|money_eur }}</td>
-          <td class="finance-amount">{{ snapshot.total_paid|money_eur }}</td>
-          <td class="finance-amount">{{ snapshot.total_advanced|money_eur }}</td>
-          <td class="finance-amount">{{ snapshot.balance|money_eur }}</td>
-          <td><a href="{% url 'settlement-snapshot-pdf' snapshot.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a></td>
+          <td data-label="Status"><span class="status-badge">{{ snapshot.data.participant.status_label }}</span></td>
+          <td data-label="Soll" class="finance-amount">{{ snapshot.total_due|money_eur }}</td>
+          <td data-label="Gezahlt" class="finance-amount">{{ snapshot.total_paid|money_eur }}</td>
+          <td data-label="Vorgestreckt" class="finance-amount">{{ snapshot.total_advanced|money_eur }}</td>
+          <td data-label="Offen" class="finance-amount">{{ snapshot.balance|money_eur }}</td>
+          <td data-label="Dokument"><a href="{% url 'settlement-snapshot-pdf' snapshot.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">PDF</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="7">Dieser Lauf enthält keine Teilnehmer.</td></tr>

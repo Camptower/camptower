@@ -21,7 +21,7 @@ from billing.models import Camp, Charge, EmailBatch, EmailDelivery, Expense, Log
 from billing.services import create_settlement_run
 
 
-def row_identity_cases():
+def row_identity_cases(*, include_balances=False):
     today = timezone.localdate()
     suffix = uuid4().hex[:8]
     camp = CampFactory(
@@ -36,9 +36,12 @@ def row_identity_cases():
         status=Expense.Status.APPROVED,
         allocation_method=Expense.AllocationMethod.COST_CENTER,
         cost_center=Expense.CostCenter.MATERIALS,
+        amount=Decimal("39.90"),
     )
     for start in (time(7), time(14)):
         Shift.objects.create(camp=camp, name="Tagesdienst", date=today, start_time=start)
+    if include_balances:
+        _add_balances(camp)
     run = create_settlement_run(camp, get_user_model().objects.get(username="admin"))
     batch = EmailBatch.objects.create(camp=camp, kind=EmailBatch.Kind.INFORMATION, subject="A3-Test", body="Test")
     EmailDelivery.objects.create(
@@ -58,14 +61,17 @@ def row_identity_cases():
     return {"camp": camp.pk, "person": person.pk, "run": run.pk, "batch": batch.pk, "locked": username}
 
 
-def row_identity_edge_cases():
-    data = row_identity_cases()
-    camp = Camp.objects.get(pk=data["camp"])
+def _add_balances(camp):
     for name, amount in (("Anna", "39.90"), ("Britta", "1234.56"), ("Clara", "1234567.89")):
         person = ParticipantFactory(camp=camp, first_name=name, last_name="Beispiel" * 10, actual_nights=0)
         PaymentFactory(participant=person, amount=Decimal(amount))
     person = ParticipantFactory(camp=camp, first_name="Anton", last_name="Muster", actual_nights=0)
     ChargeFactory(participant=person, unit_price=Decimal("39.90"))
+
+
+def row_identity_edge_cases():
+    data = row_identity_cases(include_balances=True)
+    camp = Camp.objects.get(pk=data["camp"])
     batch = EmailBatch.objects.get(pk=data["batch"])
     EmailDelivery.objects.create(
         batch=batch,
@@ -78,4 +84,6 @@ def row_identity_edge_cases():
     )
     for start, end in ((time(13, 30), None), (None, time(13, 30)), (time(0), time(14)), (None, None)):
         Shift.objects.create(camp=camp, name="Abenddienst", date=timezone.localdate(), start_time=start, end_time=end)
+    for _ in range(2):
+        Shift.objects.create(camp=camp, name="Küchendienst", date=timezone.localdate(), start_time=time(10))
     return data

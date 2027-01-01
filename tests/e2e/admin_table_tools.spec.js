@@ -774,3 +774,217 @@ test("A3 shift identity distinguishes a start from an end at the same time", { t
     expect.soft(await region.getByRole("row", { name: new RegExp("Abenddienst.*" + label) }).count()).toBe(1);
   }
 });
+
+// Measure actual text, including any neighbouring amount that peeks out
+// from behind the name. A focused action must also leave the result in view.
+function unreadableMoney(view, fraction) {
+  if (fraction !== null) {
+    view.scrollLeft = fraction === 1 ? view.scrollWidth : fraction * (view.scrollWidth - view.clientWidth);
+  }
+  const left = view.getBoundingClientRect().left + view.clientLeft;
+  const right = left + view.clientWidth;
+  const problems = [];
+  for (const row of view.querySelectorAll("tbody tr")) {
+    const name = row.cells[0].getBoundingClientRect();
+    const amounts = [...row.cells].slice(1).filter(cell => cell.textContent.includes("€"));
+    for (const cell of amounts) {
+      const range = document.createRange();
+      range.selectNodeContents(cell.querySelector(".cost-center-result") || cell);
+      const text = range.getBoundingClientRect();
+      const result = (fraction === 1 || fraction === null) && cell === amounts.at(-1);
+      const visible = text.right > name.right + 1 && text.left < right - 1;
+      if ((result || visible) && (!text.width || text.left < name.right - 1 || text.right > right + 1)) {
+        problems.push([cell.textContent.trim(), text.left - name.right, right - text.right]);
+      }
+    }
+  }
+  return problems;
+}
+
+async function checkMoneyAtEdge(region, description, action = null) {
+  if (action) {
+    await action.blur();
+    await region.evaluate(view => { view.scrollLeft = 0; });
+    await action.focus();
+    await expect(action).toBeFocused();
+    await expect.poll(() => action.evaluate(el => {
+      const view = el.closest("[role=region]");
+      const left = view.getBoundingClientRect().left + view.clientLeft;
+      const rect = el.getBoundingClientRect();
+      return rect.left >= el.closest("tr").cells[0].getBoundingClientRect().right - 1
+        && rect.right <= left + view.clientWidth + 1;
+    })).toBe(true);
+  }
+  expect.soft(await region.evaluate(unreadableMoney, action ? null : 1), description).toEqual([]);
+}
+
+test("A3 saved V1 and cost results keep their sign at the true end and on action focus",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    for (const [url, title, role, name] of [
+      [`/settlements/runs/${ids.run}/`, "Teilnehmerabrechnungen", "link", "PDF"],
+      [`/camps/${ids.camp}/finance-details/`, "Kostenstellenauswertung", "button", "Details"],
+    ]) {
+      await page.goto(url);
+      const region = page.getByRole("region", { name: title });
+      const row = region.locator("tbody tr").filter({ hasText: "-39,90 €" }).first();
+      await expect(row).toBeVisible();
+      if (name === "PDF") {
+        await expect(page.getByRole("heading", { level: 1 })).toContainText("V1");
+        expect(await region.locator("tbody td:nth-last-child(2)").allTextContents()).toEqual(
+          expect.arrayContaining(["-39,90 €", "39,90 €", "-1.234,56 €", "-1.234.567,89 €"]),
+        );
+      }
+      for (const [width, size] of [[320, 16], [320, 20], [320, 24], [360, 24], [390, 24], [768, 20]]) {
+        await page.emulateMedia({ forcedColors: size === 20 ? "active" : "none", reducedMotion: "reduce" });
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(px => { document.documentElement.style.fontSize = px + "px"; }, size);
+        await waitForPageFonts(page);
+        const label = `${name} at ${width}px, ${size}px text`;
+        await checkMoneyAtEdge(region, label);
+        await checkMoneyAtEdge(region, label + " focused", row.getByRole(role, { name, exact: true }));
+      }
+      const header = region.getByRole("columnheader", { name: name === "PDF" ? "Offen" : "Ergebnis" });
+      await header.getByRole("button").click();
+      await expect(header).toHaveAttribute("aria-sort", "ascending");
+      await checkMoneyAtEdge(region, name + " after sorting");
+    }
+  });
+
+test("A3 no-script amounts and meal plan inputs remain fully readable beside their identity",
+  { tag: "@cross-browser" }, async ({ page, browser }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    const plain = await browser.newContext({
+      javaScriptEnabled: false, serviceWorkers: "block", storageState: await page.context().storageState(),
+      baseURL: new URL(page.url()).origin,
+    });
+    try {
+      const tab = await plain.newPage();
+      await tab.goto(`/camps/${ids.camp}/participant-settlements/`);
+      const region = tab.getByRole("region", { name: "Teilnehmerabrechnungen" });
+      await expect(region.locator("tbody")).toContainText("-39,90 €");
+      for (const width of [320, 368, 370, 390]) {
+        await tab.setViewportSize({ width, height: 844 });
+        await checkMoneyAtEdge(region, `no JS at ${width}px`);
+      }
+      await tab.setViewportSize({ width: 320, height: 844 });
+      await tab.goto(`/camps/${ids.camp}/meals/`);
+      await tab.evaluate(() => { document.documentElement.style.fontSize = "24px"; });
+      const dinner = tab.getByRole("region", { name: "Caterer-Abendessen" });
+      const field = dinner.getByRole("textbox").first();
+      await dinner.getByRole("button").first().press("Tab");
+      await expect(field).toBeFocused();
+      const gap = await field.evaluate(input => {
+        const view = input.closest("[role=region]");
+        const rect = input.getBoundingClientRect();
+        return Math.min(rect.left - input.closest("tr").cells[0].getBoundingClientRect().right,
+          view.getBoundingClientRect().right - view.clientLeft - rect.right);
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      await tab.goto(`/camps/${ids.camp}/auswertung/`);
+      const items = tab.getByRole("region", { name: "Buchungen je Artikel" });
+      await expect(items.locator("tbody")).toContainText("€");
+      await checkMoneyAtEdge(items, "no JS article totals");
+
+      await tab.setViewportSize({ width: 640, height: 844 });
+      await tab.goto(`/camps/${ids.camp}/shifts/`);
+      await tab.evaluate(() => { document.documentElement.style.zoom = "2"; });
+      const shifts = tab.getByRole("region", { name: "Alle Dienste" });
+      const rows = shifts.locator("tbody tr");
+      await rows.first().getByRole("checkbox").focus();
+      for (const target of [rows.first().getByRole("link", { name: "Bearbeiten" }), rows.nth(1).getByRole("checkbox")]) {
+        await tab.keyboard.press("Tab");
+        await expect(target).toBeFocused();
+        const visible = await target.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const view = el.closest("[role=region]").getBoundingClientRect();
+          return box.left >= el.closest("tr").cells[0].getBoundingClientRect().right - 1 && box.right <= view.right;
+        });
+        expect.soft(visible, "No-script shift action and next checkbox at 200% CSS zoom").toBe(true);
+      }
+    } finally {
+      await plain.close();
+    }
+  });
+
+test("A3 equal shift names give each checkbox its own date and time",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    await page.goto(`/camps/${ids.camp}/shifts/`);
+    const region = page.getByRole("region", { name: "Alle Dienste" });
+    for (const time of ["ab 13:30", "bis 13:30"]) {
+      expect.soft(await region.getByRole("checkbox", {
+        name: new RegExp("Abenddienst.*[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}.*" + time),
+      }).count()).toBe(1);
+    }
+    const duplicates = region.locator("tbody tr").filter({ hasText: "Küchendienst" });
+    await expect(duplicates).toHaveCount(2);
+    const labels = duplicates.getByRole("checkbox");
+    const numbers = await labels.evaluateAll(inputs => inputs.map(input => input.value));
+    for (const [i, number] of numbers.entries()) {
+      await expect.soft(labels.nth(i)).toHaveAccessibleName(new RegExp(`Küchendienst.*Nr\\. ${number}\\b`));
+      await expect.soft(duplicates.nth(i).locator("td").first()).toContainText("Nr. " + number);
+    }
+    await expect(region.getByRole("button", { name: /^Name/ })).toBeVisible();
+    await region.getByRole("button", { name: /^Name/ }).click();
+    for (const number of numbers) {
+      await expect(duplicates.locator(`input[value="${number}"]`)).toHaveAccessibleName(new RegExp(`Nr\\. ${number}\\b`));
+    }
+  });
+
+test("A3 recipients and retries fit at 200% CSS zoom with large text",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    await page.setViewportSize({ width: 1600, height: 1200 });
+    await page.goto(`/emails/batches/${ids.batch}/`);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "24px";
+      document.documentElement.style.zoom = "2";
+    });
+    await waitForPageFonts(page);
+    const region = page.getByRole("region", { name: "Empfänger" });
+    const actions = region.getByRole("button", { name: "Erneut versuchen" });
+    await expect(actions).toHaveCount(2);
+    await actions.last().focus();
+    const unreadable = await actions.evaluateAll(buttons => buttons.flatMap(button => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const lines = [...text.getClientRects()].filter(rect => rect.width > 0);
+      const address = button.closest("tr").cells[0];
+      const fits = address.scrollWidth <= address.clientWidth + 1 && button.scrollWidth <= button.clientWidth + 1;
+      return fits && lines.length > 0 && lines.length <= 2 ? [] : [lines.length];
+    }));
+    expect(unreadable, "The retry label fits as two whole words").toEqual([]);
+    expect(await region.evaluate(view => view.scrollWidth - view.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1601);
+  });
+
+test("A3 comparing money at intermediate scroll positions never exposes a numeric fragment",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    for (const [url, title] of [
+      [`/camps/${ids.camp}/participant-settlements/`, "Teilnehmerabrechnungen"],
+      [`/camps/${ids.camp}/finance-details/`, "Gespeicherte Abrechnungsläufe"],
+      [`/camps/${ids.camp}/auswertung/`, "Buchungen je Artikel"],
+      [`/participants/${ids.person}/?section=automatic`, "Automatische Abrechnungspositionen"],
+    ]) {
+      await page.goto(url);
+      const view = page.getByRole("region", { name: title, exact: true });
+      await expect(view.locator("tbody")).toContainText("€");
+      for (const [width, size] of [[320, 16], [390, 16], [768, 16], [768, 24]]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(px => { document.documentElement.style.fontSize = px + "px"; }, size);
+        await waitForPageFonts(page);
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        for (const fraction of [0, .17, .48, .72, .91, 1]) {
+          const clipped = await view.evaluate(unreadableMoney, fraction);
+          expect.soft(clipped, `${title} at ${width}px, ${size}px text, ${fraction}`).toEqual([]);
+        }
+      }
+    }
+  });

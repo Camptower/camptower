@@ -8,7 +8,7 @@ from django.views.decorators.cache import never_cache
 
 from . import branding
 
-PWA_CACHE_VERSION = 102
+PWA_CACHE_VERSION = 103
 PWA_SURFACE_CACHE_VERSIONS = {
     "admin": PWA_CACHE_VERSION + 4,
     "kiosk": PWA_CACHE_VERSION + 2,

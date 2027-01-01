@@ -326,7 +326,6 @@ body:has(.admin-shell) {
   white-space: nowrap;
 }
 .admin-shell .comparison-table-viewport > .comparison-table { width: max-content; min-width: max-content; }
-.admin-shell .participant-settlements .comparison-table { min-width: 54rem; }
 
 /* The template opts in only when its first column is a meaningful row identity.
    The scroll padding also leaves room for non-sticky controls focused by keyboard. */
@@ -370,14 +369,103 @@ body:has(.admin-shell) {
     max-width: var(--value-width);
   }
   .admin-shell table[data-row-identity] .meal-plan-cell { min-width: 0; }
+  .admin-shell .meal-plan-cell textarea { width: min(12rem, calc(var(--space) * .56)); max-width: 100%; }
   .admin-shell table[data-row-identity] :is(.cost-center-result, .status-badge) { white-space: normal; }
 }
 
-/* Avoid showing a misleading fragment of the previous balance at the end. */
-@container (max-width: 22rem) {
-  .admin-shell .participant-settlements table[data-row-identity] .finance-amount {
-    min-width: var(--value-width);
+/* A document or Details must never push the sign of its balance under the
+   name. Keep the native cells, with a labelled value column on narrow screens.
+   This is also the fallback before enhancement or with scripts disabled. */
+.admin-shell .admin-table-scroll > table[data-money] {
+  min-width: 0;
+  width: 100%;
+}
+.admin-shell .admin-table-scroll > table[data-money] :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-table-scroll > table[data-money] :is(.status-badge, .cost-center-result) {
+  white-space: normal;
+}
+@container (max-width: 48rem) {
+  .admin-shell .admin-table-scroll:is(:not([data-has-horizontal-overflow]), :has(> [data-money="record"])) > table[data-money] {
+    display: block;
+
+    & :is(thead, tbody) { display: block; }
+    & thead tr { display: flex; flex-wrap: wrap; background: var(--admin-surface-muted); }
+    & thead tr:not(:has(button)), & th[data-sort="none"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & th:has(button) { flex: 1 1 auto; }
+    & tbody tr:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+      border-block-start: 1px solid var(--admin-line);
+    }
+    & :is(th, td):first-child:not([colspan]) {
+      position: relative;
+      min-width: 0;
+      max-width: none;
+    }
+    & td:first-child { grid-row: 1 / span 6; }
+    & td[colspan] { grid-column: 1 / -1; }
+    & td[data-label]:not(:first-child) {
+      grid-column: 2;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: baseline;
+      column-gap: .5rem;
+      min-width: 0;
+      max-width: none;
+      text-align: end;
+      padding: .4rem .5rem;
+    }
+    & td[data-label]:not(:first-child)::before {
+      content: attr(data-label);
+      color: var(--admin-muted);
+      font: 600 .78rem/1.35 var(--font-body, sans-serif);
+      margin-inline-end: auto;
+    }
+    & td[data-label]:has(.button)::before { content: none; }
+    & .button { max-width: 100%; white-space: normal; }
   }
+}
+
+/* Only the enhanced comparisons scroll by column. Two short fields (e.g.
+   status and nights) share a stop. A monetary value gets its own stop.
+   Use the same identity width for focus and snapping, with rounding room. */
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow]:has(> [data-money]:not([data-money="record"])) {
+  --pinned: calc(var(--comparison-width) * .35);
+  --page: calc(var(--comparison-width) - var(--pinned));
+  scroll-padding-inline-start: calc(var(--pinned) - 2px);
+  scroll-snap-type: x mandatory;
+}
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow] > table[data-money]:not([data-money="record"]) {
+  @container (max-width: 40rem) {
+    --identity-width: var(--pinned);
+    table-layout: fixed;
+
+    & th:first-child { width: var(--pinned); }
+    & th:not(:first-child) {
+      width: calc(var(--page) / 2);
+      scroll-snap-align: end;
+    }
+    & th:last-child, &[data-money="balances"] th.finance-amount { width: var(--page); }
+  }
+}
+
+/* With scripts disabled the browser can leave a partially visible edit
+   link at the right edge when tabbing from the shift checkbox. */
+.admin-shell .admin-table-scroll:not([data-has-horizontal-overflow]) td.shift-action:focus-within {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--admin-surface);
 }
 .admin-shell table[data-row-identity] th:has(> .table-sort-button) { padding-block: 5px; }
 
@@ -385,8 +473,32 @@ body:has(.admin-shell) {
 .admin-shell .email-deliveries :is(th, td, .button) { overflow-wrap: anywhere; }
 .admin-shell .email-deliveries .button { white-space: normal; }
 @media (min-width: 781px) {
+  .admin-shell .email-deliveries { table-layout: fixed; }
+  .admin-shell .email-deliveries .button { max-width: 100%; padding-inline: .4rem; }
   .admin-shell .email-deliveries :is(th, td) { padding-inline: min(.75rem, 1vw); }
   .admin-shell .email-deliveries th:last-child { width: 21%; }
+  /* A wide viewport can still leave very little space after the sidebar
+     and enlarged text. Group the address with its action in that case. */
+  .admin-shell .admin-table-scroll:has(> .email-deliveries) { container-type: inline-size; }
+  @container (max-width: 30rem) {
+    .admin-shell .admin-table-scroll > .email-deliveries {
+      display: block;
+
+      & :is(thead, tbody) { display: block; }
+      & tr:not([hidden]) { display: flex; flex-wrap: wrap; }
+      & th { flex: 1 1 auto; }
+      & td { flex: 1 1 9rem; min-width: 0; padding: .35rem .5rem; }
+      & td:first-child { order: -2; flex-basis: 100%; }
+      & td:last-child { order: -1; flex-basis: 100%; }
+      & td:not(:last-child)::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--admin-muted);
+        font-size: .78rem;
+        font-weight: 700;
+      }
+    }
+  }
 }
 
 /* Keep the supplementary identity in the no-JS state. Make it width-neutral
