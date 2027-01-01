@@ -317,9 +317,10 @@
       // Rects include CSS zoom, scrollLeft and the focus ring use layout pixels.
       const scale = bounds.width / viewport.offsetWidth;
       const gap = 5; // 3px outline plus its 2px offset
-      // Tab can leave a sort button or PDF link behind the fixed mobile bar
-      // when the comparison rows stack. Only move the document for keyboard focus.
-      if (table.dataset.money === "record" && target.matches(":focus-visible")) {
+      // Native scrolling can leave stacked rows and multiline meal plans
+      // partly behind the fixed mobile bar, especially at high zoom.
+      const mealPlan = target.matches(".meal-plan-cell textarea");
+      if ((table.dataset.money === "record" || mealPlan) && target.matches(":focus-visible")) {
         const bar = document.querySelector(".admin-bottom-nav")?.getBoundingClientRect();
         if (bar?.height && box.bottom + gap * scale > bar.top) {
           window.scrollBy({ top: Math.ceil(box.bottom + gap * scale - bar.top), behavior: "instant" });

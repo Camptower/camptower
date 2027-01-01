@@ -1292,12 +1292,15 @@ test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrag
       "fliegerlager-kiosk-v103", "fliegerlager-kiosk-v103-private-v2",
       "fliegerlager-kiosk-v104", "fliegerlager-kiosk-v104-private-v2",
       "fliegerlager-kiosk-v105", "fliegerlager-kiosk-v105-private-v2",
+      "fliegerlager-kiosk-v106", "fliegerlager-kiosk-v106-private-v2",
     ];
     const otherCaches = [
       "fliegerlager-admin-v100", "fliegerlager-admin-v101", "fliegerlager-admin-v102", "fliegerlager-admin-v103",
       "fliegerlager-admin-v104", "fliegerlager-admin-v105", "fliegerlager-admin-v106", "fliegerlager-admin-v107",
+      "fliegerlager-admin-v108",
       "fliegerlager-central-v97", "fliegerlager-central-v98", "fliegerlager-central-v99", "fliegerlager-central-v100",
       "fliegerlager-central-v101", "fliegerlager-central-v102", "fliegerlager-central-v103", "fliegerlager-central-v104",
+      "fliegerlager-central-v105",
     ];
     await page.evaluate(async names => {
       for (const name of names) await caches.open(name);
@@ -1306,8 +1309,8 @@ test("Alte Installation gleicht nach Cache- und Namenswechsel ihre offene Anfrag
     const keys = await page.evaluate(() => caches.keys());
     for (const name of oldKioskCaches) expect(keys).not.toContain(name);
     for (const name of otherCaches) expect(keys).toContain(name);
-    expect(keys).toContain("fliegerlager-kiosk-v106-private-v2");
-    await expect(page.locator("#shift-plan")).toHaveAttribute("data-cache", "fliegerlager-kiosk-v106-private-v2");
+    expect(keys).toContain("fliegerlager-kiosk-v107-private-v2");
+    await expect(page.locator("#shift-plan")).toHaveAttribute("data-cache", "fliegerlager-kiosk-v107-private-v2");
     const before = counts(info);
     network.disconnected = true;
     await requestSlot(page);

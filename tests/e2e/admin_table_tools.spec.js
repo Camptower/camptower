@@ -1026,3 +1026,42 @@ test("A3 saved runs keep every tabbed PDF and sort button above the bottom navig
       expect(visited).toEqual(Array.from({ length: total }, (_, index) => index));
     }
   });
+
+test("A3 meal plan keyboard focus keeps the saved multiline dinner field above the mobile bar at double zoom",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    await page.setViewportSize({ width: 640, height: 844 });
+    await page.goto(`/camps/${ids.camp}/meals/`);
+    const plan = page.getByRole("region", { name: "Caterer-Abendessen" }).getByRole("textbox").nth(1);
+    const menu = "Suppe\nSalat\nObst";
+    await plan.fill(menu);
+    await page.getByRole("button", { name: "Speiseplan speichern", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Speiseplan wurde gespeichert." })).toBeVisible();
+    await expect(plan).toHaveValue(menu);
+    await page.reload();
+    await expect(plan).toHaveValue(menu);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "24px";
+      document.documentElement.style.zoom = "2";
+    });
+    await expect(page.locator("html")).toHaveCSS("font-size", "24px");
+    await waitForPageFonts(page);
+
+    // Start at the document entry. Focusing the field directly changes native scrolling.
+    for (let i = 0; i < 62; i++) {
+      await page.keyboard.press("Tab");
+      if (await plan.evaluate(el => el === document.activeElement)) break;
+    }
+    await expect(plan).toBeFocused();
+    const overlap = () => plan.evaluate(el => {
+      const field = el.getBoundingClientRect();
+      const bar = document.querySelector(".admin-bottom-nav").getBoundingClientRect();
+      return field.bottom - bar.top;
+    });
+    await expect.poll(overlap).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Control+End");
+    await expect.poll(overlap).toBeLessThanOrEqual(0);
+    await expect(plan).toBeFocused();
+    await expect(plan).toHaveValue(menu);
+  });
