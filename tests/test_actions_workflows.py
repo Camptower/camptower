@@ -44,36 +44,62 @@ def _run_change_scope(repository: Path, base_sha: str, head_sha: str) -> str:
     return output.read_text(encoding="utf-8").strip()
 
 
-def test_browser_matrix_runs_all_supported_playwright_projects() -> None:
+def test_browser_matrix_splits_only_pull_request_chromium() -> None:
     job = _browser_matrix_job()
     strategy = dict(job["strategy"])
     matrix = dict(strategy["matrix"])
 
-    assert matrix["browser"] == SUPPORTED_BROWSERS
     assert strategy["fail-fast"] == "false"
+    assert "continue-on-error" not in job
+    assert matrix == {
+        "browser": ["firefox", "webkit"],
+        "include": (
+            "${{ fromJSON(github.event_name == 'pull_request' "
+            """&& '[{"browser":"chromium","shard":1},{"browser":"chromium","shard":2}]' """
+            """|| '[{"browser":"chromium"}]') }}"""
+        ),
+    }
+    assert (
+        job["name"]
+        == "Browser UI tests (${{ matrix.browser }}${{ matrix.shard && format(' {0}/2', matrix.shard) || '' }})"
+    )
+
+
+@pytest.mark.parametrize(
+    ("event", "browser", "shard", "flags"),
+    [
+        ("pull_request", "chromium", "1", " --shard=1/2"),
+        ("pull_request", "chromium", "2", " --shard=2/2"),
+        ("pull_request", "firefox", "", " --grep @cross-browser"),
+        ("pull_request", "webkit", "", " --grep @cross-browser"),
+        *(("push", browser, "", "") for browser in SUPPORTED_BROWSERS),
+    ],
+)
+def test_browser_matrix_runs_all_supported_playwright_projects(
+    event: str, browser: str, shard: str, flags: str
+) -> None:
+    job = _browser_matrix_job()
     browser_step = next(step for step in job["steps"] if step.get("name") == "Browser UI tests")
     assert browser_step["env"]["BROWSER_PROJECT"] == "${{ matrix.browser }}"
+    assert browser_step["env"]["BROWSER_SHARD"] == "${{ matrix.shard }}"
     assert browser_step["env"]["CI_EVENT_NAME"] == "${{ github.event_name }}"
     fake_npx = """npx() {
   printf 'CALL:%s\n' "$*"
+  echo 'Playwright failure' >&2
   return 37
 }
 """
-    for event in ("pull_request", "push"):
-        for browser in SUPPORTED_BROWSERS:
-            subset = event == "pull_request" and browser != "chromium"
-            result = subprocess.run(
-                ["sh", "-ec", fake_npx + browser_step["run"]],
-                env={**os.environ, "BROWSER_PROJECT": browser, "CI_EVENT_NAME": event},
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            expected = f"CALL:playwright test --project={browser}"
-            if subset:
-                expected += " --grep @cross-browser"
-            assert [line for line in result.stdout.splitlines() if line.startswith("CALL:")] == [expected]
-            assert result.returncode == 37
+    result = subprocess.run(
+        ["sh", "-ec", fake_npx + browser_step["run"]],
+        env={**os.environ, "BROWSER_PROJECT": browser, "BROWSER_SHARD": shard, "CI_EVENT_NAME": event},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    expected = f"CALL:playwright test --project={browser}{flags}"
+    assert [line for line in result.stdout.splitlines() if line.startswith("CALL:")] == [expected]
+    assert result.stderr == "Playwright failure\n"
+    assert result.returncode == 37
 
 
 def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_caches() -> None:
@@ -86,8 +112,8 @@ def test_browser_matrix_uses_digest_pinned_playwright_runtime_without_browser_ca
 
     assert job["runs-on"] == "ubuntu-24.04"
     assert container["image"] == (
-        "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:"
-        "34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
+        "mcr.microsoft.com/playwright:v1.66.1-noble@sha256:"
+        "6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
     )
     assert "python scripts/check_playwright_image.py" in run_commands
     assert "python -m pip install -r requirements-dev.txt" in run_commands
@@ -204,6 +230,8 @@ def test_browser_matrix_publishes_browser_specific_reports_and_results() -> None
     artifact_paths = [dict(step["with"])["path"] for step in artifact_steps]
     assert all("${{ matrix.browser }}" in name for name in artifact_names)
     assert all("${{ github.run_id }}" in name for name in artifact_names)
+    suffix = "${{ matrix.browser }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}-${{ github.run_id }}"
+    assert set(artifact_names) == {f"playwright-report-{suffix}", f"playwright-test-results-{suffix}"}
     assert "playwright-report" in artifact_paths
     assert "test-results" in artifact_paths
     assert all(dict(step)["if"] == "${{ failure() || cancelled() }}" for step in artifact_steps)
@@ -234,6 +262,7 @@ def test_ci_has_diagnosable_jobs_and_stable_aggregate_gate() -> None:
     gate = dict(jobs["ci-gate"])
     assert gate["name"] == "CI gate"
     assert gate["if"] == "${{ always() }}"
+    assert gate["steps"][0]["env"]["BROWSER_RESULT"] == "${{ needs.browser_matrix.result }}"
     assert set(gate["needs"]) == {
         "change-scope",
         "quality",
@@ -265,6 +294,7 @@ def test_postgresql_concurrency_job_includes_all_db_specific_cases() -> None:
         "tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once",
         "tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row",
         "tests/test_credit_payout.py::test_concurrent_payouts_cannot_exceed_credit_on_postgresql",
+        "tests/test_datev_profiles.py::test_concurrent_first_activations_only_one_winner",
     } <= set(selectors)
 
 

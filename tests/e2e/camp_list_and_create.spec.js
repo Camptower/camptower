@@ -485,6 +485,20 @@ test("/camps/new/ renders settings layout, switches, consent dialog, validation,
 
   const consent = page.locator("#id_feature_consent");
   const dialog = page.locator("#new-camp-impact");
+  const registration = page.locator("#id_feature_self_registration");
+  const thumbDuration = () => registration.evaluate(input => getComputedStyle(input, "::before").transitionDuration);
+  expect(await thumbDuration()).toBe("0.1s, 0.1s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(registration).toHaveCSS("transition-duration", "0s");
+  expect(await thumbDuration()).toBe("0s");
+  const initial = await registration.isChecked();
+  for (const checked of [!initial, initial]) {
+    await registration.press("Space");
+    await expect(registration).toBeChecked({ checked });
+    await expect(registration).toBeFocused();
+    expect(await registration.evaluate(input => input.getAnimations({ subtree: true }).length)).toBe(0);
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await consent.focus();
   await page.keyboard.press("Space");
   await expect(dialog).toBeVisible();
@@ -564,6 +578,52 @@ test("/camps/<id>/edit/ shares localized date/time fields and keeps instant swit
     await expect(page.locator("[data-camp-switch-toggle]")).toHaveCount(2);
   });
 
+  expect(browserErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test("Lagerzeitraum bleibt bis zur Korrektur unverändert", { tag: "@cross-browser" }, async ({ page, isolatedApp }) => {
+  const { browserErrors, failedRequests } = trackPageIssues(page);
+  await openIsolatedAdmin(page, isolatedApp.setupToken);
+  await page.getByRole("link", { name: "Lager anlegen" }).click();
+  await page.locator("#id_name").fill("Tageslager");
+  await page.locator("#id_year").fill("2026");
+  await page.locator("#id_starts_on").fill("2026-07-12");
+  await page.locator("#id_ends_on").fill("2026-07-11");
+  const checkError = async () => {
+    const summary = page.locator(".camp-settings__errors");
+    const error = "Das Enddatum darf nicht vor dem Startdatum liegen.";
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText(error);
+    await expect(page.locator("#id_ends_on_error")).toHaveText(error);
+    await expect(page.locator("#id_starts_on")).toHaveValue("2026-07-12");
+    await summary.locator('a[href="#id_ends_on"]').press("Enter");
+    await expect(page.locator("#id_ends_on")).toBeFocused();
+    await assertNoHorizontalOverflow(page);
+  };
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await checkError();
+  const dates = () => isolatedApp.runShell(`
+from billing.models import Camp
+print([str(d) for d in Camp.objects.filter(name="Tageslager").values_list("ends_on", flat=True)])
+`).trim();
+  expect(dates()).toBe("[]");
+  await page.locator("#id_ends_on").fill("2026-07-12");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+  const edit = new URL("edit/", page.url()).pathname;
+  await page.locator(`#admin-sidebar-items a[href="${edit}"]`).click();
+  await page.setViewportSize({ width: 390, height: 884 });
+  await setTheme(page, "dark");
+  await page.locator("#id_ends_on").fill("2026-07-10");
+  const save = page.getByRole("button", { name: "Änderungen speichern", exact: true });
+  await save.press("Enter");
+  await checkError();
+  expect(dates()).toBe("['2026-07-12']");
+  await page.locator("#id_ends_on").fill("2026-07-14");
+  await save.press("Enter");
+  await expect(page).toHaveURL(/\/camps\/\d+\/$/);
+  expect(dates()).toBe("['2026-07-14']");
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });

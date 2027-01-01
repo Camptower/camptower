@@ -1516,3 +1516,139 @@ def test_participant_entry_nonce_preserves_historical_entries_and_the_kiosk_key(
     rolled_back = MigrationExecutor(connection).migrate(previous).apps
     assert rolled_back.get_model("billing", "Charge").objects.get(kiosk_confirmation_nonce=kiosk_key).unit_price == 5
     assert rolled_back.get_model("billing", "Payment").objects.filter(participant_id=person.pk, amount=5).count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_private_catalog_upgrade_preserves_shift_journal_and_blocks_destructive_rollback():
+    from django.db.migrations.exceptions import IrreversibleError
+
+    previous = [("billing", "0117_offline_shift_operation")]
+    target = [("billing", "0118_private_offline_catalog")]
+    moment = timezone.now()
+    old = MigrationExecutor(connection).migrate(previous).apps
+    receipt = old.get_model("billing", "OfflineShiftOperation").objects.create(
+        owner="a" * 64,
+        authorization="b" * 64,
+        state="committed",
+        choice="c" * 32,
+        assignment_id=17,
+        resolved_at=moment,
+        expires_at=moment + timedelta(minutes=10),
+    )
+    current = MigrationExecutor(connection).migrate(target).apps
+    journal = current.get_model("billing", "OfflineShiftOperation")
+    upgraded = journal.objects.get(pk=receipt.pk)
+    assert upgraded.kind == "shift" and upgraded.assignment_id == 17
+    assert upgraded.choice == receipt.choice and upgraded.resolved_at == moment
+    assert upgraded.charge_id is None and upgraded.catalog_id is None
+
+    # Empty catalog permits reversing just 0118 without losing a historical shift.
+    restored = MigrationExecutor(connection).migrate(previous).apps
+    assert restored.get_model("billing", "OfflineShiftOperation").objects.get(pk=receipt.pk).assignment_id == 17
+    current = MigrationExecutor(connection).migrate(target).apps
+    catalog = current.get_model("billing", "OfflineCatalog").objects.create(
+        camp_id=1,
+        issued_at=moment,
+        expires_at=moment + timedelta(hours=1),
+        logout_tag="d" * 64,
+    )
+    journal = current.get_model("billing", "OfflineShiftOperation")
+    paid = journal.objects.create(
+        catalog=catalog,
+        owner="a" * 64,
+        authorization="b" * 64,
+        state="committed",
+        kind="drink",
+        choice="e" * 32,
+        charge_id=23,
+        resolved_at=moment,
+        expires_at=catalog.expires_at,
+    )
+    with pytest.raises(IrreversibleError, match="Buchungsbelege"):
+        MigrationExecutor(connection).migrate(previous)
+    assert journal.objects.get(pk=paid.pk).charge_id == 23
+    assert journal.objects.get(pk=receipt.pk).assignment_id == 17
+    assert not MigrationExecutor(connection).migration_plan(target)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_branding_upgrade_keeps_offline_catalog_and_protects_existing_branding():
+    from django.db.migrations.exceptions import IrreversibleError
+
+    previous = [("billing", "0118_private_offline_catalog")]
+    target = [("billing", "0119_instance_branding")]
+    old = MigrationExecutor(connection).migrate(previous).apps
+    moment = timezone.now()
+    catalog = old.get_model("billing", "OfflineCatalog").objects.create(
+        camp_id=1,
+        issued_at=moment,
+        expires_at=moment + timedelta(hours=1),
+        logout_tag="a" * 64,
+    )
+    current = MigrationExecutor(connection).migrate(target).apps
+    assert not current.get_model("billing", "InstanceBranding").objects.exists()
+    restored = MigrationExecutor(connection).migrate(previous).apps
+    assert restored.get_model("billing", "OfflineCatalog").objects.get(pk=catalog.pk).logout_tag == catalog.logout_tag
+    current = MigrationExecutor(connection).migrate(target).apps
+    branding = current.get_model("billing", "InstanceBranding")
+    branding.objects.create(pk=1, display_name="Bungalowfahrt")
+    with pytest.raises(IrreversibleError, match="Erscheinungsbild"):
+        MigrationExecutor(connection).migrate(previous)
+    assert branding.objects.get(pk=1).display_name == "Bungalowfahrt"
+    assert current.get_model("billing", "OfflineCatalog").objects.filter(pk=catalog.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_current_schema")
+def test_datev_profile_upgrade_preserves_settlement_and_protects_revision_history(settings):
+    import json
+
+    from django.db.migrations.exceptions import IrreversibleError
+
+    previous = [("billing", "0119_instance_branding")]
+    target = [("billing", "0120_datev_profile_revision")]
+    old = MigrationExecutor(connection).migrate(previous).apps
+    camp = old.get_model("billing", "Camp").objects.create(name="Testlager", year=2026)
+    snapshot = {"demo": {"amount": "17.25"}}
+    run = old.get_model("billing", "SettlementRun").objects.create(
+        camp=camp, version=1, total_paid=Decimal("17.25"), cost_center_data=snapshot
+    )
+    profile = {
+        "header": {
+            "consultant_number": "12345",
+            "client_number": "67890",
+            "fiscal_year_start": "2026-01-01",
+            "account_length": 4,
+            "chart_of_accounts": "03",
+            "batch_name": "Testlager",
+            "currency": "EUR",
+        },
+        "rules": [{"kind": "payment", "category": "Bar", "account": "1234", "counter_account": "5678", "side": "S"}],
+    }
+    settings.DATEV_EXPORT_CONFIG = json.dumps({str(camp.pk): profile})
+
+    def check_legacy_data(state):
+        saved = state.get_model("billing", "SettlementRun").objects.get(pk=run.pk, camp_id=camp.pk, version=1)
+        assert saved.total_paid == Decimal("17.25")
+        assert saved.cost_center_data == snapshot
+
+    current = MigrationExecutor(connection).migrate(target).apps
+    check_legacy_data(current)
+    assert not current.get_model("billing", "DatevProfileRevision").objects.exists()
+
+    restored = MigrationExecutor(connection).migrate(previous).apps
+    check_legacy_data(restored)
+    assert "billing_datevprofilerevision" not in connection.introspection.table_names()
+
+    current = MigrationExecutor(connection).migrate(target).apps
+    journal = current.get_model("billing", "DatevProfileRevision")
+    assert not journal.objects.exists()
+    journal.objects.create(camp_id=camp.pk, actor_id=1, revision=1, action="import", profile=profile)
+    journal.objects.create(camp_id=camp.pk, actor_id=1, revision=2, action="fallback", profile={})
+    with pytest.raises(IrreversibleError, match="DATEV-Profilhistorie"):
+        MigrationExecutor(connection).migrate(previous)
+    assert list(journal.objects.filter(camp_id=camp.pk).values_list("profile", flat=True)) == [{}, profile]
+    assert not MigrationExecutor(connection).migration_plan(target)
+    check_legacy_data(current)

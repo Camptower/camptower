@@ -92,9 +92,9 @@
         {% if preview or push_count %}Vormerkung für {% endif %}{% if preview %}{{ preview|length }} E-Mail-Adresse{{ preview|length|pluralize:"n" }}{% endif %}
         {% if push_count %}{% if preview %} und {% endif %}{{ push_count }} Gerät{{ push_count|pluralize:"e" }}{% endif %}
       </p>
-      {% if push_rows and not push_count %}<p class="message warning">Kein aktives Gerät. Es wird kein Push vorgemerkt.</p>{% endif %}
+      {% if push_rows and not push_count %}<p class="message warning" role="status">Kein aktives Gerät. Es wird kein Push vorgemerkt.</p>{% endif %}
       {% if form.cleaned_data.show_in_kiosk %}
-        <p class="message warning">Die Ankündigung wird sofort im Kiosk für das gesamte Lager sichtbar.</p>
+        <p class="message warning" role="status">Die Ankündigung wird sofort im Kiosk für das gesamte Lager sichtbar.</p>
       {% else %}
         <p>Keine Ankündigung im Kiosk.</p>
       {% endif %}

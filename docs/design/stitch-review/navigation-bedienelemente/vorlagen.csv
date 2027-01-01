@@ -1,0 +1,47 @@
+Screen_ID,Bezug,Vergleich,Titel,Breite,Hoehe,Modus,Stand,HTML_SHA256,Inventarzeile
+node_1255013651202069044,A1,"Aktionsmenü, Anker und Profil",CT22 Person Übersicht Desktop,1440,1024,H,V,86c300883d1f202b3e502304ddd49a1350d83ee93562b17f4a5be824cce52522,261
+node_5754137107950886506,A1,"Aktionsmenü, Anker und Profil",Admin — Verwaltungskopf & Profil-Ausklappmenü (Mobil),390,884,H,V,c78ab564c9bf7c23c5d08e674fb62df374369bcaffca3a943e87bbb9ff5f8ce7,230
+node_10252896011417066024,A1,"Aktionsmenü, Anker und Profil",Admin — Verwaltungskopf & Profil-Ausklappmenü (Desktop),1280,1024,H,V,a7c54c9385fabc73064dfb0bb72b55fcd5f70ad0d8a70f13861de05153085916,229
+node_3765208795769440323,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Admin — Anmeldung (Light),1280,1024,H,V,705601819f35ed430bb432e074a6dccd62a3f76e76ffa91043fcbed0b148e15a,10
+node_17345869126195791447,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Admin — Anmeldung (Dark Mode),1280,1024,D,V,bbcdb2537d3895dec21f19b98bc39f7a62e5321974ded5a23c9ada329391165d,31
+node_7366926205350320806,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Rechtstexte – Zugang erforderlich,390,884,H,V,221980705665bfbc1f4080d65f8112e5cc194674de0eef76face2523d0e0f2f0,247
+node_15054556745242121052,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Fehler — Seite nicht gefunden (404),1280,1024,H,V,bdc83aaffac38acbbb37268e0478cc0490f6c073c44f9d007c8fbc86d0da192b,80
+node_3219852796602718,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Auth — Passwort zurücksetzen,1280,1024,H,V,52760d0b30f8288d334ae6758ce7ae7ef64ec7cd9a1cc5c6bc9d00ecc557bb40,74
+node_8240890968812040924,A1 A11,"Gast, gesperrte Seite, Fehler und Kontozugang",Auth — Passwort zurücksetzen (Dark Mode),1280,1024,D,V,69b55126ee95d0c5be3ca246900f6076f21d410ed449254cc5369d10d13a401d,75
+node_16361899190574285263,A1 A8,Verzeichnis und Archiv,Admin — Teilnehmerverwaltung (Minimalist Redesign),1280,1024,H,V,44618f22e1672cae791fc330f84ea198b011e97aaefb2264132dd08d8786c6a8,4
+node_2737930143106409554,A1 A8,Verzeichnis und Archiv,Admin — Teilnehmerverwaltung (Dark Mode),1280,1024,D,V,3fdaa81de43c9486c3139e42f97d955c1cc3e8ee321ecd59e43a7baa48a5b2ad,36
+node_4899659998631502666,A1 A8,Verzeichnis und Archiv,Admin Mobil — Teilnehmer,390,884,H,V,c50ceeecb124f84a3fcdb1e7bcaa280c6ad348a4c4aca2892e26c939259394a0,100
+node_13144562583527113944,A1 A8,Verzeichnis und Archiv,Admin Mobil — Teilnehmer (Dark),390,884,D,V,0ee3ce06e974d51e20935bcef1a27b3713715db4e9145d4f850d9ccdec1dff91,101
+node_4119674138745659014,A8,"Datum, Essensaufgaben und Linkaktionen",Admin — Essensübersicht,1280,1024,H,V,7bb41392c8a7080d6e684e815f5b14237aa33260434343eca70e76103d80e94a,44
+node_4899659998631502546,A8,"Datum, Essensaufgaben und Linkaktionen",Admin Mobil — Essen & Schichten,390,884,H,M,0817ba4b37917a6298354723964e2629cac1709c2ac8fc7a6f64005a01887f9b,104
+node_1254069492453958641,A8,Abmeldung bei Pflichtregeln und Rückweg,CampTower · Lagerregeln und Unterlagen (#683),390,1437,H,V,5ec5a38ec7db991cf6b5bf7541273fd0ec90aa474348438cc9b78246c8848927,140
+node_4322434294431513833,A8,Abmeldung bei Pflichtregeln und Rückweg,CampTower · Unterlagen-Einstellungen & Unterschrift,390,1292,H,V,0185f136a350f72adf82235460a90b37e7711012e74b7a8cc76d637816dd4cac,141
+node_9674236620082260890,N1,Anlage und bestätigte Schalter,CampTower · /camps/new/ Lager anlegen — Einheitliche Schalter (V2-Test),1280,1024,H,V,26aca3353c8eada03547d31a970ae97f2444fb6ab7ce7e602a38e0576c0911a2,317
+node_965090830148441409,N1,Anlage und bestätigte Schalter,CT22 Nutzerfunktionen gruppiert,1440,1024,H,V,62a378ee93ca952cf37bab7844dd81e11eb0e1a1fb6387aef02b8a57c2483c8d,265
+node_6445015845781455004,N1,Anlage und bestätigte Schalter,"Admin — Getränke buchen (Switch-Zustände, Mobil)",390,884,H,V,bb8fe9744bc8fec9d737e0e40cc8c932afb23d9e3b004f0545e5cd0ef995a36b,236
+node_17130183001438189400,N1,Anlage und bestätigte Schalter,"Admin — Lagerdaten & Einstellungen (14 Schalter & Bestätigung, Desktop)",1280,1024,H,V,36b640b3b9f1fc8fbbb4e178dcd7f052343f1fd433c96562944087a0338aec3b,240
+node_2258941356605568230,A2 A11,Navigation und Einstellungen,Admin — Verwaltungsnavigation (Desktop),1280,1024,H,V,5d24f8f09ef76de711490e275909ce0a306e3864d6cb2c39527e50d79e4355ac,193
+node_7644217041665680256,A2 A11,Navigation und Einstellungen,Admin — Verwaltungsnavigation & Mehr-Menü (Mobil),390,1001,H,V,9a03a8ed1437a37268e007e82bd2d5e4d77cbc050422878ce07f824c2db69fcb,194
+node_14069420889207144739,A2,Erste Aufgabe und Prüfzähler,CT-Dash Laufend Desktop,1440,900,H,V,af90cff85301e4be8a5a0e8fb277f7d3fc9fcbe31933cd532c0de7c02c080b60,258
+node_6475822740903585688,A2,Erste Aufgabe und Prüfzähler,CT-Dash Laufend Mobil,390,884,H,V,cc48052c4045d7eb67e242dee7d0143e85d105bf47befdc8c52b05140799406b,257
+node_1770521657517191061,A2,Erste Aufgabe und Prüfzähler,CT28Pruefzaehler,760,480,H,V,d60001dd531a9de3eebb198e5dd7b25224fe95023f19e79bedfa48562ba4f148,278
+node_8313197843602980617,A6,Außenkanten und Überschriften,"Admin Mobil — Lagerdaten & Einstellungen (14 Schalter & Bestätigung, Mobil)",390,884,H,V,81bdaac8ae6ea9d10978cbbab6f5d062f42ddaad5ef3ce705125c09b928d99da,239
+node_245073765750714470,A6,Außenkanten und Überschriften,CT21 — Mobil 390px Anfragen prüfen,390,884,H,V,e07c72fce0071533ac1592a057a9a562f1c70bd751a7caa78640725453b94bae,254
+node_4327539066545838110,A6,Außenkanten und Überschriften,Admin — Lagerdaten & Einstellungen (Mobil),390,884,H,V,32c7462723153896d618a1a45bbf86fa37addb8ac0ed275ec2674dc0df2a08b0,233
+node_8897553965877910507,A6,Außenkanten und Überschriften,Admin — Lagerdaten & Einstellungen (Mobil Dark),390,884,D,V,18242864057733126a8f91d4c00fa02f9f8089d217b16b4e8835d370f63c421a,234
+node_18128573611485072060,A6 A11,"Konten, Rollen und Profil",Admin — Nutzerverwaltung & Rollen,1280,1024,H,V,5d8b5fe570f1e8f286b208222aa03d3bf24cce7be0a5403fb74d61d3a6700754,42
+node_14480041288672197821,A6 A11,"Konten, Rollen und Profil",Profileinstellungen (Mobil),390,1226,H,V,7864ce9869df701c30d7e64095bd6c28a3e6bde6a47757768c7d6bf6712f370b,173
+node_3989709347552824613,A6 A11,"Konten, Rollen und Profil",Profileinstellungen (Mobil Dark),390,1226,D,V,c8d50b0bc31c029468d31c408f13b601e56b2c81fcc9950a84b8398026987044,174
+node_15435849071504712742,A6 A11,"Konten, Rollen und Profil",Profileinstellungen (Desktop),1280,1024,H,V,715b1b1e891cf91c9569737ca1d2250f5ed644a49ad88024d2071d3945b74740,171
+node_15405931217189857364,A11,Offline-Rückweg und Titel,Offline — Verbindung unterbrochen,390,884,H,V,0a53214c36ec17379831e09a22bd506d10be05c3a8185dfe6e312a9169baf03f,72
+node_875968379310870993,A11,Offline-Rückweg und Titel,Offline — Verbindung unterbrochen (Dark Mode),390,884,D,V,b97987d6f2476fd43a5cc95aa8bd10ef0c5c3970d620f67883b269bd9118074e,73
+node_9942821016988884108,A2,"Saldo, Teilnahmemenü und mobile Fußzeile","CT26 Kiosk Startseite — Saldo zuerst (Privat, Mobil)",390,884,H,V,768d113f45aa1b3f8467366745884e69d77b59485ef7d3d5191379f728394960,276
+node_17396671385462785341,A2,"Saldo, Teilnahmemenü und mobile Fußzeile","CT26 Kiosk Startseite — Saldo zuerst (Zentral, Mobil)",390,884,H,V,7feb5d7b17caffd48afba4f2f03c21f03224920c7f64bc7110195b3e26780a6d,277
+node_6078964362253997589,A2,"Saldo, Teilnahmemenü und mobile Fußzeile",CT27KioskMehr,390,884,H,V,91f3804fe56951e83b9d8489ea66efa945987c79154f5edd7f5d9f085d82bb67,275
+node_13620202267998688864,A2,"Private und zentrale Kopfzeile, Tablet",Kiosk — Kopfzeile Zentral Schmal,390,884,H,V,88a9e72a1d7009712bf45f2b1876eee58299404a617a060f873a4e3ba16154d0,228
+node_14884215242510420494,A2,"Private und zentrale Kopfzeile, Tablet",Kiosk — Kopfzeile Privat Mobil,390,884,H,V,2adeea68edf2be7d4157f0a36f07330a6f648c18dd6b811880091e718c111157,226
+node_6671429459441026653,A2,"Private und zentrale Kopfzeile, Tablet","Kiosk — Zentral-Tablet Querformat (Dicht, 1024)",1024,884,H,V,2f278c9a25c12649e848deb462e2a9eafe8ddf56aa2d6bd7661058dfe2987951,223
+node_8474225942062131429,A2,"Private und zentrale Kopfzeile, Tablet",Kiosk — Zentral-Tablet (Light),768,1024,H,V,2d235f3c453023f3d270724836693d77edbfa3cc84ef5464106acda7936f230a,12
+node_12983891831494455098,A2,"Private und zentrale Kopfzeile, Tablet",Kiosk — Zentral-Tablet (Dark Mode),768,1024,D,V,09a4d54e1d209dbacfa78daf20c1a98358096e585647f84ba9408d3573bfe6c4,15
+node_7616560706951260963,A2,Private Ansicht bei breitem Fenster,"Kiosk — Private Startseite (Dicht, Responsive)",1440,900,H,V,a70f3f8fd28365ab878455a48db616b171760a4fb59211d11967061adcb9e29d,232
+node_17306389401957674012,A2,Private Ansicht bei breitem Fenster,Kiosk — Private Startseite Desktop (Dark),1280,900,D,V,5351bc3a9121185e9027a8d507c974b1d7a9d464c04876a2a045230dda74aac1,198

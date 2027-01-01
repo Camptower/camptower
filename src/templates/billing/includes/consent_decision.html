@@ -1,0 +1,19 @@
+<form method="post" action="{% url 'consent-review' camp.pk item.pk %}" class="stack">
+{% csrf_token %}
+<input type="hidden" name="return_page" value="{{ return_page }}">
+<input type="hidden" name="return_status" value="{{ status_filter }}">
+<input type="hidden" name="return_position" value="{{ return_position }}">
+<div class="consent-field">
+<label for="reason-{{ item.pk }}">Begründung bei Rückgabe</label>
+<textarea name="reason" id="reason-{{ item.pk }}" maxlength="2000" rows="3" aria-describedby="reason-help-{{ item.pk }}{% if error %} reason-error-{{ item.pk }}{% endif %}"{% if error %} aria-invalid="true" autofocus{% endif %}>{{ reason }}</textarea>
+{% if error %}<p class="errorlist" id="reason-error-{{ item.pk }}">{{ error }}</p>{% endif %}
+<p id="reason-help-{{ item.pk }}">Für eine Rückgabe ist eine Begründung erforderlich. Die betroffene Person kann sie lesen und erneut einreichen.</p>
+</div>
+<div class="consent-review-actions">
+{% if retry_decision != "rejected" %}
+<button class="button" name="decision" value="approved" type="submit">Freigeben</button>
+{% endif %}
+{% if retry_decision != "approved" %}
+<button class="button{% if retry_decision != 'rejected' %} button-secondary{% endif %}" name="decision" value="rejected" type="submit">Mit Begründung zurückgeben</button>
+{% endif %}
+</div></form>

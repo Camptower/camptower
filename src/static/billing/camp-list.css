@@ -462,6 +462,14 @@
   margin-block: 24px;
 }
 
+@media (max-width: 780px) {
+  .user-directory-table .actions > a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 @media (min-width: 1101px) {
   .admin-topbar .camp-task-nav__context { display: none; }
 

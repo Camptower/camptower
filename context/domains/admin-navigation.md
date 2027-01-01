@@ -8,6 +8,12 @@
 
 Geht es um die Frage, wer den Wartungsmodus ändern darf, beginne mit dem direkt verlinkten Handler in [Einwilligungen und Kiosk](consent-kiosk.md).
 
+### Gemeinsame Navigation und Seitentitel
+
+- Die [Lageraufgaben](../../src/templates/includes/camp_task_nav.html) stehen einmal im Dokument. [Die Menüsteuerung](../../src/static/billing/admin-mobile-menu.js) verschiebt dieselbe Gruppe unter 1101 CSS-Pixeln ins Kopfmenü. „Mehr“ öffnet dieses Menü von unten. Beim Breitenwechsel bleiben Auswahl und Fokus erreichbar. Ohne JavaScript bleibt die native Seitenleiste zugänglich. Der technische Django-Admin hat eine eigene Navigation.
+- Unterseiten liefern im Block `title` den Aufgabennamen. Die jeweilige Basisvorlage ergänzt `brand.name`. Fehlende Texte der technischen Verwaltung stehen in [den deutschen Katalogen](../../src/locale/de/LC_MESSAGES/). Nach Änderungen an den PO-Dateien unter `src/` mit `python manage.py compilemessages -l de` beide MO-Dateien neu erzeugen. Bei Django-Updates die ergänzten Originaltexte mit den mitgelieferten Übersetzungen abgleichen.
+- [Prüfwege für Menüs, Schalter und technischen Admin](../../docs/design/stitch-review/navigation-bedienelemente/pruefung.md)
+
 ### Lagerübersicht im Redesign-Draft
 
 Die [Übersicht](../../src/templates/billing/camp_detail.html) unter `/camps/<id>/` wechselt nach dem lokalen Datum vor, während und nach dem Lager. Ein fehlender Zeitraum bleibt als „Zeitraum offen“ erkennbar. Für dieselben Rechte und Funktionen bleibt die [Seitennavigation](../../src/templates/includes/camp_task_nav.html) identisch. „Dienste“ enthält Dienstpläne und Teilnehmer-Ranking. Die Teilnehmerliste bietet den Filter „Archiviert“. Die Wiederherstellung bleibt auf Admins beschränkt. [Browserprüfung](../../tests/e2e/dashboard.spec.js) und [Bildvergleiche](../../docs/design/stitch-review/README.md#lagerübersicht-nach-lagerphase).
@@ -39,6 +45,11 @@ App und Workern aufgelöst. Die allgemeinen Nutzer-, SMTP- und Lagerrechte
 bleiben unverändert. [Tests](../../tests/test_operator_policy.py) prüfen
 den Direktzugriff, Identitätsbindung, Löschvorschau, Wiederherstellung und
 Parallelität.
+
+Unter **Erscheinungsbild** verwalten Betreiber [Name und Logo der Installation](../../docs/design/instance-branding/README.md).
+Die [Bildverarbeitung](../../src/billing/branding.py) speichert nur abgeleitete
+PNGs. Einstellungen gelten für alle Lager dieser Datenbank. [Tests](../../tests/test_branding.py)
+prüfen öffentliche Assets, Revisionsschutz und Rücksetzen.
 
 Unter **Updates und Sicherungen → Erweitert** führt
 [`updater-advanced`](../../src/billing/urls.py) zur dienstspezifischen

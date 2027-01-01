@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -6,6 +7,14 @@ from django.urls import reverse
 
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
 from tests.kiosk_helpers import authenticate_kiosk_session
+
+
+def test_app_stylesheets_do_not_transition_all_properties():
+    styles = Path(__file__).resolve().parents[1] / "src/static/billing"
+    broad_transition = re.compile(r"\btransition(?:-property)?\s*:[^;{}]*\ball\b", re.IGNORECASE)
+    for path in styles.rglob("*.css"):
+        css = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+        assert not broad_transition.search(css), path
 
 
 @pytest.mark.django_db

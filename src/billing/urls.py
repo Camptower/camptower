@@ -8,6 +8,7 @@ from . import (
     consent_guardians,
     consent_uploads,
     consent_views,
+    datev_views,
     email_views,
     finance_export_views,
     kiosk_access_views,
@@ -16,6 +17,7 @@ from . import (
     limit_settings,
     login_email_change,
     notification_views,
+    offline_shifts,
     operator_views,
     own_profile_views,
     passkey_views,
@@ -387,6 +389,7 @@ urlpatterns = [
         views.participant_import_template_view,
         name="participant-import-template",
     ),
+    path("camps/<int:camp_id>/export/finance/datev/", datev_views.datev_profile, name="camp-datev-profile"),
     path("camps/<int:camp_id>/export/finance/", finance_export_views.camp_finance_export, name="camp-finance-export"),
     path("camps/<int:camp_id>/export/settlements.csv", views.export_settlements_csv, name="export-settlements-csv"),
     path("camps/<int:camp_id>/export/drinks.csv", views.export_drinks_csv, name="export-drinks-csv"),
@@ -419,6 +422,7 @@ urlpatterns = [
     path(
         "kiosk/pin/recovery/",
         account_recovery.kiosk_pin_recovery_request,
+        {"kiosk_mode": "private"},
         name="kiosk-pin-recovery-request",
     ),
     path(
@@ -531,6 +535,8 @@ urlpatterns = [
     ),
     path("kiosk/login/", views.kiosk_login, {"kiosk_mode": "private"}, name="kiosk-login"),
     path("kiosk/register/", views.kiosk_self_register, {"kiosk_mode": "private"}, name="kiosk-self-register"),
+    path("kiosk/offline/", offline_shifts.shell, name="pwa-offline-shifts"),
+    path("kiosk/offline/v1/<slug:action>/", offline_shifts.api, name="kiosk-offline-api"),
     path("kiosk/shifts/", views.kiosk_shifts, {"kiosk_mode": "private"}, name="kiosk-shifts"),
     path(
         "kiosk/shared-expenses/request/",

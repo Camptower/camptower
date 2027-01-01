@@ -2,10 +2,14 @@
   const viewport = window.visualViewport;
   if (viewport) {
     const update = () => {
-      const style = document.documentElement.style;
-      style.setProperty("--modal-center-x", `${viewport.offsetLeft + viewport.width / 2}px`);
-      style.setProperty("--modal-center-y", `${viewport.offsetTop + viewport.height / 2}px`);
-      style.setProperty("--modal-visible-height", `${viewport.height}px`);
+      // CSS follows a rotation before resize listeners run. Override its defaults
+      // only where zoom or the on-screen keyboard changes the visible area.
+      const { style, clientWidth, clientHeight } = document.documentElement;
+      const fullWidth = viewport.offsetLeft === 0 && Math.round(viewport.width) === clientWidth;
+      const fullHeight = viewport.offsetTop === 0 && Math.round(viewport.height) === clientHeight;
+      style.setProperty("--modal-center-x", fullWidth ? "" : `${viewport.offsetLeft + viewport.width / 2}px`);
+      style.setProperty("--modal-center-y", fullHeight ? "" : `${viewport.offsetTop + viewport.height / 2}px`);
+      style.setProperty("--modal-visible-height", fullHeight ? "" : `${viewport.height}px`);
     };
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -21,7 +25,7 @@
     }
   };
 
-  for (const modal of document.querySelectorAll(".contextual-dialog, .document-preview, #kiosk-menu-dialog, [data-kiosk-edit-dialog]")) {
+  const bindBackdrop = (modal) => {
     let press;
     let backdropClick = false;
     const outside = (event) => {
@@ -52,13 +56,22 @@
     });
     modal.addEventListener("click", event => {
       if (event.target !== modal || !outside(event)) return;
+      // The private calendar leaves the bottom navigation visible for a deliberate tap.
+      if (backdropClick && modal.id === "meal-calendar-dialog") {
+        backdropClick = false;
+        return;
+      }
       event.preventDefault();
       // The legacy kiosk listener must not reinterpret a drag as a backdrop click.
       event.stopPropagation();
       if (backdropClick) requestClose(modal);
       backdropClick = false;
     });
-  }
+  };
+  document.querySelectorAll(
+    ".contextual-dialog, .document-preview, #kiosk-menu-dialog, [data-kiosk-edit-dialog], .dialog-frame, #self-registration-dialog",
+  ).forEach(bindBackdrop);
+  document.addEventListener("dialog:created", event => bindBackdrop(event.target));
 
   for (const trigger of document.querySelectorAll("[data-open-modal]")) {
     const modal = document.getElementById(trigger.dataset.openModal);
@@ -68,6 +81,7 @@
       event.preventDefault();
       modal.dispatchEvent(new Event("dialog:opening"));
       modal.showModal();
+      modal.querySelector(".admin-dialog > .dialog-body")?.scrollTo({ top: 0, behavior: "instant" });
       modal.addEventListener("close", () => trigger.focus({ preventScroll: true }), { once: true });
     });
   }
@@ -107,6 +121,27 @@
     for (const button of modal.querySelectorAll("[data-dismiss-kiosk-dialog]")) {
       button.addEventListener("click", () => requestClose(modal));
     }
+  }
+
+  // A rejected POST renders the bound form open even without JavaScript.
+  const invalidDialog = document.querySelector("dialog[open][data-invalid-trigger]");
+  if (invalidDialog?.showModal) {
+    const trigger = document.getElementById(invalidDialog.dataset.invalidTrigger);
+    invalidDialog.removeAttribute("open");
+    invalidDialog.showModal();
+    // The modal has its own scroll area and fixed actions after showModal().
+    invalidDialog.querySelector("[autofocus]")?.scrollIntoView({ block: "center", behavior: "instant" });
+    invalidDialog.addEventListener("close", () => {
+      trigger?.focus();
+      // The next row shares the dialog, but must never inherit this row's errors.
+      if (!invalidDialog.hasAttribute("data-shared-form")) return;
+      invalidDialog.querySelectorAll(".errorlist").forEach(list => list.remove());
+      invalidDialog.querySelectorAll("[aria-invalid]").forEach(input => {
+        input.removeAttribute("autofocus");
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      });
+    }, { once: true });
   }
 
   const controls = () => [...document.querySelectorAll(".table-tools input[type=search], .table-tools__sort select, main input[type=search]")];
@@ -207,6 +242,8 @@
   };
 
   const announce = (message) => {
+    status.classList.remove("message", "error");
+    status.setAttribute("role", "status");
     status.textContent = message;
     status.hidden = !message && !fields.querySelector("[data-entry-name]");
   };
@@ -322,7 +359,10 @@
     const entry = form.dataset.entryName;
     const feedback = onPage ? document.querySelector("[data-entry-status]") : status;
     let canRetry = false;
-    const report = (message, { check = false, restart = false } = {}) => {
+    const report = (message, { check = false, restart = false, invalid = false } = {}) => {
+      feedback.classList.toggle("message", invalid);
+      feedback.classList.toggle("error", invalid);
+      feedback.setAttribute("role", invalid ? "alert" : "status");
       feedback.textContent = message;
       feedback.hidden = false;
       if (check) {
@@ -407,7 +447,7 @@
         if (actions) form.append(actions);
       }
       canRetry = true;
-      report("Bitte prüfe die markierten Felder.");
+      report("Bitte prüfe die markierten Felder.", { invalid: true });
       form.querySelector("[aria-invalid=true]")?.focus();
     } catch (_) {
       if (entry) {

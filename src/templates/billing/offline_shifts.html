@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="de" data-pwa-worker="{% url 'pwa-worker-kiosk' %}" data-pwa-scope="/kiosk/">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#004480">
+    <title>Offline-Angebote | CampTower</title>
+    <link rel="manifest" href="{% url 'pwa-manifest-kiosk' %}">
+    <link rel="icon" href="{% static 'billing/camptower-logo.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/offline-shifts.css' %}">
+    <script src="{% static 'billing/theme.js' %}"></script>
+    <script src="{% static 'billing/pwa.js' %}" defer></script>
+    <script src="{% static 'billing/offline-shifts.js' %}" defer></script>
+  </head>
+  <body>
+    <main class="offline-page" id="main-content">
+      <section id="shift-plan" class="offline-page__card" data-cache="{{ cache_name }}" aria-labelledby="plan-title">
+        <header>
+          <a href="{% url 'kiosk-home' %}" aria-label="Zurück zum Kiosk">
+            <img src="{% static 'billing/camptower-logo.svg' %}" width="32" height="32" alt="CampTower">
+          </a>
+          <h1 id="plan-title">Meine Buchungen</h1>
+        </header>
+        <div class="offline-page__status" id="connection">Verbindung wird geprüft …</div>
+        <div class="shift-result" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
+          <span class="sr-only" id="connection-announcement"></span>
+          <strong id="result">Verbindung wird geprüft …</strong>
+          <p id="detail">Eine Anfrage ist erst gebucht, wenn CampTower sie bestätigt.</p>
+        </div>
+        <section id="pending" aria-labelledby="pending-title" hidden>
+          <h2 id="pending-title">Offene Anfragen</h2>
+          <ol id="outbox"></ol>
+        </section>
+        <section id="history" aria-labelledby="history-title" hidden>
+          <h2 id="history-title">Ergebnis des Abgleichs</h2>
+          <ul id="receipts"></ul>
+          <button type="button" class="button button-secondary" id="dismiss">Ergebnisse ausblenden</button>
+        </section>
+        <section id="today" hidden>
+          <h2 id="today-title">Für mich anfragen</h2>
+          <p id="as-of"></p>
+          <p id="deadline"></p>
+          <div id="options" role="radiogroup" aria-labelledby="today-title" aria-describedby="as-of deadline"></div>
+        </section>
+        <button type="button" class="button" id="request" aria-describedby="deadline" disabled hidden>Angebot auswählen</button>
+        <div id="actions">
+          <a class="button" id="sign-in" href="{% url 'kiosk-login' %}" hidden>Erneut anmelden</a>
+          <button type="button" class="button button-secondary" id="retry" hidden>Jetzt abgleichen</button>
+          <button type="button" class="button button-secondary" id="cancel" hidden>Anfrage abbrechen</button>
+          <a href="{% url 'kiosk-home' %}">Zur Startseite</a>
+        </div>
+        <details>
+          <summary>Bei Ausfall oder unklarem Ergebnis</summary>
+          <p>Nicht erneut buchen. Ausgabe und Zahlungen stoppen. Station und Uhrzeit der Lagerleitung melden. Notfallkarte vor Ort verwenden.</p>
+          <p>Die geöffnete App sendet deine Anfragen bei Verbindung automatisch. Geänderte Preise, gesperrte Essen und belegte Dienste kannst du mit der Lagerleitung klären. Die Gerätezeit verlängert keine Frist.</p>
+          <p>Beim Löschen der Browserdaten können offene Anfragen verloren gehen. Bei Geräteverlust sofort die Lagerleitung informieren.</p>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>

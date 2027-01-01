@@ -12,3 +12,37 @@
 .kiosk-shell > .kiosk-site-footer {
   margin-block-start: auto;
 }
+
+.kiosk-header-actions:not(:has([data-kiosk-countdown-root], [data-pwa-install]:not([hidden]), .kiosk-nav > *)) {
+  display: none;
+}
+
+/* Keep the usual dialog width when the frame reserves the safe areas. */
+#donate-dialog,
+.kiosk-shell .notification-preferences-dialog {
+  width: min(560px, 92%);
+}
+
+/* Keep the time in view without shifting an action under a pointer on reset. */
+.kiosk-timer__dialog-hint { display: none; }
+
+.kiosk-shell--central dialog:has(> .kiosk-timer) { scroll-padding-block-start: 5rem; }
+
+.kiosk-shell--central dialog.dialog-frame:modal:has(> .kiosk-timer) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.kiosk-shell--central dialog > .kiosk-timer {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: block;
+  flex: none;
+  max-width: 100%;
+  margin-block-end: 12px;
+  border-radius: var(--radius-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-shell--central dialog .kiosk-timer__dialog-hint { display: inline; font-weight: 400; }

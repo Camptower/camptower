@@ -246,6 +246,8 @@ def test_camp_downloads_keeps_files_camp_and_role_scoped(client, role):
     content = response.content.decode()
     for route_name in route_names:
         file_url = reverse(route_name, args=[camp.pk])
+        if route_name == "export-workbook":
+            file_url += "?filename=camptower"
         other_url = reverse(route_name, args=[other_camp.pk])
         assert other_url not in content
         allowed = route_name != "attendance-workbook" or role == "admin"
@@ -323,13 +325,43 @@ def test_technical_admin_uses_native_theme_and_mobile_controls(client):
 
     assert dashboard.status_code == changelist.status_code == change_form.status_code == 200
     assert b"admin-page-intro" in dashboard.content
-    assert b"Fliegerlager-Administration" in dashboard.content
+    assert "| CampTower · Administration</title>" in dashboard.content.decode()
+    assert "CampTower · Administration</a>" in dashboard.content.decode()
     assert b'class="theme-toggle"' in dashboard.content
     for response in (dashboard, changelist, change_form):
         assert b"admin-redesign.css" in response.content
         assert b"admin-redesign-root" in response.content
         assert b"billing/theme.js" not in response.content
     assert b"admin-mobile-menu-toggle" in changelist.content
+
+
+@pytest.mark.django_db
+def test_technical_admin_uses_german_filter_and_deletion_prompts_without_changing_the_selection(client):
+    client.force_login(SuperUserActorFactory())
+    group = Group.objects.create(name="Prüfung & Abnahme")
+    users = client.get(reverse("admin:auth_user_changelist"))
+    assert users.status_code == 200
+    for label in ("Nach Gruppen", "Benutzer durchsuchen", "Seitennavigation für Benutzer", ">Ausführen</button>"):
+        assert label in users.content.decode()
+
+    preview = client.get(reverse("admin:auth_group_delete", args=[group.pk]))
+    assert preview.status_code == 200
+    html = preview.content.decode()
+    assert "Gruppe „Prüfung &amp; Abnahme“ wirklich löschen?" in html
+    assert "Die unten aufgeführten Objekte werden ebenfalls gelöscht" in html
+    assert "Gruppen: 1" in html
+    assert 'name="csrfmiddlewaretoken"' in html and "Nein, bitte abbrechen" in html
+
+    other = Group.objects.create(name="Zweite Auswahl")
+    multiple = client.post(
+        reverse("admin:auth_group_changelist"),
+        {"action": "delete_selected", "index": 0, "_selected_action": [group.pk, other.pk]},
+    )
+    assert multiple.status_code == 200
+    assert "ausgewählten Gruppen" in multiple.content.decode()
+    assert "Gruppen: 2" in multiple.content.decode()
+    assert Group.objects.filter(pk=other.pk, name=other.name).exists()
+    assert Group.objects.filter(pk=group.pk, name=group.name).exists()
 
 
 @pytest.mark.django_db

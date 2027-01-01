@@ -84,6 +84,59 @@ def test_shift_template_edit_persists_description(admin_client, active_camp):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("editing", [False, True])
+def test_shift_template_corrects_the_bound_form_without_losing_the_target(admin_client, active_camp, editing):
+    template = DailyShiftTemplate.objects.create(camp=active_camp, name="Vorhanden", required_slots=3)
+    url = (
+        reverse("shift-template-edit", args=[template.pk])
+        if editing
+        else reverse("shift-template-create", args=[active_camp.pk])
+    )
+    before = list(DailyShiftTemplate.objects.values())
+    reopened = admin_client.get(url)
+    assert reopened.status_code == 302
+    assert reopened.url == reverse("shift-templates-manage", args=[active_camp.pk])
+    assert list(DailyShiftTemplate.objects.values()) == before
+    payload = {
+        "name": "   ",
+        "description": "Plätze vorbereiten & prüfen",
+        "required_slots": "2",
+        "start_time": "08:00",
+        "end_time": "09:15",
+    }
+    response = admin_client.post(url, payload)
+
+    assert list(DailyShiftTemplate.objects.values()) == before
+    assert response.status_code == 422
+    form = response.context["form"]
+    assert set(form.errors) == {"name"}
+    assert form.instance.pk == (template.pk if editing else None)
+    assert {field: form[field].value() for field in payload} == payload
+    html = response.content.decode()
+    assert str(form["name"].errors[0]) in html
+    assert "autofocus" in str(form["name"])
+    assert 'aria-invalid="true"' in html
+    assert "Plätze vorbereiten &amp; prüfen" in html
+    assert f'action="{url}"' in html
+
+    short = admin_client.post(url, {**payload, "name": "Frühdienst", "required_slots": "0"})
+    assert list(DailyShiftTemplate.objects.values()) == before
+    assert short.status_code == 422
+    assert set(short.context["form"].errors) == {"required_slots"}
+    assert "autofocus" in str(short.context["form"]["required_slots"])
+
+    response = admin_client.post(url, {**payload, "name": "Frühdienst"})
+    assert response.status_code == 302
+    assert response.url == reverse("shift-templates-manage", args=[active_camp.pk])
+    saved = DailyShiftTemplate.objects.get(camp=active_camp, name="Frühdienst")
+    assert (saved.pk == template.pk) == editing
+    assert DailyShiftTemplate.objects.count() == (1 if editing else 2)
+    assert saved.description == payload["description"]
+    assert saved.required_slots == 2
+    assert (saved.start_time, saved.end_time) == (datetime.time(8), datetime.time(9, 15))
+
+
+@pytest.mark.django_db
 def test_shift_templates_generate(admin_client, active_camp):
     DailyShiftTemplate.objects.create(
         camp=active_camp,

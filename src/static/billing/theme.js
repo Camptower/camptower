@@ -2,6 +2,7 @@
   const storageKey = "fliegerlager-theme";
   const contrastStorageKey = "fliegerlager-contrast";
   const colorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const contrastQuery = window.matchMedia("(prefers-contrast: more)");
 
   const storedTheme = () => {
     try {
@@ -14,10 +15,12 @@
 
   const highContrastEnabled = () => {
     try {
-      return window.localStorage.getItem(contrastStorageKey) === "high";
+      const value = window.localStorage.getItem(contrastStorageKey);
+      if (value === "high" || value === "normal") return value === "high";
     } catch {
-      return false;
+      // The system preference still works when browser storage is unavailable.
     }
+    return contrastQuery.matches;
   };
 
   const preferredTheme = () => storedTheme() || (colorSchemeQuery.matches ? "dark" : "light");
@@ -57,11 +60,7 @@
 
   const storeContrast = (enabled) => {
     try {
-      if (enabled) {
-        window.localStorage.setItem(contrastStorageKey, "high");
-      } else {
-        window.localStorage.removeItem(contrastStorageKey);
-      }
+      window.localStorage.setItem(contrastStorageKey, enabled ? "high" : "normal");
       return true;
     } catch {
       return false;
@@ -106,37 +105,26 @@
       });
     });
 
-    document.querySelectorAll(".appearance-popover").forEach((popover) => {
-      popover.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !popover.open) return;
+    const menus = ".appearance-popover, .participant-more-actions, .person-links__action-menu, .admin-legal-menu";
+    document.querySelectorAll(menus).forEach((popover) => {
+      const dismissOutside = (event) => {
+        if (popover.open && !popover.contains(event.target) && !event.target.closest("dialog[open]")) {
+          popover.open = false;
+        }
+      };
+      document.addEventListener("pointerdown", dismissOutside);
+      document.addEventListener("focusin", dismissOutside);
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || !popover.open) return;
+        if (!popover.contains(event.target) && event.target !== document.body) return;
         event.preventDefault();
-        event.stopPropagation();
         popover.open = false;
         popover.querySelector("summary").focus();
       });
     });
-
-    const campNavigation = document.querySelector(".camp-task-nav");
-    if (campNavigation) {
-      const desktopNavigation = window.matchMedia("(min-width: 1101px)");
-      const syncNavigation = () => {
-        campNavigation.open = desktopNavigation.matches;
-      };
-      syncNavigation();
-      desktopNavigation.addEventListener("change", syncNavigation);
-    }
-
-    const globalNavigation = document.querySelector(".admin-global-menu");
-    if (globalNavigation) {
-      const desktopGlobalNavigation = window.matchMedia("(min-width: 901px)");
-      const syncGlobalNavigation = () => {
-        globalNavigation.open = desktopGlobalNavigation.matches;
-      };
-      syncGlobalNavigation();
-      desktopGlobalNavigation.addEventListener("change", syncGlobalNavigation);
-    }
   });
 
+  contrastQuery.addEventListener("change", () => applyContrast(highContrastEnabled()));
   colorSchemeQuery.addEventListener("change", () => {
     if (!storedTheme()) {
       applyTheme(preferredTheme());

@@ -18,12 +18,12 @@
       <div>
         <h2>Vorlagen</h2>
       </div>
-      <div style="display: flex; gap: 1rem;">
+      <div class="actions">
         <form method="post" action="{% url 'shift-templates-generate' camp.pk %}" style="margin: 0;">
           {% csrf_token %}
           <button type="submit" class="button button-secondary" onclick="return confirm('Dienste für alle Vorlagen über den gesamten Lagerzeitraum generieren? Bereits manuell generierte Dienste werden dabei nicht überschrieben, solange sich Start/Endzeit nicht geändert haben.');">Dienste generieren</button>
         </form>
-        <button type="button" class="button" onclick="openCreateDialog()">Vorlage anlegen</button>
+        <button type="button" class="button" id="create-template" data-template-url="{% url 'shift-template-create' camp.pk %}" aria-haspopup="dialog" data-open-modal="template-dialog">Vorlage anlegen</button>
       </div>
     </div>
     <div class="table-responsive">
@@ -45,7 +45,10 @@
               <td>{{ t.start_time|time:"H:i"|default:"-" }}</td>
               <td>{{ t.end_time|time:"H:i"|default:"-" }}</td>
               <td class="text-right">
-                <button type="button" class="button button-secondary" onclick="openEditDialog('{{ t.pk }}', '{{ t.name|escapejs }}', '{{ t.required_slots }}', '{{ t.start_time|time:"H:i"|default:"" }}', '{{ t.end_time|time:"H:i"|default:"" }}', '{{ t.description|default:""|escapejs }}')">Bearbeiten</button>
+                <button type="button" class="button button-secondary" id="edit-template-{{ t.pk }}" aria-haspopup="dialog" data-open-modal="template-dialog"
+                        data-template-url="{% url 'shift-template-edit' t.pk %}" data-name="{{ t.name }}"
+                        data-slots="{{ t.required_slots }}" data-description="{{ t.description }}"
+                        data-start="{{ t.start_time|time:'H:i' }}" data-end="{{ t.end_time|time:'H:i' }}">Bearbeiten</button>
               </td>
             </tr>
           {% empty %}
@@ -58,77 +61,54 @@
     </div>
   </section>
 
-  <dialog id="template-dialog" closedby="any" class="panel">
-    <div class="toolbar compact-toolbar" style="margin-bottom: 16px;">
-      <h2 id="dialog-title" style="margin: 0;">Vorlage anlegen</h2>
-      <form method="dialog">
-        <button class="button button-secondary" style="min-height: 32px; padding: 6px 10px;">Schließen</button>
-      </form>
-    </div>
-    <form id="dialog-form" method="post" class="form-grid">
+  <dialog id="template-dialog" class="dialog-frame admin-dialog" aria-labelledby="dialog-title"
+          {% if form.errors %}open data-invalid-trigger="{% if form.instance.pk %}edit-template-{{ form.instance.pk }}{% else %}create-template{% endif %}" data-shared-form{% endif %}>
+    <form method="dialog" id="close-template" class="dialog-heading">
+      <h2 id="dialog-title">{% if form.instance.pk %}Vorlage bearbeiten{% else %}Vorlage anlegen{% endif %}</h2>
+      {% include "includes/dialog_close_button.html" with native=True only %}
+    </form>
+    <form id="dialog-form" method="post" class="form-grid dialog-body"{% if form.errors %} action="{{ request.path }}"{% endif %}>
       {% csrf_token %}
-
-      <p>
-        <label for="id_name">Name / Bezeichnung</label>
-        <input type="text" name="name" id="id_name" required>
-      </p>
-
-      <p>
-        <label for="id_required_slots">Benötigte Personen</label>
-        <input type="number" name="required_slots" id="id_required_slots" min="1" required>
-      </p>
-
-      <p>
-        <label for="id_description">Beschreibung / Aufgaben</label>
-        <textarea name="description" id="id_description" rows="4"></textarea>
-      </p>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
-        <label for="id_start_time">
-          Startzeit
-          <input type="time" name="start_time" id="id_start_time">
-        </label>
-        <label for="id_end_time">
-          Endzeit
-          <input type="time" name="end_time" id="id_end_time">
-        </label>
-      </div>
-
-      <div class="form-actions" style="margin-top: 14px;">
-        <button type="submit" class="button">Speichern</button>
+      {{ form.non_field_errors }}
+      <div>{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+      <div>{{ form.required_slots.label_tag }}{{ form.required_slots }}{{ form.required_slots.errors }}</div>
+      <div>{{ form.description.label_tag }}{{ form.description }}{{ form.description.errors }}</div>
+      <div class="template-times">
+        <div>
+          <label for="id_start_time">Startzeit{{ form.start_time }}</label>
+          {{ form.start_time.errors }}
+        </div>
+        <div>
+          <label for="id_end_time">Endzeit{{ form.end_time }}</label>
+          {{ form.end_time.errors }}
+        </div>
       </div>
     </form>
+    <div class="dialog-actions">
+      <button type="submit" form="close-template" class="button button-secondary">Abbrechen</button>
+      <button type="submit" form="dialog-form" class="button">Speichern</button>
+    </div>
   </dialog>
 
   <script nonce="{{ request.csp_nonce }}">
-    function openCreateDialog() {
-      const dialog = document.getElementById('template-dialog');
-      const form = document.getElementById('dialog-form');
-      const title = document.getElementById('dialog-title');
+    // Native focus scrolling can reveal just the caret behind the fixed actions.
+    const templateForm = document.getElementById("dialog-form");
+    templateForm.addEventListener("focusin", ({ target }) => {
+      if (!target.matches("input, textarea") || target.offsetHeight + 12 > templateForm.clientHeight) return;
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    });
 
-      form.action = "{% url 'shift-template-create' camp.pk %}";
-      form.reset();
-
-      title.textContent = 'Vorlage anlegen';
-      dialog.showModal();
-    }
-
-    function openEditDialog(templateId, name, requiredSlots, startTime, endTime, description) {
-      const dialog = document.getElementById('template-dialog');
-      const form = document.getElementById('dialog-form');
-      const title = document.getElementById('dialog-title');
-
-      let urlPattern = "{% url 'shift-template-edit' '999' %}";
-      form.action = urlPattern.replace('999', templateId);
-
-      document.getElementById('id_name').value = name;
-      document.getElementById('id_required_slots').value = requiredSlots;
-      document.getElementById('id_start_time').value = startTime;
-      document.getElementById('id_end_time').value = endTime;
-      document.getElementById('id_description').value = description;
-
-      title.textContent = 'Vorlage bearbeiten';
-      dialog.showModal();
-    }
+    document.querySelectorAll("[data-template-url]").forEach(button => {
+      button.addEventListener("click", () => {
+        const data = button.dataset;
+        templateForm.action = data.templateUrl;
+        templateForm.elements.namedItem("name").value = data.name ?? "";
+        templateForm.elements.required_slots.value = data.slots ?? "1";
+        templateForm.elements.start_time.value = data.start ?? "";
+        templateForm.elements.end_time.value = data.end ?? "";
+        templateForm.elements.description.value = data.description ?? "";
+        document.getElementById("dialog-title").textContent = data.name ? "Vorlage bearbeiten" : "Vorlage anlegen";
+      });
+    });
   </script>
 {% endblock %}

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Unterlagenübersicht · Leitung{% endblock %}
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'billing/consent-review.css' %}">
 <div class="consent-review">
 <header class="toolbar"><div><p>{{ camp.name }} · Leitung</p><h1>Unterlagenübersicht</h1></div><a href="{% url 'consent-rules-manage' camp.pk %}">Zur Verwaltung</a></header>
 <p><a class="button button-secondary" href="{% url 'consent-paper-intake' camp.pk %}">Papiernachweis mit Scan erfassen</a></p>
@@ -17,10 +19,19 @@
 <option value="approved"{% if status_filter == 'approved' %} selected{% endif %}>Freigegeben</option>
 </select><button class="button button-secondary" type="submit">Filtern</button></form>
 {% for row in page_obj %}<article class="consent-review-item"><h2>{{ row.subject.first_name }} {{ row.subject.last_name }}</h2>
-{% for item in row.requirements %}<p><strong>{{ item.requirement.definition.title }}</strong> · Version {{ item.requirement.definition.version }}<br>
-{% if item.requirement.role == 'guardian' %}Erziehungsberechtigte{% else %}Eigene Erklärung{% endif %} · {{ item.label }}
-</p>
-{% empty %}<p>Keine veröffentlichten Erklärungen.</p>{% endfor %}</article>
+<dl class="consent-obligations">
+{% for item in row.requirements %}
+  {% with requirement=item.requirement %}
+    <div class="consent-obligation">
+      <dt><strong>{{ requirement.definition.title }}</strong></dt>
+      <dd>Version {{ requirement.definition.version }}</dd>
+      <dd>{% if requirement.role == 'guardian' %}Erziehungsberechtigte{% else %}Eigene Erklärung{% endif %}</dd>
+      <dd>{% if not requirement.definition.required %}Freiwillig{% elif requirement.status == "unresolved" %}Pflicht offen{% elif requirement.status == "not_required" %}Keine Pflicht{% else %}Pflicht{% endif %}</dd>
+      <dd><span class="status-badge{% if requirement.status == 'approved' %} status-badge--ok{% elif requirement.status != 'not_required' %} status-badge--warning{% endif %}">{{ item.label }}</span></dd>
+    </div>
+  {% endwith %}
+{% endfor %}
+</dl>{% if not row.requirements %}<p>Keine veröffentlichten Erklärungen.</p>{% endif %}</article>
 {% empty %}<p>Keine Personen für diese Auswahl.</p>{% endfor %}
 {% if page_obj.has_other_pages %}<nav aria-label="Seiten der Unterlagenübersicht"><span>Seite {{ page_obj.number }} von {{ page_obj.paginator.num_pages }}</span>
 {% if page_obj.has_previous %}<a href="?status={{ status_filter }}&amp;page={{ page_obj.previous_page_number }}">Zurück</a>{% endif %}

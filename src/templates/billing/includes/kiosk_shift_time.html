@@ -1,0 +1,4 @@
+<span data-nav-icon="calendar"><span class="sr-only">Datum:</span> {{ shift.date|date:"l, d.m.Y" }}</span>
+{% if shift.start_time %}
+  <span data-nav-icon="clock"><span class="sr-only">Uhrzeit:</span> {{ shift.start_time|time:"H:i" }} - {{ shift.end_time|time:"H:i" }}</span>
+{% endif %}

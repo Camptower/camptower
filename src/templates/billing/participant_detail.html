@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Teilnehmerdetails{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/participant-layout.css' %}">{% endblock %}
 {% block extra_styles %}
   {% if participant_section == "attendance" %}
@@ -28,28 +29,28 @@
         <a class="button participant-primary-action" href="{% url 'payment-create' participant.pk %}" data-edit-dialog="Zahlung erfassen" aria-haspopup="dialog">Zahlung erfassen</a>
       {% endif %}
       <a class="button button-secondary" href="{% url 'participant-edit' participant.pk %}">Teilnehmer bearbeiten</a>
-      <details class="participant-more-actions"><summary>Weitere Aktionen</summary><div class="participant-more-actions__menu">
+      <details class="participant-more-actions"><summary>Weitere Aktionen</summary><div class="participant-more-actions__menu" tabindex="-1">
       {% if user|can_manage_users %}
         {% if participant.is_archived %}
           <form method="post" action="{% url 'participant-restore' participant.pk %}">
             {% csrf_token %}
-            <button type="submit">Teilnehmer wiederherstellen</button>
+            <button data-nav-icon="check" type="submit">Teilnehmer wiederherstellen</button>
           </form>
         {% else %}
-          <button type="button" class="button-danger" data-open-modal="participant-archive" aria-haspopup="dialog">Teilnehmer archivieren</button>
+          <button type="button" class="button-danger" data-nav-icon="archive" data-open-modal="participant-archive" aria-haspopup="dialog">Teilnehmer archivieren</button>
         {% endif %}
       {% endif %}
       {% if user|can_manage_users and not participant.is_archived %}
         {% if participant.pin.is_locked %}
           <form method="post" action="{% url 'pin-unlock' participant.pk %}">
             {% csrf_token %}
-            <button type="submit" class="button button-secondary">Timeout zurücksetzen</button>
+            <button type="submit" data-nav-icon="key" class="button button-secondary">Timeout zurücksetzen</button>
           </form>
         {% endif %}
-        <a class="button" href="{% url 'pin-set' participant.pk %}" data-edit-dialog="PIN setzen" aria-haspopup="dialog">PIN setzen</a>
-        <button type="button" class="button-danger" data-open-modal="pin-reset" aria-haspopup="dialog">PIN sperren</button>
+        <a class="button" href="{% url 'pin-set' participant.pk %}" data-nav-icon="key" data-edit-dialog="PIN setzen" aria-haspopup="dialog">PIN setzen</a>
+        <button type="button" class="button-danger" data-nav-icon="key" data-open-modal="pin-reset" aria-haspopup="dialog">PIN sperren</button>
       {% endif %}
-      <a class="button" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
+      <a class="button" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-nav-icon="download" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
       </div></details>
     </div>{% endif %}
   </header>
@@ -309,11 +310,11 @@
         <p>Positionen, die durch automatische Preisregeln oder Förderungen entstanden sind.</p>
       </div>
     </div>
-    <div class="admin-table-scroll person-table" role="region" aria-label="Automatische Abrechnungspositionen" tabindex="0"><table data-sortable>
+    <div class="admin-table-scroll person-table" role="region" aria-label="Automatische Abrechnungspositionen" tabindex="0"><table data-row-identity data-money="record" data-sortable>
       <thead><tr><th>Position</th><th>Ziel</th><th data-sort-type="number">Menge</th><th data-sort-type="number">Einzelpreis</th><th data-sort-type="number">Förderung</th><th data-sort-type="number">Summe</th></tr></thead>
       <tbody>
         {% for line in settlement.automatic_lines %}
-          <tr><td>{{ line.label }}</td><td>{{ line.target_name|default:"Zahlungskonto" }}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price|money_eur }}</td><td>{{ line.subsidy_amount|money_eur }}</td><td>{{ line.total|money_eur }}</td></tr>
+          <tr><td data-sort-value="{{ line.label }}">{{ line.label }}<small class="row-identity-context" aria-hidden="true">{{ line.target_name|default:"Zahlungskonto" }}</small></td><td data-label="Ziel">{{ line.target_name|default:"Zahlungskonto" }}</td><td data-label="Menge">{{ line.quantity }}</td><td data-label="Einzelpreis">{{ line.unit_price|money_eur }}</td><td data-label="Förderung">{{ line.subsidy_amount|money_eur }}</td><td data-label="Summe">{{ line.total|money_eur }}</td></tr>
         {% empty %}
           <tr><td colspan="6">Keine automatischen Positionen vorhanden.</td></tr>
         {% endfor %}

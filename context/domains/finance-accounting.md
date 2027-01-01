@@ -10,11 +10,15 @@
 
 Für eine Abrechnungsänderung sowohl das aktuelle Ergebnis als auch einen historischen Snapshot prüfen. Bei Schreibaktionen auch Rolle und Wiederholung prüfen; keine echten Zahlungs- oder Personendaten in Beispiele übernehmen.
 
+Der Kiosk nennt eine positive Restforderung „Offener Betrag“ (−), eine negative „Guthaben“ (+) und null „Ausgeglichen“. Im [PDF](../../src/billing/exporters.py#L791) gilt dieselbe Sicht auf den Kontostand. Positionen und Summen verwenden das [Euroformat der Webansicht](../../src/billing/templatetags/billing_format.py). Die Formatierung ändert weder die Werte im Abrechnungslauf noch CSV und XLSX.
+
 Im Redesign-Draft öffnen Admin und Bearbeiter aktuelle Teilnehmerabrechnungen unter „Teilnehmende → Teilnehmerabrechnungen“. „Finanzen → Abrechnungsläufe & Kostenstellen“ führt zur [Detailseite](../../src/templates/billing/camp_finance_details.html) mit den Summen und gespeicherten Läufen. Die [Übersicht](../../src/billing/dashboard_finance.py) zeigt positive offene Beträge und Guthaben getrennt. Der Saldo auf der Detailseite verrechnet beide Größen wie bisher. Die [Testabdeckung](../../tests/test_camp_detail_finance_table_contract.py) prüft die Einstiege, die [Kennzahlentests](../../tests/test_dashboard_ui.py) prüfen die Beträge.
 
 ## Zahlung oder Kostenposition für eine Person erfassen
 
 Seite und Dialog erhalten je geöffnetem [Formular](../../src/billing/views.py) eine neue signierte Kennung. Sie gilt eine Stunde für genau diese Sitzung, das Benutzerkonto, das Lager, die Person und die Art des Eintrags. Nach einem Eingabefehler oder einer ausbleibenden Antwort bleibt das Formular dasselbe. Der [Speichervorgang](../../src/billing/services.py) prüft die Berechtigung erneut und speichert die Kennung mit dem Eintrag in einer Transaktion. Derselbe POST verweist auf die vorhandene Nummer. Geänderte Angaben und gelöschte Einträge lösen einen Hinweis aus. Für eine weitere gleichlautende Buchung ein neues Formular öffnen.
+
+Die [Menge einer Kostenposition](../../tests/test_contextual_forms.py#L12) muss größer als null sein. Vollseite und Dialog zeigen den Fehler am Feld und behalten die Kennung für den korrigierten Versuch. Die Datenbank prüft die Menge weiterhin.
 
 [Berechtigung, Abrechnung und Audit](../../tests/test_participant_entries.py) · [Parallele Zugriffe](../../tests/test_security_concurrency.py) · [Seite, Dialog und Betrieb ohne JavaScript](../../tests/e2e/participant_entries.spec.js)
 
@@ -24,9 +28,15 @@ Unter „Finanzen → Abrechnungsläufe & Kostenstellen“ können Admins [Koste
 
 [Rollengrenzen, Zuordnung und Export](../../tests/test_cost_center_management.py) und [Validierung und Statuswechsel](../../tests/test_custom_cost_centers.py) prüfen diese Regeln.
 
+## Arbeitsmappe unter Downloads
+
+Der [Downloadlink](../../src/templates/billing/camp_downloads.html) wählt mit `?filename=camptower` den festen Dateinamen `camptower-<Jahr>.xlsx`. Der Dokumenttitel enthält Instanzname, Lager und Jahr. Direkte Aufrufe ohne diese Auswahl behalten `fliegerlager-<Jahr>.xlsx` und die bisherigen Metadaten. Beide Varianten verwenden dieselben Tabellen und Rollenprüfungen. [Dateivergleich](../../tests/test_visible_branding.py) und [Kontaktdaten je Rolle](../../tests/test_view_permissions.py).
+
 ## Finanzexport eines Lagers
 
 [Finanzdaten exportieren](../../src/billing/finance_export_views.py) öffnet unter „Abrechnungsläufe und Kostenstellen“ den Zeitraumdialog für den aktuellen Stand. Die [gemeinsamen Daten](../../src/billing/finance_export.py) versorgen Excel für Admins und Bearbeiter sowie den [DATEV-Stapel](../../src/billing/datev_export.py) für Admins. Gespeicherte Abrechnungsläufe und KJFP bleiben getrennt. [Kontierung und Grenzen](../../docs/finance-export.md), [Rollen und Perioden](../../tests/test_finance_export_views.py), [Beträge](../../tests/test_finance_export.py) und [EXTF-Felder](../../tests/test_datev_export.py) gemeinsam prüfen.
+
+[DATEV-Profile](../../src/billing/datev_profiles.py) gelten je Lager. Nur aktive Superuser dürfen sie nach signierter Vorschau und Passwortbestätigung pflegen. Der Dienst sperrt Benutzerkonto und Lager, auch vor der ersten Revision. Die neueste Revision bestimmt die Quelle. Ohne Revision und nach expliziter Rückkehr gilt `DATEV_EXPORT_CONFIG`. Ein defektes Lagerprofil stoppt den Download. [Übernahme, Rechte, Wechsel und Parallelität](../../tests/test_datev_profiles.py), [Kontierungsregeln](../../tests/test_datev_validation.py), [Verlaufsschutz](../../tests/test_datev_profile_model.py) und [Browserablauf](../../tests/e2e/datev_profile.spec.js) prüfen.
 
 Bei einer Kiosk-Stornierung kann der Löschzeitpunkt ohne administrativen Audit-Eintrag vorliegen. [Eigene und verknüpfte Schnellbuchungen](../../tests/test_kiosk.py) und [Essensanmeldungen im Partnerkonto](../../tests/test_kiosk_partner_access.py) müssen genau eine Gegenbewegung ergeben. Die Prüfung der Buchungshistorie ignoriert den veränderlichen Anzeigenamen eines Familienmitglieds. Zahlungen und Zahlungskorrekturen über 0 Euro bleiben im gemeinsamen Extrakt und in Excel erhalten. Nur der DATEV-Adapter lässt diese Zeilen aus.
 

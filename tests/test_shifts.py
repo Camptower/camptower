@@ -2,9 +2,10 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from billing.models import AttendanceDay, Camp, Participant, ParticipantFamilyMember, Shift, ShiftAssignment
 from billing.views import shift_report
@@ -156,6 +157,20 @@ def test_shift_report_prefetches_tracked_attendance_with_a_fixed_query_budget(
         response = shift_report.__wrapped__(request, active_camp.pk)
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("locale", ["de", "en-us", "fr"])
+def test_shift_time_range_distinguishes_open_ends_across_locales(locale):
+    midnight, afternoon = datetime.time(0), datetime.time(13, 30)
+    with translation.override(locale):
+        for start, end, expected in (
+            (midnight, afternoon, "00:00 – 13:30"),
+            (afternoon, None, "ab 13:30"),
+            (None, afternoon, "bis 13:30"),
+            (None, None, ""),
+        ):
+            shift = {"start_time": start, "end_time": end}
+            assert render_to_string("includes/shift_time_range.html", {"shift": shift}).strip() == expected
 
 
 @pytest.mark.django_db

@@ -1865,6 +1865,15 @@ def test_linked_family_quick_booking_and_cancellation_are_audited(kiosk_client):
     assert partner_child.full_name not in created_log.description
     assert partner_child.full_name not in str(created_log.after)
 
+    page = kiosk_client.get(reverse("kiosk-home"))
+    cancel = page.content.decode().split("data-open-quick-cancel-dialog", 1)[1].split(">", 1)[0]
+    assert f'data-charge-id="{charge.pk}"' in cancel
+    assert f'data-charge-target="{partner_child.full_name}"' in cancel
+    assert f'data-charge-account="{partner.full_name}"' in cancel
+    assert 'data-charge-description="Wasser (Kiosk)"' in cancel
+    assert 'data-charge-quantity="1"' in cancel
+    assert 'data-charge-total="1,50 €"' in cancel
+
     session = kiosk_client.session
     authenticate_kiosk_session(session, partner)
     session.save()
@@ -3683,6 +3692,11 @@ def test_partner_quick_cancellation_locks_dependencies_before_authorization(kios
     session = kiosk_client.session
     authenticate_kiosk_session(session, participant)
     session.save()
+    # Older quick bookings may only have the target on their original audit row.
+    assert charge.family_member_id is None
+    page = kiosk_client.get(reverse("kiosk-home"))
+    assert f'data-charge-target="{partner_child.full_name}"' in page.content.decode()
+    assert f'data-charge-account="{partner.full_name}"' in page.content.decode()
     lock_events = []
     original_fetch_all = QuerySet._fetch_all
 
@@ -3779,7 +3793,8 @@ def test_partner_meal_signup_charge_is_excluded_from_quick_cancellation(kiosk_cl
 
 
 @pytest.mark.django_db
-def test_revoked_partner_authorization_immediately_removes_cross_account_cancellation(kiosk_client):
+@pytest.mark.parametrize("forged_fields", [False, True])
+def test_revoked_partner_authorization_immediately_removes_cross_account_cancellation(kiosk_client, forged_fields):
     camp = CampFactory(is_active=True)
     participant = ParticipantFactory(camp=camp)
     partner = ParticipantFactory(camp=camp)
@@ -3805,12 +3820,15 @@ def test_revoked_partner_authorization_immediately_removes_cross_account_cancell
     assert page_response.status_code == 200
     visible_charge = next(item for item in page_response.context["recent_quick_charges"] if item.pk == charge.pk)
     assert visible_charge.is_kiosk_cancelable is False
+    assert f'data-charge-id="{charge.pk}"' not in page_response.content.decode()
 
+    extra = {"charge_target": participant.full_name, "charge_account": participant.pk} if forged_fields else {}
     cancellation_response = kiosk_client.post(
         reverse("kiosk-home"),
         {
             "action": "quick_cancel",
             "charge_id": charge.pk,
+            **extra,
         },
     )
     charge.refresh_from_db()
@@ -4034,3 +4052,70 @@ def test_linked_participant_quick_booking_uses_private_label_in_both_finance_exp
             "Korrektur Manueller Text für Workshop",
         ]
     assert_export(expected)
+
+
+@pytest.mark.django_db
+def test_quick_cancellation_does_not_disclose_a_mismatched_family_target(kiosk_client):
+    participant = ParticipantFactory(camp=CampFactory(is_active=True))
+    other_child = ParticipantFamilyMember.objects.create(
+        guardian=ParticipantFactory(camp=CampFactory(name="Fremdlager", is_active=False)),
+        first_name="Fremdes",
+        last_name="Familienziel",
+    )
+    # Simulate inconsistent legacy data that would fail Charge.clean() today.
+    Charge.objects.create(
+        participant=participant,
+        family_member=other_child,
+        kiosk_booked_by=participant,
+        kind=Charge.Kind.DRINK,
+        description="Wasser (Kiosk)",
+        unit_price=Decimal("1.50"),
+    )
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, participant)
+    session.save()
+
+    response = kiosk_client.get(reverse("kiosk-home"))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert other_child.full_name not in html
+    quick_list = html.split('id="quick-bookings-dialog"', 1)[1].split("</dialog>", 1)[0]
+    assert "Wasser (Kiosk)" in quick_list and participant.full_name in quick_list
+    assert "data-open-quick-cancel-dialog" not in quick_list
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("prefix", ["", "central-"])
+def test_partner_activity_translates_only_known_link_statuses_without_rewriting_history(kiosk_client, prefix):
+    camp = CampFactory(is_active=True)
+    actor, target = ParticipantFactory.create_batch(2, camp=camp)
+    session = kiosk_client.session
+    authenticate_kiosk_session(session, actor)
+    session.save()
+    transitions = [
+        ("link_invited", {}, {"status": "pending"}, "– → Offen"),
+        ("link_accepted", {"status": "pending"}, {"status": "accepted"}, "Offen → Angenommen"),
+        ("link_declined", {"status": "pending"}, {"status": "declined"}, "Offen → Abgelehnt"),
+        ("link_revoked", {"status": "accepted"}, {"status": "revoked"}, "Angenommen → Aufgelöst"),
+        ("link_revoked", {"status": "alt"}, {"status": "revoked"}, "alt → Aufgelöst"),
+    ]
+    for action, before, after, _ in transitions:
+        KioskActionAuditLog.objects.create(
+            camp=camp,
+            actor_participant=actor,
+            target_participant=target,
+            description="Freigabe",
+            action=action,
+            before=before,
+            after=after,
+        )
+    response = kiosk_client.get(reverse(f"{prefix}kiosk-partner-activity"))
+    assert response.status_code == 200
+    for _, _, _, summary in transitions:
+        assert f"Status: {summary}" in response.content.decode()
+    assert list(KioskActionAuditLog.objects.order_by("pk").values_list("action", "before", "after")) == [
+        (action, before, after) for action, before, after, _ in transitions
+    ]
+    unrelated = KioskActionAuditLog(action="profile_updated", before={}, after={"status": "pending"})
+    assert unrelated.change_summary == "Status: – → pending"

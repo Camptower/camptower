@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -23,6 +24,7 @@ from django.forms import BaseForm, CharField, HiddenInput
 from django.forms import IntegerField as IntegerFormField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.http.response import HttpResponseBase
+from django.middleware.csrf import rotate_token
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -31,6 +33,8 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
+
+from config.views import access_denied
 
 from .attendance import (
     attendance_window,
@@ -76,6 +80,7 @@ from .forms import (
     CustomCostCenterForm,
     CustomTariffGroupForm,
     DailySettlementBackupSettingsForm,
+    DailyShiftTemplateForm,
     ExpenseForm,
     FirstAdminSetupForm,
     KioskBookingLinkInviteForm,
@@ -108,8 +113,11 @@ from .forms import (
     UserPasswordResetForm,
 )
 from .importers import (
+    ADMIN_ONLY_IMPORT_FIELDS,
+    REQUIRED_PARTICIPANT_COLUMNS,
     ImportPreviewTokenError,
     decode_import_preview_token,
+    describe_import,
     encode_import_preview_token,
     preview_participants,
     save_participants,
@@ -119,6 +127,7 @@ from .kiosk_access import (
     KIOSK_MODE_SESSION_KEY,
     KIOSK_PARTICIPANT_SESSION_KEY,
     clear_kiosk_identity_session,
+    kiosk_access_from_request,
 )
 from .kiosk_security import (
     KIOSK_PIN_FINGERPRINT_SESSION_KEY,
@@ -139,6 +148,7 @@ from .models import (
     CustomTariffGroup,
     DailySettlementBackupLog,
     DailySettlementBackupSettings,
+    DailyShiftTemplate,
     Expense,
     FirstAdminBootstrapLock,
     KioskActionAuditLog,
@@ -750,11 +760,26 @@ def _kiosk_context(kiosk_mode: str, *, camp: Camp | None = None) -> dict[str, An
     }
 
 
-def _feature_denied(camp: Camp, feature_id: str) -> HttpResponseForbidden | None:
-    """Return a consistent denial response when a participant feature is disabled."""
+def kiosk_denial_context(request: HttpRequest, mode: str, *, stale_form: bool) -> dict[str, Any]:
+    """Keep the kiosk return path without rearming a stale tab for a new identity."""
+    context = _kiosk_context(mode)
+    access = getattr(request, "kiosk_access", None) or kiosk_access_from_request(request)
+    participant = (
+        _kiosk_participant(request) if access and request.session.get(KIOSK_MODE_SESSION_KEY) == mode else None
+    )
+    signed_in = access is not None and participant is not None and participant.camp_id == access.camp_id
+    context.update(
+        error_base="billing/kiosk_base.html",
+        kiosk_signed_in=signed_in,
+        kiosk_autologout=signed_in and mode == "central" and not stale_form,
+    )
+    return context
+
+
+def _feature_denied(camp: Camp, feature_id: str) -> str | None:
     if feature_enabled(camp, feature_id):
         return None
-    return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+    return "Diese Funktion ist für dieses Lager nicht freigegeben."
 
 
 def _notify_shift_exchange_by_id(
@@ -1046,7 +1071,7 @@ def setup_first_admin(request):
         return redirect("camp-list" if request.user.is_authenticated else "login")
 
     if not FirstAdminSetupForm.enabled():
-        return HttpResponseForbidden("Die Ersteinrichtung im Browser ist deaktiviert.")
+        return access_denied(request, detail="Die Ersteinrichtung im Browser ist deaktiviert.")
 
     form = FirstAdminSetupForm(request.POST if request.method == "POST" else None)
     if form.is_valid():
@@ -1584,6 +1609,14 @@ def camp_detail(request, camp_id):
     )
 
 
+def _focus_first_error(form: BaseForm) -> None:
+    """Make the first correction reachable on HTML responses without JavaScript."""
+    for field in form.visible_fields():
+        if field.errors:
+            field.field.widget.attrs["autofocus"] = True
+            break
+
+
 def _pending_registrations(camp):
     return camp.participants.filter(status=Participant.Status.PENDING_APPROVAL, archived_at__isnull=True)
 
@@ -1592,13 +1625,23 @@ def _pending_registrations(camp):
 @require_GET
 def camp_registrations(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
+    return _render_registrations(request, camp)
+
+
+def _render_registrations(request, camp, invalid_form=None):
+    if invalid_form is not None:
+        _focus_first_error(invalid_form)
     pending_registrations = _pending_registrations(camp).select_related("pin").order_by("created_at", "pk")
     pending_registration_rows = [
         {
             "participant": pending_participant,
-            "approval_form": ParticipantRegistrationApprovalForm(
-                instance=pending_participant,
-                auto_id=f"approval-{pending_participant.pk}-%s",
+            "approval_form": (
+                invalid_form
+                if invalid_form is not None and invalid_form.instance.pk == pending_participant.pk
+                else ParticipantRegistrationApprovalForm(
+                    instance=pending_participant,
+                    auto_id=f"approval-{pending_participant.pk}-%s",
+                )
             ),
         }
         for pending_participant in pending_registrations
@@ -1611,6 +1654,7 @@ def camp_registrations(request, camp_id):
             "pending_registration_rows": pending_registration_rows,
             "can_view_profile_pii": is_admin(request.user),
         },
+        status=422 if invalid_form is not None else 200,
     )
 
 
@@ -1635,33 +1679,31 @@ def approve_participant_registration(request, camp_id, participant_id):
                 )
                 return redirect("camp-registrations", camp_id=camp.pk)
 
-            form = ParticipantRegistrationApprovalForm(request.POST, instance=participant)
-            if not form.is_valid():
-                messages.error(
-                    request,
-                    "Bitte prüfe und bestätige die preisrelevanten Angaben vor der Freigabe.",
-                )
-                return redirect("camp-registrations", camp_id=camp.pk)
-
-            participant = form.save(commit=False)
-            participant.status = Participant.Status.REGISTERED
-            participant.save(
-                update_fields=[
-                    "is_child",
-                    "is_youth_group",
-                    "is_companion",
-                    "hilfssatz",
-                    "berufssatz",
-                    "status",
-                    "updated_at",
-                ]
+            form = ParticipantRegistrationApprovalForm(
+                request.POST, instance=participant, auto_id=f"approval-{participant.pk}-%s"
             )
+            if form.is_valid():
+                participant = form.save(commit=False)
+                participant.status = Participant.Status.REGISTERED
+                participant.save(
+                    update_fields=[
+                        "is_child",
+                        "is_youth_group",
+                        "is_companion",
+                        "hilfssatz",
+                        "berufssatz",
+                        "status",
+                        "updated_at",
+                    ]
+                )
     except ParticipantRegistrationConflict:
         messages.error(
             request,
             "Die Registrierungsanfrage wurde zwischenzeitlich bearbeitet. Bitte lade die Seite neu.",
         )
         return redirect("camp-registrations", camp_id=camp.pk)
+    if form.errors:
+        return _render_registrations(request, camp, form)
     messages.success(
         request,
         f"Die Registrierung von {participant.full_name} wurde erfolgreich freigegeben. "
@@ -2000,6 +2042,15 @@ def credit_payout_create(request, participant_id):
     )
 
 
+def _family_settlement_value(value: str | date | bool | None) -> str:
+    """Format the family role, stay dates and flags shown before saving."""
+    if isinstance(value, bool):
+        return "Ja" if value else "Nein"
+    if isinstance(value, date):
+        return value.strftime("%d.%m.%Y")
+    return ParticipantFamilyMember.Role(value).label if value else "Nicht angegeben"
+
+
 @admin_required
 def participant_family_member_edit(request, participant_id, family_member_id):
     """Edit a family member only through its guardian's administrative profile route."""
@@ -2011,34 +2062,31 @@ def participant_family_member_edit(request, participant_id, family_member_id):
     form = ParticipantFamilyMemberForm(request.POST or None, instance=member)
     if not feature_enabled(member.guardian.camp, "kjfp"):
         form.fields.pop("kjfp_role", None)
-    if request.method == "POST" and form.is_valid():
+    context = {
+        "form": form,
+        "participant_return": _participant_return_url(request, participant_id),
+        "title": "Familienmitglied bearbeiten",
+        "camp": member.guardian.camp,
+        "member_name": member.full_name,
+        "payment_account": member.guardian.full_name,
+    }
+    if request.method == "POST" and request.POST.get("back_to_edit") != "1" and form.is_valid():
         settlement_fields = {"arrival_date", "departure_date", "is_active", "role", "is_youth_group"}
-        changes_settlement = bool(settlement_fields.intersection(form.changed_data))
-        if changes_settlement and request.POST.get("confirm_settlement_change") != "1":
-            return render(
-                request,
-                "billing/participant_family_member_edit.html",
-                {
-                    "form": form,
-                    "participant_return": _participant_return_url(request, participant_id),
-                    "title": "Familienmitglied bearbeiten",
-                    "camp": member.guardian.camp,
-                    "confirmation_required": True,
-                },
+        changed = [name for name in form.changed_data if name in settlement_fields]
+        if not changed or request.POST.get("confirm_settlement_change") == "1":
+            form.save()
+            messages.success(request, "Familienmitglied wurde gespeichert.")
+            return redirect(context["participant_return"])
+        # ModelForm validation has already applied the submitted values to member.
+        context["settlement_changes"] = [
+            (
+                form.fields[name].label,
+                _family_settlement_value(form.initial[name]),
+                _family_settlement_value(form.cleaned_data[name]),
             )
-        form.save()
-        messages.success(request, "Familienmitglied wurde gespeichert.")
-        return redirect(_participant_return_url(request, participant_id))
-    return render(
-        request,
-        "billing/participant_family_member_edit.html",
-        {
-            "form": form,
-            "participant_return": _participant_return_url(request, participant_id),
-            "title": "Familienmitglied bearbeiten",
-            "camp": member.guardian.camp,
-        },
-    )
+            for name in changed
+        ]
+    return render(request, "billing/participant_family_member_edit.html", context)
 
 
 @admin_required
@@ -2110,6 +2158,8 @@ def _billing_form(
     if isinstance(owner, Participant):
         context.update(camp=owner.camp, participant_return=return_url)
         if entry_name:
+            if form.errors:
+                _focus_first_error(form)
             section = "payments" if isinstance(form, PaymentForm) else "bookings"
             context.update(
                 entry_name=entry_name,
@@ -2457,7 +2507,7 @@ def price_rule_create(request, camp_id):
 def price_rules_manage(request, camp_id):
     can_manage = is_admin(request.user)
     if not can_manage and request.method not in {"GET", "HEAD"}:
-        return HttpResponseForbidden("Preisregeln dürfen nur von Admins geändert werden.")
+        return access_denied(request, detail="Preisregeln dürfen nur von Admins geändert werden.")
     camp = get_object_or_404(Camp, pk=camp_id)
     if not can_manage:
         return render(
@@ -2547,7 +2597,19 @@ def shift_manage(request, camp_id):
     today = timezone.localdate()
     today_meals = next((day for day in calculate_meal_overview(camp) if day.meal_date == today), None)
     today_open_shifts = 0
+
+    # Only add a number when the name and the displayed date/time still tie.
+    def row_identity(shift):
+        return (
+            shift.name,
+            shift.date,
+            shift.start_time.strftime("%H:%M") if shift.start_time else None,
+            shift.end_time.strftime("%H:%M") if shift.end_time else None,
+        )
+
+    identities = Counter(row_identity(shift) for shift in shifts)
     for shift in shifts:
+        shift.show_number = identities[row_identity(shift)] > 1
         assignments = list(shift.assignments.all())
         shift.open_slots = max(shift.required_slots - len(assignments), 0)
         if shift.date == today:
@@ -2629,17 +2691,27 @@ def shift_report(request, camp_id):
 @editor_required
 def shift_templates_manage(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    templates = camp.daily_shift_templates.all()
-    return render(request, "billing/shift_templates_manage.html", {"camp": camp, "templates": templates})
+    return _render_shift_templates(request, camp, DailyShiftTemplateForm())
+
+
+def _render_shift_templates(request, camp, form):
+    if form.errors:
+        _focus_first_error(form)
+    return render(
+        request,
+        "billing/shift_templates_manage.html",
+        {"camp": camp, "templates": camp.daily_shift_templates.all(), "form": form},
+        status=422 if form.errors else 200,
+    )
 
 
 @editor_required
 def shift_template_create(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
-    from .forms import DailyShiftTemplateForm
-
-    form = DailyShiftTemplateForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST":
+        form = DailyShiftTemplateForm(request.POST)
+        if not form.is_valid():
+            return _render_shift_templates(request, camp, form)
         template = form.save(commit=False)
         template.camp = camp
         template.save()
@@ -2649,17 +2721,13 @@ def shift_template_create(request, camp_id):
 
 @editor_required
 def shift_template_edit(request, template_id):
-    from .forms import DailyShiftTemplateForm
-    from .models import DailyShiftTemplate
-
     template = get_object_or_404(DailyShiftTemplate, pk=template_id)
-    form = DailyShiftTemplateForm(request.POST or None, instance=template)
     if request.method == "POST":
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Dienstvorlage aktualisiert.")
-        else:
-            messages.error(request, "Fehler beim Aktualisieren der Dienstvorlage.")
+        form = DailyShiftTemplateForm(request.POST, instance=template)
+        if not form.is_valid():
+            return _render_shift_templates(request, template.camp, form)
+        form.save()
+        messages.success(request, "Dienstvorlage aktualisiert.")
     return redirect("shift-templates-manage", camp_id=template.camp_id)
 
 
@@ -2900,6 +2968,10 @@ def shift_bulk_delete(request, camp_id):
 @editor_required
 def camp_expenses(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
+    return _render_camp_expenses(request, camp)
+
+
+def _render_camp_expenses(request, camp, *, rejection=None, reason_error=""):
     expenses = camp.expenses.select_related("participant", "approved_by")
     pending_expenses = _annotate_receipt_preview(expenses.filter(status=Expense.Status.PENDING))
     approved_expenses = _annotate_receipt_preview(
@@ -2908,7 +2980,14 @@ def camp_expenses(request, camp_id):
     return render(
         request,
         "billing/camp_expenses.html",
-        {"camp": camp, "pending_expenses": pending_expenses, "approved_expenses": approved_expenses},
+        {
+            "camp": camp,
+            "pending_expenses": pending_expenses,
+            "approved_expenses": approved_expenses,
+            "rejection": rejection,
+            "reason_error": reason_error,
+        },
+        status=422 if reason_error else 200,
     )
 
 
@@ -3051,12 +3130,14 @@ def shared_expense_approve(request, expense_id):
 @require_POST
 def shared_expense_reject(request, expense_id):
     expense = get_object_or_404(Expense, pk=expense_id, status=Expense.Status.PENDING)
-    rejection_reason = request.POST.get("rejection_reason", "").strip()
+    rejection_reason = request.POST.get("rejection_reason", "")
     from .services import reject_shared_expense
 
     try:
         reject_shared_expense(expense, rejected_by=request.user, rejection_reason=rejection_reason)
-    except (ValidationError, Expense.DoesNotExist):
+    except (ValidationError, Expense.DoesNotExist) as error:
+        if isinstance(error, ValidationError) and error.code == "missing_reason":
+            return _render_camp_expenses(request, expense.camp, rejection=expense, reason_error=error.message)
         messages.error(request, "Die Ausgabe wurde zwischenzeitlich bearbeitet. Bitte prüfe den aktuellen Stand.")
     else:
         messages.success(request, f"Antrag abgelehnt: {expense.description}")
@@ -3075,9 +3156,9 @@ def participant_import(request, camp_id):
     camp = get_object_or_404(Camp, pk=camp_id)
     form = ParticipantImportForm()
     rows = None
-    signed_rows = None
+    confirm = request.method == "POST" and bool(request.POST.get("confirm"))
 
-    if request.method == "POST" and request.POST.get("confirm"):
+    if confirm:
         try:
             rows = decode_import_preview_token(
                 request.POST.get("rows", ""),
@@ -3090,16 +3171,7 @@ def participant_import(request, camp_id):
                 "Die Importvorschau ist abgelaufen oder ungültig. Bitte lade die Datei erneut hoch.",
             )
             return redirect("participant-import", camp_id=camp.pk)
-        valid_rows = [row for row in rows if row.valid]
-        try:
-            save_participants(camp, valid_rows, allow_admin_fields=is_admin(request.user))
-        except ValidationError as error:
-            messages.error(request, "; ".join(error.messages))
-            return redirect("participant-import", camp_id=camp.pk)
-        messages.success(request, f"{len(valid_rows)} Teilnehmer wurden importiert.")
-        return redirect("camp-detail", camp_id=camp.pk)
-
-    if request.method == "POST":
+    elif request.method == "POST":
         form = ParticipantImportForm(request.POST, request.FILES)
         if form.is_valid():
             upload = form.cleaned_data["file"]
@@ -3108,12 +3180,42 @@ def participant_import(request, camp_id):
             except ValidationError as error:
                 messages.error(request, "; ".join(error.messages))
                 return redirect("participant-import", camp_id=camp.pk)
-            signed_rows = encode_import_preview_token(rows, camp_id=camp.pk, user_id=request.user.pk)
 
+    # Older previews can still contain invalid rows. Never import an empty selection.
+    valid_rows = [row for row in rows or [] if row.valid]
+    if confirm and valid_rows:
+        try:
+            saved = save_participants(camp, valid_rows, allow_admin_fields=is_admin(request.user))
+        except ValidationError as error:
+            messages.error(request, "; ".join(error.messages))
+            return redirect("participant-import", camp_id=camp.pk)
+        count = len({participant.pk for participant in saved})
+        messages.success(
+            request, "1 Teilnehmer wurde importiert." if count == 1 else f"{count} Teilnehmer wurden importiert."
+        )
+        return redirect("camp-detail", camp_id=camp.pk)
+
+    preview = describe_import(camp, rows or [])
+    has_admin_fields = any(not ADMIN_ONLY_IMPORT_FIELDS.isdisjoint(row.provided_fields) for row in valid_rows)
+    signed_rows = None
+    if valid_rows and not preview.has_archived:
+        signed_rows = encode_import_preview_token(valid_rows, camp_id=camp.pk, user_id=request.user.pk)
     return render(
         request,
         "billing/import_preview.html",
-        {"camp": camp, "form": form, "rows": rows, "signed_rows": signed_rows},
+        {
+            "camp": camp,
+            "form": form,
+            "required_columns": REQUIRED_PARTICIPANT_COLUMNS.values(),
+            "rows": rows,
+            "preview": preview,
+            "has_duplicates": preview.person_count < len(valid_rows),
+            "skips_admin_fields": has_admin_fields and not is_admin(request.user),
+            "valid_count": len(valid_rows),
+            "invalid_count": len(rows or []) - len(valid_rows),
+            "signed_rows": signed_rows,
+        },
+        status=400 if confirm else 200,
     )
 
 
@@ -3139,6 +3241,7 @@ def export_drinks_csv(request, camp_id):
 def export_workbook(request, camp_id):
     return camp_workbook_response(
         get_object_or_404(Camp, pk=camp_id),
+        use_product_filename=request.GET.get("filename") == "camptower",
         include_contact_pii=is_admin(request.user),
     )
 
@@ -3341,6 +3444,8 @@ def kiosk_login(request, kiosk_mode="private"):
     )
     if request.method == "POST" and form.is_valid():
         request.session.cycle_key()
+        # An older tab (including the central kiosk timer) must not act as the new identity.
+        rotate_token(request)
         request.session[KIOSK_PARTICIPANT_SESSION_KEY] = form.cleaned_data["participant"].pk
         family_member = form.cleaned_data.get("family_member")
         if family_member is not None:
@@ -3368,7 +3473,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
         messages.error(request, "Derzeit ist kein aktives Fliegerlager konfiguriert.")
         return redirect(_kiosk_route(kiosk_mode, "login"))
     if denied := _feature_denied(camp, "self_registration"):
-        return denied
+        return access_denied(request, detail=denied)
     if camp.is_post_camp():
         messages.error(request, "Das Lager ist beendet. Eine Registrierung ist nicht mehr möglich.")
         return redirect(_kiosk_route(kiosk_mode, "login"))
@@ -3376,7 +3481,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
     form = KioskSelfEnrollmentForm(request.POST, camp=camp, auto_id="id_enrollment_%s")
     access = getattr(request, "kiosk_access", None)
     if access is None:
-        return HttpResponseForbidden("Gültiger Lagerzugang erforderlich.")
+        return access_denied(request, detail="Gültiger Lagerzugang erforderlich.")
     if not consume_kiosk_registration_attempt(request, access):
         logger.warning("kiosk_self_registration_rate_limited", extra={"camp_id": camp.pk})
         form.add_error(None, "Zu viele Registrierungsversuche. Bitte versuche es später erneut.")
@@ -3403,7 +3508,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
         with transaction.atomic():
             locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=camp.pk)
             if not feature_enabled(locked_camp, "self_registration"):
-                return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+                return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
             if Participant.objects.filter(
                 camp=locked_camp, first_name__iexact=first_name, last_name__iexact=last_name
             ).exists():
@@ -3428,7 +3533,7 @@ def kiosk_self_register(request, kiosk_mode="private"):
         )
         return redirect(_kiosk_route(kiosk_mode, "login"))
 
-    messages.error(request, "Fehler bei der Registrierung. Bitte überprüfe deine Eingaben.")
+    # Show the validation summary once, inside the open registration form.
     return _render_kiosk_login(
         request,
         kiosk_mode,
@@ -3441,7 +3546,15 @@ def kiosk_self_register(request, kiosk_mode="private"):
 def kiosk_logout(request, kiosk_mode="private"):
     """Clear the active kiosk identity while preserving the selected device mode."""
     _activate_kiosk_mode(request, kiosk_mode)
-    _clear_kiosk_session(request)
+    from .offline_shifts import revoke_catalogs
+
+    if kiosk_mode == "private" and request.session.get(KIOSK_PARTICIPANT_SESSION_KEY):
+        with transaction.atomic():
+            revoke_catalogs(request)
+            _clear_kiosk_session(request)
+            request.session.save()
+    else:
+        _clear_kiosk_session(request)
     messages.success(request, "Du wurdest vom Kiosk abgemeldet.")
     return redirect(_kiosk_route(kiosk_mode, "login"))
 
@@ -3765,12 +3878,12 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
     booking_link_form = KioskBookingLinkInviteForm(inviter=participant, prefix="link")
     if request.method == "POST":
         if actor_family_member is not None:
-            return HttpResponseForbidden("Nur Hauptteilnehmer dürfen Partner-Vollmachten verwalten.")
+            return access_denied(request, detail="Nur Hauptteilnehmer dürfen Partner-Vollmachten verwalten.")
 
         action = request.POST.get("action")
         if action in {"booking_link_invite", "booking_link_accept"}:
             if denied := _feature_denied(participant.camp, "partners"):
-                return denied
+                return access_denied(request, detail=denied)
         if participant.camp.is_post_camp() and action != "booking_link_revoke":
             messages.error(request, "Das Lager ist beendet. Neue Partner-Vollmachten sind nicht mehr möglich.")
             return redirect(_kiosk_route(kiosk_mode, "partner-activity"))
@@ -3783,7 +3896,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
                 with transaction.atomic():
                     locked_camp, locked_pair_participants = _lock_booking_link_participant_pair(participant, invitee)
                     if denied := _feature_denied(locked_camp, "partners"):
-                        return denied
+                        return access_denied(request, detail=denied)
                     locked_inviter = locked_pair_participants.get(participant.pk)
                     locked_invitee = locked_pair_participants.get(invitee.pk)
                     pair_is_active = (
@@ -3870,7 +3983,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
                 "booking_link_revoke": "Partner-Vollmacht wurde widerrufen.",
             }
             booking_link = None
-            feature_denied_response: HttpResponseForbidden | None = None
+            feature_denial: str | None = None
             candidate_link = (
                 ParticipantBookingLink.objects.select_related("inviter", "invitee").filter(pk=link_id).first()
                 if link_id is not None
@@ -3889,7 +4002,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
                         candidate_other_participant,
                     )
                     if action == "booking_link_accept":
-                        feature_denied_response = _feature_denied(locked_camp, "partners")
+                        feature_denial = _feature_denied(locked_camp, "partners")
                     if locked_pair_participants:
                         locked_participant = locked_pair_participants[participant.pk]
                         locked_other_participant = locked_pair_participants[candidate_other_participant.pk]
@@ -3929,7 +4042,7 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
                                 and selected_link.inviter.camp_id == participant.camp_id
                                 and locked_camp.is_active
                                 and not locked_camp.is_post_camp()
-                                and (action != "booking_link_accept" or feature_denied_response is None)
+                                and (action != "booking_link_accept" or feature_denial is None)
                                 and locked_participant.archived_at is None
                                 and locked_other_participant.archived_at is None
                             )
@@ -3975,8 +4088,8 @@ def kiosk_partner_activity(request, kiosk_mode="private"):
             if booking_link is not None:
                 messages.success(request, success_message_by_action[action])
                 return redirect(_kiosk_route(kiosk_mode, "partner-activity"))
-            if feature_denied_response is not None:
-                return feature_denied_response
+            if feature_denial is not None:
+                return access_denied(request, detail=feature_denial)
             messages.error(request, "Partner-Vollmacht wurde nicht gefunden.")
 
     pending_invites = participant.received_booking_links.select_related("inviter").filter(
@@ -4541,6 +4654,41 @@ def _lock_meal_signups_for_bookings(
     return signups_by_key, created_keys
 
 
+def _save_kiosk_quick_charge(
+    locked_actor: Participant,
+    charge_participant: Participant,
+    target_family_member: ParticipantFamilyMember | None,
+    effective_rule: PriceRule,
+    quantity: int,
+    occurred_on: date,
+    booking_nonce: uuid.UUID | None,
+    *,
+    target: Participant | ParticipantFamilyMember | None = None,
+) -> Charge:
+    """Save an already authorized and locked kiosk item in the caller's transaction."""
+    target = target or locked_actor
+    position_report_description = f"{effective_rule.name} (Kiosk)"
+    charge_desc = position_report_description
+    if target != locked_actor:
+        charge_desc = f"{position_report_description} für {target.full_name}"
+
+    charge = Charge(
+        participant=charge_participant,
+        kind=(Charge.Kind.DRINK if effective_rule.kind == PriceRule.Kind.DRINK else Charge.Kind.FOOD),
+        description=charge_desc,
+        position_report_description=position_report_description,
+        quantity=quantity,
+        unit_price=effective_rule.unit_price,
+        foerdersatz=effective_rule.foerdersatz,
+        occurred_on=occurred_on,
+        family_member=target_family_member,
+        kiosk_booked_by=locked_actor,
+        kiosk_confirmation_nonce=booking_nonce,
+    )
+    charge.save()
+    return charge
+
+
 def _notify_linked_booking_by_id(
     charge_id: int,
     actor_id: int,
@@ -5013,6 +5161,10 @@ def _kiosk_meal_calendar(camp, participant, meal_signups, meal_targets, meal=Mea
                 "date": meal_date,
                 "status": slot["status"],
                 "status_label": slot["status_label"],
+                "linked_booking_count": sum(
+                    signup.participant_id != participant.pk and signup.status == MealSignup.Status.ACTIVE
+                    for signup in scoped
+                ),
                 "locked": slot["locked"],
                 "lock_message": slot["lock_message"],
                 "booking_state": slot["booking_state"],
@@ -5334,7 +5486,7 @@ def kiosk_home(request, kiosk_mode="private"):
             if charge is not None:
                 feature_id = "drinks" if charge.kind == Charge.Kind.DRINK else "meals"
         if feature_id and (denied := _feature_denied(participant.camp, feature_id)):
-            return denied
+            return access_denied(request, detail=denied)
         if is_post_camp and action not in POST_CAMP_KIOSK_ACTIONS and not (action == "checkin" and checkin_available):
             messages.error(request, "Das Lager ist beendet. Änderungen sind nicht mehr möglich.")
             return redirect(_kiosk_route(kiosk_mode, "home"))
@@ -5353,8 +5505,8 @@ def kiosk_home(request, kiosk_mode="private"):
             return redirect(_kiosk_route(kiosk_mode, "home"))
         if active_family_member is not None and action in GUARDIAN_ONLY_KIOSK_ACTIONS:
             if action == "update_attendance_dates":
-                return HttpResponseForbidden("Nur Hauptteilnehmer dürfen den Anmeldezeitraum ändern.")
-            return HttpResponseForbidden("Nur Hauptteilnehmer dürfen Familienmitglieder verwalten.")
+                return access_denied(request, detail="Nur Hauptteilnehmer dürfen den Anmeldezeitraum ändern.")
+            return access_denied(request, detail="Nur Hauptteilnehmer dürfen Familienmitglieder verwalten.")
         if action == "pin_change":
             pin_model = ParticipantFamilyMemberPin if active_family_member is not None else ParticipantPin
             pin_changed = False
@@ -5513,7 +5665,7 @@ def kiosk_home(request, kiosk_mode="private"):
                                 )
                             )
                             if feature_id and (denied := _feature_denied(locked_camp, feature_id)):
-                                return denied
+                                return access_denied(request, detail=denied)
                             if (
                                 set(locked_participants) != expected_participant_ids
                                 or set(locked_family_members) != expected_family_member_ids
@@ -5593,29 +5745,16 @@ def kiosk_home(request, kiosk_mode="private"):
                                     booking_link = locked_booking_links.get(charge_participant.pk)
                                     if booking_link is None:
                                         raise PermissionDenied("Die Partner-Vollmacht ist nicht mehr aktiv.")
-                                position_report_description = f"{effective_rule.name} (Kiosk)"
-                                charge_desc = position_report_description
-                                if target != locked_actor:
-                                    charge_desc = f"{position_report_description} für {target.full_name}"
-
-                                charge = Charge(
-                                    participant=charge_participant,
-                                    kind=(
-                                        Charge.Kind.DRINK
-                                        if effective_rule.kind == PriceRule.Kind.DRINK
-                                        else Charge.Kind.FOOD
-                                    ),
-                                    description=charge_desc,
-                                    position_report_description=position_report_description,
-                                    quantity=quick_form.cleaned_data["quantity"],
-                                    unit_price=effective_rule.unit_price,
-                                    foerdersatz=effective_rule.foerdersatz,
-                                    occurred_on=occurred_on,
-                                    family_member=target_family_member,
-                                    kiosk_booked_by=locked_actor,
-                                    kiosk_confirmation_nonce=(booking_nonce if booking_index == 0 else None),
+                                charge = _save_kiosk_quick_charge(
+                                    locked_actor,
+                                    charge_participant,
+                                    target_family_member,
+                                    effective_rule,
+                                    quick_form.cleaned_data["quantity"],
+                                    occurred_on,
+                                    booking_nonce if booking_index == 0 else None,
+                                    target=target,
                                 )
-                                charge.save()
                                 if booking_link is not None or target_family_member is not None:
                                     create_kiosk_action_audit_log(
                                         camp=locked_camp,
@@ -5709,7 +5848,7 @@ def kiosk_home(request, kiosk_mode="private"):
                         camp=participant.camp,
                     )
                     if feature_id and (denied := _feature_denied(locked_camp, feature_id)):
-                        return denied
+                        return access_denied(request, detail=denied)
                     if (
                         set(locked_participants) != expected_participant_ids
                         or set(locked_family_members) != expected_family_member_ids
@@ -5754,7 +5893,7 @@ def kiosk_home(request, kiosk_mode="private"):
                     else:
                         locked_feature_id = "drinks" if charge.kind == Charge.Kind.DRINK else "meals"
                         if denied := _feature_denied(locked_camp, locked_feature_id):
-                            return denied
+                            return access_denied(request, detail=denied)
                         booking_link = None
                         if charge.participant_id != locked_actor.pk:
                             booking_link = _lock_accepted_booking_links(
@@ -5889,7 +6028,7 @@ def kiosk_home(request, kiosk_mode="private"):
                             )
                         )
                         if denied := _feature_denied(_locked_camp, "meals"):
-                            return denied
+                            return access_denied(request, detail=denied)
                         locked_override_states, locked_sent_order_dates = preload_meal_booking_state_inputs(
                             _locked_camp,
                             meal_dates,
@@ -6030,7 +6169,7 @@ def kiosk_home(request, kiosk_mode="private"):
                 with transaction.atomic():
                     locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=participant.camp_id)
                     if not feature_enabled(locked_camp, "family"):
-                        return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+                        return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
                     locked_participant = Participant.objects.select_for_update().get(
                         pk=participant.pk, camp=locked_camp
                     )
@@ -6065,7 +6204,9 @@ def kiosk_home(request, kiosk_mode="private"):
                             pk=participant.camp_id
                         )
                         if not feature_enabled(locked_camp, "family"):
-                            return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+                            return access_denied(
+                                request, detail="Diese Funktion ist für dieses Lager nicht freigegeben."
+                            )
                         locked_participant = Participant.objects.select_for_update().get(
                             pk=participant.pk, camp=locked_camp
                         )
@@ -6103,7 +6244,7 @@ def kiosk_home(request, kiosk_mode="private"):
                 with transaction.atomic():
                     locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=participant.camp_id)
                     if not feature_enabled(locked_camp, "family"):
-                        return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+                        return access_denied(request, detail="Diese Funktion ist für dieses Lager nicht freigegeben.")
                     locked_participant = Participant.objects.select_for_update().get(
                         pk=participant.pk, camp=locked_camp
                     )
@@ -6167,7 +6308,9 @@ def kiosk_home(request, kiosk_mode="private"):
                             pk=participant.camp_id
                         )
                         if not feature_enabled(locked_camp, "donations"):
-                            return HttpResponseForbidden("Diese Funktion ist für dieses Lager nicht freigegeben.")
+                            return access_denied(
+                                request, detail="Diese Funktion ist für dieses Lager nicht freigegeben."
+                            )
                         Charge.objects.create(
                             participant=participant,
                             kind=Charge.Kind.DONATION,
@@ -6196,11 +6339,22 @@ def kiosk_home(request, kiosk_mode="private"):
                 messages.error(request, "Ungültiger Betrag eingegeben.")
             return redirect(_kiosk_route(kiosk_mode, "home"))
 
-    recent_quick_charges_qs = Charge.objects.annotate(
-        has_meal_signup=Exists(
-            MealSignup.objects.filter(charge_id=OuterRef("pk")),
+    # Legacy quick charges can have a family target only on the creation audit.
+    booked_family_name = (
+        KioskActionAuditLog.objects.filter(
+            camp=participant.camp,
+            charge_id=OuterRef("pk"),
+            action=KioskActionAuditLog.Action.QUICK_BOOKED,
+            target_participant_id=OuterRef("participant_id"),
+            target_family_member__guardian_id=OuterRef("participant_id"),
         )
-    ).select_related("participant", "kiosk_booked_by")
+        .order_by("created_at", "pk")
+        .values("target_display_name_snapshot")[:1]
+    )
+    recent_quick_charges_qs = Charge.objects.annotate(
+        has_meal_signup=Exists(MealSignup.objects.filter(charge_id=OuterRef("pk"))),
+        booked_family_name=booked_family_name,
+    ).select_related("participant", "family_member", "kiosk_booked_by")
     if active_family_member is not None:
         recent_quick_charges_qs = recent_quick_charges_qs.filter(
             participant=participant,
@@ -6222,6 +6376,10 @@ def kiosk_home(request, kiosk_mode="private"):
     )
     quick_cancel_now = timezone.now()
     for charge in recent_quick_charges:
+        # An inconsistent row must not expose another account's family in a cancellation prompt.
+        if charge.family_member_id and charge.family_member.guardian_id != charge.participant_id:
+            charge.is_kiosk_cancelable = False
+            continue
         charge.is_kiosk_cancelable = _is_kiosk_quick_charge_cancelable(
             charge,
             participant,
@@ -6306,13 +6464,16 @@ def kiosk_home(request, kiosk_mode="private"):
             .order_by("date", "start_time", "name", "pk")
             .first()
         )
+    summary = participant_kiosk_summary(participant)
+    balance = summary["balance"]
     context = {
         "participant": participant,
         "kiosk_actor": default_booking_target,
         "kiosk_actor_is_family_member": active_family_member is not None,
         "default_booking_target_token": default_booking_target_token,
         "announcements": announcements,
-        "summary": participant_kiosk_summary(participant),
+        "summary": summary,
+        "balance_label": "Offener Betrag" if balance > 0 else "Guthaben" if balance < 0 else "Ausgeglichen",
         "is_pre_camp": is_pre_camp,
         "is_post_camp": is_post_camp,
         "preorder_meals": preorder_meals,
@@ -6385,7 +6546,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
     if not participant:
         return redirect(_kiosk_route(kiosk_mode, "login"))
     if denied := _feature_denied(participant.camp, "expenses"):
-        return denied
+        return access_denied(request, detail=denied)
     if operation_redirect := _kiosk_operation_redirect(request, participant, kiosk_mode):
         return operation_redirect
 
@@ -6395,7 +6556,7 @@ def kiosk_shared_expense_request(request, kiosk_mode="private"):
             with transaction.atomic():
                 locked_camp = Camp.objects.select_for_update(of=("self",), no_key=True).get(pk=participant.camp_id)
                 if denied := _feature_denied(locked_camp, "expenses"):
-                    return denied
+                    return access_denied(request, detail=denied)
                 expense = form.save(commit=False)
                 expense.camp = locked_camp
                 expense.participant = participant
@@ -6442,7 +6603,7 @@ def kiosk_shifts(request, kiosk_mode="private"):
     if not participant:
         return redirect(_kiosk_route(kiosk_mode, "login"))
     if denied := _feature_denied(participant.camp, "shifts"):
-        return denied
+        return access_denied(request, detail=denied)
     if operation_redirect := _kiosk_operation_redirect(request, participant, kiosk_mode):
         return operation_redirect
     session_family_member_id = request.session.get(KIOSK_FAMILY_MEMBER_SESSION_KEY)

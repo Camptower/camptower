@@ -58,7 +58,7 @@ body:has(.admin-shell) {
   background: var(--admin-surface);
   box-shadow: 0 1px 2px rgb(24 34 48 / .045);
 }
-.admin-shell .panel + .panel { margin-top: 1rem; }
+.admin-shell .panel:where(:not(dialog)) + .panel:where(:not(dialog)) { margin-top: 1rem; }
 
 /* Camp navigation and page headings. */
 .admin-shell .page-heading,
@@ -198,6 +198,17 @@ body:has(.admin-shell) {
   vertical-align: .08em;
 }
 .admin-shell .pending-registrations { border-inline-start: 4px solid var(--admin-accent); }
+.admin-shell .pending-registrations h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(1.125rem, 5.75vw, 1.75rem);
+}
+.admin-shell .pending-registrations .section-count {
+  flex: none;
+  margin: 0;
+  font-size: .875rem;
+}
 
 /* Meal overview uses the combined shift/meal screen's three-card summary rhythm. */
 .admin-shell .meal-overview-heading { margin-bottom: 1rem; }
@@ -326,7 +337,192 @@ body:has(.admin-shell) {
   white-space: nowrap;
 }
 .admin-shell .comparison-table-viewport > .comparison-table { width: max-content; min-width: max-content; }
-.admin-shell .participant-settlements .comparison-table { min-width: 54rem; }
+
+/* The template opts in only when its first column is a meaningful row identity.
+   The scroll padding also leaves room for non-sticky controls focused by keyboard. */
+.admin-shell .admin-table-scroll:has(> table[data-row-identity]) {
+  --identity-width: min(12rem, 34vw);
+  scroll-padding-inline-start: var(--identity-width);
+  container-type: inline-size;
+}
+.admin-shell table[data-row-identity] > :is(thead, tbody) > tr > :first-child:not([colspan]) {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: min(8rem, var(--identity-width));
+  max-width: var(--identity-width);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-inline-end: 1px solid var(--admin-line);
+  background: var(--admin-surface);
+}
+.admin-shell table[data-row-identity] > thead > tr > th:first-child,
+.admin-shell table[data-row-identity] > tbody > tr:hover > td:first-child:not([colspan]) {
+  background: var(--admin-surface-muted);
+}
+/* Room for an entire value beside the pinned column, even with enlarged
+   text. A rem-based minimum on the table would stretch both columns. */
+@container (max-width: 32rem) {
+  .admin-shell .admin-table-scroll > table[data-row-identity] {
+    /* WebKit can apply CSS zoom twice to cqi. Use the measured scrollport
+       when available and a compact upper bound without JavaScript. */
+    --space: var(--comparison-width, min(100cqi, 240px));
+    --identity-width: calc(var(--space) * .35);
+    --value-width: calc(var(--space) - var(--identity-width) - 2px);
+    min-width: max-content;
+  }
+  .admin-shell .admin-table-scroll > table[data-row-identity] :is(th, td):not([colspan]) {
+    padding-inline: calc(var(--space) * .025);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-shell table[data-row-identity] tr > :not(:first-child, [colspan]) {
+    max-width: var(--value-width);
+  }
+  .admin-shell table[data-row-identity] .meal-plan-cell { min-width: 0; }
+  .admin-shell .meal-plan-cell textarea { width: min(12rem, calc(var(--space) * .56)); max-width: 100%; }
+  .admin-shell table[data-row-identity] :is(.cost-center-result, .status-badge) { white-space: normal; }
+}
+
+/* A document or Details must never push the sign of its balance under the
+   name. Keep the native cells, with a labelled value column on narrow screens.
+   This is also the fallback before enhancement or with scripts disabled. */
+.admin-shell .admin-table-scroll > table[data-money] {
+  min-width: 0;
+  width: 100%;
+}
+.admin-shell .admin-table-scroll > table[data-money] :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-table-scroll > table[data-money] :is(.status-badge, .cost-center-result) {
+  white-space: normal;
+}
+@container (max-width: 48rem) {
+  .admin-shell .admin-table-scroll:is(:not([data-has-horizontal-overflow]), :has(> [data-money="record"])) > table[data-money] {
+    display: block;
+
+    & :is(thead, tbody) { display: block; }
+    & thead tr { display: flex; flex-wrap: wrap; background: var(--admin-surface-muted); }
+    & thead tr:not(:has(button)), & th[data-sort="none"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & th:has(button) { flex: 1 1 auto; }
+    & tbody tr:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+      border-block-start: 1px solid var(--admin-line);
+    }
+    & :is(th, td):first-child:not([colspan]) {
+      position: relative;
+      min-width: 0;
+      max-width: none;
+    }
+    & td:first-child { grid-row: 1 / span 6; }
+    & td[colspan] { grid-column: 1 / -1; }
+    & td[data-label]:not(:first-child) {
+      grid-column: 2;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: baseline;
+      column-gap: .5rem;
+      min-width: 0;
+      max-width: none;
+      text-align: end;
+      padding: .4rem .5rem;
+    }
+    & td[data-label]:not(:first-child)::before {
+      content: attr(data-label);
+      color: var(--admin-muted);
+      font: 600 .78rem/1.35 var(--font-body, sans-serif);
+      margin-inline-end: auto;
+    }
+    & td[data-label]:has(.button)::before { content: none; }
+    & .button { max-width: 100%; white-space: normal; }
+  }
+}
+
+/* Only the enhanced comparisons scroll by column. Two short fields (e.g.
+   status and nights) share a stop. A monetary value gets its own stop.
+   Use the same identity width for focus and snapping, with rounding room. */
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow]:has(> [data-money]:not([data-money="record"])) {
+  --pinned: calc(var(--comparison-width) * .35);
+  --page: calc(var(--comparison-width) - var(--pinned));
+  scroll-padding-inline-start: calc(var(--pinned) - 2px);
+  scroll-snap-type: x mandatory;
+}
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow] > table[data-money]:not([data-money="record"]) {
+  @container (max-width: 40rem) {
+    --identity-width: var(--pinned);
+    table-layout: fixed;
+
+    & th:first-child { width: var(--pinned); }
+    & th:not(:first-child) {
+      width: calc(var(--page) / 2);
+      scroll-snap-align: end;
+    }
+    & th:last-child, &[data-money="balances"] th.finance-amount { width: var(--page); }
+  }
+}
+
+/* With scripts disabled the browser can leave a partially visible edit
+   link at the right edge when tabbing from the shift checkbox. */
+.admin-shell .admin-table-scroll:not([data-has-horizontal-overflow]) td.shift-action:focus-within {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--admin-surface);
+}
+.admin-shell table[data-row-identity] th:has(> .table-sort-button) { padding-block: 5px; }
+
+/* Keep the address and retry action together above the card breakpoint. */
+.admin-shell .email-deliveries :is(th, td, .button) { overflow-wrap: anywhere; }
+.admin-shell .email-deliveries .button { white-space: normal; }
+@media (min-width: 781px) {
+  .admin-shell .email-deliveries { table-layout: fixed; }
+  .admin-shell .email-deliveries .button { max-width: 100%; padding-inline: .4rem; }
+  .admin-shell .email-deliveries :is(th, td) { padding-inline: min(.75rem, 1vw); }
+  .admin-shell .email-deliveries th:last-child { width: 21%; }
+  /* A wide viewport can still leave very little space after the sidebar
+     and enlarged text. Group the address with its action in that case. */
+  .admin-shell .admin-table-scroll:has(> .email-deliveries) { container-type: inline-size; }
+  @container (max-width: 30rem) {
+    .admin-shell .admin-table-scroll > .email-deliveries {
+      display: block;
+
+      & :is(thead, tbody) { display: block; }
+      & tr:not([hidden]) { display: flex; flex-wrap: wrap; }
+      & th { flex: 1 1 auto; }
+      & td { flex: 1 1 9rem; min-width: 0; padding: .35rem .5rem; }
+      & td:first-child { order: -2; flex-basis: 100%; }
+      & td:last-child { order: -1; flex-basis: 100%; }
+      & td:not(:last-child)::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--admin-muted);
+        font-size: .78rem;
+        font-weight: 700;
+      }
+    }
+  }
+}
+
+/* Keep the supplementary identity in the no-JS state. Make it width-neutral
+   so showing it cannot create the overflow that controls its visibility. */
+.admin-shell .row-identity-context {
+  display: block;
+  contain: inline-size;
+  color: var(--admin-muted);
+}
+.admin-shell .admin-table-scroll[data-has-horizontal-overflow="false"] > table[data-row-identity] .row-identity-context {
+  display: none;
+}
+
 .admin-shell .admin-table-scroll > .pending-registration-table {
   min-width: 62rem;
   table-layout: fixed;
@@ -405,8 +601,8 @@ body:has(.admin-shell) {
 }
 .admin-shell .camp-task-nav__groups :is(a, button, h2, summary)[data-nav-icon]::before {
   content: "";
-  flex: 0 0 1.35rem;
-  width: 1.35rem;
+  flex: 0 0 1rem;
+  width: 1rem;
   height: 1rem;
   background-color: currentColor;
   mask: var(--admin-menu-row-icon) center / 1rem 1rem no-repeat;
@@ -432,19 +628,41 @@ body:has(.admin-shell) {
   top: calc(100% + .35rem);
   right: 0;
   display: grid;
-  gap: .45rem;
-  min-width: min(16rem, calc(100vw - 2rem));
-  max-height: 70vh;
+  gap: 4px;
+  width: min(18rem, 100vw - 32px - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
+  max-height: max(88px, 100dvh - 13rem - var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom));
   overflow: auto;
-  padding: .75rem;
+  padding: 8px;
   border: 1px solid var(--admin-line);
-  border-radius: var(--admin-radius);
+  border-radius: 12px;
   background: var(--admin-surface);
   box-shadow: 0 8px 24px rgb(24 34 48 / .16);
 }
-.admin-shell .participant-more-actions__menu > *,
-.admin-shell .participant-more-actions__menu a.button,
-.admin-shell .participant-more-actions__menu button { width: 100%; justify-content: flex-start; }
+/* The toolbar stacks at 780px, placing the trigger at the start of its own row. */
+@media (max-width: 780px) {
+  .admin-shell .participant-more-actions__menu { left: 0; right: auto; }
+}
+.admin-shell .participant-more-actions__menu :is(a, button) {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--admin-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.admin-shell .participant-more-actions__menu button.button-danger { color: var(--admin-danger); }
+.admin-shell .participant-more-actions__menu :is(a, button):is(:hover, :focus-visible, :active) {
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.admin-shell .participant-more-actions__menu button.button-danger:is(:hover, :focus-visible, :active) {
+  color: var(--admin-danger);
+  background: var(--admin-danger-soft);
+}
 .admin-shell #participant-profile,
 .admin-shell #participant-accounting,
 .admin-shell #participant-bookings,
@@ -453,7 +671,12 @@ body:has(.admin-shell) {
 .admin-shell #participant-audit,
 .admin-shell #participant-settlements { scroll-margin-top: 1rem; }
 .admin-shell .admin-form-panel { max-width: 960px; margin-inline: auto; }
+.admin-shell .admin-form-panel:has(> .form-grid > :is(p, div) > input[type="checkbox"]) {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 12px;
+}
 .admin-shell .admin-form-panel .form-grid > p { display: grid; gap: .35rem; }
+.admin-shell .admin-form-panel .form-grid:where(:has(input[type="checkbox"])) > p { gap: 4px; }
 .admin-shell .admin-form-panel.participant-entry { max-width: 42rem; }
 .admin-shell .page-heading .form-context-person {
   display: flex;
@@ -468,8 +691,8 @@ body:has(.admin-shell) {
 .admin-shell .participant-entry .form-actions { flex-wrap: wrap; border-top: 1px solid var(--admin-line); padding-top: 1rem; }
 .admin-shell .participant-entry :is(input, select, button, .button) { min-height: 44px; }
 .admin-shell .participant-entry .form-grid label { display: flex; align-items: end; }
-.admin-shell [data-entry-status]:not(:empty),
-#contextual-dialog:has([data-entry-name]) [data-contextual-status]:not(:empty) {
+.admin-shell [data-entry-status]:not(:empty, .error),
+#contextual-dialog:has([data-entry-name]) [data-contextual-status]:not(:empty, .error) {
   padding: .5rem 1rem;
   border-radius: var(--admin-radius-small);
   color: var(--admin-text);
@@ -485,6 +708,7 @@ body:has(.admin-shell) {
 .admin-shell [data-entry-name] .button[inert] { opacity: .6; cursor: not-allowed; }
 @media (max-height: 400px) {
   #contextual-dialog:has([data-entry-name]) { padding-block: .75rem; gap: .5rem; }
+  #template-dialog .dialog-body { padding-block-end: 6px; }
 }
 @media (min-width: 720px) {
   .admin-shell .participant-entry .form-grid:has(input[name="paid_on"]) {
@@ -640,6 +864,31 @@ body:has(.admin-shell) {
 .admin-shell dialog .admin-table-scroll > table { min-width: 0; }
 .admin-shell dialog :focus-visible { outline-offset: 1px; }
 
+/* The editable dialogs add a third, non-scrolling action row to the common frame. */
+.admin-shell .admin-dialog:modal:not(.cost-center-dialog) { grid-template-rows: auto minmax(0, 1fr) auto; }
+.admin-shell .admin-dialog .dialog-body { padding-block: 4px; }
+.admin-shell .cost-center-dialog :is(h3, p) { margin: 0; }
+.admin-shell .cost-center-dialog .dialog-body { gap: 16px; }
+.admin-shell .cost-center-dialog .finance-table-section { gap: 8px; }
+/* WebKit can round the final amount cell beyond the table's right edge. */
+.admin-shell .cost-center-dialog .admin-table-scroll { padding-inline-end: 1px; }
+.admin-shell .admin-dialog .dialog-actions {
+  flex-direction: row;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.admin-shell .admin-dialog .dialog-actions button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+@media (forced-colors: active) {
+  .admin-shell .admin-dialog :focus-visible { outline-color: CanvasText; }
+}
+
 /* Global application navigation. Details remains usable without JavaScript. */
 html:has(.admin-shell) {
   scroll-padding-top: calc(5rem + var(--mobile-safe-area-top));
@@ -653,8 +902,12 @@ body:has(.admin-shell) .admin-topbar {
   color: var(--admin-text);
   border-bottom: 1px solid var(--admin-line);
 }
-body:has(.admin-shell) .admin-topbar .nav-link { white-space: nowrap; }
-body:has(.admin-shell) .camp-task-nav__groups a[aria-current] {
+body:has(.admin-shell) .admin-topbar .nav-link {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body:has(.admin-shell) .admin-topbar .nav-link[aria-current] {
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
@@ -710,10 +963,10 @@ body:has(.admin-shell) .appearance-controls .appearance-switch {
   background: var(--admin-surface);
   color: var(--admin-text);
 }
-body:has(.admin-shell) .appearance-controls .appearance-switch__track { background: var(--admin-surface-muted); }
-body:has(.admin-shell) .appearance-controls .appearance-switch[aria-checked="true"] .appearance-switch__track {
-  border-color: var(--admin-accent);
-  background: var(--admin-accent);
+@media not (forced-colors: active) {
+  body:has(.admin-shell) .appearance-controls .appearance-switch[aria-checked="true"] .appearance-switch__track {
+    border-color: var(--admin-accent);
+  }
 }
 .admin-shell .camp-task-nav:not([open]) .camp-task-nav__groups,
 .admin-shell .participant-more-actions:not([open]) .participant-more-actions__menu,
@@ -947,6 +1200,25 @@ body.admin-redesign-root textarea { border-color: var(--border-color); border-ra
 body.admin-redesign-root select { background-color: var(--body-bg); color: var(--body-fg); }
 body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+body.admin-redesign-root .selector-chosen-title,
+body.admin-redesign-root .selector-chosen .list-footer-display {
+  background: var(--header-bg);
+  color: var(--header-link-color);
+}
+body.admin-redesign-root .selector-chosen .list-footer-display__clear { color: inherit; }
+body.admin-redesign-root .selector ul.selector-chooser { width: max-content; height: auto; }
+/* Keep exactly one 24px cell of Django's arrow sprite inside each 44px target. */
+body.admin-redesign-root .selector-chooser button {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 50%;
+  background-color: var(--primary-fg);
+  background-origin: content-box;
+  background-clip: content-box;
+}
+
 @media (min-width: 1101px) {
   /* Horizontal clipping must not turn the body into the sidebar's scroll container. */
   body:has(.admin-shell .camp-task-nav) { overflow-x: clip; }
@@ -955,7 +1227,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     overflow-y: auto;
   }
 }
-@media (max-width: 1100px) {
+@media (width < 1101px) {
   .admin-shell:has(.camp-task-nav) { grid-template-columns: 1fr; }
   .admin-shell:has(.camp-task-nav) .camp-context-nav,
   .admin-shell:has(.camp-task-nav) .camp-task-nav,
@@ -966,7 +1238,10 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .camp-task-nav__groups > :is(section, details) { align-content: start; }
 }
 @media (max-width: 900px) {
-  .admin-shell.page { width: min(100% - 1.5rem, 760px); margin-block: 1rem 2rem; }
+  .admin-shell.page {
+    width: min(100% - 32px - 2 * max(var(--mobile-safe-area-left), var(--mobile-safe-area-right)), 760px);
+    margin-block: 1rem 2rem;
+  }
   .admin-shell .camp-overview h1,
   .admin-shell .camp-overview h2 { min-width: 0; overflow-wrap: break-word; }
   .admin-shell .table-tools label.table-tools__sort { display: inline-flex; }
@@ -1073,6 +1348,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .camp-overview .responsive-record-table input,
   .admin-shell .camp-overview .responsive-record-table select { max-width: 100%; }
   .admin-shell .camp-overview .responsive-record-table [data-label="Kategorie"] { overflow-wrap: break-word; }
+}
+@media (width < 1101px) {
   body:has(.admin-shell) .admin-topbar { align-items: center; flex-wrap: wrap; gap: .5rem; }
   body:has(.admin-shell) .admin-brand { flex: 1 1 auto; justify-content: flex-start; min-width: 0; }
   body:has(.admin-shell) .admin-brand__copy { max-width: 13rem; min-width: 0; }
@@ -1133,6 +1410,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     white-space: normal;
     overflow-wrap: anywhere;
   }
+}
+@media (max-width: 900px) {
   body.admin-redesign-root #content { width: calc(100% - 1.5rem); padding-inline: 0; }
   body.admin-redesign-root.dashboard #content { grid-template-columns: minmax(0, 1fr); margin-block: .75rem; }
   body.admin-redesign-root.dashboard .titles-and-tools { grid-row: 1; }
@@ -1141,7 +1420,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   body.admin-redesign-root #content-main.app-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .admin-shell.page { width: calc(100% - 1rem); margin-block: .75rem 1.5rem; }
+  .admin-shell.page { margin-block: .75rem 1.5rem; }
+  .admin-shell.page:has(.admin-form-panel input[name="username"]) { margin-top: 1rem; }
   .admin-shell .camp-detail-heading { align-items: stretch; }
   .admin-shell .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
   .admin-shell .metric { padding: .55rem; }
@@ -1259,17 +1539,22 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     border-top: 0;
   }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups :is(h2, summary) {
-    margin: .6rem .5rem .25rem;
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups > :is(section, details) > :is(h2, summary) {
+    margin: 0;
+    min-height: 44px;
+    padding-inline: 12px;
     color: var(--muted);
+    font-family: Archivo, system-ui, sans-serif;
     font-size: .75rem;
+    font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
   }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups a {
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups :is(a, button) {
     min-height: 44px;
     padding: .5rem .75rem;
+    gap: 8px;
   }
 
   .admin-shell.page:has(.camp-task-nav) {
@@ -1293,7 +1578,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 .admin-settings-icon,
 .admin-bottom-nav { display: none; }
 
-@media (max-width: 900px) {
+@media (width < 1101px) {
   body:has(.admin-global-menu) .admin-topbar {
     display: flex;
     flex-direction: row;
@@ -1336,9 +1621,9 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     display: grid;
     place-items: center;
     align-content: center;
-    flex: 1;
+    flex: 1 1 max-content;
     min-height: 48px;
-    min-width: 0;
+    min-width: 44px;
     padding: 4px;
     border: 0;
     border-radius: var(--radius-sm);
@@ -1346,21 +1631,27 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     color: var(--text);
     font-size: .75rem;
     font-weight: 700;
+    line-height: 1.25;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
-  .admin-bottom-nav > :is(a, button):hover,
+  .admin-bottom-nav > :is(a, button):is(:hover, :focus-visible, :active),
   .admin-bottom-nav > [aria-current],
   .admin-bottom-nav > [aria-expanded="true"] {
     background: var(--accent-soft);
     color: var(--accent);
   }
 
-  .admin-bottom-nav span { font-size: 1.125rem; line-height: 1.1; }
+  .admin-bottom-nav > [data-nav-icon]::before { width: 18px; height: 18px; }
+  .admin-bottom-nav > [aria-current] {
+    box-shadow: inset 0 -3px currentColor;
+  }
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) {
     scroll-padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
+  /* Leave room for a second line in the bottom bar when text is enlarged. */
+  .admin-shell .participant-more-actions__menu { scroll-margin-block-end: 1.25rem; }
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .site-footer {
     padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
@@ -1368,7 +1659,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     margin-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
   /* Editors and meal managers have no site footer to clear the bottom navigation. */
-  html[data-admin-mobile-menu="combined"] .admin-shell.page:has(.email-recipient-form):not(:has(+ .site-footer)) {
+  html[data-admin-mobile-menu="combined"] .admin-shell.page:has(.email-recipient-form, .participant-import, .pending-registrations, #pending-expenses, #template-dialog):not(:has(+ .site-footer)) {
     margin-bottom: calc(5rem + var(--mobile-safe-area-bottom));
   }
 }
@@ -1430,14 +1721,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   }
 }
 
-@media (max-width: 560px) {
-  .admin-shell.page:has(.camp-overview, .camp-participants-list, .legal-layout, .smtp-settings, .consent-review),
-  .admin-shell.page:has(.email-recipient-form),
-  .admin-shell.page:has([data-admin-directory-heading]) {
-    width: calc(100% - 32px);
-  }
-}
-
 .admin-detail-grid {
   display: grid;
   align-items: start;
@@ -1470,10 +1753,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 .admin-detail-metrics { margin-block-end: 24px; }
 
 @media (max-width: 560px) {
-  .admin-shell.page:has(.admin-detail-grid, .admin-detail-metrics) {
-    width: calc(100% - 32px);
-  }
-
   .admin-content:has(.admin-detail-metrics) > .page-heading > .actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1628,6 +1907,68 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   vertical-align: middle;
   cursor: pointer;
 }
+
+/* Keep the label and field together. The control itself remains a full touch target. */
+.admin-shell :is(.admin-form-panel, .price-rule-dialog) .form-grid:where(:has(input[type="checkbox"]))
+  :is(input:not([type="checkbox"], [type="radio"]), select, button) {
+  min-height: 44px;
+  border-radius: 8px;
+}
+.admin-shell .admin-form-panel .form-grid:where(:has(input[type="checkbox"])) textarea { border-radius: 8px; }
+.admin-shell :is(.admin-form-panel, .price-rule-dialog) .form-grid:where(:has(input[type="checkbox"]))
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not([aria-invalid="true"]) {
+  border-color: var(--line-strong);
+}
+.admin-form-panel:not(.participant-entry) .form-grid:where(:has(input[type="checkbox"]))
+  > :is(p, div) > label:has(+ input:not([type="checkbox"]), + select, + textarea),
+.admin-form-panel .price-rule-form label:has(+ .errorlist),
+.price-rule-dialog .form-grid label:not(.price-rule-check-label) {
+  min-height: 0;
+}
+/* Django renders a checkbox after its label. Share one grid row, also with help text. */
+.admin-shell .admin-form-panel .form-grid > :is(p, div):has(> input[type="checkbox"]) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.admin-form-panel .form-grid > :is(p, div) > label:has(+ input[type="checkbox"]) {
+  grid-area: 1 / 1;
+  padding-inline-start: 26px;
+}
+.admin-shell .admin-form-panel .form-grid > :is(p, div):has(> input[type="checkbox"]) > input[type="checkbox"] {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+.admin-shell .shift-choice { width: 44px; text-align: center; }
+.admin-shell .shift-choice > label { justify-content: center; }
+.admin-shell :is(.shift-choice, .admin-form-panel .form-grid:not(.price-rule-form) > p, .price-rule-check-label) input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* On the standalone price form, retain the direct 44px target as well as the label. */
+.admin-shell .price-rule-form > div:not(.form-actions) {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.admin-shell .price-rule-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin-shell .price-rule-form legend { padding: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+.admin-shell .price-rule-form fieldset label { width: 100%; padding: 0; gap: 0; }
+/* WebKit can move radio focus with the arrow keys without matching :focus-visible. */
+.admin-shell .price-rule-form input[type="radio"]:focus {
+  outline-style: solid;
+  outline-width: 3px;
+}
+.admin-form-panel .form-grid.price-rule-form > div > label:has(+ input[type="checkbox"]) {
+  padding-inline-start: 44px;
+}
 .admin-content :is(.message, p, .hint) a:not(.button, .button-link) {
   text-decoration: underline;
   text-underline-offset: .15em;
@@ -1639,3 +1980,56 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   margin-inline-start: .25rem;
 }
 .admin-shell [data-kjfp-navigation][hidden] { display: none; }
+
+/* Keep the field and the correction together, including after a server round trip. */
+dialog:is(#template-dialog, #reject-dialog, .registration-review, #contextual-dialog:has([data-entry-name])) {
+  border-radius: 16px;
+}
+:is(#template-dialog, #reject-dialog, .participant-import) {
+  padding: clamp(16px, 3vw, 24px);
+}
+.admin-shell :is(.panel.participant-import, .panel.participant-entry, .panel.camp-settings__card) {
+  border-radius: 12px;
+}
+.registration-review [data-youth-group-rates] label {
+  display: grid;
+  gap: 4px;
+}
+.registration-review .registration-pin { margin-block-end: 12px; }
+:is(#template-dialog, #reject-dialog, [data-entry-name]:has([name="quantity"])) label {
+  min-height: 0;
+}
+#template-dialog { width: min(36rem, 100vw - 1.5rem); }
+#template-dialog:not(:modal) { margin: auto; }
+:is(#template-dialog, #reject-dialog, .registration-review, .price-rule-form) .errorlist {
+  margin: 0;
+}
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, #contextual-dialog:has([name="quantity"])) :is(input:not([type="checkbox"]), select, button, .button) {
+  min-height: 44px;
+}
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, .participant-entry, #contextual-dialog:has([data-entry-name]), .camp-settings) :is(input:not([type="checkbox"]), select, textarea, button:not([role="switch"]), .button) {
+  border-radius: 8px;
+}
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings) :is(input:not([type="checkbox"]), select, textarea) {
+  border-color: var(--line-strong);
+}
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings, .price-rule-form) [aria-invalid="true"]:not([type="checkbox"]) {
+  border-color: var(--danger);
+}
+/* WebKit can focus a native time segment without matching :focus-visible. */
+#template-dialog input[type="time"]:focus,
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings) :is(input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.participant-import.stack, .participant-import .stack { gap: 16px; }
+.participant-import .message { margin: 0; }
+/* Keep the focused field and its error visible after fonts load, even without JS. */
+html:has(:is(.registration-review, [data-entry-name]) [autofocus][aria-invalid="true"]) {
+  scroll-padding-bottom: calc(6rem + var(--mobile-safe-area-bottom));
+}
+.participant-import h2 { scroll-margin-block-start: 16px; }
+.participant-import th { white-space: nowrap; }
+@media (max-width: 780px) {
+  .participant-import .admin-table-scroll { border: 0; border-radius: 0; }
+}

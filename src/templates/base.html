@@ -5,21 +5,22 @@
     {% include "includes/local_live_ui.html" %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{% block title %}Fliegerlager-Abrechnung{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
-    <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
+    <title>{% block title %}{{ title|default:"Verwaltung" }}{% endblock %} | {{ brand.name }}</title>
+    <link rel="icon" type="{% if brand.custom_logo %}image/png{% else %}image/svg+xml{% endif %}" href="{{ brand.logo }}">
+    <link rel="apple-touch-icon" sizes="192x192" href="{% if brand.custom_logo %}{{ brand.logo }}{% else %}{{ pwa_icon_url }}{% endif %}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
+    {% if brand.custom_name %}<meta name="apple-mobile-web-app-title" content="{{ brand.name }}{% if pwa_surface == 'admin' %} Verwaltung{% elif pwa_surface == 'central' %} Zentralkiosk{% endif %}">{% endif %}
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
-    <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
-    <script src="{% static 'billing/table_tools.js' %}?v=1" defer></script>
+    <script src="{% static 'billing/pwa.js' %}?v=4" defer></script>
+    <script src="{% static 'billing/table_tools.js' %}?v={{ pwa_cache_version }}" defer></script>
     <script src="{% static 'billing/admin-mobile-menu.js' %}"></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
     {% block passkey_scripts %}{% if user.is_authenticated and passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}">
+    <link rel="stylesheet" href="{% static 'billing/admin-redesign.css' %}?v={{ pwa_cache_version }}">
     <link rel="stylesheet" href="{% static 'billing/admin-mobile-menu.css' %}">
     {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}
     {% block profile_styles %}{% endblock %}
@@ -28,10 +29,10 @@
   <body>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
     {% block site_header %}<header class="topbar admin-topbar">
-      <a class="brand admin-brand" href="{% url 'camp-list' %}" aria-label="CampTower · Fliegerlager-Abrechnung">
-        <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
+      <a class="brand admin-brand" href="{% url 'camp-list' %}" aria-label="{{ brand.name }} · Fliegerlager-Abrechnung">
+        <img src="{{ brand.logo }}" alt="{{ brand.name }}">
         <span class="admin-brand__copy">
-          <span>CampTower</span>
+          <span{% if brand.custom_name %} style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"{% endif %}>{{ brand.name }}</span>
         {% if camp %}
             <span class="status-badge admin-brand__context">{{ camp.name }} · {{ camp.year }}</span>
         {% elif participant %}
@@ -120,9 +121,7 @@
         {% endwith %}
       {% endif %}
       <div class="admin-content">
-        {% for message in messages %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endfor %}
+        {% block page_messages %}{% include "includes/messages.html" %}{% endblock %}
         {% block content %}{% endblock %}
       </div>
     </main>

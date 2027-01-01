@@ -244,6 +244,49 @@ def test_worker_sends_one_private_information_message_from_web_configuration():
 
 
 @pytest.mark.django_db
+def test_meal_information_mime_preserves_confirmed_text_and_escapes_html(client):
+    sender = UserFactory(first_name="Team", last_name="A & B")
+    sender.groups.add(GroupFactory(name=HUEBERS_GROUP))
+    person = ParticipantFactory(email="gast@example.test")
+    configuration = EmailConfiguration.load()
+    configuration.enabled = True
+    configuration.from_email = "lager@example.test"
+    configuration.save()
+    client.force_login(sender)
+    url = reverse("information-email-compose", args=[person.camp_id])
+    assert url.encode() in client.get(reverse("camp-meal-overview", args=[person.camp_id])).content
+    subject = 'Abendessen <neu> & "Frist"'
+    body = "12.07.2030 um 18:00 Uhr\r\nPreis: 7,50 €\r\n\r\n<img src=x> &amp; 'Test'"
+    data = {"subject": subject, "body": body, "channels": "email", "participants": [str(person.pk)]}
+    preview = client.post(url, {**data, "action": "preview"})
+    assert not EmailDelivery.objects.exists()
+    confirm = {**data, "action": "confirm", "preview_token": preview.context["preview_token"]}
+    assert client.post(url, confirm).status_code == 302
+    client.post(url, confirm)
+    delivery = EmailDelivery.objects.get()
+    connection = get_connection("django.core.mail.backends.locmem.EmailBackend")
+    assert send_due_email_deliveries(connection=connection).sent == 1
+    assert send_due_email_deliveries(connection=connection).sent == 0
+    message = mail.outbox[0].message()
+    assert message.get_content_type() == "multipart/alternative"
+    plain, rich = message.iter_parts()
+    assert plain.get_content_type() == "text/plain"
+    assert rich.get_content_type() == "text/html"
+    expected = body.replace("\r\n", "\n") + "\n\n---\nGesendet von: Team A & B"
+    assert delivery.body_text.replace("\r\n", "\n") == expected
+    assert plain.get_content().replace("\r\n", "\n").rstrip("\n") == expected
+    html = rich.get_content()
+    assert '<html lang="de">' in html
+    assert 'name="viewport"' in html
+    assert "<main" in html
+    assert "Abendessen &lt;neu&gt; &amp; &quot;Frist&quot;</h1>" in html
+    assert "<p>12.07.2030 um 18:00 Uhr<br>Preis: 7,50 €</p>" in html
+    assert "<p>&lt;img src=x&gt; &amp;amp; &#x27;Test&#x27;</p>" in html
+    assert "<img" not in html
+    assert "Gesendet von: Team A &amp; B" in html
+
+
+@pytest.mark.django_db
 def test_worker_attaches_pdf_from_selected_settlement_snapshot():
     admin = SuperUserFactory()
     participant = ParticipantFactory(first_name="Ada", last_name="Lovelace", email="ada@example.test")

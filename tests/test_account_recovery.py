@@ -31,6 +31,7 @@ from billing.models import (
     EmailBatch,
     EmailConfiguration,
     EmailDelivery,
+    InstanceBranding,
     ParticipantFamilyMember,
     ParticipantFamilyMemberPin,
     ParticipantPin,
@@ -47,6 +48,25 @@ from billing.recovery_tokens import (
 )
 from config.settings import _validate_account_recovery_public_origin
 from tests.factories import ParticipantFactory, ParticipantFamilyMemberFactory, SuperUserFactory, UserFactory
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_invalid_recovery_offers_new_request_without_sending_or_identifying_an_account(client, method):
+    url = reverse("account-recovery-confirm", args=["unbrauchbarer-link"])
+    response = getattr(client, method)(url)
+    assert response.status_code == 400
+    html = response.content.decode()
+    request_url = reverse("account-recovery-request")
+    assert f'href="{request_url}"' in html
+    assert html.index("Neuen Link anfordern") < html.index("Zum Admin-Login")
+    assert f'href="{reverse("login")}"' in html
+    assert "unbrauchbarer-link" not in html and "@example.test" not in html
+    assert client.get(request_url).status_code == 200
+    assert not AccountRecoveryDeliveryRequest.objects.exists()
+    assert not AccountRecoveryToken.objects.exists()
+    assert not EmailBatch.objects.exists()
+    assert not EmailDelivery.objects.exists()
+    assert not mail.outbox
 
 
 def _send_recovery_emails(*, expected_failed: int = 0):
@@ -552,6 +572,7 @@ def test_admin_recovery_queues_email_and_push_without_disclosing_account(client,
     delivery = EmailDelivery.objects.get()
     assert delivery.recipient_email == "ada@example.test"
     assert delivery.subject == "Passwort zurücksetzen"
+    assert "Administrationskonto ada bei CampTower" in delivery.body_text
     message = PushMessage.objects.get(subscription=subscription)
     assert message.category == "account_security"
     assert message.title == "Passwort zurücksetzen"
@@ -1763,3 +1784,18 @@ def test_email_settings_excludes_system_recovery_batches(client):
     assert client.get(reverse("email-batch-detail", args=[recovery_batch.pk])).status_code == 404
     delivery = recovery_batch.deliveries.get()
     assert client.post(reverse("email-delivery-retry", args=[delivery.pk])).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("name,expected", [("See & <Süd>", "See & <Süd>"), ("ACCOUNT_RECOVERY_TOKEN", "CampTower")])
+def test_recovery_keeps_brand_at_queue_time(client, name, expected):
+    UserFactory(username="testadmin", email="admin@example.test")
+    InstanceBranding.objects.create(pk=1, display_name=name)
+    client.post(reverse("account-recovery-request"), {"identifier": "testadmin"})
+    send_due_account_recovery_requests()
+    InstanceBranding.objects.update(display_name="Neue Installation")
+    _send_recovery_emails()
+    email = mail.outbox[0]
+    assert f"Administrationskonto testadmin bei {expected}" in email.body
+    assert "<Süd>" not in email.alternatives[0].content
+    assert "Neue Installation" not in email.body

@@ -73,6 +73,12 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
 
   const announcer = dialog.locator("#wizard-step-announcer");
   await expect(announcer).toHaveText(/Schritt 2 von 4/);
+  const current = dialog.locator('[aria-current="step"] .wizard-progress__label');
+  await expect(current).toHaveText("Aufenthalt");
+  await expect(current).toHaveCSS("text-decoration-line", "underline");
+  const completed = dialog.locator(".wizard-progress__step.is-completed .wizard-progress__label");
+  await expect(completed).toHaveText("Person");
+  expect(await completed.evaluate(label => getComputedStyle(label, "::before").content)).toContain("✓");
   await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-desktop.png") });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -84,7 +90,21 @@ test("Kiosk self-registration wizard manages step focus and announcements", { ta
   const step1Title = dialog.getByRole("heading", { name: "Persönliche Angaben" });
   await expect(step1Title).toBeFocused();
   await expect(announcer).toHaveText(/Schritt 1 von 4/);
+  await expect(current).toHaveText("Person");
+  await expect(completed).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("kiosk-wizard-mobile.png") });
+});
+
+test("Kiosk help keeps written instructions without animated examples under reduced motion", { tag: "@cross-browser" }, async ({ page }) => {
+  await openKiosk(page, "/kiosk/login/");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/help/");
+  const examples = page.locator(".guide-media img");
+  await expect(examples).toHaveCount(5);
+  await expect(page.locator(".guide-media img:visible")).toHaveCount(0);
+  await expect(page.locator("#kiosk-login .guide-step-list")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(examples.first()).toBeVisible();
 });
 
 test("Kiosk dialog sets initial focus and restores focus to trigger on close", { tag: "@cross-browser" }, async ({ page }) => {
@@ -108,4 +128,18 @@ test("Kiosk dialog sets initial focus and restores focus to trigger on close", {
   await cancelButton.click();
   await expect(dialog).not.toBeVisible();
   await expect(registerButton).toBeFocused();
+});
+
+test("Rubber-band scrolling cannot expose the skip link before keyboard focus", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/kiosk/access/");
+  const link = page.locator(".skip-link");
+  await expect(link).toHaveCSS("clip-path", "inset(50%)");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("clip-path", "none");
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+  await expect(link).toHaveCSS("clip-path", "inset(50%)");
 });

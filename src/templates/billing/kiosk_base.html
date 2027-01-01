@@ -1,19 +1,23 @@
-{% load static %}
+{% load static offline %}
 <!doctype html>
 <html lang="de" data-pwa-worker="{{ pwa_worker_url }}" data-pwa-scope="{{ pwa_worker_scope }}">
   <head>
     {% include "includes/local_live_ui.html" %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{% block title %}Kiosk{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'billing/camptower-logo.svg' %}">
-    <link rel="apple-touch-icon" sizes="192x192" href="{{ pwa_icon_url }}">
+    <title>{% block title %}Kiosk{% endblock %} | {{ brand.name }}</title>
+    <link rel="icon" type="{% if brand.custom_logo %}image/png{% else %}image/svg+xml{% endif %}" href="{{ brand.logo }}">
+    <link rel="apple-touch-icon" sizes="192x192" href="{% if brand.custom_logo %}{{ brand.logo }}{% else %}{{ pwa_icon_url }}{% endif %}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">
+    {% if brand.custom_name %}<meta name="apple-mobile-web-app-title" content="{{ brand.name }}{% if pwa_surface == 'admin' %} Verwaltung{% elif pwa_surface == 'central' %} Zentralkiosk{% endif %}">{% endif %}
     <meta name="theme-color" content="#1f5d42">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <script src="{% static 'billing/theme.js' %}?v=4"></script>
     <script src="{% static 'billing/dialog-scroll-lock.js' %}?v=1"></script>
-    <script src="{% static 'billing/pwa.js' %}?v=3" defer></script>
+    {% if offline_shifts %}
+      <script src="{% static 'billing/offline-shifts.js' %}" defer></script>
+    {% endif %}
+    <script src="{% static 'billing/pwa.js' %}?v=4" defer></script>
     <link rel="stylesheet" href="{% static 'billing/app-v8.css' %}">
     <link rel="stylesheet" href="{% static 'billing/kiosk-shell-layout.css' %}">
     <script src="{% static 'billing/contextual-dialog.js' %}" defer></script>
@@ -24,10 +28,10 @@
     {% block site_header %}<header class="topbar kiosk-topbar">
       <div class="kiosk-topbar__brand">
         <a class="brand kiosk-brand" href="{{ kiosk_urls.login }}">
-          <img src="{% static 'billing/camptower-logo.svg' %}" alt="CampTower">
+          <img src="{{ brand.logo }}" alt="{{ brand.name }}">
           <span class="kiosk-brand__copy">
             {% if kiosk_access_prompt %}
-              <span class="kiosk-brand__label">CampTower</span>
+              <span class="kiosk-brand__label"{% if brand.custom_name %} style="overflow-wrap:anywhere"{% endif %}>{{ brand.name }}</span>
               <span class="kiosk-brand__context">Lagerzugang</span>
             {% else %}
               <span class="kiosk-brand__label">Kiosk</span>
@@ -36,29 +40,27 @@
         </a>
         {% include "includes/theme_toggle.html" %}
       </div>
-      <div class="kiosk-header-actions">
-        {% block kiosk_install %}
-        {% if kiosk_mode == "private" and not kiosk_access_prompt %}
-          <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
-        {% endif %}
-        {% endblock %}
-        {% include "includes/kiosk_countdown.html" %}
-        <nav class="kiosk-nav">
-          {% block kiosk_nav %}{% endblock %}
-        </nav>
-      </div>
+      {% if not stale_form and not kiosk_access_prompt %}
+        <div class="kiosk-header-actions">
+          {% block kiosk_install %}
+          {% if kiosk_mode == "private" %}
+            <button class="button button-secondary" type="button" data-pwa-install hidden>Installieren</button>
+          {% endif %}
+          {% endblock %}
+          {% include "includes/kiosk_countdown.html" %}
+          <nav class="kiosk-nav">
+            {% block kiosk_nav %}{% endblock %}
+          </nav>
+        </div>
+      {% endif %}
     </header>{% endblock %}
+    {% if offline_shifts and participant and not active_family_member and participant|offline_adult %}
+      <div role="status" aria-atomic="true" class="shift-sync-status" hidden>
+        <a href="{% url 'pwa-offline-shifts' %}" class="offline-page__status" id="shift-sync-link" data-cache="{{ offline_cache }}" data-logout-tag="{% logout_tag request %}"></a>
+      </div>
+    {% endif %}
     <main id="main-content" class="page kiosk-page" tabindex="-1">
-      {% for message in messages %}
-        {% if message.extra_tags == "kiosk-checkin-error" %}
-          <section class="message {{ message.tags }}" role="alert">
-            <strong>Check-in konnte nicht gespeichert werden</strong>
-            <p>{{ message }}</p>
-          </section>
-        {% else %}
-          <section class="message {{ message.tags }}" role="status">{{ message }}</section>
-        {% endif %}
-      {% endfor %}
+      {% include "includes/messages.html" %}
       {% block content %}{% endblock %}
     </main>
     <footer class="site-footer kiosk-site-footer{% if participant and kiosk_mode == 'private' and not request.kiosk_consent_pending %} kiosk-site-footer--mobile-nav{% endif %}">
@@ -79,18 +81,18 @@
     {% if participant and kiosk_mode == "private" and not request.kiosk_consent_pending %}
       <nav class="kiosk-mobile-bottom-nav" aria-label="Mobile Navigation">
         <a href="{{ kiosk_urls.home }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-home' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-home' %} aria-current="page"{% endif %}>
-          <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m2 8 6-5 6 5v6H9v-4H7v4H2z"/></svg>
+          <span class="kiosk-emoji" aria-hidden="true">⛺</span>
           <span class="kiosk-mobile-bottom-nav__label">Kiosk</span>
         </a>
         {% if kiosk_features.meals and not is_pre_camp and not is_post_camp %}
           <a href="{{ kiosk_urls.home }}#essen" class="kiosk-mobile-bottom-nav__item">
-            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2v5m3-5v5M3 6c0 2 3 2 3 0M4.5 8v6m7-12c-2 1-2 4-2 6h2v6"/></svg>
+            <span class="kiosk-emoji" aria-hidden="true">🍽️</span>
             <span class="kiosk-mobile-bottom-nav__label">Essen</span>
           </a>
         {% endif %}
         {% if kiosk_features.shifts and not is_pre_camp and not is_post_camp %}
           <a href="{{ kiosk_urls.shifts }}" class="kiosk-mobile-bottom-nav__item{% if request.resolver_match.url_name == 'kiosk-shifts' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'kiosk-shifts' %} aria-current="page"{% endif %}>
-            <svg class="kiosk-mobile-bottom-nav__icon" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3V2m6 1V2M2 5h12M2 3h12v11H2zm2 7 2 2 5-5"/></svg>
+            <span class="kiosk-emoji" aria-hidden="true">📋</span>
             <span class="kiosk-mobile-bottom-nav__label">Dienste</span>
           </a>
         {% endif %}
@@ -100,9 +102,11 @@
         </a>
       </nav>
     {% endif %}
-    <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
-      {% csrf_token %}
-    </form>
+    {% if not stale_form %}
+      <form id="kiosk-logout-form" method="post" action="{{ kiosk_urls.logout }}" hidden>
+        {% csrf_token %}
+      </form>
+    {% endif %}
     {% if kiosk_mode == "private" and not kiosk_access_prompt %}
       {% include "includes/pwa_install_dialog.html" %}
     {% endif %}
@@ -115,6 +119,9 @@
           const timerRoot = document.querySelector("[data-kiosk-countdown-root]");
           const timerValue = document.querySelector("[data-kiosk-countdown]");
           const timerAnnouncer = document.querySelector("[data-kiosk-countdown-announcer]");
+          const compactLabel = timerRoot?.querySelector(".kiosk-timer__label.sr-only");
+          const timerHome = document.createComment("kiosk-countdown");
+          timerRoot?.before(timerHome);
           const timeoutMs = Number(timerRoot?.dataset.timeoutMs || "120000");
           let deadline = Date.now() + timeoutMs;
           let timeoutId;
@@ -133,6 +140,15 @@
               return;
             }
 
+            // A native modal makes the header inert. Keep the same clock and
+            // live region in the active dialog, even when dialogs change.
+            const modal = document.activeElement?.closest("dialog:modal") || document.querySelector("dialog:modal");
+            if (timerRoot.parentElement !== (modal || timerHome.parentElement)) {
+              timerAnnouncer.textContent = "";
+              compactLabel?.classList.toggle("sr-only", !modal);
+              if (modal) modal.prepend(timerRoot, timerAnnouncer);
+              else timerHome.after(timerRoot, timerAnnouncer);
+            }
             const remainingMs = deadline - Date.now();
             timerValue.textContent = formatRemaining(remainingMs);
             timerRoot.classList.toggle("is-urgent", remainingMs <= 30000);
@@ -159,14 +175,19 @@
             intervalId = window.setInterval(updateTimer, 1000);
           };
 
-          ["pointerdown", "keydown", "touchstart", "mousemove", "scroll"].forEach((eventName) => {
-            window.addEventListener(eventName, resetTimeout, { passive: true });
+          // Scroll events can also come from focus, layout or scroll restoration.
+          const onInput = (event) => {
+            if (!event.isTrusted || Date.now() >= deadline) return;
+            if (event.type === "mousemove" && !event.movementX && !event.movementY) return;
+            if (event.type === "wheel" && !event.deltaX && !event.deltaY) return;
+            resetTimeout();
+          };
+          ["pointerdown", "keydown", "touchstart", "touchmove", "mousemove", "wheel"].forEach((eventName) => {
+            window.addEventListener(eventName, onInput, { passive: true, capture: true });
           });
-          document.addEventListener("visibilitychange", () => {
-            if (!document.hidden && !document.body.hidden) {
-              resetTimeout();
-            }
-          });
+          document.addEventListener("toggle", (event) => {
+            if (event.target instanceof HTMLDialogElement) updateTimer();
+          }, true);
           window.addEventListener("pagehide", (event) => {
             if (event.persisted) {
               window.clearTimeout(timeoutId);
@@ -177,7 +198,7 @@
         })();
       </script>
     {% endif %}
-    {% if participant %}
+    {% if participant or kiosk_signed_in and not stale_form %}
       <script nonce="{{ request.csp_nonce }}">
         (() => {
           const hideSignedInContent = () => {
@@ -193,7 +214,11 @@
           window.addEventListener("pageshow", (event) => {
             if (event.persisted) {
               hideSignedInContent();
-              window.location.reload();
+              {% if kiosk_signed_in %}
+                window.location.replace("{{ kiosk_urls.home }}");
+              {% else %}
+                window.location.reload();
+              {% endif %}
             }
           });
         })();
@@ -210,15 +235,15 @@
         }
       }, { once: true });
     </script>
-    <dialog id="kiosk-help-dialog" class="kiosk-dialog kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
+    <dialog id="kiosk-help-dialog" class="kiosk-dialog dialog-frame kiosk-dialog--compact" aria-labelledby="kiosk-help-title">
       <form method="dialog" class="dialog-heading">
         <div>
           <h2 id="kiosk-help-title">Kurzhilfe</h2>
           <p class="dialog-heading__meta" id="kiosk-help-meta" hidden></p>
         </div>
-        <button type="submit" class="button button-secondary dialog-close" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+        {% include "includes/dialog_close_button.html" with native=True only %}
       </form>
-      <div id="kiosk-help-content" class="kiosk-dialog-help">
+      <div id="kiosk-help-content" class="dialog-body kiosk-dialog-help">
       </div>
     </dialog>
     <script nonce="{{ request.csp_nonce }}">
@@ -246,10 +271,12 @@
 
         const show = (dialog, focusTarget) => {
           if (!dialog || dialog.open) return;
-          dialog.dispatchEvent(new CustomEvent("kiosk:dialog-opening", {
-            detail: { returning: Boolean(focusTarget?.isConnected && dialog.contains(focusTarget)) },
-          }));
+          const returning = Boolean(focusTarget?.isConnected && dialog.contains(focusTarget));
+          dialog.dispatchEvent(new CustomEvent("kiosk:dialog-opening", { detail: { returning } }));
           dialog.showModal();
+          if (!returning) {
+            dialog.querySelector(":scope > .dialog-body, :scope > .kiosk-menu")?.scrollTo({ top: 0, behavior: "instant" });
+          }
           window.requestAnimationFrame(() => {
             if (dialog.open) {
               if (focusTarget?.isConnected && dialog.contains(focusTarget)) {

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Abrechnungsläufe und Kostenstellen{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/camp-overview.css' %}">{% endblock %}
 {% block content %}
   <div class="camp-overview camp-finance-details">
@@ -39,23 +40,23 @@
     <div class="info-callout info-callout--compact">
       <strong>Kurzhilfe:</strong> Ein <em>Abrechnungslauf</em> friert den aktuellen Stand (Auslagen, Getränke, Dienste) dauerhaft ein. Erstelle ihn erst, wenn das Lager vorbei ist oder eine finale Zwischenabrechnung benötigt wird. Nach dem Fixieren können für diesen Lauf keine Änderungen mehr vorgenommen werden.
     </div>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-sortable>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Gespeicherte Abrechnungsläufe"><table class="finance-table" data-row-identity data-money="summary" data-sortable>
       <thead><tr><th>Version</th><th>Typ</th><th data-sort-type="date">Zeitpunkt</th><th>Bearbeiter</th><th data-sort-type="number">Teilnehmer</th><th class="finance-amount" data-sort-type="number">Offen</th></tr></thead>
       <tbody>
         {% for run in settlement_runs %}
           <tr>
             <td><a href="{% url 'settlement-run-detail' run.pk %}">V{{ run.version }}</a></td>
-            <td>{{ run.get_run_type_display }}</td>
-            <td data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
-            <td>
+            <td data-label="Typ">{{ run.get_run_type_display }}</td>
+            <td data-label="Zeitpunkt" data-sort-value="{{ run.created_at|date:'YmdHis' }}">{{ run.created_at }}</td>
+            <td data-label="Bearbeiter">
               {% if run.calculated_by %}
                 {{ run.calculated_by.email|default:run.calculated_by.username }}
               {% else %}
                 System
               {% endif %}
             </td>
-            <td>{{ run.participant_count }}</td>
-            <td class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
+            <td data-label="Teilnehmer">{{ run.participant_count }}</td>
+            <td data-label="Offen" class="finance-amount" data-sort-value="{{ run.balance }}">{{ run.balance|money_eur }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">Noch keine Abrechnungsläufe gespeichert.</td></tr>
@@ -121,7 +122,7 @@
   <section class="panel stack finance-table-section">
     <div class="finance-table-heading"><h2>Kostenstellenauswertung</h2></div>
     {% if cost_centers %}
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-sortable>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Kostenstellenauswertung"><table class="finance-table" data-row-identity data-money="record" data-sortable>
         <thead>
           <tr>
             <th>Kostenstelle</th>
@@ -135,98 +136,100 @@
           {% for code, data in cost_centers.items %}
             <tr>
               <td>{{ data.label }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
-              <td class="number finance-amount" data-sort-value="{{ data.balance }}">
+              <td data-label="Einnahmen" class="number finance-amount" data-sort-value="{{ data.income }}">{{ data.income|money_eur }}</td>
+              <td data-label="Ausgaben" class="number finance-amount" data-sort-value="{{ data.expense_total }}">{{ data.expense_total|money_eur }}</td>
+              <td data-label="Ergebnis" class="number finance-amount" data-sort-value="{{ data.balance }}">
                 <span class="cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}">
                   {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
                 </span>
               </td>
-              <td class="number">
-                <button type="button" class="button button-small button-secondary" data-dialog-open="cost-center-dialog-{{ forloop.counter }}">Details</button>
+              <td data-label="Details" class="number">
+                <button type="button" class="button button-small button-secondary" aria-haspopup="dialog" data-open-modal="cost-center-dialog-{{ forloop.counter }}">Details</button>
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table></div>
       {% for code, data in cost_centers.items %}
-        <dialog id="cost-center-dialog-{{ forloop.counter }}" closedby="any" class="kiosk-dialog kiosk-dialog--wide" aria-labelledby="cost-center-dialog-title-{{ forloop.counter }}">
+        <dialog id="cost-center-dialog-{{ forloop.counter }}" class="dialog-frame admin-dialog cost-center-dialog" aria-labelledby="cost-center-dialog-title-{{ forloop.counter }}">
           <form method="dialog" class="dialog-heading">
             <h2 id="cost-center-dialog-title-{{ forloop.counter }}">{{ data.label }}</h2>
-            <button type="submit" class="button button-secondary">Schließen</button>
+            {% include "includes/dialog_close_button.html" with native=True only %}
           </form>
-          <p>
-            Ergebnis:
-            <strong class="finance-amount cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}" data-sort-value="{{ data.balance }}">
-              {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
-            </strong>
-          </p>
+          <div class="dialog-body stack" tabindex="0" role="region" aria-label="Kostenstellendetails">
+            <p>
+              Ergebnis:
+              <strong class="finance-amount cost-center-result {% if data.balance > 0 %}cost-center-result-positive{% elif data.balance < 0 %}cost-center-result-negative{% else %}cost-center-result-neutral{% endif %}" data-sort-value="{{ data.balance }}">
+                {% if data.balance > 0 %}+{% endif %}{{ data.balance|money_eur }}
+              </strong>
+            </p>
 
-          <section class="stack finance-table-section">
-            <div class="finance-table-heading"><h3>Einnahmen</h3></div>
-            {% if data.income_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table class="finance-table" data-sortable>
-                <thead>
-                  <tr>
-                    <th data-sort-type="date">Datum</th>
-                    <th>Teilnehmer</th>
-                    <th>Beschreibung</th>
-                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for item in data.income_details %}
+            <section class="stack finance-table-section">
+              <div class="finance-table-heading"><h3>Einnahmen</h3></div>
+              {% if data.income_details %}
+                <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Einnahmendetails"><table class="finance-table" data-sortable>
+                  <thead>
                     <tr>
-                      {% if code == 'camp_flat' or code == 'subsidies' %}
-                        <td>{{ item.date|date:"d.m.Y"|default:"-" }}</td>
-                        <td>{{ item.participant.full_name }}</td>
-                        <td>{{ item.description }}</td>
-                        <td class="number finance-amount" data-sort-value="{{ item.total }}">{{ item.total|money_eur }}</td>
-                      {% else %}
-                        <td>{{ item.meal_date|date:"d.m.Y" }}</td>
-                        <td>
-                          {{ item.participant.full_name }}
-                          {% if item.family_member %}für {{ item.family_member.full_name }}{% endif %}
-                        </td>
-                        <td>{{ item.get_meal_display }}</td>
-                        <td class="number finance-amount" data-sort-value="{{ item.charge.total }}">{{ item.charge.total|money_eur }}</td>
-                      {% endif %}
+                      <th data-sort-type="date">Datum</th>
+                      <th>Teilnehmer</th>
+                      <th>Beschreibung</th>
+                      <th class="number finance-amount" data-sort-type="number">Betrag</th>
                     </tr>
-                  {% endfor %}
-                </tbody>
-              </table></div>
-            {% else %}
-              <p class="hint">Keine Einnahmen erfasst.</p>
-            {% endif %}
-          </section>
+                  </thead>
+                  <tbody>
+                    {% for item in data.income_details %}
+                      <tr>
+                        {% if code == 'camp_flat' or code == 'subsidies' %}
+                          <td>{{ item.date|date:"d.m.Y"|default:"-" }}</td>
+                          <td>{{ item.participant.full_name }}</td>
+                          <td>{{ item.description }}</td>
+                          <td class="number finance-amount" data-sort-value="{{ item.total }}">{{ item.total|money_eur }}</td>
+                        {% else %}
+                          <td>{{ item.meal_date|date:"d.m.Y" }}</td>
+                          <td>
+                            {{ item.participant.full_name }}
+                            {% if item.family_member %}für {{ item.family_member.full_name }}{% endif %}
+                          </td>
+                          <td>{{ item.get_meal_display }}</td>
+                          <td class="number finance-amount" data-sort-value="{{ item.charge.total }}">{{ item.charge.total|money_eur }}</td>
+                        {% endif %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table></div>
+              {% else %}
+                <p class="hint">Keine Einnahmen erfasst.</p>
+              {% endif %}
+            </section>
 
-          <section class="stack finance-table-section">
-            <div class="finance-table-heading"><h3>Ausgaben</h3></div>
-            {% if data.expense_details %}
-              <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table class="finance-table" data-sortable>
-                <thead>
-                  <tr>
-                    <th data-sort-type="date">Datum</th>
-                    <th>Antragsteller</th>
-                    <th>Beschreibung</th>
-                    <th class="number finance-amount" data-sort-type="number">Betrag</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for expense in data.expense_details %}
+            <section class="stack finance-table-section">
+              <div class="finance-table-heading"><h3>Ausgaben</h3></div>
+              {% if data.expense_details %}
+                <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ausgabedetails"><table class="finance-table" data-sortable>
+                  <thead>
                     <tr>
-                      <td>{% if expense.paid_on %}{{ expense.paid_on|date:"d.m.Y" }}{% else %}{{ expense.created_at|date:"d.m.Y" }}{% endif %}</td>
-                      <td>{% if expense.participant %}{{ expense.participant.full_name }}{% else %}Unbekannt{% endif %}</td>
-                      <td>{{ expense.description }}</td>
-                      <td class="number finance-amount" data-sort-value="{{ expense.amount }}">{{ expense.amount|money_eur }}</td>
+                      <th data-sort-type="date">Datum</th>
+                      <th>Antragsteller</th>
+                      <th>Beschreibung</th>
+                      <th class="number finance-amount" data-sort-type="number">Betrag</th>
                     </tr>
-                  {% endfor %}
-                </tbody>
-              </table></div>
-            {% else %}
-              <p class="hint">Keine Ausgaben erfasst.</p>
-            {% endif %}
-          </section>
+                  </thead>
+                  <tbody>
+                    {% for expense in data.expense_details %}
+                      <tr>
+                        <td>{% if expense.paid_on %}{{ expense.paid_on|date:"d.m.Y" }}{% else %}{{ expense.created_at|date:"d.m.Y" }}{% endif %}</td>
+                        <td>{% if expense.participant %}{{ expense.participant.full_name }}{% else %}Unbekannt{% endif %}</td>
+                        <td>{{ expense.description }}</td>
+                        <td class="number finance-amount" data-sort-value="{{ expense.amount }}">{{ expense.amount|money_eur }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table></div>
+              {% else %}
+                <p class="hint">Keine Ausgaben erfasst.</p>
+              {% endif %}
+            </section>
+          </div>
         </dialog>
       {% endfor %}
     {% else %}
@@ -238,11 +241,6 @@
     document.querySelectorAll("form[data-confirm]").forEach((form) => {
       form.addEventListener("submit", (event) => {
         if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-      });
-    });
-    document.querySelectorAll("[data-dialog-open]").forEach((button) => {
-      button.addEventListener("click", () => {
-        document.getElementById(button.dataset.dialogOpen)?.showModal();
       });
     });
   })();

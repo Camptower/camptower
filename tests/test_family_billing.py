@@ -440,6 +440,13 @@ def test_editor_can_view_family_billing_but_only_admin_can_edit_family_member(cl
     assert detail.status_code == 200
     assert member.full_name.encode() in detail.content
     assert edit.status_code == 302
+    forbidden = client.post(
+        reverse("participant-family-member-edit", args=[guardian.pk, member.pk]),
+        {"first_name": "Fremd", "last_name": member.last_name, "role": member.role, "confirm_settlement_change": "1"},
+    )
+    assert forbidden.status_code == 302
+    member.refresh_from_db()
+    assert member.first_name == "Sichtbar" and member.is_active
 
 
 @pytest.mark.django_db
@@ -828,6 +835,24 @@ def test_family_member_combined_settlement_changes_use_one_confirmation(client):
         date(2026, 7, 5),
         True,
     )
+    html = confirmation.content.decode()
+    assert "<dialog open" not in html
+    assert guardian.full_name in html and member.full_name in html
+    assert confirmation.context["settlement_changes"] == [
+        ("Rolle", "Kind", "Begleitperson"),
+        ("Anreise", "01.07.2026", "02.07.2026"),
+        ("Abreise", "05.07.2026", "07.07.2026"),
+        ("Aktiv", "Ja", "Nein"),
+    ]
+
+    back = client.post(url, {**data, "back_to_edit": "1"})
+    assert back.status_code == 200
+    assert not back.context.get("settlement_changes")
+    assert back.context["form"]["role"].value() == "companion"
+    assert back.context["form"]["arrival_date"].value() == "2026-07-02"
+    member.refresh_from_db()
+    assert member.role == "child" and member.is_active
+    assert member.arrival_date == date(2026, 7, 1)
 
     confirmed = client.post(url, {**data, "confirm_settlement_change": "1"})
 

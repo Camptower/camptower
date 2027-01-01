@@ -12,7 +12,7 @@
 {% if attendance_people %}<a data-nav-icon="calendar" href="{{ participant_detail_url }}?section=attendance"{% if current == 'attendance' %} aria-current="page"{% endif %}>Anwesenheit</a>{% endif %}
 <a data-nav-icon="finance" href="{{ participant_detail_url }}?section=snapshots"{% if current == 'snapshots' %} aria-current="page"{% endif %}>Gespeicherte Abrechnungen</a>
 <a data-nav-icon="check" href="{{ participant_detail_url }}?section=audit"{% if current == 'audit' %} aria-current="page"{% endif %}>Änderungsprotokoll</a>
-<details class="person-links__action-menu"><summary>Aktionen</summary><div class="person-links__actions" aria-label="Aktionen für {{ participant.full_name }}">
+<details class="person-links__action-menu"><summary data-nav-icon="menu">Aktionen</summary><div class="person-links__actions" aria-label="Aktionen für {{ participant.full_name }}">
   <a data-nav-icon="people" href="{% url 'participant-edit' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}">Teilnehmer bearbeiten</a>
   {% if not participant.is_archived %}
     <a data-nav-icon="finance" href="{% url 'charge-create' participant.pk %}{% if current != 'overview' %}?section={{ current }}{% endif %}" data-edit-dialog="Position buchen" aria-haspopup="dialog">Position buchen</a>

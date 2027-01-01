@@ -15,9 +15,11 @@ from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import escape
 
+from . import branding
 from .cloudflare_email import CloudflareBackend, CloudflareDeliveryError, cloudflare_address
 from .email_credentials import EmailCredentialError
 from .exporters import settlement_snapshot_pdf_bytes
@@ -528,6 +530,12 @@ def _html_body(body: str) -> str:
     return f"<p>{escape(body).replace(chr(10), '<br>')}</p>"
 
 
+def email_brand_name() -> str:
+    """Keep header controls and the worker's token placeholder out of the display name."""
+    name = str(branding.current())
+    return name if name.isprintable() and RECOVERY_TOKEN_PLACEHOLDER not in name else "CampTower"
+
+
 def send_configuration_test_email(configuration: EmailConfiguration, recipient: str) -> None:
     """Send one explicit test message for the saved configuration."""
     normalized_recipient = (
@@ -539,7 +547,7 @@ def send_configuration_test_email(configuration: EmailConfiguration, recipient: 
     body = f"Diese Test-E-Mail bestätigt den Versand über {configuration.get_provider_display()}."
     connection = _smtp_connection(configuration)
     message = EmailMultiAlternatives(
-        subject="Test der Fliegerlager-E-Mail-Einstellungen",
+        subject=f"Test der E-Mail-Einstellungen für {email_brand_name()}",
         body=body,
         from_email=_formatted_sender(configuration),
         to=[normalized_recipient],
@@ -657,7 +665,15 @@ def _send_delivery(
         reply_to=[configuration.reply_to] if configuration.reply_to else None,
         connection=connection,
     )
-    message.attach_alternative(_html_body(body_text), "text/html")
+    html: str
+    if delivery.batch.kind == EmailBatch.Kind.INFORMATION:
+        html = render_to_string(
+            "billing/information_email.html",
+            {"subject": delivery.subject, "body": body_text},
+        )
+    else:
+        html = _html_body(body_text)
+    message.attach_alternative(html, "text/html")
     attachment_sha256 = delivery.attachment_sha256
     if delivery.settlement_id is not None:
         attachment = bytes(delivery.attachment_content or b"")
@@ -718,6 +734,7 @@ def send_due_email_deliveries(*, batch_size: int = 25, connection: Any | None = 
             if not claimed:
                 continue
             delivery = EmailDelivery.objects.select_related(
+                "batch",
                 "account_recovery",
                 "login_email_change",
                 "settlement",

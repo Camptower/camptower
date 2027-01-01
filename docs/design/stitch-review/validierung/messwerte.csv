@@ -1,0 +1,311 @@
+Browser,Variante,Breite,Höhe,Pixeldichte,Reduzierte Bewegung,Systemfarben aktiv,Zustand,Dialog modal,Scrollposition Y,Seitenüberlauf X,Dialogüberlauf X,Fokus am Prüfpunkt,Prüfpunkt getroffen,Prüfpunkt links,Prüfpunkt oben,Prüfpunkt Breite,Prüfpunkt Höhe,Abstand Text bis Feld,CSS-Abstand Gruppe,Rahmen links,Einzug,Radius,Aktionsbreite,Aktionshöhe,Aktionsabstand,Mitte,Obere Kante,Untere Kante
+Chromium,Desktop hell,1280,1024,1,nein,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A12 Ende,nein,8,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,183,44,12px 20px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,6.5,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,6.5,4px,192,24px,16px,211,44,12px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,6.5,4px,352,24px,16px,96,44,8px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.4,252,44,8.5,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,A9 Menge auf Vollseite,nein,33,0,,ja,ja,453,562.8,622,44,8.1,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,533,918,23.9,,16px,280,24px,12px,207,44,normal,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Desktop hell,1280,1024,1,nein,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Chromium,Mobil dunkel,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A12 Ende,nein,299,0,,ja,ja,25,428.2,340,44,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,6.5,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,6.5,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,411.3,308.8,44,6.5,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,8.5,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,280,0,,ja,ja,27,314.8,336,44,8.1,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,630.8,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Chromium,Mobil dunkel,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,193,509.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A12 Ende,nein,307,0,,ja,ja,392,497.6,343,44,7.6,5.6px,12,20px,12px,744,44,12px 20px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,40,337.8,687.9,44,6.5,4px,16,23.04px,16px,687.9,44,12px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,40,497.2,687.9,90,6.5,4px,16,23.04px,16px,687.9,44,12px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,135.6,432.4,496.8,44,6.5,4px,96,23.04px,16px,527.9,44,8px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,123,661.4,253,44,8.5,6px,96,23.04px,16px,527.9,44,20px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge auf Vollseite,nein,162,0,,ja,ja,73,442.8,622,44,8.1,5.6px,48,24px,12px,622,44,12px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,36,595.2,695.9,23.9,,16px,12,23.04px,12px,695.9,44,normal,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,193,598.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Hochformat dunkel,768,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,736,39,,8px 24px,,,,,,,,,
+Chromium,Querformat hell,844,390,1,ja,nein,N7 Link,nein,0,0,,nein,ja,231,240.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A12 Ende,nein,366,0,,ja,ja,430,181,351,44,7.6,5.6px,42,20px,12px,183,44,12px 20px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,41,131.9,762,44,6.5,4px,16,24px,16px,95,44,12px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,41,148.4,762,90,6.5,4px,16,24px,16px,211,44,12px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,174.6,172.9,494.8,44,6.5,4px,134,24px,16px,96,44,8px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,162,190.4,252,44,8.5,6px,134,12px 24px,16px,95,44,20px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,A9 Menge auf Vollseite,nein,424,0,,ja,ja,111,180.8,622,44,8.1,5.6px,86,24px,12px,95,44,12px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,N6 Mischdatei,nein,350,0,,ja,ja,67,199.3,710,23.9,,16px,42,24px,12px,207,44,normal,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,231,285.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Querformat hell,844,390,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,812,39,,8px 24px,,,,,,,,,
+Chromium,Tablet quer hell,1024,768,1,ja,nein,N7 Link,nein,0,0,,nein,ja,321,381.4,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A12 Ende,nein,744,0,,ja,ja,304.6,402.4,247.6,44,7.6,5.6px,20,20px,12px,183,44,12px 20px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,89,190.3,846,44,6.5,4px,64,24px,16px,95,44,12px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,89,351.3,846,90,6.5,4px,64,24px,16px,211,44,12px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,264.6,356.4,494.8,44,6.5,4px,224,24px,16px,96,44,8px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,252,597.4,252,44,8.5,6px,224,24px,16px,95,44,20px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,A9 Menge auf Vollseite,nein,918,0,,ja,ja,201,286.2,622,44,8.1,5.6px,176,24px,12px,95,44,12px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,N6 Mischdatei,nein,721,0,,ja,ja,45,420.5,934,23.9,,16px,20,24px,12px,207,44,normal,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,321,435.9,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Tablet quer hell,1024,768,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,992,39,,8px 24px,,,,,,,,,
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,N7 Link,nein,0,0,,nein,ja,129,253.4,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A12 Ende,nein,562.5,0,,ja,ja,328,242.1,279,44,7.6,5.6px,12,20px,12px,616,44,12px 20px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,36.2,173.5,567.6,44,6,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,36.2,241.2,567.6,90,6,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,67.8,234.1,504.4,44,6.5,4px,32,19.2px,16px,535.6,44,8px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,55.2,219.6,256.8,44,8,6px,32,19.2px,16px,535.6,44,20px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge auf Vollseite,nein,363,0,,ja,ja,37,241.8,566,44,7.6,5.6px,12,24px,12px,277,44,12px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,N6 Mischdatei,nein,344,0,,ja,ja,32.2,259.9,575.6,23.9,,16px,12,19.2px,12px,575.6,44,normal,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Dienste,nein,0,0,,ja,ja,129,354.8,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,608,39,,8px 24px,,,,,,,,,
+Chromium,Klein hell,320,568,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,307,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A12 Ende,nein,512,0,,ja,ja,25,270.5,270,44,7.6,5.6px,8,16px,12px,304,44,normal,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,173.7,254,44,6.5,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,269.2,254,90,6.5,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,254.3,238.8,44,6.5,4px,12,12px,16px,270,44,8px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,247.4,264,44,8.5,6px,12,12px,16px,270,44,20px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,A9 Menge auf Vollseite,nein,398,0,,ja,ja,27,270.2,266,44,8.1,5.6px,8,18px,12px,127,44,12px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,N6 Mischdatei,nein,365,0,,ja,ja,25,288.3,270,23.9,,16px,8,16px,12px,270,44,normal,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,369.3,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Chromium,Klein hell,320,568,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,288,60,,8px 24px,,,,,,,,,
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A12 Ende,nein,8,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,183,44,12px 20px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,6.5,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,6.5,4px,192,24px,16px,211,44,12px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,6.5,4px,352,24px,16px,96,44,8px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.4,252,44,8.5,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge auf Vollseite,nein,33,0,,ja,ja,453,562.8,622,44,8.1,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,N6 Mischdatei,nein,0,0,,ja,ja,305,533,918,23.9,,16px,280,24px,12px,207,44,normal,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Chromium,Mobil hell,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A12 Ende,nein,299,0,,ja,ja,25,428.2,340,44,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,6.5,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,6.5,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,411.3,308.8,44,6.5,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,8.5,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,280,0,,ja,ja,27,314.8,336,44,8.1,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,630.8,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Chromium,Mobil hell,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A12 Ende,nein,8,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,183,44,12px 20px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,6.5,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,6.5,4px,192,24px,16px,211,44,12px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,6.5,4px,352,24px,16px,96,44,8px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.4,252,44,8.5,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge auf Vollseite,nein,33,0,,ja,ja,453,562.8,622,44,8.1,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,533,918,23.9,,16px,280,24px,12px,207,44,normal,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Chromium,Desktop dunkel,1280,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Firefox,Desktop hell,1280,1024,1,nein,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A12 Ende,nein,8.033333778381348,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,5.8,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.5,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,A9 Menge auf Vollseite,nein,32.61666488647461,0,,ja,ja,453,563.2,622,44,7.4,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,533.1,918,23.9,,16px,280,24px,12px,205.1,44,normal,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Desktop hell,1280,1024,1,nein,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Firefox,Mobil dunkel,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A12 Ende,nein,299.3666687011719,0,,ja,ja,25,428,340,44,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,5.7,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,412.6,308.8,44,5.8,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,7.8,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,279.6666564941406,0,,ja,ja,27,315.2,336,44,7.4,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,610.6,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Firefox,Mobil dunkel,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,193,509.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A12 Ende,nein,306.6166687011719,0,,ja,ja,392,498,343,44,7.6,5.6px,12,20px,12px,744,44,12px 20px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,40,337.8,687.9,44,5.8,4px,16,23.0333px,16px,687.9,44,12px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,40,497.2,687.9,90,5.8,4px,16,23.0333px,16px,687.9,44,12px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,135.6,432.4,496.7,44,5.8,4px,96,23.0333px,16px,527.9,44,8px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,123,661.5,253,44,7.8,6px,96,23.0333px,16px,527.9,44,20px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge auf Vollseite,nein,161.6666717529297,0,,ja,ja,73,443.2,622,44,7.4,5.6px,48,24px,12px,622,44,12px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,36,595.2,695.9,23.9,,16px,12,23.0333px,12px,695.9,44,normal,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,193,598.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Hochformat dunkel,768,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,736,39,,8px 24px,,,,,,,,,
+Firefox,Querformat hell,844,390,1,ja,nein,N7 Link,nein,0,0,,nein,ja,231,240.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A12 Ende,nein,366.0833435058594,0,,ja,ja,430,181,351,44,7.6,5.6px,42,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,41,131.9,762,44,5.8,4px,16,24px,16px,95,44,12px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,41,149.5,762,90,5.8,4px,16,24px,16px,205.5,44,12px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,174.6,173,494.8,44,5.8,4px,134,24px,16px,95.1,44,8px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,162,190.5,252,44,7.8,6px,134,12px 24px,16px,95,44,20px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,A9 Menge auf Vollseite,nein,423.8666687011719,0,,ja,ja,111,181,622,44,7.4,5.6px,86,24px,12px,95,44,12px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,N6 Mischdatei,nein,350.3166809082031,0,,ja,ja,67,199,710,23.9,,16px,42,24px,12px,205.1,44,normal,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,231,285.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Querformat hell,844,390,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,812,39,,8px 24px,,,,,,,,,
+Firefox,Tablet quer hell,1024,768,1,ja,nein,N7 Link,nein,0,0,,nein,ja,321,381.4,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A12 Ende,nein,744.5499877929688,0,,ja,ja,304.6,402,247.6,44,7.6,5.6px,20,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,89,190.3,846,44,5.8,4px,64,24px,16px,95,44,12px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,89,351.3,846,90,5.8,4px,64,24px,16px,205.5,44,12px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,264.6,356.4,494.8,44,5.8,4px,224,24px,16px,95.1,44,8px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,252,597.4,252,44,7.8,6px,224,24px,16px,95,44,20px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,A9 Menge auf Vollseite,nein,918.1333618164062,0,,ja,ja,201,286.2,622,44,7.4,5.6px,176,24px,12px,95,44,12px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,N6 Mischdatei,nein,721.5499877929688,0,,ja,ja,45,420,934,23.9,,16px,20,24px,12px,205.1,44,normal,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,321,435.9,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Tablet quer hell,1024,768,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,992,39,,8px 24px,,,,,,,,,
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,N7 Link,nein,0,0,,nein,ja,129,253.4,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A12 Ende,nein,562.6166381835938,0,,ja,ja,328,242,279,44,7.6,5.6px,12,20px,12px,616,44,12px 20px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,36.2,173.6,567.6,44,5.8,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,36.2,241.1,567.6,90,5.8,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,67.8,234,504.4,44,6,4px,32,19.2px,16px,535.6,44,8px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,55.2,219.5,256.8,44,7.8,6px,32,19.2px,16px,535.6,44,20px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge auf Vollseite,nein,363.1166687011719,0,,ja,ja,37,242,566,44,7.4,5.6px,12,24px,12px,277,44,12px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,N6 Mischdatei,nein,323.6833190917969,0,,ja,ja,32.2,260,575.6,23.9,,16px,12,19.2px,12px,575.6,44,normal,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Dienste,nein,0,0,,ja,ja,129,354.8,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,608,39,,8px 24px,,,,,,,,,
+Firefox,Klein hell,320,568,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,307,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A12 Ende,nein,512.6333618164062,0,,ja,ja,25,270,270,44,7.6,5.6px,8,16px,12px,304,44,normal,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,173.7,254,44,5.8,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,269.2,254,90,5.8,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,254.1,238.8,44,5.8,4px,12,12px,16px,270,44,8px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,247.5,264,44,7.8,6px,12,12px,16px,270,44,20px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,A9 Menge auf Vollseite,nein,398.3333435058594,0,,ja,ja,27,270,266,44,7.4,5.6px,8,18px,12px,127,44,12px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,N6 Mischdatei,nein,365.3333435058594,0,,ja,ja,25,288,270,23.9,,16px,8,16px,12px,270,44,normal,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,369.3,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Firefox,Klein hell,320,568,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,288,60,,8px 24px,,,,,,,,,
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A12 Ende,nein,8.033333778381348,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,5.8,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.5,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge auf Vollseite,nein,32.61666488647461,0,,ja,ja,453,563.2,622,44,7.4,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,N6 Mischdatei,nein,0,0,,ja,ja,305,533.1,918,23.9,,16px,280,24px,12px,205.1,44,normal,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Firefox,Mobil hell,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A12 Ende,nein,299.3666687011719,0,,ja,ja,25,428,340,44,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,5.7,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,412.6,308.8,44,5.8,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,7.8,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,279.6666564941406,0,,ja,ja,27,315.2,336,44,7.4,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,610.6,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Firefox,Mobil hell,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A12 Ende,nein,8.033333778381348,0,,ja,ja,560,530,243,44,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,484.4,494.8,44,5.8,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,693.5,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge auf Vollseite,nein,32.61666488647461,0,,ja,ja,453,563.2,622,44,7.4,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,533.1,918,23.9,,16px,280,24px,12px,205.1,44,normal,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Firefox,Desktop dunkel,1280,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,N7 Link,nein,0,0,,nein,ja,129,253.4,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A12 Ende,nein,562.6166381835938,0,,ja,ja,328,242,279,44,7.6,5.6px,12,20px,12px,616,44,12px 20px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,36.2,173.6,567.6,44,5.8,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,36.2,241.2,567.6,90,5.8,4px,16,19.2px,16px,567.6,44,12px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,67.8,234,504.4,44,5.8,4px,32,19.2px,16px,535.6,44,8px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,55.2,219.5,256.8,44,7.8,6px,32,19.2px,16px,535.6,44,20px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,A9 Menge auf Vollseite,nein,362.8666687011719,0,,ja,ja,37,242,566,44,7.4,5.6px,12,24px,12px,277,44,12px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,N6 Mischdatei,nein,323.6833190917969,0,,ja,ja,32.2,260,575.6,23.9,,16px,12,19.2px,12px,575.6,44,normal,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,129,354.8,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Firefox,640 px ohne Zoom dunkel,640,512,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,608,39,,8px 24px,,,,,,,,,
+Webkit,Desktop hell,1280,1024,1,nein,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A12 Ende,nein,9,0,,ja,ja,560,528.9,243,44.5,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,498.6,494.8,44,6.3,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,695.4,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,A9 Menge auf Vollseite,nein,37,0,,ja,ja,453,562.8,622,44,7.3,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,534,918,23.9,,16px,280,24px,12px,205,44,normal,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Desktop hell,1280,1024,1,nein,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Webkit,Mobil dunkel,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A12 Ende,nein,301,0,,ja,ja,25,426.7,340,44.5,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,411.5,308.8,44,6.3,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,7.8,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,236,0,,ja,ja,27,358.8,336,44,7.3,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,611.5,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Webkit,Mobil dunkel,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,193,509.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A12 Ende,nein,308,0,,ja,ja,392,496.5,343,44.5,7.6,5.6px,12,20px,12px,744,44,12px 20px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,40,337.8,687.9,44,5.8,4px,16,23.040001px,16px,687.9,44,12px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,40,497.2,687.9,90,5.8,4px,16,23.040001px,16px,687.9,44,12px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,135.6,446.6,496.8,44,6.3,4px,96,23.040001px,16px,527.9,44,8px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,123,661.4,253,44,7.8,6px,96,23.040001px,16px,527.9,44,20px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,A9 Menge auf Vollseite,nein,162,0,,ja,ja,73,442.8,622,44,7.3,5.6px,48,24px,12px,622,44,12px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,36,596.1,695.9,23.9,,16px,12,23.040001px,12px,695.9,44,normal,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,193,598.4,382,44,,24px,160,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Hochformat dunkel,768,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,736,39,,8px 24px,,,,,,,,,
+Webkit,Querformat hell,844,390,1,ja,nein,N7 Link,nein,0,0,,nein,ja,231,240.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A12 Ende,nein,367,0,,ja,ja,430,179.9,351,44.5,7.6,5.6px,42,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,41,131.9,762,44,5.8,4px,16,24px,16px,95,44,12px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,41,189.4,762,90,5.8,4px,16,24px,16px,205.5,44,12px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,174.6,172.6,494.8,44,6.3,4px,134,24px,16px,95.1,44,8px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,162,285.4,252,44,7.8,6px,134,12px 24px,16px,95,44,20px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,A9 Menge auf Vollseite,nein,537,0,,ja,ja,111,67.8,622,44,7.3,5.6px,86,24px,12px,95,44,12px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,N6 Mischdatei,nein,351,0,,ja,ja,67,199.3,710,23.9,,16px,42,24px,12px,205,44,normal,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,231,285.8,382,44,,24px,198,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Querformat hell,844,390,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,812,39,,8px 24px,,,,,,,,,
+Webkit,Tablet quer hell,1024,768,1,ja,nein,N7 Link,nein,0,0,,nein,ja,321,381.4,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A12 Ende,nein,745,0,,ja,ja,304.6,401.3,247.6,44.5,7.6,5.6px,20,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,89,190.3,846,44,5.8,4px,64,24px,16px,95,44,12px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,89,351.3,846,90,5.8,4px,64,24px,16px,205.5,44,12px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,264.6,372.6,494.8,44,6.3,4px,224,24px,16px,95.1,44,8px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,252,601.4,252,44,7.8,6px,224,24px,16px,95,44,20px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,A9 Menge auf Vollseite,nein,922,0,,ja,ja,201,286.2,622,44,7.3,5.6px,176,24px,12px,95,44,12px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,N6 Mischdatei,nein,722,0,,ja,ja,45,420.4,934,23.9,,16px,20,24px,12px,205,44,normal,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,321,435.9,382,44,,24px,288,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Tablet quer hell,1024,768,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,992,39,,8px 24px,,,,,,,,,
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,N7 Link,nein,0,0,,nein,ja,129,253.4,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A12 Ende,nein,563,0,,ja,ja,328,241.6,279,44.5,7.6,5.6px,12,20px,12px,616,44,12px 20px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,36.2,173.5,567.6,44,5.8,4px,16,19.200001px,16px,567.6,44,12px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,36.2,241.2,567.6,90,5.8,4px,16,19.200001px,16px,567.6,44,12px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,67.8,233.8,504.4,44,6.3,4px,32,19.200001px,16px,535.6,44,8px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,55.2,333.1,256.8,44,7.8,6px,32,19.200001px,16px,535.6,44,20px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,A9 Menge auf Vollseite,nein,537,0,,ja,ja,37,67.3,566,44,7.3,5.6px,12,24px,12px,277,44,12px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,N6 Mischdatei,nein,181,0,,ja,ja,32.2,423.9,575.6,23.9,,16px,12,19.200001px,12px,575.6,44,normal,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Dienste,nein,0,0,,ja,ja,129,354.8,382,44,,24px,96,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Zoom 200 % dunkel,640,512,2,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,608,39,,8px 24px,,,,,,,,,
+Webkit,Klein hell,320,568,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,307,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A12 Ende,nein,514,0,,ja,ja,25,268.9,270,44.5,7.6,5.6px,8,16px,12px,304,44,normal,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,173.7,254,44,5.8,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,269.2,254,90,5.8,4px,16,16px,16px,254,44,12px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,253,238.8,44,6.3,4px,12,12px,16px,270,44,8px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,395.9,264,44,7.8,6px,12,12px,16px,270,44,20px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,A9 Menge auf Vollseite,nein,600,0,,ja,ja,27,68.2,266,44,7.3,5.6px,8,18px,12px,127,44,12px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,N6 Mischdatei,nein,174,0,,ja,ja,25,480.3,270,23.9,,16px,8,16px,12px,270,44,normal,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,369.3,238,44,,24px,16,24px,12px,238,44,24px,ja,ja,ja
+Webkit,Klein hell,320,568,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,288,60,,8px 24px,,,,,,,,,
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A12 Ende,nein,9,0,,ja,ja,560,528.9,243,44.5,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Anfrage,ja,0,0,0,ja,ja,392.6,498.6,494.8,44,6.3,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,695.4,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,A9 Menge auf Vollseite,nein,37,0,,ja,ja,453,562.8,622,44,7.3,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,N6 Mischdatei,nein,0,0,,ja,ja,305,534,918,23.9,,16px,280,24px,12px,205,44,normal,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Systemfarben angefordert hell,1280,1024,1,ja,ja,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,
+Webkit,Mobil hell,390,884,1,ja,nein,N7 Link,nein,0,0,,nein,ja,41,465,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A12 Ende,nein,301,0,,ja,ja,25,426.7,340,44.5,7.6,5.6px,8,16px,12px,374,44,normal,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,33,267.8,324,44,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,33,427.2,324,90,5.8,4px,16,16px,16px,324,44,12px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,40.6,411.5,308.8,44,6.3,4px,12,12px,16px,340,44,8px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,28,567.2,334,44,7.8,6px,12,12px,16px,340,44,20px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,A9 Menge auf Vollseite,nein,236,0,,ja,ja,27,358.8,336,44,7.3,5.6px,8,18px,12px,162,44,12px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,25,611.5,340,23.9,,16px,8,16px,12px,340,44,normal,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,41,515.9,308,44,,24px,16,24px,12px,308,44,24px,ja,ja,ja
+Webkit,Mobil hell,390,884,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,16,80,358,60,,8px 24px,,,,,,,,,
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,N7 Link,nein,0,0,,nein,ja,449,509.4,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A12 Ende,nein,9,0,,ja,ja,560,528.9,243,44.5,7.6,5.6px,280,20px,12px,179.6,44,12px 20px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A9 Vorlage,ja,0,0,0,ja,ja,217,318.3,846,44,5.8,4px,192,24px,16px,95,44,12px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A9 Auslage,ja,0,0,0,ja,ja,217,479.3,846,90,5.8,4px,192,24px,16px,205.5,44,12px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A9 Anfrage,ja,0,0,0,ja,ja,392.6,498.6,494.8,44,6.3,4px,352,24px,16px,95.1,44,8px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge im Dialog,ja,0,0,0,ja,ja,380,695.4,252,44,7.8,6px,352,24px,16px,95,44,20px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,A9 Menge auf Vollseite,nein,37,0,,ja,ja,453,562.8,622,44,7.3,5.6px,428,24px,12px,95,44,12px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,N6 Mischdatei,nein,0,0,,ja,ja,305,534,918,23.9,,16px,280,24px,12px,205,44,normal,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,K6 Dienste,nein,0,0,,ja,ja,449,563.9,382,44,,24px,416,32px,12px,382,44,24px,ja,ja,ja
+Webkit,Desktop dunkel,1280,1024,1,ja,nein,K6 Kalender,nein,0,0,,nein,ja,88,80,1104,39,,8px 24px,,,,,,,,,

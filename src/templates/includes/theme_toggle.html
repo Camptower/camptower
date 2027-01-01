@@ -1,16 +1,13 @@
 {% if settings_menu %}
   <section class="appearance-controls" aria-labelledby="appearance-controls-title">
-    <h2 id="appearance-controls-title">Darstellung</h2>
+    <h2 id="appearance-controls-title"{% if not kiosk_mode %} data-nav-icon="appearance"{% endif %}>Darstellung</h2>
     <div class="appearance-controls__switches">
       {% include "includes/appearance_switches.html" %}
     </div>
   </section>
 {% else %}
   <details class="appearance-popover">
-    <summary aria-label="Darstellungseinstellungen">
-      <span aria-hidden="true">◐</span>
-      <span>Darstellung</span>
-    </summary>
+    <summary data-nav-icon="appearance" aria-label="Darstellungseinstellungen">Darstellung</summary>
     <div class="appearance-popover__panel">
       {% include "includes/appearance_switches.html" %}
     </div>

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Preisregeln{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/price-rules-layout.css' %}">{% endblock %}
 {% block content %}
 {% with can_manage=user|can_manage_users %}
@@ -11,7 +12,7 @@
     </div>
     <div class="actions">
       <a class="button button-secondary" href="{% url 'camp-detail' camp.pk %}">Zurück zum Lager</a>
-      {% if can_manage %}<button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>{% endif %}
+      {% if can_manage %}<button type="button" class="button" aria-haspopup="dialog" data-open-modal="price-rule-dialog" onclick="openCreateDialog('other', 'Preisregel')">Einzelpreis anlegen</button>{% endif %}
     </div>
   </div>
 
@@ -79,7 +80,7 @@
         <h2>Getränke</h2>
         <p>Diese Preise erscheinen im Kiosk unter Getränke.</p>
       </div>
-      <button type="button" class="button" onclick="openCreateDialog('drink', 'Getränk')">Getränk anlegen</button>
+      <button type="button" class="button" aria-haspopup="dialog" data-open-modal="price-rule-dialog" onclick="openCreateDialog('drink', 'Getränk')">Getränk anlegen</button>
     </div>
     {% include "billing/price_rule_table.html" with rules=grouped_rules.drinks region_name="Getränke" empty_text="Noch keine Getränkepreise vorhanden." hide_default=True %}
   </section>
@@ -169,7 +170,7 @@
         <h2>Essen (Abweichende Tagespreise)</h2>
         <p>Spezielle Preise für bestimmte Mahlzeiten und Tage (z.B. Grillfest).</p>
       </div>
-      <button type="button" class="button" onclick="openCreateDialog('meal', 'Tagespreis')">Tagespreis anlegen</button>
+      <button type="button" class="button" aria-haspopup="dialog" data-open-modal="price-rule-dialog" onclick="openCreateDialog('meal', 'Tagespreis')">Tagespreis anlegen</button>
     </div>
     {% include "billing/price_rule_table.html" with rules=grouped_rules.meals region_name="Abweichende Tagespreise" empty_text="Keine abweichenden Tagespreise vorhanden." %}
   </section>
@@ -180,19 +181,19 @@
         <h2>Weitere Standardpreise</h2>
         <p>Übernachtungen und sonstige Preisregeln.</p>
       </div>
-      <button type="button" class="button" onclick="openCreateDialog('other', 'Preisregel')">Preis anlegen</button>
+      <button type="button" class="button" aria-haspopup="dialog" data-open-modal="price-rule-dialog" onclick="openCreateDialog('other', 'Preisregel')">Preis anlegen</button>
     </div>
     {% include "billing/price_rule_table.html" with rules=grouped_rules.other region_name="Weitere Standardpreise" empty_text="Noch keine weiteren Preisregeln vorhanden." %}
   </section>
 
-  <dialog id="price-rule-dialog" class="price-rule-dialog" closedby="any" aria-labelledby="dialog-title">
-    <div class="dialog-heading price-rule-dialog__header">
+  <dialog id="price-rule-dialog" class="dialog-frame admin-dialog price-rule-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-heading">
       <h2 id="dialog-title">Preisregel anlegen</h2>
       <form method="dialog">
-        <button class="button button-secondary dialog-close" type="submit" aria-label="Schließen" title="Schließen">{% include "includes/dialog_close_icon.html" %}</button>
+        {% include "includes/dialog_close_button.html" with native=True only %}
       </form>
     </div>
-    <form id="dialog-form" method="post" class="form-grid">
+    <form id="dialog-form" method="post" class="form-grid dialog-body">
       {% csrf_token %}
       <input type="hidden" name="kind" id="id_kind">
 
@@ -244,12 +245,11 @@
           <span>Für Begleitpersonen</span>
         </label>
       </div>
-
-      <div class="form-actions price-rule-dialog__actions">
-        <button type="submit" class="button">Speichern</button>
-        <button type="submit" id="delete-btn" form="delete-form" class="button button--danger" style="display: none;" onclick="return confirm('Möchtest du diese Preisregel wirklich löschen?');">Löschen</button>
-      </div>
     </form>
+    <div class="dialog-actions">
+      <button type="submit" class="button" form="dialog-form">Speichern</button>
+      <button type="submit" id="delete-btn" form="delete-form" class="button button-danger" style="display: none;" onclick="return confirm('Möchtest du diese Preisregel wirklich löschen?');">Löschen</button>
+    </div>
     <form id="delete-form" method="post" hidden>
       {% csrf_token %}
     </form>
@@ -262,7 +262,6 @@
 {% if can_manage %}
   <script nonce="{{ request.csp_nonce }}">
     function openCreateDialog(kind, kindLabel) {
-      const dialog = document.getElementById('price-rule-dialog');
       const form = document.getElementById('dialog-form');
       const title = document.getElementById('dialog-title');
       const participantTypes = document.getElementById('participant-type-checkboxes');
@@ -294,11 +293,9 @@
       }
 
       title.textContent = kindLabel + ' anlegen';
-      dialog.showModal();
     }
 
     function openEditDialog(ruleId, kind, name, unitPrice, subsidyRate, isDefault, appliesToChildren, appliesToAdults, appliesToCompanions, mealType, mealDate) {
-      const dialog = document.getElementById('price-rule-dialog');
       const form = document.getElementById('dialog-form');
       const title = document.getElementById('dialog-title');
       const participantTypes = document.getElementById('participant-type-checkboxes');
@@ -345,7 +342,6 @@
       }
 
       title.textContent = 'Preisregel bearbeiten';
-      dialog.showModal();
     }
   </script>
 {% endif %}

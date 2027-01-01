@@ -61,7 +61,12 @@
   gap: 4px;
 }
 
-.kiosk-pin-field label { margin: 0; }
+.kiosk-pin-field :is(label, .kiosk-pin-link) {
+  display: flex;
+  align-items: flex-end;
+  min-height: 44px;
+  margin: 0;
+}
 .kiosk-pin-field select { min-height: 44px; }
 
 .kiosk-pin-field__heading,
@@ -115,18 +120,41 @@
 
 .kiosk-pin-registration {
   display: grid;
-  justify-items: start;
+  gap: 8px;
+  margin-block-start: 8px;
   font-size: .875rem;
 }
 
 .kiosk-pin-registration > button {
   min-height: 44px;
+  border-radius: 8px;
+}
+
+.kiosk-pin-registration > button.button-secondary:active {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.kiosk-pin-form .kiosk-pin-registration > button.button-secondary:disabled {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--panel-soft);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .kiosk-pin-registration > p { margin: 0; }
 
 .kiosk-page-layout__form-error { margin-bottom: 1rem; }
-.kiosk-page-layout__notes-group { margin-top: 0.75rem; }
+.wizard-dialog .form-group .errorlist {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  list-style: none;
+}
+.wizard-dialog .form-group :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
 
 @media (min-width: 700px) and (orientation: landscape) {
   .kiosk-pin-layout .kiosk-login-card { width: min(100%, 46rem); }
@@ -138,30 +166,34 @@
 
   .kiosk-pin-form__errors,
   .kiosk-pin-form > .form-actions { grid-column: 1 / -1; }
-
-  .kiosk-pin-field--participant > label {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
 }
 
 .kiosk-page-layout__registration-options {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  gap: 8px;
 }
 
 .kiosk-page-layout__registration-option {
   display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
 }
 
+.wizard-step .kiosk-page-layout__registration-option input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
 .kiosk-page-layout__arrival-notice {
-  margin-top: 0.75rem;
   border-left: 4px solid var(--accent, #1f5d42);
 }
 
@@ -208,7 +240,7 @@
   padding: 0;
 }
 
-.wizard-dialog .wizard-title:focus-visible {
+.wizard-dialog :is(.wizard-title, .wizard-step__title, [role="alert"]):focus-visible {
   border-radius: 4px;
   outline: 2px solid var(--focus);
   outline-offset: 3px;
