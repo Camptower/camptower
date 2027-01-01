@@ -8,7 +8,7 @@
       <div>
         <p class="camp-settings__eyebrow">Lagerverwaltung</p>
         <h1>Lager anlegen</h1>
-        <p>Stammdaten, Zeitraum, Betrieb und Nutzerfunktionen für das neue Lager festlegen.</p>
+        <p>Alle Einstellungen gelten erst, wenn du das Lager speicherst.</p>
       </div>
       <div class="actions">
         <a class="button button-secondary" href="{% url 'camp-list' %}">Zur Lagerübersicht</a>
@@ -82,7 +82,7 @@
         <header class="camp-settings__card-heading">
           <div>
             <h2 id="camp-feature-controls-title">Nutzerfunktionen</h2>
-            <p>Gilt für dieses Lager. Bestehende Buchungen bleiben erhalten.</p>
+            <p>Die Auswahl gilt erst mit „Speichern“. Bestehende Buchungen bleiben erhalten.</p>
           </div>
         </header>
         <div class="camp-create__feature-groups">
@@ -92,7 +92,7 @@
               <div class="camp-create__feature-list">
                 {% for field in fields %}
                   <div class="camp-create__feature-item camp-toggle-row"{% if field.errors %} data-invalid="true"{% endif %}>
-                    <label class="camp-toggle-label" for="{{ field.id_for_label }}"><span>{{ field.label }}</span>{{ field }}</label>
+                    {% include "includes/camp_toggle_label.html" %}
                     {{ field.errors }}
                     {% if field.name == "feature_consent" %}
                       <noscript><p class="notice notice-warning" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p></noscript>

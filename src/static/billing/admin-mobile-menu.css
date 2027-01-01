@@ -100,7 +100,8 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
   color: var(--danger);
 }
 
-@media (min-width: 901px) {
+@media (min-width: 1101px) {
+  .admin-global-menu__items .appearance-controls__switches { display: grid; }
   .admin-global-menu .admin-settings-icon { display: block; }
   .admin-global-menu .admin-menu-label {
     position: absolute;
@@ -111,7 +112,7 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
   }
 }
 
-@media (max-width: 900px) {
+@media (width < 1101px) {
   html[data-admin-mobile-menu="combined"] #admin-sidebar {
     display: none;
   }
@@ -142,7 +143,6 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
   .admin-profile-menu[open] .admin-profile-menu__items {
     inset-inline-start: auto;
     width: max-content;
-    min-width: 248px;
     max-width: calc(100vw - 32px - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
   }
 
@@ -152,20 +152,24 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
 
   html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups {
     display: grid;
-    gap: 2px;
+    gap: 0;
     min-width: 0;
   }
 
   html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups > :is(section, details) {
     display: grid;
     gap: 0;
-    padding: 2px 4px;
+    padding: 4px;
   }
 
-  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups a {
+  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .person-links__action-menu > summary,
+  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups :is(a, button) {
     display: flex;
     align-items: center;
     min-height: 44px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    color: var(--text);
     overflow-wrap: anywhere;
   }
 
@@ -187,11 +191,11 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
 
 .admin-menu-close-icon { display: none; }
 .admin-profile-menu[open] .admin-profile-menu__items {
-  min-width: 248px;
+  min-width: min(248px, 100vw - 32px - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
   padding: 4px;
 }
 
-@media (max-width: 900px) {
+@media (width < 1101px) {
   html[data-admin-mobile-menu="combined"] .admin-global-menu[open] .admin-menu-icon { display: none; }
   html[data-admin-mobile-menu="combined"] .admin-global-menu[open] .admin-menu-close-icon {
     display: block;
@@ -199,20 +203,49 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
     height: 24px;
   }
 
-  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups > * + * {
+  .admin-global-menu__items .camp-task-nav__groups > * + *,
+  .admin-global-menu__items .camp-task-nav__groups + .appearance-controls {
     border-block-start: 1px solid var(--line);
-    padding-block-start: 3px;
   }
 
-  html[data-admin-mobile-menu="combined"] .admin-global-menu__items .camp-task-nav__groups :is(h2, summary) {
-    margin: 0 0 4px;
+  body:has(.admin-shell) .admin-global-menu__items .appearance-controls {
+    display: grid;
+    padding: 4px;
+    gap: 0;
+  }
+
+  /* Static headings share the disclosure grid, without its +/- affordance. */
+  .admin-global-menu__items .camp-task-nav__groups > :is(section, details) > :is(h2, summary),
+  body:has(.admin-shell) .admin-global-menu__items .appearance-controls h2 {
+    margin: 0;
+    min-height: 44px;
+    padding-inline: 8px;
     color: var(--muted);
+    font-family: Archivo, system-ui, sans-serif;
     font-size: .75rem;
+    font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
   }
 }
 
+.admin-topbar [data-nav-icon]::before,
+.participant-more-actions [data-nav-icon]::before {
+  flex-basis: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+body:has(.admin-shell) .admin-global-menu__items .appearance-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2rem auto;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-sm);
+  text-align: start;
+}
+.admin-global-menu__items .appearance-switch__state { grid-area: 1 / 2; text-align: end; }
+.admin-global-menu__items .appearance-switch__track { grid-area: 1 / 3; }
 
 .camp-task-nav__groups > details > summary {
   display: flex;
@@ -224,16 +257,31 @@ body:has(.admin-shell) .admin-global-menu[open] .admin-global-menu__items,
   list-style: none;
   border-radius: var(--radius-sm);
 }
+body:has(.admin-shell) .camp-task-nav__groups a[aria-current],
+body:has(.admin-shell) .camp-task-nav__groups > details:not([open]):has(a[aria-current]) > summary,
+body:has(.admin-shell) .camp-task-nav__groups :is(a, button, summary):is(:hover, :focus-visible, :active) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-topbar .nav-link[aria-current],
+.camp-task-nav__groups a[aria-current],
+.camp-task-nav__groups > details:not([open]):has(a[aria-current]) > summary {
+  box-shadow: inset 3px 0 currentColor;
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  :is(.camp-task-nav__groups, .admin-bottom-nav, .admin-topbar) [aria-current],
+  .camp-task-nav__groups > details:not([open]):has(a[aria-current]) > summary {
+    text-decoration: underline;
+  }
+}
+
 .camp-task-nav__groups > details > summary::-webkit-details-marker { display: none; }
 .camp-task-nav__groups > details > summary::after { content: "+"; }
 .camp-task-nav__groups > details[open] > summary::after { content: "−"; }
 .camp-task-nav__groups > details:not([open]) > a { display: none; }
-.camp-task-nav__groups > details:not([open]):has(a[aria-current]) > summary {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 700;
-}
-
 .camp-task-nav__groups [data-nav-icon],
 .admin-topbar [data-nav-icon] {
   display: flex;

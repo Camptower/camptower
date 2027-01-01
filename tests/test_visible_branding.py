@@ -8,8 +8,42 @@ from django.urls import reverse
 from openpyxl import load_workbook
 from pypdf import PdfReader
 
-from billing.models import InstanceBranding, LegalPageContent
+from billing.models import CampKioskAccess, InstanceBranding, LegalPageContent
 from tests.factories import CampFactory, ParticipantFactory, SuperUserFactory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("custom_name", ["", "Sommer & See"])
+def test_tab_titles_use_the_task_and_one_escaped_instance_name(client, custom_name):
+    client.force_login(SuperUserFactory())
+    camp = CampFactory(is_active=True)
+    access = CampKioskAccess(camp=camp)
+    access.set_pin("246810")
+    access.save()
+    person = ParticipantFactory(camp=camp)
+    if custom_name:
+        InstanceBranding.objects.create(pk=1, display_name=custom_name)
+    brand = "Sommer &amp; See" if custom_name else "CampTower"
+    overview = reverse("camp-detail", args=[camp.pk])
+    for url, task in (
+        (overview, f"Übersicht · {camp.name}"),
+        (overview + "?bereich=teilnehmende", "Teilnehmerverwaltung"),
+        (reverse("participant-detail", args=[person.pk]), "Teilnehmerdetails"),
+        (reverse("camp-meal-overview", args=[camp.pk]), "Essensübersicht"),
+        (reverse("price-rules-manage", args=[camp.pk]), "Preisregeln"),
+        (reverse("camp-finance-details", args=[camp.pk]), "Abrechnungsläufe und Kostenstellen"),
+        (reverse("own-profile"), "Profileinstellungen"),
+        (reverse("kiosk-access"), "Lagerzugang"),
+        (reverse("central-kiosk-access"), "Lagerzugang"),
+    ):
+        response = client.get(url)
+        assert response.status_code == 200, url
+        assert f"<title>{task} | {brand}</title>" in response.content.decode(), url
+    client.logout()
+    assert f"<title>Anmelden | {brand}</title>" in client.get(reverse("login")).content.decode()
+    technical = client.get(reverse("admin:login")).content.decode()
+    assert f"<title>Anmelden | {brand} · Administration</title>" in technical
+    assert f"{brand} · Administration</a>" in technical
 
 
 @pytest.mark.django_db

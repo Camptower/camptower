@@ -1,0 +1,55 @@
+# German messages missing from the Django 6.1 administration catalogs.
+msgid ""
+msgstr ""
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: admin/actions.html
+msgid "Run"
+msgstr "Ausführen"
+
+#: admin/search_form.html
+#, python-format
+msgid "Search %(name)s"
+msgstr "%(name)s durchsuchen"
+
+#: admin/pagination.html
+#, python-format
+msgid "Pagination %(name)s"
+msgstr "Seitennavigation für %(name)s"
+
+#: admin/object_history.html
+#, python-format
+msgid "Pagination %(name)s entries"
+msgstr "Seitennavigation für die Einträge zu %(name)s"
+
+#: admin/delete_confirmation.html
+#, python-format
+msgid ""
+"Are you sure you want to delete the %(object_name)s “%(escaped_object)s”? "
+"All of the following related items will be deleted:"
+msgstr ""
+"%(object_name)s „%(escaped_object)s“ wirklich löschen? "
+"Die unten aufgeführten Objekte werden ebenfalls gelöscht."
+
+#: admin/delete_confirmation.html
+#, python-format
+msgid ""
+"Deleting the %(object_name)s “%(escaped_object)s” would require deleting "
+"the following protected related objects:"
+msgstr ""
+"Sie können %(object_name)s „%(escaped_object)s“ nicht löschen. "
+"Dazu müssten Sie auch die folgenden geschützten Objekte löschen."
+
+#: admin/delete_confirmation.html
+#, python-format
+msgid ""
+"Deleting the %(object_name)s “%(escaped_object)s” would result in deleting "
+"related objects, but your account doesn't have permission to delete the "
+"following types of objects:"
+msgstr ""
+"Das Löschen von %(object_name)s „%(escaped_object)s“ würde auch verbundene "
+"Objekte löschen. Ihnen fehlt das Löschrecht für die folgenden Objekttypen."

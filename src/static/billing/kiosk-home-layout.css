@@ -253,7 +253,24 @@
   font-size: 1.125rem;
 }
 
-.kiosk-booking-heading { min-height: 44px; display: flex; align-items: center; }
+.kiosk-booking-heading {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.kiosk-booking-heading .kiosk-emoji {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--warning-soft);
+}
+
+.kiosk-drink-heading .kiosk-emoji { background: var(--accent-soft); }
 
 .kiosk-live-home .kiosk-meal-today > .button {
   border-color: var(--line);
@@ -788,14 +805,10 @@
 
 .kiosk-live-header--central .kiosk-nav { flex: 0 1 auto; align-items: center; }
 .kiosk-drink-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 0 12px;
 }
 
-.kiosk-drink-heading > h2 { margin: 0; }
+.kiosk-live-home .kiosk-drink-heading > h2 { margin-inline-end: auto; }
 
 .kiosk-drink-heading > button {
   width: auto;

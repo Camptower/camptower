@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Preisregeln{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/price-rules-layout.css' %}">{% endblock %}
 {% block content %}
 {% with can_manage=user|can_manage_users %}

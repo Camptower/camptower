@@ -1,6 +1,22 @@
 const { openAdmin, expect, expectContrast, test } = require("./fixtures");
 const { openAppearanceSwitch } = require("./kioskAccess");
 
+async function expectReadableAppearanceIcon(summary) {
+  await expect(summary).toHaveAccessibleName("Darstellungseinstellungen");
+  const colors = await summary.evaluate(element => {
+    const icon = getComputedStyle(element, "::before");
+    return {
+      icon: icon.backgroundColor,
+      mask: icon.maskImage,
+      height: parseFloat(icon.height),
+      background: getComputedStyle(element).backgroundColor,
+    };
+  });
+  expect(colors.mask).toContain("image/svg+xml");
+  expect(colors.height).toBeGreaterThanOrEqual(14);
+  expectContrast(colors.icon, colors.background, 3);
+}
+
 async function expectReadableSwitch(control) {
   const colors = await control.evaluate(button => {
     const track = button.querySelector(".appearance-switch__track");
@@ -137,11 +153,7 @@ test("System contrast follows changes until a keyboard choice overrides it acros
   await expect(toggle.locator(".appearance-switch__track > span")).toHaveCSS("transition-duration", "0s");
   await expect(toggle).toBeInViewport({ ratio: 1 });
   await expectReadableSwitch(toggle);
-  const colors = await summary.evaluate(element => ({
-    icon: getComputedStyle(element.querySelector('[aria-hidden="true"]')).color,
-    background: getComputedStyle(element).backgroundColor,
-  }));
-  expectContrast(colors.icon, colors.background, 3);
+  await expectReadableAppearanceIcon(summary);
   await page.emulateMedia({ contrast: "no-preference" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expectReadableSwitch(toggle);
@@ -183,6 +195,7 @@ test("Kiosk access keeps keyboard focus legible with increased and forced contra
   expectContrast(focus.ring, focus.surface, 3);
   await page.emulateMedia({ forcedColors: "active" });
   await expect.poll(() => page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+  await expectReadableAppearanceIcon(page.locator(".appearance-popover > summary"));
   const toggle = await openContrastByKeyboard(page);
   await page.keyboard.press("Space");
   await expect(toggle).toBeFocused();

@@ -1,0 +1,42 @@
+# German messages missing from the Django 6.1 administration catalogs.
+msgid ""
+msgstr ""
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Choose %s by selecting them and then select the \"Choose\" arrow button."
+msgstr "Wenn Sie %s hinzufügen möchten, markieren Sie die Einträge und drücken Sie den Pfeil zur Auswahl."
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Remove %s by selecting them and then select the \"Remove\" arrow button."
+msgstr "Wenn Sie %s entfernen möchten, markieren Sie die Einträge und drücken Sie den Rückpfeil."
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Choose all %s"
+msgstr "Alle %s auswählen"
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Choose selected %s"
+msgstr "Markierte %s auswählen"
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Remove selected %s"
+msgstr "Markierte %s entfernen"
+
+#: admin/js/SelectFilter2.js
+#, javascript-format
+msgid "Remove all %s"
+msgstr "Alle %s entfernen"
+
+#: admin/js/SelectFilter2.js
+msgid "(click to clear)"
+msgstr "(Filter zurücksetzen)"

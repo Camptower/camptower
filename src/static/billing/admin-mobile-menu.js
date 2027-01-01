@@ -1,10 +1,16 @@
 // Choose the mobile layout before the first paint. With JavaScript off,
 // the native sidebar stays open and all navigation remains available.
-if (window.matchMedia("(max-width: 900px)").matches) {
+const desktopSidebar = window.matchMedia("(min-width: 1101px)");
+if (!desktopSidebar.matches) {
   document.documentElement.dataset.adminMobileMenu = "combined";
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const actions = document.querySelector(".participant-more-actions");
+  actions?.addEventListener("toggle", () => {
+    if (actions.open) actions.querySelector(".participant-more-actions__menu").scrollIntoView({ block: "nearest" });
+  });
+
   const campNavigation = document.getElementById("admin-sidebar");
   const globalNavigation = document.querySelector(".admin-global-menu[data-admin-mobile-trigger]");
   const menuToggle = globalNavigation?.querySelector(":scope > summary");
@@ -51,9 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("camptower:camp-nav-updated", initializeNavGroups);
   }
 
-  const desktopSidebar = window.matchMedia("(min-width: 1101px)");
-  const desktopHeader = window.matchMedia("(min-width: 901px)");
-  const mobileMenu = () => !desktopHeader.matches;
+  const mobileMenu = () => !desktopSidebar.matches;
   // Desktop and the combined menu scroll independently. Keep the last visible
   // position in memory and only write it to this tab's storage on navigation.
   const trackScroll = (panel, isVisible) => {
@@ -121,6 +125,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const syncNavigation = () => {
+    const focused = document.activeElement;
+    const inTasks = sidebarItems?.contains(focused);
+    const inHeader = headerItems.contains(focused) || bottomMenu === focused;
+    const inProfile = profileMenu.contains(focused);
     if (campNavigation) campNavigation.open = !mobileMenu();
     if (campContext && headerContext && campContextContainer) {
       if (desktopSidebar.matches) headerContext.append(campContext);
@@ -145,6 +153,10 @@ document.addEventListener("DOMContentLoaded", () => {
       headerItems.removeAttribute("tabindex");
       restoreSidebar();
     }
+    // Moving the same links between containers preserves group choices, but drops focus.
+    if (campContext?.contains(focused) || (inTasks && !mobileMenu())) focused.focus();
+    else if (inTasks || inHeader) menuToggle.focus();
+    else if (inProfile) profileMenu.querySelector("summary").focus();
   };
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -158,16 +170,16 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();
     }
   });
-  document.addEventListener("pointerdown", (event) => {
+  const closeOutside = (event) => {
     // A modal opened from the sidebar returns focus to its visible trigger.
     if (event.target.closest("dialog[open]")) return;
     if (globalNavigation.open && !globalNavigation.contains(event.target) && !bottomMenu?.contains(event.target)) {
       globalNavigation.open = false;
     }
     if (profileMenu.open && !profileMenu.contains(event.target)) profileMenu.open = false;
-  });
+  };
+  document.addEventListener("pointerdown", closeOutside);
+  document.addEventListener("focusin", closeOutside);
   syncNavigation();
   desktopSidebar.addEventListener("change", syncNavigation);
-  desktopHeader.addEventListener("change", syncNavigation);
-
 });
