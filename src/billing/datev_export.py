@@ -9,7 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from .finance_export import FinanceExportData, FinanceExportRow
+from .finance_export import FINANCE_EXPORT_CURRENCY, FinanceExportData, FinanceExportRow
 from .spreadsheet_security import safe_spreadsheet_cell
 
 _DATEV_COLUMNS = (
@@ -186,7 +186,9 @@ class DatevExportConfig:
     rules: tuple[DatevPostingRule, ...]
 
 
-def _validate_header(header: DatevHeader, data: FinanceExportData, errors: list[str]) -> None:
+def validate_header(header: DatevHeader, data: FinanceExportData | None, errors: list[str]) -> None:
+    """Check the mandate fields and, when exporting, the actual extract period."""
+    currency = data.currency if data is not None else FINANCE_EXPORT_CURRENCY
     if not re.fullmatch(r"(?:[0-9]{4,6}|[0-9]{7})", header.consultant_number) or int(header.consultant_number) < 1001:
         errors.append("DATEV-Beraternummer muss 1001-9999999 (4-7 Stellen) sein")
     if not re.fullmatch(r"[0-9]{1,5}", header.client_number) or int(header.client_number) < 1:
@@ -195,7 +197,7 @@ def _validate_header(header: DatevHeader, data: FinanceExportData, errors: list[
         errors.append("DATEV-Sachkontenlänge muss zwischen 4 und 8 liegen")
     if not re.fullmatch(r"(?:[0-9]{2}){1,2}", header.chart_of_accounts):
         errors.append("DATEV-Kontenrahmen muss aus zwei oder vier Ziffern bestehen")
-    if not re.fullmatch(r"[A-Z]{3}", header.currency) or header.currency != data.currency:
+    if not re.fullmatch(r"[A-Z]{3}", header.currency) or header.currency != currency:
         errors.append("DATEV-Währung muss ein dreistelliger ISO-Code sein und zum Export passen")
     if header.created_at.tzinfo is None:
         errors.append("DATEV-Erstellungszeitpunkt benötigt eine Zeitzone")
@@ -203,11 +205,13 @@ def _validate_header(header: DatevHeader, data: FinanceExportData, errors: list[
         errors.append("DATEV-Stapelname prüfen (1–30 Zeichen, Buchstaben, Ziffern, Leerzeichen, Punkt, / oder -)")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in header.batch_name):
         errors.append("DATEV-Stapelname enthält ein unzulässiges Steuerzeichen")
-    if any(
-        not 2000 <= value.year <= 2099
-        for value in (header.fiscal_year_start, header.created_at, data.period_start, data.period_end)
-    ):
+    dates: tuple[date, ...] = (header.fiscal_year_start, header.created_at)
+    if data is not None:
+        dates += (data.period_start, data.period_end)
+    if any(not 2000 <= value.year <= 2099 for value in dates):
         errors.append("DATEV-Datumsangaben müssen zwischen 2000 und 2099 liegen.")
+        return
+    if data is None:
         return
     try:
         fiscal_year_end = date(
@@ -225,31 +229,34 @@ def _validate_header(header: DatevHeader, data: FinanceExportData, errors: list[
         errors.append("Exportzeitraum: Beginn muss vor dem Ende liegen")
 
 
-def _validate_rule(rule: DatevPostingRule, header: DatevHeader, row: FinanceExportRow, errors: list[str]) -> None:
+def validate_mapping(
+    rule: DatevPostingRule, header: DatevHeader, errors: list[str], *, location: str, detail: str = ""
+) -> None:
+    """Validate a mapping independently of whether a posting currently uses it."""
     for label, account in (("account", rule.account), ("counter account", rule.counter_account)):
         if not re.fullmatch(r"[1-9][0-9]{0,8}", account) or len(account) > header.account_length + 1:
             errors.append(
-                f"Zeile {row.id} ({row.kind}/{row.category}): {label} muss eine positive DATEV-Kontonummer "
+                f"{location}{detail}: {label} muss eine positive DATEV-Kontonummer "
                 "innerhalb der konfigurierten Länge sein"
             )
     if rule.account == rule.counter_account:
-        errors.append(f"Zeile {row.id} ({row.kind}/{row.category}): Konto und Gegenkonto müssen verschieden sein")
+        errors.append(f"{location}{detail}: Konto und Gegenkonto müssen verschieden sein")
     if str(rule.side) not in ("S", "H"):
-        errors.append(f"Zeile {row.id} ({row.kind}/{row.category}): Soll/Haben muss S oder H sein")
+        errors.append(f"{location}{detail}: Soll/Haben muss S oder H sein")
     if rule.tax_key is not None and not re.fullmatch(r"[0-9]{4}", rule.tax_key):
-        errors.append(
-            f"Zeile {row.id} ({row.kind}/{row.category}): expliziter DATEV-BU-Schlüssel muss vier Ziffern enthalten"
-        )
+        errors.append(f"{location}{detail}: expliziter DATEV-BU-Schlüssel muss vier Ziffern enthalten")
     for label, value in (("KOST1 sphere", rule.kost1_sphere), ("KOST2 cost center", rule.kost2_cost_center)):
         if value is not None and not re.fullmatch(r"[\w ]{1,36}", value, flags=re.UNICODE):
-            errors.append(
-                f"Zeile {row.id}: {label} muss 1-36 Buchstaben, Ziffern, Unterstriche oder Leerzeichen enthalten"
-            )
+            errors.append(f"{location}: {label} muss 1-36 Buchstaben, Ziffern, Unterstriche oder Leerzeichen enthalten")
     if header.chart_of_accounts.lstrip("0") == "42":
         if not rule.kost1_sphere:
-            errors.append(f"Zeile {row.id}: SKR42 verlangt eine explizite DATEV-Sphäre in KOST1")
+            errors.append(f"{location}: SKR42 verlangt eine explizite DATEV-Sphäre in KOST1")
         elif rule.kost1_sphere[0] not in "12349":
-            errors.append(f"Zeile {row.id}: SKR42 KOST1 muss mit der konfigurierten Sphärenkennung 1-4 oder 9 beginnen")
+            errors.append(f"{location}: SKR42 KOST1 muss mit der konfigurierten Sphärenkennung 1-4 oder 9 beginnen")
+
+
+def _validate_rule(rule: DatevPostingRule, header: DatevHeader, row: FinanceExportRow, errors: list[str]) -> None:
+    validate_mapping(rule, header, errors, location=f"Zeile {row.id}", detail=f" ({row.kind}/{row.category})")
     if row.currency != header.currency:
         errors.append(
             f"Zeile {row.id} ({row.kind}/{row.category}): Währung stimmt nicht mit der DATEV-Konfiguration überein"
@@ -316,7 +323,7 @@ def serialize_datev_buchungsstapel(data: FinanceExportData, config: DatevExportC
     """Serialize fully mapped rows as DATEV EXTF v700 Buchungsstapel bytes."""
     errors: list[str] = []
     header = config.header
-    _validate_header(header, data, errors)
+    validate_header(header, data, errors)
     rows = tuple(row for row in data.rows if not _is_zero_payment_movement(row))
     if len(rows) > 99999:
         errors.append("DATEV-Buchungsstapel unterstützt höchstens 99.999 Buchungen je Datei")

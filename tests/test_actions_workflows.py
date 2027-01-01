@@ -294,6 +294,7 @@ def test_postgresql_concurrency_job_includes_all_db_specific_cases() -> None:
         "tests/test_receipt_quota.py::test_one_remaining_request_slot_is_reserved_once",
         "tests/test_runtime_limits.py::test_concurrent_updates_from_same_revision_only_append_one_row",
         "tests/test_credit_payout.py::test_concurrent_payouts_cannot_exceed_credit_on_postgresql",
+        "tests/test_datev_profiles.py::test_concurrent_first_activations_only_one_winner",
     } <= set(selectors)
 
 

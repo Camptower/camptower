@@ -1,0 +1,897 @@
+Befund,Browser,Weg,Fenster,Darstellung,Zustand und Messgröße,Einheit,Main 07a97df,Paket 5
+Einstieg,chromium,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schrift,sRGB,"rgb(0, 49, 94)","rgb(0, 49, 94)"
+Einstieg,chromium,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Fläche,sRGB,"rgb(0, 49, 94)","rgb(228, 239, 255)"
+Einstieg,chromium,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schriftkontrast,zu 1,"1,0","11,3"
+Einstieg,chromium,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Höhe,px,44,44
+Einstieg,chromium,privat,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,chromium,privat,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,chromium,privat,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,chromium,privat,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,chromium,privat,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,chromium,privat,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,chromium,privat,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,chromium,privat,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,chromium,privat,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,chromium,privat,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"13,22"
+Einstieg,chromium,privat,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,chromium,privat,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,chromium,privat,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,chromium,privat,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,privat,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,privat,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,chromium,privat,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,chromium,privat,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,chromium,privat,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,chromium,privat,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,chromium,privat,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,privat,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,privat,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,privat,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,privat,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,chromium,privat,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,chromium,privat,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,chromium,privat,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+Einstieg,chromium,zentral,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,chromium,zentral,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,chromium,zentral,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,chromium,zentral,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,chromium,zentral,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,chromium,zentral,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,chromium,zentral,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,chromium,zentral,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,chromium,zentral,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,chromium,zentral,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"13,22"
+Einstieg,chromium,zentral,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,chromium,zentral,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,chromium,zentral,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,chromium,zentral,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,chromium,zentral,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,chromium,zentral,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,chromium,zentral,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,chromium,zentral,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,chromium,zentral,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,chromium,zentral,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,zentral,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,zentral,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,zentral,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Beim Drücken · Schrift,sRGB,"rgb(217, 234, 255)","rgb(217, 234, 255)"
+Einstieg,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Beim Drücken · Fläche,sRGB,"rgb(217, 234, 255)","rgb(22, 52, 81)"
+Einstieg,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Beim Drücken · Schriftkontrast,zu 1,"1,0","10,44"
+Einstieg,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Beim Drücken · Höhe,px,44,44
+Einstieg,chromium,zentral,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,chromium,zentral,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,chromium,zentral,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,chromium,zentral,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+Einstieg,firefox,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schrift,sRGB,"rgb(0, 49, 94)","rgb(0, 49, 94)"
+Einstieg,firefox,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Fläche,sRGB,"rgb(0, 49, 94)","rgb(228, 239, 255)"
+Einstieg,firefox,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schriftkontrast,zu 1,"1,0","11,3"
+Einstieg,firefox,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Höhe,px,44,44
+Einstieg,firefox,privat,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,firefox,privat,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,firefox,privat,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,firefox,privat,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,firefox,privat,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,firefox,privat,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,firefox,privat,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,firefox,privat,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,firefox,privat,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,firefox,privat,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"13,22"
+Einstieg,firefox,privat,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,firefox,privat,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,firefox,privat,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,firefox,privat,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,privat,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,privat,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,firefox,privat,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,firefox,privat,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,firefox,privat,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,firefox,privat,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,firefox,privat,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,privat,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,privat,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,privat,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,privat,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,firefox,privat,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,firefox,privat,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,firefox,privat,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+Einstieg,firefox,zentral,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,firefox,zentral,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,firefox,zentral,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,firefox,zentral,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,firefox,zentral,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,firefox,zentral,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,firefox,zentral,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,firefox,zentral,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,firefox,zentral,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,firefox,zentral,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"13,22"
+Einstieg,firefox,zentral,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,firefox,zentral,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,firefox,zentral,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,firefox,zentral,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,firefox,zentral,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,firefox,zentral,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,firefox,zentral,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,firefox,zentral,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,firefox,zentral,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,firefox,zentral,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,zentral,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,zentral,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,zentral,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,firefox,zentral,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,firefox,zentral,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,firefox,zentral,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,firefox,zentral,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+Einstieg,webkit,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schrift,sRGB,"rgb(0, 49, 94)","rgb(0, 49, 94)"
+Einstieg,webkit,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Fläche,sRGB,"rgb(0, 49, 94)","rgb(228, 239, 255)"
+Einstieg,webkit,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Schriftkontrast,zu 1,"1,0","11,3"
+Einstieg,webkit,privat,320 × 640,hell · hoher Kontrast,Beim Drücken · Höhe,px,44,44
+Einstieg,webkit,privat,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,webkit,privat,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,webkit,privat,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,webkit,privat,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,webkit,privat,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,webkit,privat,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,webkit,privat,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,webkit,privat,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,webkit,privat,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,webkit,privat,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"7,98"
+Einstieg,webkit,privat,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,webkit,privat,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,webkit,privat,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,webkit,privat,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"20,03"
+Einstieg,webkit,privat,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,webkit,privat,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,webkit,privat,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,webkit,privat,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,webkit,privat,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,webkit,privat,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,webkit,privat,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,webkit,privat,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"17,08"
+Einstieg,webkit,privat,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"21,0"
+Einstieg,webkit,privat,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,webkit,privat,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,webkit,privat,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,webkit,privat,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,webkit,privat,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+Einstieg,webkit,zentral,390 × 844,dunkel,Beim Drücken · Schrift,sRGB,"rgb(188, 213, 255)","rgb(188, 213, 255)"
+Einstieg,webkit,zentral,390 × 844,dunkel,Beim Drücken · Fläche,sRGB,"rgb(188, 213, 255)","rgb(24, 58, 82)"
+Einstieg,webkit,zentral,390 × 844,dunkel,Beim Drücken · Schriftkontrast,zu 1,"1,0","7,98"
+Einstieg,webkit,zentral,390 × 844,dunkel,Beim Drücken · Höhe,px,44,44
+Einstieg,webkit,zentral,390 × 844,dunkel,Schriftkontrast · Normal,zu 1,,"13,22"
+Einstieg,webkit,zentral,390 × 844,dunkel,Schriftkontrast · Fokus,zu 1,,"13,22"
+Einstieg,webkit,zentral,390 × 844,dunkel,Schriftkontrast · Hover,zu 1,,"7,98"
+Einstieg,webkit,zentral,390 × 844,dunkel,Schriftkontrast · Gedrückt,zu 1,,"7,98"
+Einstieg,webkit,zentral,390 × 844,dunkel,Schriftkontrast · Deaktiviert,zu 1,,"9,56"
+Einstieg,webkit,zentral,390 × 844,dunkel,Tipp · touchstart · Schriftkontrast,zu 1,,"7,98"
+Einstieg,webkit,zentral,390 × 844,dunkel,Tipp · touchend · Schriftkontrast,zu 1,,"13,22"
+Einstieg,webkit,zentral,390 × 844,dunkel,Tipp · click · Schriftkontrast,zu 1,,"7,98"
+Einstieg,webkit,zentral,390 × 844,dunkel,Laufende Übertragung · Erster Klick vertrauenswürdig,isTrusted,ja,ja
+Einstieg,webkit,zentral,390 × 844,dunkel,Laufende Übertragung · Dialog offen nach Rest,modal,nein,ja
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"20,03"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"20,03"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"10,44"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"10,44"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"15,27"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"10,44"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"20,03"
+Einstieg,webkit,zentral,390 × 844,dunkel · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"10,44"
+Einstieg,webkit,zentral,390 × 844,hell,Schriftkontrast · Normal,zu 1,,"17,08"
+Einstieg,webkit,zentral,390 × 844,hell,Schriftkontrast · Fokus,zu 1,,"17,08"
+Einstieg,webkit,zentral,390 × 844,hell,Schriftkontrast · Hover,zu 1,,"5,98"
+Einstieg,webkit,zentral,390 × 844,hell,Schriftkontrast · Gedrückt,zu 1,,"5,98"
+Einstieg,webkit,zentral,390 × 844,hell,Schriftkontrast · Deaktiviert,zu 1,,"8,45"
+Einstieg,webkit,zentral,390 × 844,hell,Tipp · touchstart · Schriftkontrast,zu 1,,"5,98"
+Einstieg,webkit,zentral,390 × 844,hell,Tipp · touchend · Schriftkontrast,zu 1,,"17,08"
+Einstieg,webkit,zentral,390 × 844,hell,Tipp · click · Schriftkontrast,zu 1,,"5,98"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Normal,zu 1,,"21,0"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Fokus,zu 1,,"21,0"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Hover,zu 1,,"11,3"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Gedrückt,zu 1,,"11,3"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Schriftkontrast · Deaktiviert,zu 1,,"13,52"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchstart · Schriftkontrast,zu 1,,"11,3"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Tipp · touchend · Schriftkontrast,zu 1,,"21,0"
+Einstieg,webkit,zentral,390 × 844,hell · hoher Kontrast,Tipp · click · Schriftkontrast,zu 1,,"11,3"
+Einstieg,webkit,zentral,1440 × 960,hell,Beim Drücken · Schrift,sRGB,"rgb(0, 92, 169)","rgb(0, 92, 169)"
+Einstieg,webkit,zentral,1440 × 960,hell,Beim Drücken · Fläche,sRGB,"rgb(0, 92, 169)","rgb(235, 241, 255)"
+Einstieg,webkit,zentral,1440 × 960,hell,Beim Drücken · Schriftkontrast,zu 1,"1,0","5,98"
+Einstieg,webkit,zentral,1440 × 960,hell,Beim Drücken · Höhe,px,44,44
+K1,chromium,privat,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,chromium,privat,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,chromium,privat,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,chromium,privat,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,chromium,privat,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,chromium,privat,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,chromium,privat,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,chromium,privat,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,chromium,privat,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,chromium,privat,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,chromium,zentral,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,chromium,zentral,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,chromium,zentral,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,chromium,zentral,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,chromium,zentral,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,chromium,zentral,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,chromium,zentral,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,chromium,zentral,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,chromium,zentral,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,chromium,zentral,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,firefox,privat,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,firefox,privat,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,firefox,privat,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,firefox,privat,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,firefox,privat,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,firefox,privat,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,firefox,privat,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,firefox,privat,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,firefox,privat,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,firefox,privat,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,firefox,zentral,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,firefox,zentral,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,firefox,zentral,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,firefox,zentral,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,firefox,zentral,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,firefox,zentral,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,firefox,zentral,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,firefox,zentral,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,firefox,zentral,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,firefox,zentral,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,webkit,privat,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,webkit,privat,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,webkit,privat,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,webkit,privat,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,webkit,privat,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,webkit,privat,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,webkit,privat,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,webkit,privat,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,webkit,privat,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,webkit,privat,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,webkit,zentral,390 × 844,dunkel,Ungleiche PINs · Antwort,HTTP,400,400
+K1,webkit,zentral,390 × 844,dunkel,Ungleiche PINs · modal,:modal,nein,ja
+K1,webkit,zentral,390 × 844,dunkel,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,webkit,zentral,390 × 844,dunkel,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,webkit,zentral,390 × 844,dunkel,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K1,webkit,zentral,1440 × 960,hell,Ungleiche PINs · Antwort,HTTP,400,400
+K1,webkit,zentral,1440 × 960,hell,Ungleiche PINs · modal,:modal,nein,ja
+K1,webkit,zentral,1440 × 960,hell,Ungleiche PINs · Fokus,ID oder Element,BODY,id_enrollment_pin_repeat
+K1,webkit,zentral,1440 × 960,hell,Ungleiche PINs · Felder leer,PIN,ja,ja
+K1,webkit,zentral,1440 × 960,hell,Ungleiche PINs · Escape schließt,Dialog,nein,ja
+K2,chromium,privat,320 × 640,hell,Tab · Labeltext bis Teilnehmer,px,31,"6,5"
+K2,chromium,privat,320 × 640,hell,Tab · Labelhöhe,px,44,44
+K2,chromium,privat,320 × 640,hell,Tab · Alle 5 Eingaben getroffen,Mitte,nein,ja
+K2,chromium,privat,320 × 640,hell,Tab · Letzte Tarifoption zum Fuß,px,"-144,25","26,19"
+K2,chromium,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Notizbreite,px,"125,2","260,41"
+K2,chromium,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Tarifzeile,px,"125,2 × 120,5","260,41 × 53"
+K2,chromium,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,chromium,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Überlauf,px,0,0
+K2,chromium,privat,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,41","324,81"
+K2,chromium,privat,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,41 × 98","324,81 × 44"
+K2,chromium,privat,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,chromium,privat,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,chromium,privat,568 × 320,hell,Tab · Labeltext bis Teilnehmer,px,31,"6,5"
+K2,chromium,privat,568 × 320,hell,Tab · Labelhöhe,px,44,44
+K2,chromium,privat,568 × 320,hell,Tab · Alle 5 Eingaben getroffen,Mitte,nein,ja
+K2,chromium,privat,568 × 320,hell,Tab · Letzte Tarifoption zum Fuß,px,"-84,41","21,53"
+K2,chromium,privat,844 × 390,hell,Tab · Labeltext bis Teilnehmer,px,"18,75","6,5"
+K2,chromium,privat,844 × 390,hell,Tab · Labelhöhe,px,44,44
+K2,chromium,privat,844 × 390,hell,Tab · Alle 5 Eingaben getroffen,Mitte,nein,ja
+K2,chromium,privat,844 × 390,hell,Tab · Letzte Tarifoption zum Fuß,px,"-31,23","21,8"
+K2,chromium,privat,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,chromium,privat,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,chromium,privat,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,13 × 13,18 × 18
+K2,chromium,privat,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K2,chromium,zentral,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,41","324,81"
+K2,chromium,zentral,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,41 × 98","324,81 × 44"
+K2,chromium,zentral,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,chromium,zentral,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Schritt 2 und 3 · Notizbreite,px,"239,28","488,56"
+K2,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Schritt 2 und 3 · Tarifzeile,px,"239,28 × 58","488,56 × 44"
+K2,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,chromium,zentral,568 × 320,dunkel · hoher Kontrast,Schritt 2 und 3 · Überlauf,px,0,0
+K2,chromium,zentral,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,chromium,zentral,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,chromium,zentral,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,13 × 13,18 × 18
+K2,chromium,zentral,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K2,firefox,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Notizbreite,px,"125,2","260,4"
+K2,firefox,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Tarifzeile,px,"125,2 × 120,5","260,4 × 53"
+K2,firefox,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,firefox,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Überlauf,px,0,0
+K2,firefox,privat,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,4","324,8"
+K2,firefox,privat,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,4 × 98","324,8 × 44"
+K2,firefox,privat,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,firefox,privat,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,firefox,privat,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,firefox,privat,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,firefox,privat,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,14 × 14,18 × 18
+K2,firefox,privat,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K2,firefox,zentral,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,4","324,8"
+K2,firefox,zentral,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,4 × 98","324,8 × 44"
+K2,firefox,zentral,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,firefox,zentral,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,firefox,zentral,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,firefox,zentral,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,firefox,zentral,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,14 × 14,18 × 18
+K2,firefox,zentral,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K2,webkit,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Notizbreite,px,"125,2","260,41"
+K2,webkit,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Tarifzeile,px,"125,2 × 120,5","260,41 × 53"
+K2,webkit,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,webkit,privat,320 × 640,hell · hoher Kontrast,Schritt 2 und 3 · Überlauf,px,0,0
+K2,webkit,privat,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,41","324,81"
+K2,webkit,privat,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,41 × 98","324,81 × 44"
+K2,webkit,privat,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,webkit,privat,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,webkit,privat,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,webkit,privat,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,webkit,privat,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,12 × 12,18 × 18
+K2,webkit,privat,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K2,webkit,zentral,390 × 844,dunkel,Schritt 2 und 3 · Notizbreite,px,"157,41","324,81"
+K2,webkit,zentral,390 × 844,dunkel,Schritt 2 und 3 · Tarifzeile,px,"157,41 × 98","324,81 × 44"
+K2,webkit,zentral,390 × 844,dunkel,Schritt 2 und 3 · Kästchen,px,44 × 44,18 × 18
+K2,webkit,zentral,390 × 844,dunkel,Schritt 2 und 3 · Überlauf,px,0,0
+K2,webkit,zentral,1440 × 960,hell,Schritt 2 und 3 · Notizbreite,px,228,468
+K2,webkit,zentral,1440 × 960,hell,Schritt 2 und 3 · Tarifzeile,px,228 × 45,468 × 44
+K2,webkit,zentral,1440 × 960,hell,Schritt 2 und 3 · Kästchen,px,12 × 12,18 × 18
+K2,webkit,zentral,1440 × 960,hell,Schritt 2 und 3 · Überlauf,px,0,0
+K3,chromium,privat,390 × 844,hell,checkin · Dialog x/y/b/h,px,16/16/358/812,16/8/358/828
+K3,chromium,privat,390 × 844,hell,checkin · Schließen am Anfang,y in px,33,25
+K3,chromium,privat,390 × 844,hell,checkin · Schließen am Ende,y in px,-19045,25
+K3,chromium,privat,390 × 844,hell,checkin · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,390 × 844,hell,checkin · Inhalt am Ende,scrollTop in px,19078,16897
+K3,chromium,privat,390 × 844,hell,checkin · Scrollbereich,Klasse oder ID,checkin-dialog,dialog-body form-grid
+K3,chromium,privat,390 × 844,hell,quick · Dialog x/y/b/h,px,16/16/358/812,16/8/358/828
+K3,chromium,privat,390 × 844,hell,quick · Schließen am Anfang,y in px,43,25
+K3,chromium,privat,390 × 844,hell,quick · Schließen am Ende,y in px,-264,25
+K3,chromium,privat,390 × 844,hell,quick · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,390 × 844,hell,quick · Inhalt am Ende,scrollTop in px,685,424
+K3,chromium,privat,390 × 844,hell,quick · Scrollbereich,Klasse oder ID,quick-dialog + target-list,dialog-body
+K3,chromium,privat,390 × 844,hell,food · Dialog x/y/b/h,px,16/16/358/812,16/8/358/828
+K3,chromium,privat,390 × 844,hell,food · Schließen am Anfang,y in px,86,25
+K3,chromium,privat,390 × 844,hell,food · Schließen am Ende,y in px,-25,25
+K3,chromium,privat,390 × 844,hell,food · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,390 × 844,hell,food · Inhalt am Ende,scrollTop in px,489,145
+K3,chromium,privat,390 × 844,hell,food · Scrollbereich,Klasse oder ID,food-dialog + target-list,dialog-body
+K3,chromium,privat,390 × 844,hell,donate · Dialog x/y/b/h,px,"15,59/241,75/358,8/360,5","15,6/254/358,8/336"
+K3,chromium,privat,390 × 844,hell,donate · Schließen am Anfang,y in px,"305,75",271
+K3,chromium,privat,390 × 844,hell,donate · Schließen am Ende,y in px,"305,75",271
+K3,chromium,privat,390 × 844,hell,donate · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,donate · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,390 × 844,hell,donate · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,390 × 844,hell,menu · Dialog x/y/b/h,px,"15,6/8/358,8/828","15,6/8/358,8/828"
+K3,chromium,privat,390 × 844,hell,menu · Schließen am Anfang,y in px,35,25
+K3,chromium,privat,390 × 844,hell,menu · Schließen am Ende,y in px,35,25
+K3,chromium,privat,390 × 844,hell,menu · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,menu · Inhalt am Ende,scrollTop in px,279,336
+K3,chromium,privat,390 × 844,hell,menu · Scrollbereich,Klasse oder ID,kiosk-menu,kiosk-menu
+K3,chromium,privat,390 × 844,hell,shared-expenses · Dialog x/y/b/h,px,16/16/358/812,16/8/358/828
+K3,chromium,privat,390 × 844,hell,shared-expenses · Schließen am Anfang,y in px,"185,5",25
+K3,chromium,privat,390 × 844,hell,shared-expenses · Schließen am Ende,y in px,"-1590,5",25
+K3,chromium,privat,390 × 844,hell,shared-expenses · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,390 × 844,hell,shared-expenses · Inhalt am Ende,scrollTop in px,1776,1906
+K3,chromium,privat,390 × 844,hell,shared-expenses · Scrollbereich,Klasse oder ID,shared-expenses-dialog,dialog-body
+K3,chromium,privat,390 × 844,hell,contact · Dialog x/y/b/h,px,"15,59/302,75/358,8/238,5","12/357,25/366/129,5"
+K3,chromium,privat,390 × 844,hell,contact · Schließen am Anfang,y in px,"372,75","374,25"
+K3,chromium,privat,390 × 844,hell,contact · Schließen am Ende,y in px,"372,75","374,25"
+K3,chromium,privat,390 × 844,hell,contact · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,contact · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,390 × 844,hell,contact · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,390 × 844,hell,family-management · Dialog x/y/b/h,px,16/16/358/812,16/8/358/828
+K3,chromium,privat,390 × 844,hell,family-management · Schließen am Anfang,y in px,208,25
+K3,chromium,privat,390 × 844,hell,family-management · Schließen am Ende,y in px,-182,25
+K3,chromium,privat,390 × 844,hell,family-management · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,390 × 844,hell,family-management · Inhalt am Ende,scrollTop in px,390,349
+K3,chromium,privat,390 × 844,hell,family-management · Scrollbereich,Klasse oder ID,family-management-dialog,dialog-body
+K3,chromium,privat,390 × 844,hell,family · Dialog x/y/b/h,px,"15,59/16/358,8/812","12/91,56/366/660,88"
+K3,chromium,privat,390 × 844,hell,family · Schließen am Anfang,y in px,86,"108,56"
+K3,chromium,privat,390 × 844,hell,family · Schließen am Ende,y in px,78,"108,56"
+K3,chromium,privat,390 × 844,hell,family · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,family · Inhalt am Ende,scrollTop in px,8,0
+K3,chromium,privat,390 × 844,hell,family · Scrollbereich,Klasse oder ID,family-dialog,kein Überlauf
+K3,chromium,privat,390 × 844,hell,meal · Dialog x/y/b/h,px,16/8/358/828,16/8/358/828
+K3,chromium,privat,390 × 844,hell,meal · Schließen am Anfang,y in px,35,25
+K3,chromium,privat,390 × 844,hell,meal · Schließen am Ende,y in px,35,25
+K3,chromium,privat,390 × 844,hell,meal · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,meal · Inhalt am Ende,scrollTop in px,2515,2471
+K3,chromium,privat,390 × 844,hell,meal · Scrollbereich,Klasse oder ID,kiosk-edit-dialog__body,dialog-body kiosk-edit-dialog__body
+K3,chromium,privat,390 × 844,hell,pin-change · Dialog x/y/b/h,px,"12/157,31/366/529,38","12/185,25/366/473,5"
+K3,chromium,privat,390 × 844,hell,pin-change · Schließen am Anfang,y in px,"184,31","202,25"
+K3,chromium,privat,390 × 844,hell,pin-change · Schließen am Ende,y in px,"184,31","202,25"
+K3,chromium,privat,390 × 844,hell,pin-change · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,pin-change · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,390 × 844,hell,pin-change · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,390 × 844,hell,quick-bookings · Dialog x/y/b/h,px,"16/102,75/358/638,5","16/105,75/358/632,5"
+K3,chromium,privat,390 × 844,hell,quick-bookings · Schließen am Anfang,y in px,"119,75","122,75"
+K3,chromium,privat,390 × 844,hell,quick-bookings · Schließen am Ende,y in px,"119,75","122,75"
+K3,chromium,privat,390 × 844,hell,quick-bookings · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,quick-bookings · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,390 × 844,hell,quick-bookings · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,390 × 844,hell,install · Dialog x/y/b/h,px,"16/242,59/358/358,81","16/277,09/358/289,81"
+K3,chromium,privat,390 × 844,hell,install · Schließen am Anfang,y in px,"312,59","294,09"
+K3,chromium,privat,390 × 844,hell,install · Schließen am Ende,y in px,"312,59","294,09"
+K3,chromium,privat,390 × 844,hell,install · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,390 × 844,hell,install · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,390 × 844,hell,install · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,568 × 320,dunkel,checkin · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,checkin · Schließen am Anfang,y in px,"34,03","26,03"
+K3,chromium,privat,568 × 320,dunkel,checkin · Schließen am Ende,y in px,"-11593,97","26,03"
+K3,chromium,privat,568 × 320,dunkel,checkin · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,checkin · Inhalt am Ende,scrollTop in px,11628,10150
+K3,chromium,privat,568 × 320,dunkel,checkin · Scrollbereich,Klasse oder ID,checkin-dialog,dialog-body form-grid
+K3,chromium,privat,568 × 320,dunkel,quick · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,quick · Schließen am Anfang,y in px,43,"26,03"
+K3,chromium,privat,568 × 320,dunkel,quick · Schließen am Ende,y in px,-484,"26,03"
+K3,chromium,privat,568 × 320,dunkel,quick · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,quick · Inhalt am Ende,scrollTop in px,1209,949
+K3,chromium,privat,568 × 320,dunkel,quick · Scrollbereich,Klasse oder ID,quick-dialog + target-list,dialog-body
+K3,chromium,privat,568 × 320,dunkel,food · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,food · Schließen am Anfang,y in px,86,"26,03"
+K3,chromium,privat,568 × 320,dunkel,food · Schließen am Ende,y in px,-245,"26,03"
+K3,chromium,privat,568 × 320,dunkel,food · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,food · Inhalt am Ende,scrollTop in px,1013,670
+K3,chromium,privat,568 × 320,dunkel,food · Scrollbereich,Klasse oder ID,food-dialog + target-list,dialog-body
+K3,chromium,privat,568 × 320,dunkel,donate · Dialog x/y/b/h,px,"22,72/16/522,55/288","22,73/8/522,55/304"
+K3,chromium,privat,568 × 320,dunkel,donate · Schließen am Anfang,y in px,80,"26,03"
+K3,chromium,privat,568 × 320,dunkel,donate · Schließen am Ende,y in px,40,"26,03"
+K3,chromium,privat,568 × 320,dunkel,donate · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,568 × 320,dunkel,donate · Inhalt am Ende,scrollTop in px,40,34
+K3,chromium,privat,568 × 320,dunkel,donate · Scrollbereich,Klasse oder ID,donate-dialog,dialog-body
+K3,chromium,privat,568 × 320,dunkel,summary · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,summary · Schließen am Anfang,y in px,"34,03","26,03"
+K3,chromium,privat,568 × 320,dunkel,summary · Schließen am Ende,y in px,"-180,97","26,03"
+K3,chromium,privat,568 × 320,dunkel,summary · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,summary · Inhalt am Ende,scrollTop in px,215,211
+K3,chromium,privat,568 × 320,dunkel,summary · Scrollbereich,Klasse oder ID,summary-dialog,dialog-body
+K3,chromium,privat,568 × 320,dunkel,menu · Dialog x/y/b/h,px,28/8/512/304,28/8/512/304
+K3,chromium,privat,568 × 320,dunkel,menu · Schließen am Anfang,y in px,35,"26,03"
+K3,chromium,privat,568 × 320,dunkel,menu · Schließen am Ende,y in px,-655,"26,03"
+K3,chromium,privat,568 × 320,dunkel,menu · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,menu · Inhalt am Ende,scrollTop in px,690,730
+K3,chromium,privat,568 × 320,dunkel,menu · Scrollbereich,Klasse oder ID,kiosk-menu-dialog,kiosk-menu
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Schließen am Anfang,y in px,"185,5","26,03"
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Schließen am Ende,y in px,"-2114,5","26,03"
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Inhalt am Ende,scrollTop in px,2300,2432
+K3,chromium,privat,568 × 320,dunkel,shared-expenses · Scrollbereich,Klasse oder ID,shared-expenses-dialog,dialog-body
+K3,chromium,privat,568 × 320,dunkel,contact · Dialog x/y/b/h,px,"24/40,75/520/238,5","24/94,22/520/131,56"
+K3,chromium,privat,568 × 320,dunkel,contact · Schließen am Anfang,y in px,"110,75","112,25"
+K3,chromium,privat,568 × 320,dunkel,contact · Schließen am Ende,y in px,"110,75","112,25"
+K3,chromium,privat,568 × 320,dunkel,contact · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,568 × 320,dunkel,contact · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,568 × 320,dunkel,contact · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,568 × 320,dunkel,family-management · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,family-management · Schließen am Anfang,y in px,"185,5","26,03"
+K3,chromium,privat,568 × 320,dunkel,family-management · Schließen am Ende,y in px,"-706,5","26,03"
+K3,chromium,privat,568 × 320,dunkel,family-management · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,family-management · Inhalt am Ende,scrollTop in px,892,874
+K3,chromium,privat,568 × 320,dunkel,family-management · Scrollbereich,Klasse oder ID,family-management-dialog,dialog-body
+K3,chromium,privat,568 × 320,dunkel,family · Dialog x/y/b/h,px,24/16/520/288,24/8/520/304
+K3,chromium,privat,568 × 320,dunkel,family · Schließen am Anfang,y in px,86,"26,03"
+K3,chromium,privat,568 × 320,dunkel,family · Schließen am Ende,y in px,-428,"26,03"
+K3,chromium,privat,568 × 320,dunkel,family · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,family · Inhalt am Ende,scrollTop in px,514,341
+K3,chromium,privat,568 × 320,dunkel,family · Scrollbereich,Klasse oder ID,family-dialog,dialog-body form-grid
+K3,chromium,privat,568 × 320,dunkel,meal · Dialog x/y/b/h,px,16/8/536/304,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,meal · Schließen am Anfang,y in px,35,"26,03"
+K3,chromium,privat,568 × 320,dunkel,meal · Schließen am Ende,y in px,35,"26,03"
+K3,chromium,privat,568 × 320,dunkel,meal · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,568 × 320,dunkel,meal · Inhalt am Ende,scrollTop in px,3039,2998
+K3,chromium,privat,568 × 320,dunkel,meal · Scrollbereich,Klasse oder ID,kiosk-edit-dialog__body,dialog-body kiosk-edit-dialog__body
+K3,chromium,privat,568 × 320,dunkel,pin-change · Dialog x/y/b/h,px,24/8/520/304,24/8/520/304
+K3,chromium,privat,568 × 320,dunkel,pin-change · Schließen am Anfang,y in px,35,"26,03"
+K3,chromium,privat,568 × 320,dunkel,pin-change · Schließen am Ende,y in px,35,"26,03"
+K3,chromium,privat,568 × 320,dunkel,pin-change · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,568 × 320,dunkel,pin-change · Inhalt am Ende,scrollTop in px,225,153
+K3,chromium,privat,568 × 320,dunkel,pin-change · Scrollbereich,Klasse oder ID,kiosk-edit-dialog__body,dialog-body kiosk-edit-dialog__body
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Schließen am Anfang,y in px,"34,03","26,03"
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Schließen am Ende,y in px,"-276,97","26,03"
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Inhalt am Ende,scrollTop in px,311,289
+K3,chromium,privat,568 × 320,dunkel,quick-bookings · Scrollbereich,Klasse oder ID,quick-bookings-dialog,dialog-body
+K3,chromium,privat,568 × 320,dunkel,install · Dialog x/y/b/h,px,16/16/536/288,"16/14,06/536/291,88"
+K3,chromium,privat,568 × 320,dunkel,install · Schließen am Anfang,y in px,86,"32,09"
+K3,chromium,privat,568 × 320,dunkel,install · Schließen am Ende,y in px,15,"32,09"
+K3,chromium,privat,568 × 320,dunkel,install · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,568 × 320,dunkel,install · Inhalt am Ende,scrollTop in px,71,0
+K3,chromium,privat,568 × 320,dunkel,install · Scrollbereich,Klasse oder ID,pwa-install-dialog,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,checkin · Dialog x/y/b/h,px,160/16/1120/928,160/8/1120/944
+K3,chromium,privat,1440 × 960,dunkel,checkin · Schließen am Anfang,y in px,41,33
+K3,chromium,privat,1440 × 960,dunkel,checkin · Schließen am Ende,y in px,-5057,33
+K3,chromium,privat,1440 × 960,dunkel,checkin · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,1440 × 960,dunkel,checkin · Inhalt am Ende,scrollTop in px,5098,5196
+K3,chromium,privat,1440 × 960,dunkel,checkin · Scrollbereich,Klasse oder ID,checkin-dialog,dialog-body form-grid
+K3,chromium,privat,1440 × 960,dunkel,quick · Dialog x/y/b/h,px,160/16/1120/928,160/8/1120/944
+K3,chromium,privat,1440 × 960,dunkel,quick · Schließen am Anfang,y in px,43,33
+K3,chromium,privat,1440 × 960,dunkel,quick · Schließen am Ende,y in px,-67,33
+K3,chromium,privat,1440 × 960,dunkel,quick · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,1440 × 960,dunkel,quick · Inhalt am Ende,scrollTop in px,205,140
+K3,chromium,privat,1440 × 960,dunkel,quick · Scrollbereich,Klasse oder ID,quick-dialog + target-list,dialog-body
+K3,chromium,privat,1440 × 960,dunkel,food · Dialog x/y/b/h,px,"160/46,59/1120/866,8",160/38/1120/884
+K3,chromium,privat,1440 × 960,dunkel,food · Schließen am Anfang,y in px,"73,59",63
+K3,chromium,privat,1440 × 960,dunkel,food · Schließen am Ende,y in px,"73,59",63
+K3,chromium,privat,1440 × 960,dunkel,food · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,food · Inhalt am Ende,scrollTop in px,95,0
+K3,chromium,privat,1440 × 960,dunkel,food · Scrollbereich,Klasse oder ID,target-list,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,donate · Dialog x/y/b/h,px,440/324/560/312,440/330/560/300
+K3,chromium,privat,1440 × 960,dunkel,donate · Schließen am Anfang,y in px,388,355
+K3,chromium,privat,1440 × 960,dunkel,donate · Schließen am Ende,y in px,388,355
+K3,chromium,privat,1440 × 960,dunkel,donate · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,donate · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,donate · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,summary · Dialog x/y/b/h,px,"160/221,31/1120/517,38","160/215,31/1120/529,38"
+K3,chromium,privat,1440 × 960,dunkel,summary · Schließen am Anfang,y in px,"246,31","240,31"
+K3,chromium,privat,1440 × 960,dunkel,summary · Schließen am Ende,y in px,"246,31","240,31"
+K3,chromium,privat,1440 × 960,dunkel,summary · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,summary · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,summary · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,menu · Dialog x/y/b/h,px,464/8/512/944,464/8/512/944
+K3,chromium,privat,1440 × 960,dunkel,menu · Schließen am Anfang,y in px,35,33
+K3,chromium,privat,1440 × 960,dunkel,menu · Schließen am Ende,y in px,35,33
+K3,chromium,privat,1440 × 960,dunkel,menu · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,menu · Inhalt am Ende,scrollTop in px,189,173
+K3,chromium,privat,1440 × 960,dunkel,menu · Scrollbereich,Klasse oder ID,kiosk-menu,kiosk-menu
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Dialog x/y/b/h,px,160/16/1120/928,160/8/1120/944
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Schließen am Anfang,y in px,43,33
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Schließen am Ende,y in px,-454,33
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Schließen erreichbar,Treffer,nein,ja
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Inhalt am Ende,scrollTop in px,497,722
+K3,chromium,privat,1440 × 960,dunkel,shared-expenses · Scrollbereich,Klasse oder ID,shared-expenses-dialog,dialog-body
+K3,chromium,privat,1440 × 960,dunkel,contact · Dialog x/y/b/h,px,"460/386,25/520/187,5","460/407,25/520/145,5"
+K3,chromium,privat,1440 × 960,dunkel,contact · Schließen am Anfang,y in px,"413,25","432,25"
+K3,chromium,privat,1440 × 960,dunkel,contact · Schließen am Ende,y in px,"413,25","432,25"
+K3,chromium,privat,1440 × 960,dunkel,contact · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,contact · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,contact · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,family-management · Dialog x/y/b/h,px,"160/134,44/1120/691,11","160/96,39/1120/767,22"
+K3,chromium,privat,1440 × 960,dunkel,family-management · Schließen am Anfang,y in px,"161,44","121,39"
+K3,chromium,privat,1440 × 960,dunkel,family-management · Schließen am Ende,y in px,"161,44","121,39"
+K3,chromium,privat,1440 × 960,dunkel,family-management · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,family-management · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,family-management · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,family · Dialog x/y/b/h,px,"460/178,66/520/602,69","460/176,66/520/606,69"
+K3,chromium,privat,1440 × 960,dunkel,family · Schließen am Anfang,y in px,"205,66","201,66"
+K3,chromium,privat,1440 × 960,dunkel,family · Schließen am Ende,y in px,"205,66","201,66"
+K3,chromium,privat,1440 × 960,dunkel,family · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,family · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,family · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,meal · Dialog x/y/b/h,px,160/8/1120/944,160/8/1120/944
+K3,chromium,privat,1440 × 960,dunkel,meal · Schließen am Anfang,y in px,35,33
+K3,chromium,privat,1440 × 960,dunkel,meal · Schließen am Ende,y in px,35,33
+K3,chromium,privat,1440 × 960,dunkel,meal · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,meal · Inhalt am Ende,scrollTop in px,871,851
+K3,chromium,privat,1440 × 960,dunkel,meal · Scrollbereich,Klasse oder ID,kiosk-edit-dialog__body,dialog-body kiosk-edit-dialog__body
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Dialog x/y/b/h,px,"460/257,31/520/445,38",460/271/520/418
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Schließen am Anfang,y in px,"284,31",296
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Schließen am Ende,y in px,"284,31",296
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,pin-change · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Dialog x/y/b/h,px,"160/293,25/1120/373,5","160/296,25/1120/367,5"
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Schließen am Anfang,y in px,"318,25","321,25"
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Schließen am Ende,y in px,"318,25","321,25"
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,quick-bookings · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+K3,chromium,privat,1440 × 960,dunkel,install · Dialog x/y/b/h,px,"440/337,34/560/285,31","440/338,34/560/283,31"
+K3,chromium,privat,1440 × 960,dunkel,install · Schließen am Anfang,y in px,"364,34","363,34"
+K3,chromium,privat,1440 × 960,dunkel,install · Schließen am Ende,y in px,"364,34","363,34"
+K3,chromium,privat,1440 × 960,dunkel,install · Schließen erreichbar,Treffer,ja,ja
+K3,chromium,privat,1440 × 960,dunkel,install · Inhalt am Ende,scrollTop in px,0,0
+K3,chromium,privat,1440 × 960,dunkel,install · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A5,chromium,Leitung,390 × 844,hell,vorlage · Schließen am Anfang,x/y/b/h in px,"33/190,56/324/44","317/170,5/44/44"
+A5,chromium,Leitung,390 × 844,hell,vorlage · Schließen am Ende,x/y/b/h in px,"33/190,56/324/44","317/170,5/44/44"
+A5,chromium,Leitung,390 × 844,hell,vorlage · Inhalt am Ende,scrollTop in px,0,0
+A5,chromium,Leitung,390 × 844,hell,vorlage-aendern · Schließen am Anfang,x/y/b/h in px,"33/190,56/324/44","317/170,5/44/44"
+A5,chromium,Leitung,390 × 844,hell,vorlage-aendern · Schließen am Ende,x/y/b/h in px,"33/190,56/324/44","317/170,5/44/44"
+A5,chromium,Leitung,390 × 844,hell,vorlage-aendern · Inhalt am Ende,scrollTop in px,0,0
+A5,chromium,Leitung,390 × 844,hell,kosten · Schließen am Anfang,x/y/b/h in px,"43/185,39/95/44",313/25/44/44
+A5,chromium,Leitung,390 × 844,hell,kosten · Schließen am Ende,x/y/b/h in px,"43/-349,61/95/44",313/25/44/44
+A5,chromium,Leitung,390 × 844,hell,kosten · Inhalt am Ende,scrollTop in px,535,323
+A5,chromium,Leitung,390 × 844,hell,kosten-kurz · Schließen am Anfang,x/y/b/h in px,"43/250,06/95/44","313/269,99/44/44"
+A5,chromium,Leitung,390 × 844,hell,kosten-kurz · Schließen am Ende,x/y/b/h in px,"43/250,06/95/44","313/269,99/44/44"
+A5,chromium,Leitung,390 × 844,hell,kosten-kurz · Inhalt am Ende,scrollTop in px,0,0
+A5,chromium,Leitung,844 × 390,dunkel,vorlage · Schließen am Anfang,x/y/b/h in px,"708/48,41/95/44",641/33/44/44
+A5,chromium,Leitung,844 × 390,dunkel,vorlage · Schließen am Ende,x/y/b/h in px,"708/-160,59/95/44",641/33/44/44
+A5,chromium,Leitung,844 × 390,dunkel,vorlage · Inhalt am Ende,scrollTop in px,209,181
+A5,chromium,Leitung,844 × 390,dunkel,kosten · Schließen am Anfang,x/y/b/h in px,"43/110,28/95/44",759/33/44/44
+A5,chromium,Leitung,844 × 390,dunkel,kosten · Schließen am Ende,x/y/b/h in px,"43/-517,72/95/44",759/33/44/44
+A5,chromium,Leitung,844 × 390,dunkel,kosten · Inhalt am Ende,scrollTop in px,628,461
+A5,chromium,Leitung,1440 × 960,hell,vorlage · Schließen am Anfang,x/y/b/h in px,1048/229/95/44,"939/228,5/44/44"
+A5,chromium,Leitung,1440 × 960,hell,vorlage · Schließen am Ende,x/y/b/h in px,1048/229/95/44,"939/228,5/44/44"
+A5,chromium,Leitung,1440 × 960,hell,vorlage · Inhalt am Ende,scrollTop in px,0,0
+A5,chromium,Leitung,1440 × 960,hell,kosten · Schließen am Anfang,x/y/b/h in px,"299/144,47/95/36","1099/87,41/44/44"
+A5,chromium,Leitung,1440 × 960,hell,kosten · Schließen am Ende,x/y/b/h in px,"299/26,47/95/36","1099/87,41/44/44"
+A5,chromium,Leitung,1440 × 960,hell,kosten · Inhalt am Ende,scrollTop in px,118,0
+A5,firefox,Leitung,844 × 390,dunkel,vorlage · Schließen am Anfang,x/y/b/h in px,"709,05/48,4/93,95/44",641/33/44/44
+A5,firefox,Leitung,844 × 390,dunkel,vorlage · Schließen am Ende,x/y/b/h in px,"709,05/-160,4/93,95/44",641/33/44/44
+A5,firefox,Leitung,844 × 390,dunkel,vorlage · Inhalt am Ende,scrollTop in px,209,181
+A5,firefox,Leitung,844 × 390,dunkel,kosten · Schließen am Anfang,x/y/b/h in px,"43/110,27/93,95/44",759/33/44/44
+A5,firefox,Leitung,844 × 390,dunkel,kosten · Schließen am Ende,x/y/b/h in px,"43/-517,63/93,95/44",759/33/44/44
+A5,firefox,Leitung,844 × 390,dunkel,kosten · Inhalt am Ende,scrollTop in px,628,461
+A5,webkit,Leitung,844 × 390,dunkel,vorlage · Schließen am Anfang,x/y/b/h in px,"709,05/48,41/93,95/44",641/33/44/44
+A5,webkit,Leitung,844 × 390,dunkel,vorlage · Schließen am Ende,x/y/b/h in px,"709,05/-160,59/93,95/44",641/33/44/44
+A5,webkit,Leitung,844 × 390,dunkel,vorlage · Inhalt am Ende,scrollTop in px,209,181
+A5,webkit,Leitung,844 × 390,dunkel,kosten · Schließen am Anfang,x/y/b/h in px,"43/110,28/93,95/44",759/33/44/44
+A5,webkit,Leitung,844 × 390,dunkel,kosten · Schließen am Ende,x/y/b/h in px,"43/-517,72/93,95/44",759/33/44/44
+A5,webkit,Leitung,844 × 390,dunkel,kosten · Inhalt am Ende,scrollTop in px,628,461
+K10,chromium,privat,390 × 844,hell,Abendessen · Fokus bei Personen,ID oder Element,BODY,meal-persons-title
+K10,chromium,privat,390 × 844,hell,Abendessen · Fokus nach Rückkehr,ID oder Element,BODY,meal-dialog-title
+K10,chromium,privat,390 × 844,hell,Abendessen · Personen,scrollTop in px,110,0
+K10,chromium,privat,390 × 844,hell,Abendessen · Tage,scrollTop in px,110,0
+K10,chromium,privat,390 × 844,hell,Schließen nach Navigation,Fokus,BODY,/kiosk/#menu
+K10,chromium,privat,390 × 844,hell,PIN ändern,px,"304 × 22,5",324 × 44
+K10,chromium,privat,390 × 844,hell,Beleg ansehen,px,99 × 18,99 × 44
+K10,chromium,privat,390 × 844,hell,Ablehnung,px,"270 × 22,5",290 × 44
+K10,chromium,privat,390 × 844,hell,Archiv und Dokumente · kleinste Höhe,px,"21,61",44
+K10,chromium,privat,1440 × 960,dunkel,Abendessen · Fokus bei Personen,ID oder Element,BODY,meal-persons-title
+K10,chromium,privat,1440 × 960,dunkel,Abendessen · Fokus nach Rückkehr,ID oder Element,BODY,meal-dialog-title
+K10,chromium,privat,1440 × 960,dunkel,Abendessen · Personen,scrollTop in px,0,0
+K10,chromium,privat,1440 × 960,dunkel,Abendessen · Tage,scrollTop in px,0,0
+K8,chromium,privat,390 × 844,hell,meal-calendar · Dialog x/y/b/h,px,0/-25/390/812,0/8/390/779
+K8,chromium,privat,390 × 844,hell,meal-calendar · Schließen am Anfang,y in px,147,25
+K8,chromium,privat,390 × 844,hell,meal-calendar · Schließen am Ende,y in px,-883,25
+K8,chromium,privat,390 × 844,hell,meal-calendar · Schließen erreichbar,Treffer,nein,ja
+K8,chromium,privat,390 × 844,hell,meal-calendar · Inhalt am Ende,scrollTop in px,1030,1274
+K8,chromium,privat,390 × 844,hell,meal-calendar · Scrollbereich,Klasse oder ID,meal-calendar-dialog,dialog-body
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Dialog x/y/b/h,px,0/-25/568/288,0/8/568/255
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Schließen am Anfang,y in px,147,"26,03"
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Schließen am Ende,y in px,-1381,"26,03"
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Schließen erreichbar,Treffer,nein,ja
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Inhalt am Ende,scrollTop in px,1528,1774
+K8,chromium,privat,568 × 320,dunkel,meal-calendar · Scrollbereich,Klasse oder ID,meal-calendar-dialog,dialog-body
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Dialog x/y/b/h,px,"160/84,03/1120/791,94","160/13,34/1120/933,33"
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Schließen am Anfang,y in px,"111,03","38,34"
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Schließen am Ende,y in px,"111,03","38,34"
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Schließen erreichbar,Treffer,ja,ja
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Inhalt am Ende,scrollTop in px,0,0
+K8,chromium,privat,1440 × 960,dunkel,meal-calendar · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+C10,chromium,gast,390 × 844,hell,ios · Dialog x/y/b/h,px,"16/209,09/358/425,81","16/243,59/358/356,81"
+C10,chromium,gast,390 × 844,hell,ios · Schließen am Anfang,y in px,"279,09","260,59"
+C10,chromium,gast,390 × 844,hell,ios · Schließen am Ende,y in px,"279,09","260,59"
+C10,chromium,gast,390 × 844,hell,ios · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,390 × 844,hell,ios · Inhalt am Ende,scrollTop in px,0,0
+C10,chromium,gast,390 × 844,hell,ios · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+C10,chromium,gast,568 × 320,hell,ios · Dialog x/y/b/h,px,16/16/536/288,16/8/536/304
+C10,chromium,gast,568 × 320,hell,ios · Schließen am Anfang,y in px,86,"26,03"
+C10,chromium,gast,568 × 320,hell,ios · Schließen am Ende,y in px,-52,"26,03"
+C10,chromium,gast,568 × 320,hell,ios · Schließen erreichbar,Treffer,nein,ja
+C10,chromium,gast,568 × 320,hell,ios · Inhalt am Ende,scrollTop in px,138,55
+C10,chromium,gast,568 × 320,hell,ios · Scrollbereich,Klasse oder ID,pwa-install-dialog,dialog-body pwa-install-dialog__content
+C10,chromium,gast,568 × 320,hell,android · Dialog x/y/b/h,px,16/16/536/288,"16/25,31/536/269,38"
+C10,chromium,gast,568 × 320,hell,android · Schließen am Anfang,y in px,86,"43,34"
+C10,chromium,gast,568 × 320,hell,android · Schließen am Ende,y in px,38,"43,34"
+C10,chromium,gast,568 × 320,hell,android · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,568 × 320,hell,android · Inhalt am Ende,scrollTop in px,48,0
+C10,chromium,gast,568 × 320,hell,android · Scrollbereich,Klasse oder ID,pwa-install-dialog,kein Überlauf
+C10,chromium,gast,568 × 320,hell,desktop · Dialog x/y/b/h,px,16/16/536/288,"16/14,06/536/291,88"
+C10,chromium,gast,568 × 320,hell,desktop · Schließen am Anfang,y in px,86,"32,09"
+C10,chromium,gast,568 × 320,hell,desktop · Schließen am Ende,y in px,15,"32,09"
+C10,chromium,gast,568 × 320,hell,desktop · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,568 × 320,hell,desktop · Inhalt am Ende,scrollTop in px,71,0
+C10,chromium,gast,568 × 320,hell,desktop · Scrollbereich,Klasse oder ID,pwa-install-dialog,kein Überlauf
+C10,chromium,gast,740 × 390,dunkel,ios · Dialog x/y/b/h,px,90/16/560/358,"90/21,66/560/346,69"
+C10,chromium,gast,740 × 390,dunkel,ios · Schließen am Anfang,y in px,86,"44,84"
+C10,chromium,gast,740 × 390,dunkel,ios · Schließen am Ende,y in px,41,"44,84"
+C10,chromium,gast,740 × 390,dunkel,ios · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,740 × 390,dunkel,ios · Inhalt am Ende,scrollTop in px,45,0
+C10,chromium,gast,740 × 390,dunkel,ios · Scrollbereich,Klasse oder ID,pwa-install-dialog,kein Überlauf
+C10,chromium,gast,1440 × 960,dunkel,ios · Dialog x/y/b/h,px,"440/303,84/560/352,31","440/304,84/560/350,31"
+C10,chromium,gast,1440 × 960,dunkel,ios · Schließen am Anfang,y in px,"330,84","329,84"
+C10,chromium,gast,1440 × 960,dunkel,ios · Schließen am Ende,y in px,"330,84","329,84"
+C10,chromium,gast,1440 × 960,dunkel,ios · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,1440 × 960,dunkel,ios · Inhalt am Ende,scrollTop in px,0,0
+C10,chromium,gast,1440 × 960,dunkel,ios · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+C10,chromium,gast,1440 × 960,dunkel,android · Dialog x/y/b/h,px,"440/337,34/560/285,31","440/338,34/560/283,31"
+C10,chromium,gast,1440 × 960,dunkel,android · Schließen am Anfang,y in px,"364,34","363,34"
+C10,chromium,gast,1440 × 960,dunkel,android · Schließen am Ende,y in px,"364,34","363,34"
+C10,chromium,gast,1440 × 960,dunkel,android · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,1440 × 960,dunkel,android · Inhalt am Ende,scrollTop in px,0,0
+C10,chromium,gast,1440 × 960,dunkel,android · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+C10,chromium,gast,1440 × 960,dunkel,desktop · Dialog x/y/b/h,px,"440/337,34/560/285,31","440/338,34/560/283,31"
+C10,chromium,gast,1440 × 960,dunkel,desktop · Schließen am Anfang,y in px,"364,34","363,34"
+C10,chromium,gast,1440 × 960,dunkel,desktop · Schließen am Ende,y in px,"364,34","363,34"
+C10,chromium,gast,1440 × 960,dunkel,desktop · Schließen erreichbar,Treffer,ja,ja
+C10,chromium,gast,1440 × 960,dunkel,desktop · Inhalt am Ende,scrollTop in px,0,0
+C10,chromium,gast,1440 × 960,dunkel,desktop · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,Leitung,390 × 844,hell,preis · Schließen am Anfang,x/y/b/h in px,"173/157,72/44/44","313/192,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,preis · Schließen am Ende,x/y/b/h in px,"173/157,72/44/44","313/192,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,preis · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung,390 × 844,hell,preis · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,preis-aendern · Schließen am Anfang,x/y/b/h in px,"173/157,72/44/44","313/192,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,preis-aendern · Schließen am Ende,x/y/b/h in px,"173/157,72/44/44","313/192,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,preis-aendern · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung,390 × 844,hell,preis-aendern · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,getraenk · Schließen am Anfang,x/y/b/h in px,"173/230,72/44/44","313/240,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,getraenk · Schließen am Ende,x/y/b/h in px,"173/230,72/44/44","313/240,25/44/44"
+A10,chromium,Leitung,390 × 844,hell,getraenk · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung,390 × 844,hell,tagespreis · Schließen am Anfang,x/y/b/h in px,"173/60,94/44/44","313/108,75/44/44"
+A10,chromium,Leitung,390 × 844,hell,tagespreis · Schließen am Ende,x/y/b/h in px,"173/60,94/44/44","313/108,75/44/44"
+A10,chromium,Leitung,390 × 844,hell,tagespreis · Inhalt am Ende,scrollTop in px,35,0
+A10,chromium,Leitung,390 × 844,hell,tagespreis · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,benutzer · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,dienste · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,teilnehmer · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,empfaenger · Kästchen,b/h in px,18/18,18/18
+A10,chromium,Leitung,390 × 844,hell,aushang · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,essen · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,390 × 844,hell,preis-seite · Kästchen,b/h in px,44/44,18px/18px
+A10,chromium,Leitung,844 × 390,dunkel,preis · Schließen am Anfang,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,chromium,Leitung,844 × 390,dunkel,preis · Schließen am Ende,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,chromium,Leitung,844 × 390,dunkel,preis · Inhalt am Ende,scrollTop in px,241,136
+A10,chromium,Leitung,844 × 390,dunkel,preis · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,844 × 390,dunkel,benutzer · Kästchen,b/h in px,44/44,18/18
+A10,chromium,Leitung,1440 × 960,hell,preis · Schließen am Anfang,x/y/b/h in px,"843/238,66/44/44","843/250,25/44/44"
+A10,chromium,Leitung,1440 × 960,hell,preis · Schließen am Ende,x/y/b/h in px,"843/238,66/44/44","843/250,25/44/44"
+A10,chromium,Leitung,1440 × 960,hell,preis · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung,1440 × 960,hell,preis · Kästchen,b/h in px,22/22,18/18
+A10,chromium,Leitung,1440 × 960,hell,benutzer · Kästchen,b/h in px,903/13,18/18
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Dialog x/y/b/h,px,"16/310,19/358/223,61","16/280,35/358/283,3"
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Schließen am Anfang,y in px,,"297,35"
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Schließen am Ende,y in px,,"297,35"
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Schließen erreichbar,Treffer,,ja
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung · Profil,390 × 844,hell,rename · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Dialog x/y/b/h,px,"272/360,73/896/238,53","272/348,94/896/262,13"
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Schließen am Anfang,y in px,,"373,94"
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Schließen am Ende,y in px,,"373,94"
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Schließen erreichbar,Treffer,,ja
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,Leitung · Profil,1440 × 960,dunkel,preferences · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,390 × 844,hell,rename · Dialog x/y/b/h,px,"16/309,59/358/224,81","16/279,75/358/284,5"
+A10,chromium,privat,390 × 844,hell,rename · Schließen am Anfang,y in px,,"296,75"
+A10,chromium,privat,390 × 844,hell,rename · Schließen am Ende,y in px,,"296,75"
+A10,chromium,privat,390 × 844,hell,rename · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,390 × 844,hell,rename · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,privat,390 × 844,hell,rename · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,390 × 844,hell,rename · Feld bis Aktionen,px,"0,0","12,0"
+A10,chromium,privat,390 × 844,hell,preferences · Dialog x/y/b/h,px,"15,59/189,73/358,8/464,53","15,6/205,94/358,8/432,13"
+A10,chromium,privat,390 × 844,hell,preferences · Schließen am Anfang,y in px,,"222,94"
+A10,chromium,privat,390 × 844,hell,preferences · Schließen am Ende,y in px,,"222,94"
+A10,chromium,privat,390 × 844,hell,preferences · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,390 × 844,hell,preferences · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,privat,390 × 844,hell,preferences · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,390 × 844,hell,preferences · Kästchen,px,44 × 44,18 × 18
+A10,chromium,privat,568 × 320,dunkel,rename · Dialog x/y/b/h,px,"64/46,56/440/226,88","64/16,72/440/286,56"
+A10,chromium,privat,568 × 320,dunkel,rename · Schließen am Anfang,y in px,,"34,75"
+A10,chromium,privat,568 × 320,dunkel,rename · Schließen am Ende,y in px,,"34,75"
+A10,chromium,privat,568 × 320,dunkel,rename · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,568 × 320,dunkel,rename · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,privat,568 × 320,dunkel,rename · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,568 × 320,dunkel,rename · Feld bis Aktionen,px,"0,0","12,0"
+A10,chromium,privat,568 × 320,dunkel,preferences · Dialog x/y/b/h,px,"22,72/18/522,55/284","22,73/8/522,55/304"
+A10,chromium,privat,568 × 320,dunkel,preferences · Schließen am Anfang,y in px,,"26,03"
+A10,chromium,privat,568 × 320,dunkel,preferences · Schließen am Ende,y in px,,"26,03"
+A10,chromium,privat,568 × 320,dunkel,preferences · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,568 × 320,dunkel,preferences · Inhalt am Ende,scrollTop in px,183,130
+A10,chromium,privat,568 × 320,dunkel,preferences · Scrollbereich,Klasse oder ID,notification-preferences-dialog,dialog-body form-grid
+A10,chromium,privat,568 × 320,dunkel,preferences · Kästchen,px,44 × 44,18 × 18
+A10,chromium,privat,1440 × 960,dunkel,rename · Dialog x/y/b/h,px,"500/386,59/440/186,81","500/356,75/440/246,5"
+A10,chromium,privat,1440 × 960,dunkel,rename · Schließen am Anfang,y in px,,"381,75"
+A10,chromium,privat,1440 × 960,dunkel,rename · Schließen am Ende,y in px,,"381,75"
+A10,chromium,privat,1440 × 960,dunkel,rename · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,1440 × 960,dunkel,rename · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,privat,1440 × 960,dunkel,rename · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,1440 × 960,dunkel,rename · Feld bis Aktionen,px,"0,0","12,0"
+A10,chromium,privat,1440 × 960,dunkel,preferences · Dialog x/y/b/h,px,"440/360,23/560/239,53","440/282,94/560/394,13"
+A10,chromium,privat,1440 × 960,dunkel,preferences · Schließen am Anfang,y in px,,"307,94"
+A10,chromium,privat,1440 × 960,dunkel,preferences · Schließen am Ende,y in px,,"307,94"
+A10,chromium,privat,1440 × 960,dunkel,preferences · Schließen erreichbar,Treffer,,ja
+A10,chromium,privat,1440 × 960,dunkel,preferences · Inhalt am Ende,scrollTop in px,0,0
+A10,chromium,privat,1440 × 960,dunkel,preferences · Scrollbereich,Klasse oder ID,kein Überlauf,kein Überlauf
+A10,chromium,privat,1440 × 960,dunkel,preferences · Kästchen,px,13 × 13,18 × 18
+A10,firefox,Leitung,844 × 390,dunkel,preis · Schließen am Anfang,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,firefox,Leitung,844 × 390,dunkel,preis · Schließen am Ende,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,firefox,Leitung,844 × 390,dunkel,preis · Inhalt am Ende,scrollTop in px,241,"135,5"
+A10,firefox,Leitung,844 × 390,dunkel,preis · Kästchen,b/h in px,44/44,18/18
+A10,firefox,Leitung,844 × 390,dunkel,benutzer · Kästchen,b/h in px,44/44,18/18
+A10,webkit,Leitung,844 × 390,dunkel,preis · Schließen am Anfang,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,webkit,Leitung,844 × 390,dunkel,preis · Schließen am Ende,x/y/b/h in px,545/33/44/44,545/33/44/44
+A10,webkit,Leitung,844 × 390,dunkel,preis · Inhalt am Ende,scrollTop in px,241,136
+A10,webkit,Leitung,844 × 390,dunkel,preis · Kästchen,b/h in px,44/44,18/18
+A10,webkit,Leitung,844 × 390,dunkel,benutzer · Kästchen,b/h in px,44/44,18/18
+K14,chromium,privat,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,10,10
+K14,chromium,privat,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,10,10
+K14,chromium,zentral,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,10,10
+K14,chromium,zentral,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,10,10
+K14,firefox,privat,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,firefox,privat,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,firefox,zentral,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,firefox,zentral,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,webkit,privat,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,webkit,privat,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,webkit,zentral,390 × 844,hell,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K14,webkit,zentral,390 × 844,hell · weniger Bewegung,"Wechsel mit synchronem Fokus, Fortschritt und Ansage",von 10,,10
+K9,chromium,privat,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,59","84,59"
+K9,chromium,privat,390 × 844,hell,Wiederherstellung · Höhe des Kopfs · Standalone,px,"139,11","87,11"
+K9,chromium,privat,390 × 844,hell,Wiederherstellung · Höhe des Kopfs · Browser,px,"139,11","87,11"
+K9,chromium,privat,390 × 844,hell,Leere Liste · Höhe der Überschrift,px,"98,25",25
+K9,chromium,privat,820 × 1024,dunkel,Leere Liste · Höhe der Überschrift,px,"138,62",25
+K9,chromium,privat,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K9,chromium,privat,1440 × 960,hell,Leere Liste · Höhe der Überschrift,px,"122,62",25
+K9,chromium,zentral,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,59","84,59"
+K9,chromium,zentral,390 × 844,hell,Wiederherstellung · Höhe des Kopfs · Standalone,px,"139,11","87,11"
+K9,chromium,zentral,390 × 844,hell,Wiederherstellung · Höhe des Kopfs · Browser,px,"139,11","87,11"
+K9,chromium,zentral,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K9,firefox,privat,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,6","84,6"
+K9,firefox,privat,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K9,firefox,zentral,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,6","84,6"
+K9,firefox,zentral,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K9,webkit,privat,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,56","84,56"
+K9,webkit,privat,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K9,webkit,zentral,390 × 844,dunkel,Lagerzugang · Höhe des Kopfs,px,"136,56","84,56"
+K9,webkit,zentral,1440 × 960,hell,Lagerzugang · Höhe des Kopfs,px,64,64
+K11,chromium,privat,390 × 844,hell,"Dienste · Kalender, Uhr, Person",Emoji in Karten,7,0
+K11,chromium,privat,390 × 844,hell,Datum und Dienst,Anzahl Liniensymbole,0,7
+K11,chromium,privat,390 × 844,hell,Verlauf,Text,Status: pending → accepted,Status: Offen → Angenommen
+K11,chromium,privat,1440 × 960,dunkel,Verlauf,Text,Status: pending → accepted,Status: Offen → Angenommen

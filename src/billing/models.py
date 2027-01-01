@@ -2006,7 +2006,16 @@ class KioskActionAuditLog(models.Model):
         if self.action in {self.Action.QUICK_BOOKED, self.Action.MEAL_BOOKED}:
             return f"Buchung: {self.after.get('booking_reference') or self.after.get('status', 'gespeichert')}"
         if "status" in self.before or "status" in self.after:
-            return f"Status: {self.before.get('status', '–')} → {self.after.get('status', '–')}"
+            before, after = self.before.get("status", "–"), self.after.get("status", "–")
+            if self.action in {
+                self.Action.LINK_INVITED,
+                self.Action.LINK_ACCEPTED,
+                self.Action.LINK_DECLINED,
+                self.Action.LINK_REVOKED,
+            }:
+                labels = dict(ParticipantBookingLink.Status.choices)
+                before, after = labels.get(str(before), before), labels.get(str(after), after)
+            return f"Status: {before} → {after}"
         return ""
 
     def __str__(self):
@@ -3870,3 +3879,61 @@ class OfflineShiftOperation(models.Model):
 
     def __str__(self) -> str:
         return f"{self.pk} · {self.get_state_display()}"
+
+
+class _DatevProfileHistory(models.QuerySet):
+    """Only the profile service may append new snapshots, never replace old ones."""
+
+    def update(self, **kwargs: Any) -> int:
+        raise ValidationError("DATEV-Profilversionen dürfen nicht verändert werden.")
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        raise ValidationError("DATEV-Profilversionen dürfen nicht gelöscht werden.")
+
+    def bulk_create(self, *args: Any, **kwargs: Any) -> Any:
+        raise ValidationError("DATEV-Profilversionen müssen einzeln angelegt werden.")
+
+
+class DatevProfileRevision(models.Model):
+    """Camp-scoped accounting snapshot or an explicit return to the environment."""
+
+    class Action(models.TextChoices):
+        EDIT = "edit", "Profil gespeichert"
+        IMPORT = "import", "Aus Umgebung übernommen"
+        FALLBACK = "fallback", "Zur Umgebung zurückgekehrt"
+
+    camp = models.ForeignKey(Camp, on_delete=models.PROTECT, related_name="datev_profile_revisions")
+    revision = models.PositiveBigIntegerField()
+    actor_id = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=8, choices=Action)
+    profile = models.JSONField(blank=True)
+    objects = _DatevProfileHistory.as_manager()
+
+    class Meta:
+        # RelatedManager.add() uses the base manager to move rows between camps.
+        base_manager_name = "objects"
+        default_permissions = ()
+        ordering = ["-revision"]
+        constraints = [
+            models.UniqueConstraint(fields=["camp", "revision"], name="datev_unique_camp_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gt=0), name="datev_positive_revision"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(action="fallback", profile={})
+                    | (models.Q(action__in=["edit", "import"]) & ~models.Q(profile={}))
+                ),
+                name="datev_profile_action_snapshot",
+            ),
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if cast(int | None, self.pk) is not None or not self._state.adding:
+            raise ValidationError("DATEV-Profilversionen dürfen nicht verändert werden.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise ValidationError("DATEV-Profilversionen dürfen nicht gelöscht werden.")
+
+    def __str__(self) -> str:
+        return f"DATEV · Lager #{self.camp_id} · Version {self.revision}"

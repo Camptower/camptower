@@ -33,8 +33,10 @@
         <thead>
           <tr>
             <th>Name</th>
-            <th style="width: 40px; text-align: center;">
-              <input type="checkbox" id="select-all-shifts" class="mobile-touch-target" aria-label="Alle Dienste auswählen">
+            <th data-sort="none" class="shift-choice">
+              <label for="select-all-shifts">
+                <input type="checkbox" id="select-all-shifts" class="mobile-touch-target" aria-label="Alle Dienste auswählen">
+              </label>
             </th>
             <th data-sort-type="date">Datum</th>
             <th>Zeit</th>
@@ -51,8 +53,10 @@
                 {{ shift.name }}
                 <small class="row-identity-context" aria-hidden="true">{{ shift.date|date:"d.m.Y" }}{% if shift.start_time or shift.end_time %} · {% include "includes/shift_time_range.html" %}{% endif %}</small>
               </td>
-              <td style="text-align: center;">
-                <input type="checkbox" name="shift_ids" value="{{ shift.pk }}" class="shift-checkbox mobile-touch-target" aria-label="Dienst {{ shift.name }} auswählen">
+              <td class="shift-choice">
+                <label for="shift-select-{{ shift.pk }}">
+                  <input type="checkbox" id="shift-select-{{ shift.pk }}" name="shift_ids" value="{{ shift.pk }}" class="shift-checkbox mobile-touch-target" aria-label="Dienst {{ shift.name }} auswählen">
+                </label>
               </td>
               <td>{{ shift.date|date:"d.m.Y" }}</td>
               <td>{% include "includes/shift_time_range.html" %}</td>

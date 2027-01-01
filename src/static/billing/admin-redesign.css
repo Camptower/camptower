@@ -58,7 +58,7 @@ body:has(.admin-shell) {
   background: var(--admin-surface);
   box-shadow: 0 1px 2px rgb(24 34 48 / .045);
 }
-.admin-shell .panel + .panel { margin-top: 1rem; }
+.admin-shell .panel:where(:not(dialog)) + .panel:where(:not(dialog)) { margin-top: 1rem; }
 
 /* Camp navigation and page headings. */
 .admin-shell .page-heading,
@@ -526,7 +526,12 @@ body:has(.admin-shell) {
 .admin-shell #participant-audit,
 .admin-shell #participant-settlements { scroll-margin-top: 1rem; }
 .admin-shell .admin-form-panel { max-width: 960px; margin-inline: auto; }
+.admin-shell .admin-form-panel:has(> .form-grid > :is(p, div) > input[type="checkbox"]) {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 12px;
+}
 .admin-shell .admin-form-panel .form-grid > p { display: grid; gap: .35rem; }
+.admin-shell .admin-form-panel .form-grid:where(:has(input[type="checkbox"])) > p { gap: 4px; }
 .admin-shell .admin-form-panel.participant-entry { max-width: 42rem; }
 .admin-shell .page-heading .form-context-person {
   display: flex;
@@ -558,6 +563,7 @@ body:has(.admin-shell) {
 .admin-shell [data-entry-name] .button[inert] { opacity: .6; cursor: not-allowed; }
 @media (max-height: 400px) {
   #contextual-dialog:has([data-entry-name]) { padding-block: .75rem; gap: .5rem; }
+  #template-dialog .dialog-body { padding-block-end: 6px; }
 }
 @media (min-width: 720px) {
   .admin-shell .participant-entry .form-grid:has(input[name="paid_on"]) {
@@ -712,6 +718,31 @@ body:has(.admin-shell) {
 .admin-shell dialog .stack { gap: .8rem; }
 .admin-shell dialog .admin-table-scroll > table { min-width: 0; }
 .admin-shell dialog :focus-visible { outline-offset: 1px; }
+
+/* The editable dialogs add a third, non-scrolling action row to the common frame. */
+.admin-shell .admin-dialog:modal:not(.cost-center-dialog) { grid-template-rows: auto minmax(0, 1fr) auto; }
+.admin-shell .admin-dialog .dialog-body { padding-block: 4px; }
+.admin-shell .cost-center-dialog :is(h3, p) { margin: 0; }
+.admin-shell .cost-center-dialog .dialog-body { gap: 16px; }
+.admin-shell .cost-center-dialog .finance-table-section { gap: 8px; }
+/* WebKit can round the final amount cell beyond the table's right edge. */
+.admin-shell .cost-center-dialog .admin-table-scroll { padding-inline-end: 1px; }
+.admin-shell .admin-dialog .dialog-actions {
+  flex-direction: row;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.admin-shell .admin-dialog .dialog-actions button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+@media (forced-colors: active) {
+  .admin-shell .admin-dialog :focus-visible { outline-color: CanvasText; }
+}
 
 /* Global application navigation. Details remains usable without JavaScript. */
 html:has(.admin-shell) {
@@ -1215,6 +1246,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 }
 @media (max-width: 560px) {
   .admin-shell.page { width: calc(100% - 1rem); margin-block: .75rem 1.5rem; }
+  .admin-shell.page:has(.admin-form-panel input[name="username"]) { margin-top: 1rem; }
   .admin-shell .camp-detail-heading { align-items: stretch; }
   .admin-shell .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
   .admin-shell .metric { padding: .55rem; }
@@ -1701,6 +1733,68 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   vertical-align: middle;
   cursor: pointer;
 }
+
+/* Keep the label and field together. The control itself remains a full touch target. */
+.admin-shell :is(.admin-form-panel, .price-rule-dialog) .form-grid:where(:has(input[type="checkbox"]))
+  :is(input:not([type="checkbox"], [type="radio"]), select, button) {
+  min-height: 44px;
+  border-radius: 8px;
+}
+.admin-shell .admin-form-panel .form-grid:where(:has(input[type="checkbox"])) textarea { border-radius: 8px; }
+.admin-shell :is(.admin-form-panel, .price-rule-dialog) .form-grid:where(:has(input[type="checkbox"]))
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not([aria-invalid="true"]) {
+  border-color: var(--line-strong);
+}
+.admin-form-panel:not(.participant-entry) .form-grid:where(:has(input[type="checkbox"]))
+  > :is(p, div) > label:has(+ input:not([type="checkbox"]), + select, + textarea),
+.admin-form-panel .price-rule-form label:has(+ .errorlist),
+.price-rule-dialog .form-grid label:not(.price-rule-check-label) {
+  min-height: 0;
+}
+/* Django renders a checkbox after its label. Share one grid row, also with help text. */
+.admin-shell .admin-form-panel .form-grid > :is(p, div):has(> input[type="checkbox"]) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.admin-form-panel .form-grid > :is(p, div) > label:has(+ input[type="checkbox"]) {
+  grid-area: 1 / 1;
+  padding-inline-start: 26px;
+}
+.admin-shell .admin-form-panel .form-grid > :is(p, div):has(> input[type="checkbox"]) > input[type="checkbox"] {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+.admin-shell .shift-choice { width: 44px; text-align: center; }
+.admin-shell .shift-choice > label { justify-content: center; }
+.admin-shell :is(.shift-choice, .admin-form-panel .form-grid:not(.price-rule-form) > p, .price-rule-check-label) input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* On the standalone price form, retain the direct 44px target as well as the label. */
+.admin-shell .price-rule-form > div:not(.form-actions) {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.admin-shell .price-rule-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin-shell .price-rule-form legend { padding: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+.admin-shell .price-rule-form fieldset label { width: 100%; padding: 0; gap: 0; }
+/* WebKit can move radio focus with the arrow keys without matching :focus-visible. */
+.admin-shell .price-rule-form input[type="radio"]:focus {
+  outline-style: solid;
+  outline-width: 3px;
+}
+.admin-form-panel .form-grid.price-rule-form > div > label:has(+ input[type="checkbox"]) {
+  padding-inline-start: 44px;
+}
 .admin-content :is(.message, p, .hint) a:not(.button, .button-link) {
   text-decoration: underline;
   text-underline-offset: .15em;
@@ -1731,9 +1825,9 @@ dialog:is(#template-dialog, #reject-dialog, .registration-review, #contextual-di
 :is(#template-dialog, #reject-dialog, [data-entry-name]:has([name="quantity"])) label {
   min-height: 0;
 }
-#template-dialog { margin: auto; }
-#template-dialog .form-actions { margin-top: 0; }
-:is(#template-dialog, #reject-dialog, .registration-review) .errorlist {
+#template-dialog { width: min(36rem, 100vw - 1.5rem); }
+#template-dialog:not(:modal) { margin: auto; }
+:is(#template-dialog, #reject-dialog, .registration-review, .price-rule-form) .errorlist {
   margin: 0;
 }
 :is(#template-dialog, #reject-dialog, .registration-review, .participant-import, #contextual-dialog:has([name="quantity"])) :is(input:not([type="checkbox"]), select, button, .button) {
@@ -1745,9 +1839,11 @@ dialog:is(#template-dialog, #reject-dialog, .registration-review, #contextual-di
 :is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings) :is(input:not([type="checkbox"]), select, textarea) {
   border-color: var(--line-strong);
 }
-:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings) [aria-invalid="true"]:not([type="checkbox"]) {
+:is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings, .price-rule-form) [aria-invalid="true"]:not([type="checkbox"]) {
   border-color: var(--danger);
 }
+/* WebKit can focus a native time segment without matching :focus-visible. */
+#template-dialog input[type="time"]:focus,
 :is(#template-dialog, #reject-dialog, .registration-review, .participant-import, [data-entry-name], .camp-settings) :is(input, select, textarea):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
