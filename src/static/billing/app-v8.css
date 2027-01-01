@@ -1580,6 +1580,10 @@ html:has(.kiosk-shell--signed-in) {
   gap: 10px;
 }
 
+.kiosk-emoji {
+  font: 1.25rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji;
+}
+
 .kiosk-menu__item {
   display: flex;
   flex-direction: column;
@@ -3455,9 +3459,14 @@ input[placeholder="DD.MM.YYYY"] {
     background: var(--accent-soft);
   }
 
+  .kiosk-mobile-bottom-nav__item[aria-current] {
+    font-weight: 800;
+    box-shadow: inset 0 -3px currentColor;
+  }
+
   .kiosk-mobile-bottom-nav__icon {
-    font-size: 1.25rem;
-    line-height: 1;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   html:has(.kiosk-mobile-bottom-nav) {
@@ -3934,6 +3943,9 @@ dialog::backdrop {
 }
 
 .button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   background: none;
   border: none;
   padding: 0;
@@ -3943,17 +3955,27 @@ dialog::backdrop {
   text-decoration: underline;
 }
 
-.button-link:hover {
+.button-link:is(:hover, :focus-visible, :active) {
+  background: var(--accent-soft);
   color: var(--accent-dark);
-  text-decoration: none;
+  text-underline-offset: .2em;
 }
 
 .button-link-danger {
   color: var(--danger);
 }
 
-.button-link-danger:hover {
+.button-link-danger:is(:hover, :focus-visible, :active) {
+  background: var(--danger-soft);
   color: var(--danger);
+}
+
+:is(a, button).button-link:is(:disabled, [aria-disabled="true"]) {
+  background: transparent;
+  opacity: 1;
+  color: var(--muted);
+  cursor: not-allowed;
+  text-decoration: none;
 }
 
 .row-actions {
@@ -4748,10 +4770,10 @@ dialog::backdrop {
 
 /* Accessibility & Skip Links */
 .skip-link {
-  position: absolute;
-  top: 0;
-  transform: translateY(-120%);
-  left: 1rem;
+  position: fixed;
+  top: calc(8px + var(--mobile-safe-area-top));
+  left: calc(16px + var(--mobile-safe-area-left));
+  max-width: calc(100% - 32px - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
   z-index: 10000;
   padding: 0.75rem 1.25rem;
   background: var(--button-bg);
@@ -4760,12 +4782,16 @@ dialog::backdrop {
   border-radius: 0 0 var(--radius, 8px) var(--radius, 8px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   text-decoration: none;
-  transition: transform 100ms ease-out;
+}
+
+/* Moving the link above the page still exposes it during elastic scrolling. */
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 
 .skip-link:focus,
 .skip-link:focus-visible {
-  transform: none;
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -5293,18 +5319,24 @@ dialog.dialog-frame.kiosk-dialog--compact {
   .pdf-dialog > .dialog-heading > [data-pdf-download] { grid-area: 2 / 1 / auto / -1; justify-self: start; }
 }
 
-#kiosk-menu-dialog .kiosk-menu__item[data-nav-icon] {
+#kiosk-menu-dialog .kiosk-menu__item {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
   column-gap: 8px;
   height: auto;
   min-height: 48px;
   padding-block: .5rem;
 }
-#kiosk-menu-dialog .kiosk-menu__item[data-nav-icon]::before {
+#kiosk-menu-dialog .kiosk-menu__item[data-nav-icon]::before,
+#kiosk-menu-dialog .kiosk-menu__item > .kiosk-emoji {
   grid-row: 1 / span 2;
   align-self: start;
-  margin-top: .15rem;
+  text-align: center;
+  height: 1.25rem;
+}
+#kiosk-menu-dialog .kiosk-menu__item[data-nav-icon]::before {
+  width: 1rem;
+  justify-self: center;
 }
 
 [data-nav-icon]::before {
@@ -5313,6 +5345,23 @@ dialog.dialog-frame.kiosk-dialog--compact {
   height: 14px;
   background: currentColor;
   mask: var(--admin-menu-row-icon) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  /* A mask takes its ink from the background, which otherwise becomes Canvas. */
+  [data-nav-icon]::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .kiosk-mobile-bottom-nav__item[aria-current] { text-decoration: underline; }
+}
+[data-nav-icon="menu"] {
+  --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='black' stroke-width='1.5' d='M2 4h12M2 8h12M2 12h12'/%3E%3C/svg%3E");
+}
+[data-nav-icon="menu"][aria-expanded="true"] {
+  --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='black' stroke-width='1.5' d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
+}
+[data-nav-icon="appearance"] {
+  --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='black' stroke-width='1.5'/%3E%3Cpath d='M8 2a6 6 0 0 1 0 12z'/%3E%3C/svg%3E");
 }
 [data-nav-icon="overview"] {
   --admin-menu-row-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.5' d='M2 2h5v5H2zm7 0h5v5H9zM2 9h5v5H2zm7 0h5v5H9z'/%3E%3C/svg%3E");

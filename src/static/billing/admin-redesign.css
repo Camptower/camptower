@@ -198,6 +198,17 @@ body:has(.admin-shell) {
   vertical-align: .08em;
 }
 .admin-shell .pending-registrations { border-inline-start: 4px solid var(--admin-accent); }
+.admin-shell .pending-registrations h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(1.125rem, 5.75vw, 1.75rem);
+}
+.admin-shell .pending-registrations .section-count {
+  flex: none;
+  margin: 0;
+  font-size: .875rem;
+}
 
 /* Meal overview uses the combined shift/meal screen's three-card summary rhythm. */
 .admin-shell .meal-overview-heading { margin-bottom: 1rem; }
@@ -590,8 +601,8 @@ body:has(.admin-shell) {
 }
 .admin-shell .camp-task-nav__groups :is(a, button, h2, summary)[data-nav-icon]::before {
   content: "";
-  flex: 0 0 1.35rem;
-  width: 1.35rem;
+  flex: 0 0 1rem;
+  width: 1rem;
   height: 1rem;
   background-color: currentColor;
   mask: var(--admin-menu-row-icon) center / 1rem 1rem no-repeat;
@@ -617,19 +628,41 @@ body:has(.admin-shell) {
   top: calc(100% + .35rem);
   right: 0;
   display: grid;
-  gap: .45rem;
-  min-width: min(16rem, calc(100vw - 2rem));
-  max-height: 70vh;
+  gap: 4px;
+  width: min(18rem, 100vw - 32px - var(--mobile-safe-area-left) - var(--mobile-safe-area-right));
+  max-height: max(88px, 100dvh - 13rem - var(--mobile-safe-area-top) - var(--mobile-safe-area-bottom));
   overflow: auto;
-  padding: .75rem;
+  padding: 8px;
   border: 1px solid var(--admin-line);
-  border-radius: var(--admin-radius);
+  border-radius: 12px;
   background: var(--admin-surface);
   box-shadow: 0 8px 24px rgb(24 34 48 / .16);
 }
-.admin-shell .participant-more-actions__menu > *,
-.admin-shell .participant-more-actions__menu a.button,
-.admin-shell .participant-more-actions__menu button { width: 100%; justify-content: flex-start; }
+/* The toolbar stacks at 780px, placing the trigger at the start of its own row. */
+@media (max-width: 780px) {
+  .admin-shell .participant-more-actions__menu { left: 0; right: auto; }
+}
+.admin-shell .participant-more-actions__menu :is(a, button) {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--admin-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.admin-shell .participant-more-actions__menu button.button-danger { color: var(--admin-danger); }
+.admin-shell .participant-more-actions__menu :is(a, button):is(:hover, :focus-visible, :active) {
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.admin-shell .participant-more-actions__menu button.button-danger:is(:hover, :focus-visible, :active) {
+  color: var(--admin-danger);
+  background: var(--admin-danger-soft);
+}
 .admin-shell #participant-profile,
 .admin-shell #participant-accounting,
 .admin-shell #participant-bookings,
@@ -869,8 +902,12 @@ body:has(.admin-shell) .admin-topbar {
   color: var(--admin-text);
   border-bottom: 1px solid var(--admin-line);
 }
-body:has(.admin-shell) .admin-topbar .nav-link { white-space: nowrap; }
-body:has(.admin-shell) .camp-task-nav__groups a[aria-current] {
+body:has(.admin-shell) .admin-topbar .nav-link {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body:has(.admin-shell) .admin-topbar .nav-link[aria-current] {
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
@@ -1163,6 +1200,25 @@ body.admin-redesign-root textarea { border-color: var(--border-color); border-ra
 body.admin-redesign-root select { background-color: var(--body-bg); color: var(--body-fg); }
 body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+body.admin-redesign-root .selector-chosen-title,
+body.admin-redesign-root .selector-chosen .list-footer-display {
+  background: var(--header-bg);
+  color: var(--header-link-color);
+}
+body.admin-redesign-root .selector-chosen .list-footer-display__clear { color: inherit; }
+body.admin-redesign-root .selector ul.selector-chooser { width: max-content; height: auto; }
+/* Keep exactly one 24px cell of Django's arrow sprite inside each 44px target. */
+body.admin-redesign-root .selector-chooser button {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 50%;
+  background-color: var(--primary-fg);
+  background-origin: content-box;
+  background-clip: content-box;
+}
+
 @media (min-width: 1101px) {
   /* Horizontal clipping must not turn the body into the sidebar's scroll container. */
   body:has(.admin-shell .camp-task-nav) { overflow-x: clip; }
@@ -1171,7 +1227,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     overflow-y: auto;
   }
 }
-@media (max-width: 1100px) {
+@media (width < 1101px) {
   .admin-shell:has(.camp-task-nav) { grid-template-columns: 1fr; }
   .admin-shell:has(.camp-task-nav) .camp-context-nav,
   .admin-shell:has(.camp-task-nav) .camp-task-nav,
@@ -1182,7 +1238,10 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .camp-task-nav__groups > :is(section, details) { align-content: start; }
 }
 @media (max-width: 900px) {
-  .admin-shell.page { width: min(100% - 1.5rem, 760px); margin-block: 1rem 2rem; }
+  .admin-shell.page {
+    width: min(100% - 32px - 2 * max(var(--mobile-safe-area-left), var(--mobile-safe-area-right)), 760px);
+    margin-block: 1rem 2rem;
+  }
   .admin-shell .camp-overview h1,
   .admin-shell .camp-overview h2 { min-width: 0; overflow-wrap: break-word; }
   .admin-shell .table-tools label.table-tools__sort { display: inline-flex; }
@@ -1289,6 +1348,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   .admin-shell .camp-overview .responsive-record-table input,
   .admin-shell .camp-overview .responsive-record-table select { max-width: 100%; }
   .admin-shell .camp-overview .responsive-record-table [data-label="Kategorie"] { overflow-wrap: break-word; }
+}
+@media (width < 1101px) {
   body:has(.admin-shell) .admin-topbar { align-items: center; flex-wrap: wrap; gap: .5rem; }
   body:has(.admin-shell) .admin-brand { flex: 1 1 auto; justify-content: flex-start; min-width: 0; }
   body:has(.admin-shell) .admin-brand__copy { max-width: 13rem; min-width: 0; }
@@ -1349,6 +1410,8 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     white-space: normal;
     overflow-wrap: anywhere;
   }
+}
+@media (max-width: 900px) {
   body.admin-redesign-root #content { width: calc(100% - 1.5rem); padding-inline: 0; }
   body.admin-redesign-root.dashboard #content { grid-template-columns: minmax(0, 1fr); margin-block: .75rem; }
   body.admin-redesign-root.dashboard .titles-and-tools { grid-row: 1; }
@@ -1357,7 +1420,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   body.admin-redesign-root #content-main.app-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .admin-shell.page { width: calc(100% - 1rem); margin-block: .75rem 1.5rem; }
+  .admin-shell.page { margin-block: .75rem 1.5rem; }
   .admin-shell.page:has(.admin-form-panel input[name="username"]) { margin-top: 1rem; }
   .admin-shell .camp-detail-heading { align-items: stretch; }
   .admin-shell .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
@@ -1476,17 +1539,22 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     border-top: 0;
   }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups :is(h2, summary) {
-    margin: .6rem .5rem .25rem;
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups > :is(section, details) > :is(h2, summary) {
+    margin: 0;
+    min-height: 44px;
+    padding-inline: 12px;
     color: var(--muted);
+    font-family: Archivo, system-ui, sans-serif;
     font-size: .75rem;
+    font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
   }
 
-  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups a {
+  .admin-shell:has(.camp-task-nav) .camp-task-nav__groups :is(a, button) {
     min-height: 44px;
     padding: .5rem .75rem;
+    gap: 8px;
   }
 
   .admin-shell.page:has(.camp-task-nav) {
@@ -1510,7 +1578,7 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 .admin-settings-icon,
 .admin-bottom-nav { display: none; }
 
-@media (max-width: 900px) {
+@media (width < 1101px) {
   body:has(.admin-global-menu) .admin-topbar {
     display: flex;
     flex-direction: row;
@@ -1553,9 +1621,9 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     display: grid;
     place-items: center;
     align-content: center;
-    flex: 1;
+    flex: 1 1 max-content;
     min-height: 48px;
-    min-width: 0;
+    min-width: 44px;
     padding: 4px;
     border: 0;
     border-radius: var(--radius-sm);
@@ -1563,21 +1631,27 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
     color: var(--text);
     font-size: .75rem;
     font-weight: 700;
+    line-height: 1.25;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
-  .admin-bottom-nav > :is(a, button):hover,
+  .admin-bottom-nav > :is(a, button):is(:hover, :focus-visible, :active),
   .admin-bottom-nav > [aria-current],
   .admin-bottom-nav > [aria-expanded="true"] {
     background: var(--accent-soft);
     color: var(--accent);
   }
 
-  .admin-bottom-nav span { font-size: 1.125rem; line-height: 1.1; }
+  .admin-bottom-nav > [data-nav-icon]::before { width: 18px; height: 18px; }
+  .admin-bottom-nav > [aria-current] {
+    box-shadow: inset 0 -3px currentColor;
+  }
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) {
     scroll-padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
+  /* Leave room for a second line in the bottom bar when text is enlarged. */
+  .admin-shell .participant-more-actions__menu { scroll-margin-block-end: 1.25rem; }
   html[data-admin-mobile-menu="combined"]:has(.admin-bottom-nav) .site-footer {
     padding-bottom: calc(4rem + var(--mobile-safe-area-bottom));
   }
@@ -1647,14 +1721,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
   }
 }
 
-@media (max-width: 560px) {
-  .admin-shell.page:has(.camp-overview, .camp-participants-list, .legal-layout, .smtp-settings, .consent-review),
-  .admin-shell.page:has(.email-recipient-form),
-  .admin-shell.page:has([data-admin-directory-heading]) {
-    width: calc(100% - 32px);
-  }
-}
-
 .admin-detail-grid {
   display: grid;
   align-items: start;
@@ -1687,10 +1753,6 @@ body.admin-redesign-root :focus-visible { outline: 3px solid var(--primary); out
 .admin-detail-metrics { margin-block-end: 24px; }
 
 @media (max-width: 560px) {
-  .admin-shell.page:has(.admin-detail-grid, .admin-detail-metrics) {
-    width: calc(100% - 32px);
-  }
-
   .admin-content:has(.admin-detail-metrics) > .page-heading > .actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

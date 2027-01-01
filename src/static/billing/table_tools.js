@@ -307,18 +307,28 @@
   function revealComparisonControl(event) {
     const target = event.target;
     const cell = target.closest("th, td");
-    if (!cell || !cell.cellIndex) return;
-    const viewport = event.currentTarget.parentElement;
+    if (!cell) return;
+    const table = event.currentTarget;
+    const viewport = table.parentElement;
     requestAnimationFrame(() => {
       if (document.activeElement !== target || !viewport.offsetWidth) return;
-      const first = cell.parentElement.cells[0].getBoundingClientRect();
       const bounds = viewport.getBoundingClientRect();
       const box = target.getBoundingClientRect();
       // Rects include CSS zoom, scrollLeft and the focus ring use layout pixels.
       const scale = bounds.width / viewport.offsetWidth;
+      const gap = 5; // 3px outline plus its 2px offset
+      // Tab can leave a sort button or PDF link behind the fixed mobile bar
+      // when the comparison rows stack. Only move the document for keyboard focus.
+      if (table.dataset.money === "record" && target.matches(":focus-visible")) {
+        const bar = document.querySelector(".admin-bottom-nav")?.getBoundingClientRect();
+        if (bar?.height && box.bottom + gap * scale > bar.top) {
+          window.scrollBy({ top: Math.ceil(box.bottom + gap * scale - bar.top), behavior: "instant" });
+        }
+      }
+      if (!cell.cellIndex) return;
+      const first = cell.parentElement.cells[0].getBoundingClientRect();
       const start = (box.left - first.right) / scale;
       const end = (bounds.right - box.right) / scale - viewport.clientLeft;
-      const gap = 5; // 3px outline plus its 2px offset
       if (start < gap) viewport.scrollLeft += start - gap;
       else if (end < gap) viewport.scrollLeft += gap - end;
     });

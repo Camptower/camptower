@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block site_header %}{% endblock %}
-{% block title %}E-Mail-Änderung bestätigen | {{ brand.name }}{% endblock %}
+{% block title %}E-Mail-Änderung bestätigen{% endblock %}
 {% block extra_styles %}{% if not user.is_authenticated %}<link rel="stylesheet" href="{% static 'billing/own-profile.css' %}">{% endif %}{% endblock %}
 {% block content %}
   <section class="login-card system-form-card email-change-confirm-card">

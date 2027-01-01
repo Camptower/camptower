@@ -129,3 +129,17 @@ test("Kiosk dialog sets initial focus and restores focus to trigger on close", {
   await expect(dialog).not.toBeVisible();
   await expect(registerButton).toBeFocused();
 });
+
+test("Rubber-band scrolling cannot expose the skip link before keyboard focus", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/kiosk/access/");
+  const link = page.locator(".skip-link");
+  await expect(link).toHaveCSS("clip-path", "inset(50%)");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("clip-path", "none");
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+  await expect(link).toHaveCSS("clip-path", "inset(50%)");
+});

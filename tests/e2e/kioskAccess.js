@@ -5,7 +5,7 @@ const KIOSK_ACCESS_PIN = "864208";
 async function openCampNavigation(page) {
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("#admin-sidebar")).toBeAttached();
-  const isMobileMenu = await page.evaluate(() => window.matchMedia("(max-width: 900px)").matches);
+  const isMobileMenu = await page.evaluate(() => !window.matchMedia("(min-width: 1101px)").matches);
   if (isMobileMenu) {
     await expect.poll(() => page.locator("html").getAttribute("data-admin-mobile-menu")).toBe("combined");
   }

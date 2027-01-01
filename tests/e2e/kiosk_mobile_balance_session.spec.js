@@ -287,6 +287,32 @@ test.describe("linked accounts", () => {
   test.use({ hasTouch: true });
 
   for (const base of ["/kiosk/", "/central/kiosk/"]) {
+    test(`${base} playful category icons supplement readable labels and retain touch targets`, { tag: "@cross-browser" }, async ({ page }, info) => {
+      const records = seedLinkedKiosk(info);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signInToLinkedKiosk(page, base, records);
+      for (const [category, label] of [["food", "Verpflegung buchen"], ["drinks", "Getränk buchen"]]) {
+        const card = page.locator(`[data-kiosk-card="${category}"]`);
+        await expect(card.getByRole("heading", { name: label, exact: true })).toBeVisible();
+        await expect(card.locator('.kiosk-emoji[aria-hidden="true"]')).toHaveText(/\p{Extended_Pictographic}/u);
+      }
+      const nav = page.locator(".kiosk-mobile-bottom-nav");
+      const privateMode = base === "/kiosk/";
+      await expect(nav).toHaveCount(privateMode ? 1 : 0);
+      const opener = privateMode ? nav.getByRole("link", { name: "Mehr", exact: true }) : page.locator("[data-open-kiosk-menu]");
+      if (privateMode) {
+        await expect(nav.getByRole("link", { name: "Kiosk", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(nav.getByRole("link", { name: "Essen", exact: true }).locator(".kiosk-emoji")).toBeVisible();
+      }
+      await opener.tap();
+      const menu = page.locator("#kiosk-menu-dialog:modal");
+      const activity = menu.getByRole("link", { name: /^Partner & Aktivitäten/ });
+      await expect(activity.locator('.kiosk-emoji[aria-hidden="true"]')).toBeVisible();
+      await expectTouchTargets(menu);
+      await page.keyboard.press("Escape");
+      await expect(opener).toBeFocused();
+    });
+
     test(`${base} meal status and quick cancellation identify the child and paying account`, { tag: "@cross-browser" }, async ({ page }, info) => {
       const records = seedLinkedKiosk(info);
       await page.setViewportSize({ width: 390, height: 844 });

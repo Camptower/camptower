@@ -98,23 +98,23 @@
   </nav>
 </details>
 <nav class="admin-bottom-nav" aria-label="Mobile Lager-Navigation">
-  <a href="{% url 'camp-detail' active_camp.pk %}"{% if route == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>
-    <span aria-hidden="true">▦</span>Übersicht
+  <a data-nav-icon="overview" href="{% url 'camp-detail' active_camp.pk %}"{% if route == 'camp-detail' and request.GET.bereich != 'teilnehmende' %} aria-current="page"{% endif %}>
+    Übersicht
   </a>
-  <a href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if route == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% elif current_participant %} aria-current="location"{% endif %}>
-    <span aria-hidden="true">♙</span>Teilnehmende
+  <a data-nav-icon="people" href="{% url 'camp-detail' active_camp.pk %}?bereich=teilnehmende"{% if route == 'camp-detail' and request.GET.bereich == 'teilnehmende' %} aria-current="page"{% elif current_participant %} aria-current="location"{% endif %}>
+    Teilnehmende
   </a>
   {% if reviews %}
-    <a data-admin-bottom-third-link href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>
-      <span aria-hidden="true">▤</span>Unterlagen
+    <a data-nav-icon="rules" data-admin-bottom-third-link href="{% url 'consent-submissions' active_camp.pk %}"{% if route == 'consent-submissions' %} aria-current="page"{% endif %}>
+      Unterlagen
     </a>
   {% elif can_download %}
-    <a data-admin-bottom-third-link href="{% url 'camp-downloads' active_camp.pk %}"{% if route == 'camp-downloads' %} aria-current="page"{% endif %}>
-      <span aria-hidden="true">▤</span>Downloads
+    <a data-nav-icon="download" data-admin-bottom-third-link href="{% url 'camp-downloads' active_camp.pk %}"{% if route == 'camp-downloads' %} aria-current="page"{% endif %}>
+      Downloads
     </a>
   {% endif %}
-  <button type="button" aria-controls="admin-header-menu" aria-expanded="false" data-admin-bottom-more>
-    <span aria-hidden="true">☰</span>Mehr
+  <button data-nav-icon="menu" type="button" aria-controls="admin-header-menu" aria-expanded="false" data-admin-bottom-more>
+    Mehr
   </button>
 </nav>
 {% endwith %}

@@ -5,7 +5,7 @@
     {% include "includes/local_live_ui.html" %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{% block title %}Fliegerlager-Abrechnung{% endblock %}</title>
+    <title>{% block title %}{{ title|default:"Verwaltung" }}{% endblock %} | {{ brand.name }}</title>
     <link rel="icon" type="{% if brand.custom_logo %}image/png{% else %}image/svg+xml{% endif %}" href="{{ brand.logo }}">
     <link rel="apple-touch-icon" sizes="192x192" href="{% if brand.custom_logo %}{{ brand.logo }}{% else %}{{ pwa_icon_url }}{% endif %}">
     <link rel="manifest" href="{{ pwa_manifest_url }}">

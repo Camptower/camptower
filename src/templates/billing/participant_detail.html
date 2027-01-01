@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load billing_format static %}
+{% block title %}Teilnehmerdetails{% endblock %}
 {% block profile_styles %}<link rel="stylesheet" href="{% static 'billing/participant-layout.css' %}">{% endblock %}
 {% block extra_styles %}
   {% if participant_section == "attendance" %}
@@ -28,28 +29,28 @@
         <a class="button participant-primary-action" href="{% url 'payment-create' participant.pk %}" data-edit-dialog="Zahlung erfassen" aria-haspopup="dialog">Zahlung erfassen</a>
       {% endif %}
       <a class="button button-secondary" href="{% url 'participant-edit' participant.pk %}">Teilnehmer bearbeiten</a>
-      <details class="participant-more-actions"><summary>Weitere Aktionen</summary><div class="participant-more-actions__menu">
+      <details class="participant-more-actions"><summary>Weitere Aktionen</summary><div class="participant-more-actions__menu" tabindex="-1">
       {% if user|can_manage_users %}
         {% if participant.is_archived %}
           <form method="post" action="{% url 'participant-restore' participant.pk %}">
             {% csrf_token %}
-            <button type="submit">Teilnehmer wiederherstellen</button>
+            <button data-nav-icon="check" type="submit">Teilnehmer wiederherstellen</button>
           </form>
         {% else %}
-          <button type="button" class="button-danger" data-open-modal="participant-archive" aria-haspopup="dialog">Teilnehmer archivieren</button>
+          <button type="button" class="button-danger" data-nav-icon="archive" data-open-modal="participant-archive" aria-haspopup="dialog">Teilnehmer archivieren</button>
         {% endif %}
       {% endif %}
       {% if user|can_manage_users and not participant.is_archived %}
         {% if participant.pin.is_locked %}
           <form method="post" action="{% url 'pin-unlock' participant.pk %}">
             {% csrf_token %}
-            <button type="submit" class="button button-secondary">Timeout zurücksetzen</button>
+            <button type="submit" data-nav-icon="key" class="button button-secondary">Timeout zurücksetzen</button>
           </form>
         {% endif %}
-        <a class="button" href="{% url 'pin-set' participant.pk %}" data-edit-dialog="PIN setzen" aria-haspopup="dialog">PIN setzen</a>
-        <button type="button" class="button-danger" data-open-modal="pin-reset" aria-haspopup="dialog">PIN sperren</button>
+        <a class="button" href="{% url 'pin-set' participant.pk %}" data-nav-icon="key" data-edit-dialog="PIN setzen" aria-haspopup="dialog">PIN setzen</a>
+        <button type="button" class="button-danger" data-nav-icon="key" data-open-modal="pin-reset" aria-haspopup="dialog">PIN sperren</button>
       {% endif %}
-      <a class="button" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
+      <a class="button" href="{% url 'export-participant-pdf' participant.pk %}" target="_blank" rel="noopener" data-nav-icon="download" data-pdf-preview="true">Einzelabrechnung als PDF öffnen</a>
       </div></details>
     </div>{% endif %}
   </header>

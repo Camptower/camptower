@@ -988,3 +988,41 @@ test("A3 comparing money at intermediate scroll positions never exposes a numeri
       }
     }
   });
+
+test("A3 saved runs keep every tabbed PDF and sort button above the bottom navigation",
+  { tag: "@cross-browser" }, async ({ page }, info) => {
+    await openAdmin(page);
+    const ids = edgeCases(info);
+    for (const [width, height] of [[320, 568], [320, 844], [1024, 768]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/settlements/runs/${ids.run}/`);
+      await waitForPageFonts(page);
+      const region = page.getByRole("region", { name: "Teilnehmerabrechnungen" });
+      await expect(region.getByRole("link", { name: "PDF", exact: true })).toHaveCount(5);
+      await expect(region.locator("thead button")).toHaveCount(6);
+      const controls = region.locator("thead button, tbody a[data-pdf-preview]");
+      const total = await controls.count();
+      const visited = [];
+      // Start at the document entry. Locator.focus() and automatic scrolling
+      // before a click would skip the native Tab path that exposed this issue.
+      for (let step = 0; step < 50 && visited.length < total; step++) {
+        await page.keyboard.press("Tab");
+        const current = await controls.evaluateAll(async elements => {
+          const index = elements.indexOf(document.activeElement);
+          if (index < 0) return null;
+          await new Promise(requestAnimationFrame);
+          const el = elements[index];
+          const box = el.getBoundingClientRect();
+          const bar = document.querySelector(".admin-bottom-nav").getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return { index, label: el.textContent.trim(), hit: el.contains(hit), bottom: box.bottom, bar: bar.top };
+        });
+        if (!current) continue;
+        visited.push(current.index);
+        // Leave room for the focus ring, allowing one pixel for rounding.
+        expect.soft(current.hit && current.bottom <= current.bar - 4,
+          `${width}×${height}, Tab ${step + 1}: ${JSON.stringify(current)}`).toBe(true);
+      }
+      expect(visited).toEqual(Array.from({ length: total }, (_, index) => index));
+    }
+  });

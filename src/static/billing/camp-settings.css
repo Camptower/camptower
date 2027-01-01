@@ -197,8 +197,7 @@
   width: 100%;
   min-height: 44px;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 8px;
   padding: 6px 0;
   color: var(--text);
   font-size: .9375rem;
@@ -206,6 +205,24 @@
   cursor: pointer;
 }
 .camp-toggle-row > .camp-toggle-label > span { min-width: 0; overflow-wrap: anywhere; }
+.camp-toggle-state {
+  display: grid;
+  flex: none;
+  margin-inline-start: auto;
+  text-align: end;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+/* Keep both words in one cell. Changing generated content on every toggle
+   delays WebKit's next frame. The checkbox also covers reset and no-JS. */
+.camp-toggle-state::before,
+.camp-toggle-state::after { grid-area: 1 / 1; }
+.camp-toggle-state::before { content: "Aus"; }
+.camp-toggle-state::after { content: "An"; }
+.camp-toggle-label:has(:checked) .camp-toggle-state::before,
+.camp-toggle-label:has(input:not(:checked)) .camp-toggle-state::after { visibility: hidden; }
+
 .camp-toggle-row input.camp-toggle-input[type="checkbox"] {
   position: relative;
   flex: 0 0 auto;

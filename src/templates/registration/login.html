@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static local_demo %}
-{% block title %}Anmelden | {{ brand.name }}{% endblock %}
+{% block title %}Anmelden{% endblock %}
 {% block passkey_scripts %}{% if passkey_enabled %}<script src="{% static 'billing/passkeys.js' %}" defer></script>{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
 {% block content %}
